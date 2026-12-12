@@ -5,6 +5,7 @@
  */
 export * from './checklists'
 export * from './documents'
+export * from './assignments'
 export * from './attachments'
 export * from './capacity'
 export * from './issueBoard'
