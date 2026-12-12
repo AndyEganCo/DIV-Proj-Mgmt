@@ -96,6 +96,7 @@ export const PERSON_ROLE_LABEL: Record<PersonRole, string> = {
   installer: 'Installer',
   viewer: 'Viewer',
   client: 'Client',
+  contractor: 'Contractor',
 }
 
 const PERSON_ROLE_ORDER: PersonRole[] = ['pm', 'accountExec', 'coordinator', 'de', 'programmer', 'lead', 'installer', 'leadership', 'techOps', 'viewer']
@@ -139,7 +140,7 @@ export function buildProjectPeople(db: DemoDatabase, project: Project, contacts:
   db.projectMembers
     .filter((m) => m.projectId === project.id)
     .forEach((m) => {
-      if (m.role === 'client') {
+      if (m.role === 'client' || m.role === 'contractor') {
         const u = db.users.find((x) => x.id === m.userId)
         if (u) clientUsers.push(u)
       } else add(m.userId, m.role)
@@ -225,7 +226,7 @@ export interface DocumentsSlot {
 }
 
 /** Display order for the team list: PM first, client and viewers last. */
-const ROLE_ORDER: ProjectRole[] = ['pm', 'de', 'programmer', 'lead', 'installer', 'client', 'viewer']
+const ROLE_ORDER: ProjectRole[] = ['pm', 'de', 'programmer', 'lead', 'installer', 'client', 'contractor', 'viewer']
 
 const STAGE_ORDER: ProjectStage[] = ['handoff', 'engineering', 'procurement', 'install', 'commissioning', 'closeout']
 

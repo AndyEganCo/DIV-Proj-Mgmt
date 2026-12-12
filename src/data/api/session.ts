@@ -60,4 +60,5 @@ export const DEMO_PERSONAS: { userId: Id; blurb: string; client?: boolean }[] = 
   { userId: 'u-dana-whitfield', blurb: 'Director of Engineering. Books engineers, sees everything.' },
   { userId: 'u-andy-egan', blurb: 'Admin. Lists, users and settings.' },
   { userId: 'u-renee-ellison', blurb: 'Owner rep at Grace Fellowship. Sees only what the team shares, and signs off.', client: true },
+  { userId: 'u-tasha-greene', blurb: 'Invited contractor, Ridgeline Electric. Sees the schedule, the drawings and her own items.', client: true },
 ]

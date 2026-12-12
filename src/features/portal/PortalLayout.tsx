@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { getCurrentUser, resetDemo, signOut } from '@/data/api'
+import { getCurrentUser, portalAudience, resetDemo, signOut } from '@/data/api'
 import { useTheme } from '@/lib/theme'
 import { DemoTour } from '@/features/tour/DemoTour'
 
@@ -27,7 +27,7 @@ export function PortalLayout() {
       <header className="sticky top-0 z-30 bg-div-navy text-white dark:border-b dark:bg-sidebar">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 md:px-6">
           <Link to="/portal" className="flex min-w-0 items-center" aria-label="Diversified client portal">
-            <DivLogo product="Client portal" />
+            <DivLogo product={portalAudience(user) === 'contractor' ? 'Contractor portal' : 'Client portal'} />
           </Link>
           <div className="flex-1" />
           <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label="Toggle dark mode" onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}>

@@ -49,7 +49,8 @@ export interface Contact {
   needsReview?: boolean
 }
 
-export type ProjectRole = 'pm' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client'
+/** client: the owner's people. contractor: an invited outside firm (low voltage sub, electrician, GC). Both use the portal. */
+export type ProjectRole = 'pm' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client' | 'contractor'
 
 export interface ProjectMember {
   projectId: Id
@@ -197,7 +198,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timeOff' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timeOff' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder' | 'invite'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -249,6 +250,11 @@ export type NotificationEvent =
   | 'client.approved'
   | 'client.rejected'
   | 'client.commented'
+  | 'portal.invited'
+  | 'portal.inviteAccepted'
+  | 'portal.inviteRequested'
+  | 'portal.message'
+  | 'portal.serviceRequested'
   | 'project.converted'
   | 'project.roleAssigned'
   | 'statusReport.published'
@@ -1626,6 +1632,11 @@ export interface DemoDatabase {
   issuePins: IssuePin[]
   siteLogs: SiteLog[]
   projectBudgets: ProjectBudget[]
+  portalInvites: PortalInvite[]
+  portalMessages: PortalMessage[]
+  portalResources: PortalResource[]
+  /** Open one time sign in codes for returning outside users */
+  portalSignInCodes: { email: string; code: string; at: ISODateTime }[]
 }
 
 // ---------- Risk register ----------
@@ -1986,4 +1997,64 @@ export interface IssuePin {
   y: number
   createdAt: ISODateTime
   createdById: Id
+}
+
+// ---------- Client portal: invites, messages, training library ----------
+
+/**
+ * An invite to the portal for someone outside Diversified. Div staff never get
+ * one: they sign in with Microsoft (onediversified.com only). requested: a client
+ * asked for a colleague to be added and the PM has not approved it yet.
+ */
+export type PortalInviteStatus = 'requested' | 'pending' | 'accepted' | 'revoked' | 'expired'
+export type PortalAudience = 'client' | 'contractor'
+
+export interface PortalInvite {
+  id: Id
+  /** The secret in the invite link, /invite/:token */
+  token: string
+  email: string
+  name: string
+  company: string
+  /** The org the person joins. Client invites use the project's client org. */
+  orgId: Id | null
+  audience: PortalAudience
+  projectIds: Id[]
+  /** Optional note from the inviter, shown on the invite page */
+  message: string
+  invitedById: Id
+  /** Set when a client asked for this invite */
+  requestedById: Id | null
+  invitedAt: ISODateTime
+  expiresAt: ISODateTime
+  status: PortalInviteStatus
+  /** One time sign in code sent by email, demo only shows it on screen */
+  code: string | null
+  acceptedAt: ISODateTime | null
+  userId: Id | null
+}
+
+/** The project conversation between the client side and the Div team. */
+export interface PortalMessage {
+  id: Id
+  projectId: Id
+  authorId: Id
+  body: string
+  createdAt: ISODateTime
+}
+
+export type PortalResourceKind = 'video' | 'guide' | 'quick start'
+
+/** Training videos, quick start cards and manuals the owner keeps after turnover. */
+export interface PortalResource {
+  id: Id
+  projectId: Id
+  kind: PortalResourceKind
+  title: string
+  system: string
+  /** Video length in minutes, or page count for a guide */
+  length: number
+  /** When it was shared. null means it comes at training. */
+  sharedAt: ISODate | null
+  description: string
 }

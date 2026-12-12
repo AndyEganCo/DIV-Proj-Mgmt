@@ -8,6 +8,7 @@ import type {
   Id,
   Issue,
   IssueStatus,
+  PortalAudience,
   ProjectStage,
   RevisionPurpose,
   User,
@@ -33,15 +34,36 @@ export function isClientUser(user: Pick<User, 'orgId'> | null = getCurrentUser()
   return db.organizations.find((o) => o.id === user.orgId)?.kind === 'client'
 }
 
-function requireClient(db: DemoDatabase): User {
+/** Anyone outside Diversified with a portal login: client people and invited contractors. */
+export function isExternalUser(user: Pick<User, 'orgId'> | null = getCurrentUser(), db: DemoDatabase = read()): boolean {
+  if (!user) return false
+  const kind = db.organizations.find((o) => o.id === user.orgId)?.kind
+  return kind === 'client' || kind === 'subcontractor'
+}
+
+/** Which portal a person gets: the owner's view or the contractor's narrower one. */
+export function portalAudience(user: Pick<User, 'orgId'> | null = getCurrentUser(), db: DemoDatabase = read()): PortalAudience | null {
+  if (!user) return null
+  const kind = db.organizations.find((o) => o.id === user.orgId)?.kind
+  return kind === 'client' ? 'client' : kind === 'subcontractor' ? 'contractor' : null
+}
+
+/** Signed in, outside Diversified. Client only sections use requireClient instead. */
+export function requireExternal(db: DemoDatabase): User {
+  const me = requireCurrentUser()
+  if (!isExternalUser(me, db)) throw new Error('The portal is for client accounts and invited contractors')
+  return me
+}
+
+export function requireClient(db: DemoDatabase): User {
   const me = requireCurrentUser()
   if (!isClientUser(me, db)) throw new Error('The portal is for client accounts')
   return me
 }
 
-function requireInternal(db: DemoDatabase): User {
+export function requireInternal(db: DemoDatabase): User {
   const me = requireCurrentUser()
-  if (isClientUser(me, db)) throw new Error('Client accounts cannot do this')
+  if (isExternalUser(me, db)) throw new Error('Client accounts cannot do this')
   return me
 }
 
@@ -55,17 +77,33 @@ export function clientProjectIds(db: DemoDatabase, user: Pick<User, 'id' | 'orgI
   )
 }
 
-/** The one place a client is let into a project. Unknown and forbidden look the same, so nothing leaks. */
-function projectFor(db: DemoDatabase, user: User, projectId: Id) {
-  const project = clientProjectIds(db, user).has(projectId) ? db.projects.find((p) => p.id === projectId) : undefined
+/** Projects an invited contractor may open: they are on it as a contractor. */
+export function contractorProjectIds(db: DemoDatabase, user: Pick<User, 'id'>): Set<Id> {
+  return new Set(db.projectMembers.filter((m) => m.userId === user.id && m.role === 'contractor').map((m) => m.projectId))
+}
+
+/** Projects anyone outside Diversified may open in the portal. */
+export function externalProjectIds(db: DemoDatabase, user: Pick<User, 'id' | 'orgId'>): Set<Id> {
+  const audience = portalAudience(user, db)
+  return audience === 'client' ? clientProjectIds(db, user) : audience === 'contractor' ? contractorProjectIds(db, user) : new Set()
+}
+
+/** The one place someone outside Div is let into a project. Unknown and forbidden look the same, so nothing leaks. */
+export function projectFor(db: DemoDatabase, user: User, projectId: Id) {
+  const project = externalProjectIds(db, user).has(projectId) ? db.projects.find((p) => p.id === projectId) : undefined
   if (!project) throw new Error('Project not found')
   return project
 }
 
-/** The one place a client is let into an item: client visible, on a project they can open. */
+/** A contractor sees the items assigned to them. */
+const assignedTo = (issue: Issue, user: Pick<User, 'id'>) => issue.assigneeId === user.id
+
+/** The one place someone outside Div is let into an item: shared with a client, or assigned to a contractor. */
 function itemFor(db: DemoDatabase, user: User, issueId: Id) {
   const issue = db.issues.find((i) => i.id === issueId)
-  if (!issue || !issue.clientVisible || !clientProjectIds(db, user).has(issue.projectId)) throw new Error('Item not found')
+  const audience = portalAudience(user, db)
+  const allowed = issue && externalProjectIds(db, user).has(issue.projectId) && (audience === 'client' ? issue.clientVisible : audience === 'contractor' && assignedTo(issue, user))
+  if (!issue || !allowed) throw new Error('Item not found')
   return issue
 }
 
@@ -128,16 +166,22 @@ export interface PortalProject {
   substantialCompletion: string
   /** Positive when the date is ahead */
   daysToCompletion: number
-  pm: { name: string; email: string; title: string } | null
+  pm: { name: string; email: string; title: string; phone: string | null } | null
+  /** client: the owner's full view. contractor: schedule, assigned items, drawings and messages. */
+  audience: PortalAudience
   counts: { needsSignOff: number; open: number; closed: number; documents: number }
 }
 
-const visibleIssues = (db: DemoDatabase, projectId: Id) => db.issues.filter((i) => i.projectId === projectId && i.clientVisible)
+const visibleIssues = (db: DemoDatabase, projectId: Id, user?: User) => {
+  const contractor = user && portalAudience(user, db) === 'contractor'
+  return db.issues.filter((i) => i.projectId === projectId && (contractor ? assignedTo(i, user) : i.clientVisible))
+}
 
-function toPortalProject(db: DemoDatabase, projectId: Id): PortalProject {
+function toPortalProject(db: DemoDatabase, projectId: Id, user: User): PortalProject {
   const p = db.projects.find((x) => x.id === projectId)!
   const pm = db.users.find((u) => u.id === p.pmId)
-  const items = visibleIssues(db, p.id)
+  const audience = portalAudience(user, db) ?? 'client'
+  const items = visibleIssues(db, p.id, user)
   return {
     id: p.id,
     name: p.name,
@@ -148,12 +192,13 @@ function toPortalProject(db: DemoDatabase, projectId: Id): PortalProject {
     installDate: p.installDate,
     substantialCompletion: p.substantialCompletion,
     daysToCompletion: -daysPast(p.substantialCompletion, todayISO()),
-    pm: pm ? { name: pm.name, email: pm.email, title: pm.title } : null,
+    pm: pm ? { name: pm.name, email: pm.email, title: pm.title, phone: pm.phone ?? null } : null,
+    audience,
     counts: {
       needsSignOff: items.filter((i) => currentApproval(db, i.id)?.status === 'requested').length,
       open: items.filter((i) => !isClosed(i.status)).length,
       closed: items.filter((i) => isClosed(i.status)).length,
-      documents: db.documents.filter((d) => d.projectId === p.id && d.clientVisible).length,
+      documents: db.documents.filter((d) => d.projectId === p.id && d.clientVisible && (audience === 'client' || d.type === 'Drawing Set')).length,
     },
   }
 }
@@ -162,15 +207,15 @@ function toPortalProject(db: DemoDatabase, projectId: Id): PortalProject {
 export async function listPortalProjects(): Promise<PortalProject[]> {
   await latency()
   const db = read()
-  const me = requireClient(db)
-  return [...clientProjectIds(db, me)].map((id) => toPortalProject(db, id)).sort((a, b) => a.name.localeCompare(b.name))
+  const me = requireExternal(db)
+  return [...externalProjectIds(db, me)].map((id) => toPortalProject(db, id, me)).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export async function getPortalProject(projectId: Id): Promise<PortalProject> {
   await latency()
   const db = read()
-  const me = requireClient(db)
-  return toPortalProject(db, projectFor(db, me, projectId).id)
+  const me = requireExternal(db)
+  return toPortalProject(db, projectFor(db, me, projectId).id, me)
 }
 
 /** What a client sees of an issue. No assignee, next step, costs or internal tags. */
@@ -213,10 +258,10 @@ function toPortalItem(db: DemoDatabase, issue: Issue): PortalItem {
 export async function listPortalItems(projectId: Id): Promise<PortalItem[]> {
   await latency()
   const db = read()
-  const me = requireClient(db)
+  const me = requireExternal(db)
   projectFor(db, me, projectId)
   const rank = (i: PortalItem) => (i.approval?.status === 'requested' ? 0 : isClosed(i.status) ? 2 : 1)
-  return visibleIssues(db, projectId)
+  return visibleIssues(db, projectId, me)
     .filter((i) => i.status !== 'Cancelled')
     .map((i) => toPortalItem(db, i))
     .sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt))
@@ -240,7 +285,7 @@ export interface PortalItemDetail extends PortalItem {
 export async function getPortalItem(issueId: Id): Promise<PortalItemDetail> {
   await latency()
   const db = read()
-  const me = requireClient(db)
+  const me = requireExternal(db)
   const issue = itemFor(db, me, issueId)
   const nowIso = new Date().toISOString()
   return {
@@ -255,7 +300,7 @@ export async function getPortalItem(issueId: Id): Promise<PortalItemDetail> {
           id: c.id,
           authorName: author?.name ?? 'Unknown',
           authorColor: author?.avatarColor ?? '#0762C8',
-          side: author && isClientUser(author, db) ? 'client' : 'diversified',
+          side: author && isExternalUser(author, db) ? 'client' : 'diversified',
           body: c.body,
           createdAt: c.createdAt,
         }
@@ -277,10 +322,11 @@ export interface PortalDocument {
 export async function listPortalDocuments(projectId: Id): Promise<PortalDocument[]> {
   await latency()
   const db = read()
-  const me = requireClient(db)
+  const me = requireExternal(db)
   projectFor(db, me, projectId)
+  const contractor = portalAudience(me, db) === 'contractor'
   return db.documents
-    .filter((d) => d.projectId === projectId && d.clientVisible)
+    .filter((d) => d.projectId === projectId && d.clientVisible && (!contractor || d.type === 'Drawing Set'))
     .map((d) => {
       const rev = db.revisions.find((r) => r.id === d.currentRevisionId)
       return {
@@ -304,7 +350,7 @@ export async function addPortalComment(issueId: Id, body: string): Promise<void>
   const text = body.trim()
   if (!text) throw new Error('Write a message first')
   write((db) => {
-    const me = requireClient(db)
+    const me = requireExternal(db)
     const issue = itemFor(db, me, issueId)
     const createdAt = new Date().toISOString()
     db.comments.push({ id: newId('cm'), issueId, authorId: me.id, body: text, mentionIds: [], createdAt, clientVisible: true })

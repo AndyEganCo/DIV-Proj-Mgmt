@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarCheck, FileText, Mail, MapPin, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { DocumentPreviewSheet, DocumentThumbnail } from '@/components/document-preview'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,14 +8,21 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { isClosed, type PortalDocument, type PortalItem, type PortalProject } from '@/data/api'
 import { formatDate } from '@/lib/dates'
-import { PortalChangeOrdersCard } from '@/features/change-orders/PortalChangeOrderPage'
+import { cn } from '@/lib/utils'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { ApprovalBadge, ItemRow, PersonChip, StageTrack } from './components'
-import { usePortalDocumentFile, usePortalDocuments, usePortalItems, usePortalProject, usePortalProjects } from './hooks'
+import { usePortalDocumentFile, usePortalDocuments, usePortalItems, usePortalOverview, usePortalProject, usePortalProjects } from './hooks'
+import { DecisionsTab } from './hub/DecisionsTab'
+import { MessagesTab } from './hub/MessagesTab'
+import { OverviewTab } from './hub/OverviewTab'
+import { PeopleTab } from './hub/PeopleTab'
+import { ScheduleTab, SiteTab } from './hub/ScheduleTab'
+import { ServiceTab } from './hub/ServiceTab'
+import { TrainingTab } from './hub/TrainingTab'
 
 export function PortalNotFound({ what, backTo }: { what: string; backTo: string }) {
   return (
-    <Card className="rounded-3xl border-dashed">
+    <Card className="rounded-xl border-dashed">
       <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
         <h2 className="font-display text-lg font-bold">{what} not found</h2>
         <p className="max-w-sm text-sm text-muted-foreground">
@@ -76,14 +83,14 @@ function Hero({ project }: { project: PortalProject }) {
 function SignOffList({ items }: { items: PortalItem[] }) {
   if (!items.length)
     return (
-      <Card className="rounded-3xl">
+      <Card className="rounded-xl">
         <CardContent className="flex items-center gap-3 py-2 text-sm text-muted-foreground">
           <CalendarCheck className="size-5 text-div-capri" /> Nothing is waiting on you right now.
         </CardContent>
       </Card>
     )
   return (
-    <Card className="gap-3 rounded-3xl border-div-orange/40">
+    <Card className="gap-3 rounded-xl border-div-orange/40">
       <CardHeader>
         <CardTitle className="font-display">
           Needs your sign off <span className="ml-1 text-muted-foreground">{items.length}</span>
@@ -112,20 +119,20 @@ function SignOffList({ items }: { items: PortalItem[] }) {
   )
 }
 
-function ItemsCard({ items }: { items: PortalItem[] }) {
+function ItemsCard({ items, contractor }: { items: PortalItem[]; contractor?: boolean }) {
   const open = items.filter((i) => !isClosed(i.status) && i.approval?.status !== 'requested')
   const punch = items.filter((i) => i.isPunch)
   const closed = items.filter((i) => isClosed(i.status) && i.approval?.status !== 'requested')
   const tabs = [
     { value: 'open', label: 'Open', list: open, empty: 'No open items.' },
-    { value: 'punch', label: 'Punch list', list: punch, empty: 'No punch items shared yet.' },
+    ...(contractor ? [] : [{ value: 'punch', label: 'Punch list', list: punch, empty: 'No punch items shared yet.' }]),
     { value: 'closed', label: 'Closed', list: closed, empty: 'Nothing closed yet.' },
   ]
   return (
-    <Card className="gap-3 rounded-3xl">
+    <Card className="gap-3 rounded-xl">
       <Tabs defaultValue="open">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="font-display">Items we are tracking</CardTitle>
+          <CardTitle className="font-display">{contractor ? 'Assigned to you' : 'Items we are tracking'}</CardTitle>
           <TabsList>
             {tabs.map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
@@ -177,12 +184,12 @@ function PortalDocumentRow({ doc: d }: { doc: PortalDocument }) {
   )
 }
 
-function DocumentsCard({ projectId }: { projectId: string }) {
+function DocumentsCard({ projectId, contractor }: { projectId: string; contractor?: boolean }) {
   const { data: docs = [] } = usePortalDocuments(projectId)
   return (
-    <Card className="gap-3 rounded-3xl">
+    <Card className="gap-3 rounded-xl">
       <CardHeader>
-        <CardTitle className="font-display">Documents</CardTitle>
+        <CardTitle className="font-display">{contractor ? 'Drawings' : 'Documents'}</CardTitle>
       </CardHeader>
       <CardContent>
         {docs.length === 0 ? (
@@ -200,51 +207,110 @@ function DocumentsCard({ projectId }: { projectId: string }) {
   )
 }
 
-/** /portal/projects/:projectId */
+const TABS: { key: string; label: string; client?: boolean; contractorLabel?: string }[] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'decisions', label: 'Decisions', client: true },
+  { key: 'schedule', label: 'Schedule' },
+  { key: 'site', label: 'Site updates' },
+  { key: 'items', label: 'Punch list', contractorLabel: 'Your items' },
+  { key: 'training', label: 'Training', client: true },
+  { key: 'service', label: 'Service', client: true },
+  { key: 'documents', label: 'Documents', contractorLabel: 'Drawings' },
+  { key: 'messages', label: 'Messages' },
+  { key: 'people', label: 'People' },
+]
+
+function ItemsTab({ projectId, items, loading, client }: { projectId: string; items: PortalItem[]; loading: boolean; client: boolean }) {
+  const waiting = items.filter((i) => i.approval?.status === 'requested')
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-w-0 content-start gap-4">
+        {client && (loading ? <Skeleton className="h-40 rounded-xl" /> : <SignOffList items={waiting} />)}
+        <ItemsCard items={items} contractor={!client} />
+      </div>
+      <div className="grid min-w-0 content-start gap-4">
+        <Card className="gap-2 rounded-xl">
+          <CardContent className="flex items-start gap-3 text-sm">
+            <Wrench className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <p className="text-muted-foreground">
+              {client
+                ? 'See something in the building that is not right? Reply on any item, or report it under Service. We log it and keep you posted here.'
+                : 'Update the team on any item by replying on it. Your Diversified site lead sees every reply.'}
+            </p>
+          </CardContent>
+        </Card>
+        <p className="px-1 text-xs text-muted-foreground" data-project={projectId}>
+          {client ? 'Items your team shares with you. Internal notes and costs stay with the team.' : 'Items assigned to your company on this project.'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** /portal/projects/:projectId, the client's project hub. Sections live in ?tab= so links can point at them. */
 export function PortalProjectPage() {
   const { projectId = '' } = useParams()
+  const [params, setParams] = useSearchParams()
   const project = usePortalProject(projectId)
   const items = usePortalItems(projectId)
+  const overview = usePortalOverview(projectId)
   const { data: all = [] } = usePortalProjects()
 
   if (project.isLoading)
     return (
       <div className="grid gap-6">
-        <Skeleton className="h-64 rounded-3xl" />
-        <Skeleton className="h-48 rounded-3xl" />
+        <Skeleton className="h-64 rounded-xl" />
+        <Skeleton className="h-48 rounded-xl" />
       </div>
     )
   if (!project.data) return <PortalNotFound what="Project" backTo="/portal" />
 
+  const client = project.data.audience === 'client'
+  const tabs = TABS.filter((t) => client || !t.client)
+  const tab = tabs.some((t) => t.key === params.get('tab')) ? params.get('tab')! : 'overview'
   const list = items.data ?? []
-  const waiting = list.filter((i) => i.approval?.status === 'requested')
+  const badge: Record<string, number> = {
+    decisions: overview.data?.waiting.length ?? 0,
+  }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-5">
       {all.length > 1 && (
         <Link to="/portal" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
           <ArrowLeft className="size-4" /> All projects
         </Link>
       )}
       <Hero project={project.data} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid min-w-0 content-start gap-6">
-          {items.isLoading ? <Skeleton className="h-40 rounded-3xl" /> : <SignOffList items={waiting} />}
-          <ItemsCard items={list} />
+      <nav aria-label="Project sections" className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setParams(t.key === 'overview' ? {} : { tab: t.key })}
+            aria-current={tab === t.key ? 'page' : undefined}
+            className={cn(
+              '-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
+              tab === t.key && 'border-div-blue text-foreground',
+            )}
+          >
+            {(!client && t.contractorLabel) || t.label}
+            {badge[t.key] > 0 && <span className="rounded-md bg-div-orange/15 px-1.5 text-xs font-semibold text-[#a35a00] dark:text-div-orange">{badge[t.key]}</span>}
+          </button>
+        ))}
+      </nav>
+      {tab === 'overview' && <OverviewTab projectId={projectId} />}
+      {tab === 'decisions' && <DecisionsTab projectId={projectId} />}
+      {tab === 'schedule' && <ScheduleTab projectId={projectId} />}
+      {tab === 'site' && <SiteTab projectId={projectId} />}
+      {tab === 'items' && <ItemsTab projectId={projectId} items={list} loading={items.isLoading} client={client} />}
+      {tab === 'training' && <TrainingTab projectId={projectId} />}
+      {tab === 'service' && <ServiceTab projectId={projectId} />}
+      {tab === 'documents' && (
+        <div className="max-w-2xl">
+          <DocumentsCard projectId={projectId} contractor={!client} />
         </div>
-        <div className="grid min-w-0 content-start gap-6">
-          <PortalChangeOrdersCard projectId={projectId} />
-          <DocumentsCard projectId={projectId} />
-          <Card className="gap-2 rounded-3xl">
-            <CardContent className="flex items-start gap-3 text-sm">
-              <Wrench className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <p className="text-muted-foreground">
-                Something not working in the building? Reply on any item, or email your project manager. We log it and keep you posted here.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      )}
+      {tab === 'messages' && <MessagesTab projectId={projectId} />}
+      {tab === 'people' && <PeopleTab projectId={projectId} />}
     </div>
   )
 }

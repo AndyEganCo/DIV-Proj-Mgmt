@@ -1,6 +1,22 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getClientSignOff, getPortalDocumentFile, getPortalItem, getPortalProject, listPortalDocuments, listPortalItems, listPortalProjects } from '@/data/api'
+import {
+  getClientSignOff,
+  getPortalDecisions,
+  getPortalDocumentFile,
+  getPortalItem,
+  getPortalOverview,
+  getPortalPeople,
+  getPortalProject,
+  getPortalSchedule,
+  getPortalService,
+  getPortalSiteUpdates,
+  listPortalDocuments,
+  listPortalItems,
+  listPortalMessages,
+  listPortalProjects,
+  listPortalResources,
+} from '@/data/api'
 
 /** Client portal data. Every read goes through the portal api, which checks access. */
 export const usePortalProjects = () => useQuery({ queryKey: ['portal', 'projects'], queryFn: listPortalProjects })
@@ -26,3 +42,21 @@ export function usePortalAction<A extends unknown[], R>(fn: (...args: A) => Prom
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong'),
   })
 }
+
+// ---------- Project hub sections ----------
+export const usePortalOverview = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'overview', projectId], queryFn: () => getPortalOverview(projectId), retry: false })
+export const usePortalSchedule = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'schedule', projectId], queryFn: () => getPortalSchedule(projectId), retry: false })
+export const usePortalSiteUpdates = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'site', projectId], queryFn: () => getPortalSiteUpdates(projectId), retry: false })
+export const usePortalDecisions = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'decisions', projectId], queryFn: () => getPortalDecisions(projectId), retry: false })
+export const usePortalMessages = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'messages', projectId], queryFn: () => listPortalMessages(projectId), retry: false })
+export const usePortalResources = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'resources', projectId], queryFn: () => listPortalResources(projectId), retry: false })
+export const usePortalService = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'service', projectId], queryFn: () => getPortalService(projectId), retry: false })
+export const usePortalPeople = (projectId: string) =>
+  useQuery({ queryKey: ['portal', 'people', projectId], queryFn: () => getPortalPeople(projectId), retry: false })
