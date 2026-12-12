@@ -1,14 +1,19 @@
 import { ExternalLink } from 'lucide-react'
-import { NavLink, Outlet, useParams } from 'react-router'
+import { NavLink, Outlet, useMatch, useParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { StartPunchWalkButton } from '@/features/punch/StartPunchWalkButton'
 import { useProject } from './hooks'
+
+/** Stages where crews walk the site for punch */
+const PUNCH_STAGES = ['install', 'commissioning', 'closeout']
 
 const TABS = [
   { to: '', label: 'Overview', end: true },
   { to: 'issues', label: 'Issues' },
+  { to: 'punch', label: 'Punch list' },
   { to: 'meeting', label: 'Meeting' },
   { to: 'documents', label: 'Documents' },
   { to: 'shipping', label: 'Shipping' },
@@ -18,6 +23,7 @@ const TABS = [
 export function ProjectLayout() {
   const { projectId } = useParams()
   const { data: project, isLoading } = useProject(projectId)
+  const onPunchTab = useMatch('/projects/:projectId/punch')
   if (isLoading) return <Skeleton className="h-24 rounded-3xl" />
   if (!project) return <p>Project not found.</p>
   return (
@@ -27,11 +33,14 @@ export function ProjectLayout() {
         title={project.name}
         highlight={project.name.split(' ')[0]}
         actions={
-          <Button variant="outline" asChild>
-            <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
-              SharePoint folder <ExternalLink />
-            </a>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
+                SharePoint folder <ExternalLink />
+              </a>
+            </Button>
+            {PUNCH_STAGES.includes(project.stage) && !onPunchTab && <StartPunchWalkButton projectId={project.id} />}
+          </>
         }
       />
       <div className="mb-6 flex gap-1 overflow-x-auto border-b">
