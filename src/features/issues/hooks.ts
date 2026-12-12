@@ -16,9 +16,13 @@ export function useIssueQuery() {
     (patch: Partial<IssueQuery>) => setParams(toSearchParams({ ...parseIssueQuery(params), ...patch }), { replace: true }),
     [params, setParams],
   )
+  // Layout and grouping are how you look at the issues, not a filter, so a reset keeps them
   const reset = useCallback(
-    (keep: Partial<IssueQuery> = {}) => setParams(toSearchParams({ ...DEFAULT_QUERY, ...keep }), { replace: true }),
-    [setParams],
+    (keep: Partial<IssueQuery> = {}) => {
+      const { layout, group } = parseIssueQuery(params)
+      setParams(toSearchParams({ ...DEFAULT_QUERY, layout, group, ...keep }), { replace: true })
+    },
+    [params, setParams],
   )
   return { query, update, reset }
 }

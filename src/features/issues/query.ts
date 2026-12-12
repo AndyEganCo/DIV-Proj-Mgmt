@@ -1,4 +1,4 @@
-import { isClosed, issueNumber, type IssueRow } from '@/data/api'
+import { BOARD_GROUPS, isClosed, issueNumber, type BoardGroupBy, type IssueRow } from '@/data/api'
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, type Id, type IssuePriority, type IssueStatus } from '@/data/types'
 
 /**
@@ -19,6 +19,7 @@ export const SAVED_VIEWS = [
 
 export type SavedViewId = (typeof SAVED_VIEWS)[number]['id']
 export type OpenState = 'open' | 'closed' | 'all'
+export type IssueLayout = 'list' | 'board'
 
 export const SORT_KEYS = [
   'number',
@@ -50,6 +51,10 @@ export interface IssueQuery {
   state: OpenState
   sort: SortKey
   dir: 'asc' | 'desc'
+  /** List or board. Kept when views and filters reset. */
+  layout: IssueLayout
+  /** Board columns */
+  group: BoardGroupBy
 }
 
 export const DEFAULT_QUERY: IssueQuery = {
@@ -64,6 +69,8 @@ export const DEFAULT_QUERY: IssueQuery = {
   state: 'open',
   sort: 'due',
   dir: 'asc',
+  layout: 'list',
+  group: 'status',
 }
 
 /** The filters a person sets by hand, as opposed to the view and sort. */
@@ -95,6 +102,8 @@ export function parseIssueQuery(params: URLSearchParams): IssueQuery {
     state: oneOf(['open', 'closed', 'all'] as const, params.get('state'), DEFAULT_QUERY.state),
     sort: oneOf(SORT_KEYS, params.get('sort'), DEFAULT_QUERY.sort),
     dir: params.get('dir') === 'desc' ? 'desc' : 'asc',
+    layout: params.get('layout') === 'board' ? 'board' : 'list',
+    group: oneOf(BOARD_GROUPS, params.get('group'), DEFAULT_QUERY.group),
   }
 }
 
@@ -114,6 +123,8 @@ export function toSearchParams(q: IssueQuery): URLSearchParams {
     p.set('sort', q.sort)
     p.set('dir', q.dir)
   }
+  if (q.layout !== DEFAULT_QUERY.layout) p.set('layout', q.layout)
+  if (q.layout === 'board' && q.group !== DEFAULT_QUERY.group) p.set('group', q.group)
   return p
 }
 
