@@ -4,6 +4,7 @@ import {
   addChecklistLine,
   applyChecklistTemplate,
   listChecklistAssignees,
+  markSectionDone,
   removeChecklistLine,
   getChecklist,
   getProjectChecklistSummary,
@@ -73,3 +74,6 @@ export const useAddLine = (checklistId: Id) =>
   useMutation({ mutationFn: ({ text, sectionId }: { text: string; sectionId?: Id }) => addChecklistLine(checklistId, text, sectionId), onError: fail })
 
 export const useRemoveLine = (checklistId: Id) => useMutation({ mutationFn: (itemId: Id) => removeChecklistLine(checklistId, itemId), onError: fail })
+
+export const useMarkSectionDone = (checklistId: Id) =>
+  useMutation({ mutationFn: (sectionId: Id) => markSectionDone(checklistId, sectionId), onError: fail })
