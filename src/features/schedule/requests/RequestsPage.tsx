@@ -5,9 +5,9 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { canApproveRequests, getCurrentUser, workingDaysIn, type RequestView } from '@/data/api'
+import { canApproveRequests, getCurrentUser, requestSpan, workingDaysIn, type RequestView } from '@/data/api'
 import type { AssignmentRequestStatus } from '@/data/types'
-import { formatDate, todayISO } from '@/lib/dates'
+import { todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { timeAgo } from '@/features/notifications/events'
 import { useHeatMap, useRequests } from '../capacity/hooks'
@@ -42,9 +42,9 @@ function RequestCard({
   onApprove: () => void
   onDecline: () => void
 }) {
-  const days = workingDaysIn(r)
+  const days = r.start && r.end ? workingDaysIn({ start: r.start, end: r.end }) : null
   return (
-    <Card className="gap-0 overflow-hidden rounded-3xl py-0" data-testid="request-card" aria-label={`${r.project.code} ${r.workType} request`} role="article">
+    <Card className="gap-0 overflow-hidden rounded-xl py-0" data-testid="request-card" aria-label={`${r.project.code} ${r.workType} request`} role="article">
       <div className="h-1.5" style={{ backgroundColor: r.project.color }} />
       <CardContent className="space-y-3 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -62,9 +62,7 @@ function RequestCard({
         <dl className="grid grid-cols-3 gap-2 text-sm">
           <div>
             <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Dates</dt>
-            <dd className="font-medium">
-              {formatDate(r.start, 'MMM d')} to {formatDate(r.end, 'MMM d')}
-            </dd>
+            <dd className={cn('font-medium', !r.start && 'text-muted-foreground')}>{requestSpan(r)}</dd>
           </div>
           <div>
             <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Time</dt>
@@ -72,11 +70,11 @@ function RequestCard({
           </div>
           <div>
             <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Days</dt>
-            <dd className="font-medium tabular-nums">{days}</dd>
+            <dd className="font-medium tabular-nums">{days ?? 'Not set'}</dd>
           </div>
         </dl>
 
-        {r.notes && <p className="rounded-2xl bg-muted/60 px-3 py-2 text-sm">{r.notes}</p>}
+        {r.notes && <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm">{r.notes}</p>}
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <UserAvatar user={r.requestedBy} className="size-6 text-[10px]" />
@@ -86,7 +84,7 @@ function RequestCard({
         </div>
 
         {r.status === 'Approved' && r.assignedUser && (
-          <div className="flex items-center gap-2 rounded-2xl border border-div-capri/40 px-3 py-2 text-sm">
+          <div className="flex items-center gap-2 rounded-lg border border-div-capri/40 px-3 py-2 text-sm">
             <UserAvatar user={r.assignedUser} className="size-7 text-[10px]" />
             <div className="min-w-0">
               <div className="truncate font-semibold">{r.assignedUser.name} booked</div>
@@ -95,11 +93,18 @@ function RequestCard({
                 {r.decidedAt && `, ${timeAgo(r.decidedAt)}`}
                 {r.decisionNote && `. ${r.decisionNote}`}
               </div>
+              {r.changes && r.changes.length > 0 && (
+                <ul className="mt-1 list-disc pl-4 text-xs text-muted-foreground" aria-label="Changed on approval">
+                  {r.changes.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )}
         {r.status === 'Declined' && (
-          <div className="rounded-2xl border px-3 py-2 text-sm">
+          <div className="rounded-lg border px-3 py-2 text-sm">
             <div className="font-semibold">
               Declined by {r.decidedBy?.name}
               {r.decidedAt && <span className="font-normal text-muted-foreground">, {timeAgo(r.decidedAt)}</span>}
@@ -158,7 +163,6 @@ export function RequestsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Booking requests"
-        highlight="requests"
         description={
           approver
             ? `${pending.length} ${pending.length === 1 ? 'request waits' : 'requests wait'} on you. Approve by picking who to book.`
@@ -191,11 +195,11 @@ export function RequestsPage() {
 
       {isLoading ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <Skeleton className="h-56 rounded-3xl" />
-          <Skeleton className="h-56 rounded-3xl" />
+          <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-56 rounded-xl" />
         </div>
       ) : shown.length === 0 ? (
-        <Card className="rounded-3xl border-dashed">
+        <Card className="rounded-xl border-dashed">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
             {view === 'pending' ? 'Nothing waiting. Every request has an answer.' : view === 'mine' ? 'You have not asked for anyone yet.' : 'No decided requests yet.'}
           </CardContent>

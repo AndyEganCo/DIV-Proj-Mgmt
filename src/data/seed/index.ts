@@ -42,7 +42,9 @@ import { seedExpenses } from './expenses'
 import { seedClientUpdates } from './clientUpdates'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
+import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
+import { seedBudgets } from './budgets'
 
 export const DB_VERSION = 22
 
@@ -118,6 +120,7 @@ export function buildSeed(): DemoDatabase {
     notificationPrefs: [],
     sprints: [],
     teams: [],
+    viewScopes: DEFAULT_VIEW_SCOPES.map((r) => ({ ...r })),
     assignments: [],
     assignmentRequests: [],
     timeOff: [],
@@ -150,6 +153,7 @@ export function buildSeed(): DemoDatabase {
     clientUpdates: [],
     timesheets: [],
     changeOrders: [],
+    projectBudgets: [],
   }
 
   // ---------- Users ----------
@@ -428,6 +432,19 @@ export function buildSeed(): DemoDatabase {
       decisionNote: `No programmer has room in Sprint ${db.sprints[7].number}. Resubmit for Sprint ${db.sprints[8].number} or split it at 50%.`,
     },
   )
+  // An unscheduled request: the PM knows the work is coming but not when
+  db.assignmentRequests.push({
+    id: 'ar-6',
+    projectId: 'p-p-1057',
+    requestedById: 'u-marcus-bell',
+    workType: 'Change Order',
+    start: null,
+    end: null,
+    allocation: 50,
+    notes: 'Owner is adding two IMAG cameras. CO package once the scope letter comes in, likely after the holidays.',
+    status: 'Pending',
+    createdAt: `${iso(-1)}T19:20:00.000Z`,
+  })
   // One approved request, tied to a booking that already exists
   const approvedBooking = db.assignments.find((a) => a.projectId === 'p-p-1042' && a.start > today)
   if (approvedBooking)
@@ -746,6 +763,8 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Weekly client update history (fixed values) ----------
   seedClientUpdates(db, today)
+  // ---------- Project budgets: sold labor, equipment and other costs (fixed values, after D365 and timesheets) ----------
+  seedBudgets(db, today)
 
   // Last: people see only the D365 number. Keep the P- key internal.
   return showD365Numbers(db)
