@@ -3,6 +3,7 @@ import {
   AtSign,
   CalendarCheck,
   CalendarClock,
+  CalendarDays,
   CalendarX,
   CircleCheck,
   CirclePlus,
@@ -35,6 +36,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'document.revised': { label: 'New revision', icon: FileStack, tone: 'info' },
   'shipment.late': { label: 'Shipment late', icon: PackageX, tone: 'danger' },
   'shipment.delivered': { label: 'Delivered', icon: PackageCheck, tone: 'done' },
+  'meeting.digest': { label: 'Weekly meeting digest', icon: CalendarDays, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

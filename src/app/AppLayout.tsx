@@ -71,7 +71,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="bg-div-hero sticky top-0 hidden h-dvh w-64 shrink-0 flex-col md:flex">
+      <aside data-print="hide" className="bg-div-hero sticky top-0 hidden h-dvh w-64 shrink-0 flex-col md:flex">
         <Brand />
         <SideNav />
         <div className="p-4 text-xs text-white/40">Demo build. Data resets on request.</div>
@@ -86,7 +86,7 @@ export function AppLayout() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:px-8">
+        <header data-print="hide" className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:px-8">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
@@ -133,7 +133,7 @@ export function AppLayout() {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0">
           <Outlet />
         </main>
       </div>

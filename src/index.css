@@ -150,3 +150,36 @@
 @utility bg-div-hero {
   background-image: linear-gradient(180deg, #001e62 0%, #080e2b 100%);
 }
+
+/*
+  Print and Save as PDF. App chrome marked data-print="hide" drops out, the
+  page prints light even in dark mode, and brand bands keep their color.
+*/
+@page {
+  size: letter landscape;
+  margin: 0.45in;
+}
+@media print {
+  [data-print="hide"],
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  :root,
+  .dark {
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --muted-foreground: #4b5375;
+    --border: #d3d9ef;
+    color-scheme: light;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  .print-exact {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

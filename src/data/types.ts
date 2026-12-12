@@ -210,6 +210,7 @@ export type NotificationEvent =
   | 'document.revised'
   | 'shipment.late'
   | 'shipment.delivered'
+  | 'meeting.digest'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'

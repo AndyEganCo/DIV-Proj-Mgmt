@@ -8,6 +8,7 @@ import { DocumentsTab } from '@/features/documents/DocumentsTab'
 import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
+import { MeetingPage } from '@/features/meeting/MeetingPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
@@ -41,7 +42,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <ProjectOverviewPage /> },
               { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <IssueDetailPage /> },
-              { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
+              { path: 'meeting', element: <MeetingPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
