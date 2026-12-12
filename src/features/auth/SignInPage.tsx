@@ -5,6 +5,8 @@ import { DivMark } from '@/components/DivMark'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { DEMO_PERSONAS, listUsers, signInAs } from '@/data/api'
+import { StartTourButton } from '@/features/tour/StartTourButton'
+import { setTourStep } from '@/features/tour/state'
 
 export function SignInPage() {
   const navigate = useNavigate()
@@ -13,6 +15,7 @@ export function SignInPage() {
   const from = (location.state as { from?: string } | null)?.from ?? '/'
 
   const go = async (userId: string) => {
+    setTourStep(null)
     await signInAs(userId)
     navigate(from, { replace: true })
   }
@@ -35,7 +38,11 @@ export function SignInPage() {
         <p className="mt-3 text-white/70">
           Issues, people, documents and shipping for every Diversified job. Microsoft sign in comes with IT approval. For this demo, pick who you want to be.
         </p>
-        <div className="mt-8 grid gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <StartTourButton />
+          <span className="text-sm text-white/60">Seven steps, about ten minutes. Or pick a person below and explore.</span>
+        </div>
+        <div className="mt-6 grid gap-3">
           {DEMO_PERSONAS.map((p) => {
             const u = users.find((x) => x.id === p.userId)
             if (!u) return null

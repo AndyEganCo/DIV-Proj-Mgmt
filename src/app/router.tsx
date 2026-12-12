@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoon } from '@/components/ComingSoon'
+import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { SignInPage } from '@/features/auth/SignInPage'
@@ -92,6 +93,7 @@ export const routes: RouteObject[] = [
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
           { path: 'outbox', element: <OutboxPage /> },
+          { path: 'about', element: <AboutPage /> },
           { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
