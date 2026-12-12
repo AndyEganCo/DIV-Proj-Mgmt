@@ -56,12 +56,13 @@ describe('project overview api', () => {
       expect(o).not.toBeNull()
       expect(o!.team.length).toBeGreaterThan(0)
       expect(o!.keyDates).toHaveLength(3)
-      expect(o!.sharePoint.folders.map((f) => f.name)).toEqual(['Drawings', 'Submittals', 'As Builts'])
+      expect(o!.sharePoint.folders.map((f) => f.name)).toEqual(['4200-IFC', '4100-PROJECT_SUBMITTALS', '1600-CHANGE_ORDERS', '2250-FieldRedlines', '4310-Drawings'])
     }
     const handoff = await getProjectOverview('p-p-1085')
     expect(handoff!.stageIndex).toBe(0)
     expect(handoff!.shipping.purchaseOrders).toBe(0)
-    expect(handoff!.sharePoint.folders.find((f) => f.name === 'As Builts')!.files).toHaveLength(0)
+    expect(handoff!.sharePoint.folders.find((f) => f.name === '4310-Drawings')!.files).toHaveLength(0)
+    expect(handoff!.sharePoint.folders.find((f) => f.name === '2250-FieldRedlines')!.files).toHaveLength(0)
   })
 
   it('returns null for an unknown project', async () => {

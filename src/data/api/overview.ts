@@ -1,15 +1,18 @@
 import { daysPast, now, shiftISO, todayISO } from '@/lib/dates'
+import { dpcFolderUrl, dpcPath, findDpcFolder, issuedSetFileName, redlineFileName } from '@/lib/dpcFolders'
 import { latency, read } from '../store'
 import type {
   ActivityEntry,
   Contact,
   DemoDatabase,
+  DocumentRevision,
   Id,
   Issue,
   IssuePriority,
   IssueStatus,
   Organization,
   Project,
+  ProjectDocument,
   ProjectRole,
   ProjectStage,
   User,
@@ -100,7 +103,13 @@ export interface SharePointFile {
 }
 
 export interface SharePointFolder {
-  name: 'Drawings' | 'Submittals' | 'As Builts'
+  /** DPC folder name, for example 4200-IFC */
+  name: string
+  /** Plain label, for example Issued for construction */
+  label: string
+  /** Path inside the Project library */
+  path: string
+  url: string
   files: SharePointFile[]
 }
 
@@ -263,42 +272,63 @@ export function syncFromD365(project: Project, client: Organization, lastSyncedA
 }
 
 /**
- * Mock of the SharePoint project folder. The real version lists the DPC site's
- * Drawings, Submittals and As Builts libraries through Microsoft Graph.
+ * Mock of the project SharePoint site. The real version lists these DPC folders in the
+ * site's Project library through Microsoft Graph (see docs/sharepoint-folders.md).
+ * File names follow the DPC naming rules.
  */
 export function listSharePointFolders(db: DemoDatabase, project: Project): SharePointFolderSummary {
   const docs = db.documents.filter((d) => d.projectId === project.id)
   const name = (id: Id) => db.users.find((u) => u.id === id)?.name ?? 'Unknown'
-  const drawings: SharePointFile[] = db.revisions
-    .filter((r) => docs.some((d) => d.id === r.documentId && d.type === 'Drawing Set') && r.status !== 'void')
-    .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
-    .map((r) => ({ name: `${project.code}-AV ${r.label}.pdf`, modifiedAt: r.issuedAt, modifiedBy: name(r.issuedById) }))
+  const revsOf = (type: ProjectDocument['type']) =>
+    db.revisions
+      .filter((r) => docs.some((d) => d.id === r.documentId && d.type === type) && r.status !== 'void')
+      .sort((a, b) => a.issuedAt.localeCompare(b.issuedAt))
+  const file = (fileName: string, r: DocumentRevision): SharePointFile => ({ name: fileName, modifiedAt: r.issuedAt, modifiedBy: name(r.issuedById) })
+  const newestFirst = (files: SharePointFile[]) => files.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
 
-  const bom = docs.find((d) => d.type === 'BOM')
-  const bomRev = db.revisions.find((r) => r.id === bom?.currentRevisionId)
-  const parts = [...new Map((bomRev?.bomLines ?? []).map((l) => [l.partNumber, l])).values()]
-  const submittals: SharePointFile[] = parts
-    .slice(0, 6)
-    .map((l) => ({ name: `${l.manufacturer} ${l.partNumber} data sheet.pdf`, modifiedAt: bomRev!.issuedAt, modifiedBy: name(bomRev!.issuedById) }))
+  const drawingRevs = revsOf('Drawing Set')
+  const ifcRevs = drawingRevs.filter((r) => r.purpose === 'IFC')
+  // Only the current IFC set sits in 4200-IFC. Older issues are in 4290-Archive.
+  const currentIfc = ifcRevs.at(-1)
+  const ifc = currentIfc ? [file(issuedSetFileName(project.number, project.name, 'IFC', ifcRevs.length - 1 || undefined), currentIfc)] : []
+
+  const submittals = newestFirst([
+    ...drawingRevs.filter((r) => r.purpose === 'For Review').map((r) => file(issuedSetFileName(project.number, project.name, r.label), r)),
+    ...docs
+      .filter((d) => d.type === 'Submittal')
+      .flatMap((d) => revsOf('Submittal').filter((r) => r.documentId === d.id && r.status === 'current').map((r) => file(`${d.number} ${d.title} ${r.label}.pdf`, r))),
+  ])
+
+  const changeOrders = newestFirst(
+    docs
+      .filter((d) => d.type === 'Change Order')
+      .flatMap((d) => {
+        const r = db.revisions.find((x) => x.id === d.currentRevisionId)
+        return r ? [file(`${d.number} ${d.title}${r.purpose === 'Signed' ? ' - signed' : ''}.pdf`, r)] : []
+      }),
+  )
 
   const stage = STAGE_ORDER.indexOf(project.stage)
-  const currentDwg = drawings[0]
-  const asBuilts: SharePointFile[] =
-    stage >= STAGE_ORDER.indexOf('install') && currentDwg
-      ? [
-          { name: `${project.code}-AV redlines from field.pdf`, modifiedAt: currentDwg.modifiedAt, modifiedBy: currentDwg.modifiedBy },
-          ...(stage >= STAGE_ORDER.indexOf('commissioning')
-            ? [{ name: `${project.code}-AV As Built draft.pdf`, modifiedAt: currentDwg.modifiedAt, modifiedBy: currentDwg.modifiedBy }]
-            : []),
-        ]
-      : []
+  const redlines = stage >= STAGE_ORDER.indexOf('install') && currentIfc ? [file(redlineFileName(project.number, currentIfc.issuedAt.slice(0, 10)), currentIfc)] : []
+  const asBuilts =
+    stage >= STAGE_ORDER.indexOf('commissioning') && currentIfc ? [file(issuedSetFileName(project.number, project.name, 'As Built DRAFT'), currentIfc)] : []
+
+  const folder = (code: string, label: string, files: SharePointFile[]): SharePointFolder => ({
+    name: findDpcFolder(code)!.name,
+    label,
+    path: dpcPath(code),
+    url: dpcFolderUrl(project.sharePointUrl, code),
+    files,
+  })
 
   return {
     url: project.sharePointUrl,
     folders: [
-      { name: 'Drawings', files: drawings },
-      { name: 'Submittals', files: submittals },
-      { name: 'As Builts', files: asBuilts },
+      folder('4200', 'Issued for construction', ifc),
+      folder('4100', 'Submittals', submittals),
+      folder('1600', 'Change orders', changeOrders),
+      folder('2250', 'Field redlines', redlines),
+      folder('4310', 'As Built drawings', asBuilts),
     ],
   }
 }

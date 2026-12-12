@@ -24,6 +24,7 @@ import {
   type ChecklistDetail,
 } from '@/data/api'
 import type { ChecklistItem, ChecklistResult, ChecklistSignoffRole } from '@/data/types'
+import { dpcFolderUrl } from '@/lib/dpcFolders'
 import { cn } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
 import { useAddLine, useAssignees, useChecklist, useLogIssue, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
@@ -103,9 +104,14 @@ export function ChecklistPage() {
         </div>
         {data.template && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
+            <a
+              href={dpcFolderUrl(data.project.sharePointUrl, data.template.dpcFolder)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:text-link hover:underline"
+            >
               <FolderOpen className="size-3.5" aria-hidden /> Config files go in DPC folder {data.template.dpcFolder}
-            </span>
+            </a>
             <a
               href={`https://diversified.sharepoint.example/sites/${data.template.sharePointPath}`}
               target="_blank"
