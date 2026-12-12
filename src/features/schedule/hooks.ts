@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
 import {
+  copyAssignmentsForward,
   createAssignment,
+  getRoleTimeline,
   deleteAssignment,
   getAssignmentActivity,
   getScheduleBoard,
@@ -20,7 +22,7 @@ import {
 } from '@/data/api'
 import type { Assignment, Id } from '@/data/types'
 import { formatDate } from '@/lib/dates'
-import type { DragMode } from './ScheduleGrid'
+import type { DragMode } from './Timeline'
 
 const BOARD_KEY = ['schedule', 'board'] as const
 
@@ -28,6 +30,12 @@ export const useScheduleBoard = () =>
   useQuery({
     queryKey: BOARD_KEY,
     queryFn: () => getScheduleBoard(),
+  })
+
+export const useRoleTimeline = () =>
+  useQuery({
+    queryKey: ['schedule', 'roles'],
+    queryFn: () => getRoleTimeline(),
   })
 
 export const useAssignmentActivity = (id: Id | undefined) =>
@@ -51,15 +59,16 @@ function announce(title: string, r: AssignmentResult, action?: { label: string; 
 }
 
 /**
- * Every edit the people board makes, with toasts, undo, and an optimistic
+ * Every edit the team schedule makes, with toasts, undo, and an optimistic
  * update for drags so the bar stays where it was dropped.
  */
 export function useBoardEdits() {
   const client = useQueryClient()
 
+  /** Optimistic: the board, its utilization and its conflicts update before the save lands. */
   const placeBar = useCallback(
-    (id: Id, range: Pick<Assignment, 'start' | 'end'>) =>
-      client.setQueryData<ScheduleBoard>(BOARD_KEY, (b) => b && { ...b, assignments: b.assignments.map((x) => (x.id === id ? { ...x, ...range } : x)) }),
+    (id: Id, patch: Partial<Assignment>) =>
+      client.setQueryData<ScheduleBoard>(BOARD_KEY, (b) => b && { ...b, assignments: b.assignments.map((x) => (x.id === id ? { ...x, ...patch } : x)) }),
     [client],
   )
 
@@ -68,6 +77,7 @@ export function useBoardEdits() {
   })
   const { mutateAsync: createAsync, isPending: creating } = useMutation({ mutationFn: (input: AssignmentInput) => createAssignment(input) })
   const { mutateAsync: removeAsync, isPending: removing } = useMutation({ mutationFn: (id: Id) => deleteAssignment(id) })
+  const { mutateAsync: copyAsync, isPending: copying } = useMutation({ mutationFn: (ids: Id[]) => copyAssignmentsForward(ids) })
 
   const undoDates = useCallback(
     (before: Assignment) => {
@@ -149,8 +159,46 @@ export function useBoardEdits() {
     [removeAsync],
   )
 
+  /** Inline grid edit: one field at a time, applied at once, quiet unless it over books someone. */
+  const patch = useCallback(
+    (a: ScheduledAssignment, change: AssignmentPatch) => {
+      placeBar(a.id, change)
+      move(
+        { id: a.id, patch: change },
+        {
+          onSuccess: (r) => {
+            const warning = overbookingMessage(r.overbooked)
+            if (warning) toast.warning('Saved', { description: `${userName(r.assignment.userId)} is now ${warning.charAt(0).toLowerCase()}${warning.slice(1)}` })
+          },
+          onError: (e) => {
+            placeBar(a.id, a)
+            errorToast(e)
+          },
+        },
+      )
+    },
+    [placeBar, move],
+  )
+
+  const copyForward = useCallback(
+    async (ids: Id[]) => {
+      try {
+        const made = await copyAsync(ids)
+        const over = made.filter((r) => r.overbooked.length).length
+        const desc = `${made.length === 1 ? made[0].assignment.title : `${made.length} tasks`}, starting ${formatDate(made[0].assignment.start, 'MMM d')}`
+        if (over) toast.warning(`Copied to next sprint`, { description: `${desc}. ${over} over books someone.` })
+        else toast.success('Copied to next sprint', { description: desc })
+        return made
+      } catch (e) {
+        errorToast(e)
+        throw e
+      }
+    },
+    [copyAsync],
+  )
+
   return useMemo(
-    () => ({ drop, save, book, unbook, saving: updating || creating, removing }),
-    [drop, save, book, unbook, updating, creating, removing],
+    () => ({ drop, save, book, unbook, patch, copyForward, saving: updating || creating, removing, copying }),
+    [drop, save, book, unbook, patch, copyForward, updating, creating, removing, copying],
   )
 }

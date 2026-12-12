@@ -1,7 +1,6 @@
-import { addDays, startOfWeek } from 'date-fns'
+import { addDays, parseISO, startOfWeek } from 'date-fns'
 import { daysPast, isoDate, now, shiftISO, todayISO } from '@/lib/dates'
 import type {
-  Assignment,
   BomLine,
   DemoDatabase,
   DocumentRevision,
@@ -12,7 +11,6 @@ import type {
   Shipment,
   User,
 } from '../types'
-import { WORK_TYPES } from '../types'
 import {
   ACTIVITY_AREAS,
   CARRIERS,
@@ -33,12 +31,51 @@ import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
 import { seedProjectStatus } from './statusReports'
-import { createRandom } from './random'
+import { createRandom, type Random } from './random'
+import { seedSchedule } from './schedule'
 
 export const DB_VERSION = 15
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
+
+/**
+ * Draws the same random numbers the old people board seed drew, in the same
+ * order, so everything seeded after the schedule (documents, POs, shipments,
+ * emails) stays exactly as it was. The schedule itself uses its own stream.
+ */
+function keepRandomStream(r: Random, engineers: number, today: string) {
+  const first = startOfWeek(addDays(parseISO(today), -84), { weekStartsOn: 1 })
+  const sprints = Array.from({ length: 26 }, (_, s) => {
+    const start = isoDate(addDays(first, s * 14))
+    return { start, end: isoDate(addDays(first, s * 14 + 11)) }
+  })
+  for (let i = 0; i < engineers; i++) {
+    if (r.chance(0.5)) {
+      r.int(-30, 90)
+      r.int(0, 4)
+    }
+  }
+  for (let i = 0; i < engineers; i++) {
+    let cursor = 0
+    while (cursor < sprints.length) {
+      if (r.chance(0.12)) {
+        cursor += 1
+        continue
+      }
+      const len = r.int(1, 3)
+      const a = sprints[cursor]
+      const b = sprints[Math.min(sprints.length - 1, cursor + len - 1)]
+      r.next() // project
+      r.next() // work type
+      r.chance(0.8)
+      if (!(b.end < today) && a.start <= today) r.int(10, 80)
+      r.chance(0.2)
+      if (r.chance(0.1)) r.next()
+      cursor += len
+    }
+  }
+}
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
@@ -70,6 +107,7 @@ export function buildSeed(): DemoDatabase {
     outbox: [],
     notificationPrefs: [],
     sprints: [],
+    teams: [],
     assignments: [],
     assignmentRequests: [],
     timeOff: [],
@@ -114,8 +152,6 @@ export function buildSeed(): DemoDatabase {
   const programmers = byRole('programmer')
   const leads = byRole('lead')
   const installers = byRole('installer')
-  const cad = byRole('cad')
-  const engineers = [...des, ...programmers, ...cad]
 
   CONTACTS.forEach((c) => db.contacts.push({ id: `c-${slug(c.name)}`, ...c }))
 
@@ -291,14 +327,7 @@ export function buildSeed(): DemoDatabase {
     })
   })
 
-  // ---------- Sprints ----------
-  const sprintStart = startOfWeek(addDays(now(), -84), { weekStartsOn: 1 })
-  for (let s = 0; s < 26; s++) {
-    const start = addDays(sprintStart, s * 14)
-    db.sprints.push({ id: `s-${s + 1}`, number: s + 1, start: isoDate(start), end: isoDate(addDays(start, 11)) })
-  }
-
-  // ---------- Holidays and PTO ----------
+  // ---------- Teams, sprints, PTO and the team schedule ----------
   const year = now().getFullYear()
   ;[year - 1, year, year + 1].forEach((y) => {
     ;([
@@ -307,70 +336,28 @@ export function buildSeed(): DemoDatabase {
       ['US', `${y}-07-04`, 'Independence Day'],
       ['US', `${y}-09-07`, 'Labor Day'],
       ['US', `${y}-11-26`, 'Thanksgiving'],
+      ['US', `${y}-11-27`, 'Day after Thanksgiving'],
       ['US', `${y}-12-25`, 'Christmas Day'],
+      ['IN', `${y}-01-01`, 'New Year\'s Day'],
       ['IN', `${y}-01-26`, 'Republic Day'],
       ['IN', `${y}-03-04`, 'Holi'],
       ['IN', `${y}-08-15`, 'Independence Day'],
       ['IN', `${y}-10-02`, 'Gandhi Jayanti'],
       ['IN', `${y}-11-08`, 'Diwali'],
+      ['IN', `${y}-12-25`, 'Christmas Day'],
     ] as const).forEach(([set, date, label], i) =>
       db.timeOff.push({ id: `h-${set}-${y}-${i}`, userId: null, holidaySet: set, type: 'Holiday', label, start: date, end: date }),
     )
   })
-  engineers.forEach((u, i) => {
-    if (r.chance(0.5)) {
-      const start = iso(r.int(-30, 90))
-      db.timeOff.push({ id: `pto-${u.id}-${i}`, userId: u.id, holidaySet: null, type: 'PTO', label: 'PTO', start, end: shiftISO(start, r.int(0, 4)) })
-    }
-  })
+  keepRandomStream(r, des.length + programmers.length + byRole('cad').length, today)
+  const finishSchedule = seedSchedule(db, today, AVATAR_COLORS)
 
-  // ---------- Assignments ----------
-  const activeProjects = db.projects
-  let aIdx = 0
-  engineers.forEach((u) => {
-    let cursor = 0
-    while (cursor < db.sprints.length) {
-      if (r.chance(0.12)) {
-        cursor += 1 // free sprint
-        continue
-      }
-      const len = r.int(1, 3)
-      const sprintA = db.sprints[cursor]
-      const sprintB = db.sprints[Math.min(db.sprints.length - 1, cursor + len - 1)]
-      const project = r.pick(activeProjects)
-      const workType = u.skills.length ? r.pick(u.skills) : r.pick(WORK_TYPES)
-      const end = sprintB.end
-      const a: Assignment = {
-        id: `as-${++aIdx}`,
-        userId: u.id,
-        projectId: project.id,
-        title: `${project.code} ${workType}`,
-        workType,
-        start: sprintA.start,
-        end,
-        allocation: r.chance(0.8) ? 100 : 50,
-        onSite: workType === 'On Site' || workType === 'Site Visit' || workType === 'Commissioning',
-        status: end < today ? 'Complete' : sprintA.start <= today ? 'In Progress' : 'Planned',
-        percentComplete: end < today ? 100 : sprintA.start <= today ? r.int(10, 80) : 0,
-        notes: r.chance(0.2) ? project.number : '',
-        requestedById: project.pmId,
-        approvedById: 'u-dana-whitfield',
-      }
-      db.assignments.push(a)
-      // Over booking: occasionally stack a second assignment on top
-      if (r.chance(0.1)) {
-        const other = r.pick(activeProjects)
-        db.assignments.push({ ...a, id: `as-${++aIdx}`, projectId: other.id, title: `${other.code} ${workType}`, allocation: 50 })
-      }
-      cursor += len
-    }
-  })
   db.assignmentRequests.push(
     {
       id: 'ar-1',
       projectId: 'p-p-1085',
       requestedById: 'u-leah-novak',
-      workType: 'DI',
+      workType: 'CD DI',
       start: db.sprints[7].start,
       end: db.sprints[8].end,
       allocation: 50,
@@ -676,6 +663,9 @@ export function buildSeed(): DemoDatabase {
       })
     })
   }
+
+  // People and projects that only the schedule knows about, added after the random loops
+  finishSchedule()
 
   db.users.forEach((u) =>
     (['inApp', 'email', 'teams'] as const).forEach((channel) =>
