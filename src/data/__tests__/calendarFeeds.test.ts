@@ -25,7 +25,7 @@ const booking = (over: Partial<Assignment>): Assignment => ({
   userId: JORDAN,
   projectId: 'p1',
   title: '',
-  workType: 'DI',
+  workType: 'CD DI',
   start: '2028-03-06',
   end: '2028-03-10',
   allocation: 100,
@@ -52,7 +52,7 @@ describe('schedule categories', () => {
   it('puts on site work and commissioning in travel and the rest in project work', () => {
     expect(isTravelBooking({ workType: 'Commissioning', onSite: false })).toBe(true)
     expect(isTravelBooking({ workType: 'Programming', onSite: true })).toBe(true)
-    expect(isTravelBooking({ workType: 'DI', onSite: false })).toBe(false)
+    expect(isTravelBooking({ workType: 'CD DI', onSite: false })).toBe(false)
 
     const events = buildScheduleEvents({
       assignments: [booking({ id: 'a1' }), booking({ id: 'a2', workType: 'Commissioning', title: 'P-9001 Commissioning' })],
@@ -62,7 +62,7 @@ describe('schedule categories', () => {
       timeOff: [{ id: 't1', userId: JORDAN, holidaySet: null, type: 'PTO', label: 'Vacation', start: '2028-05-01', end: '2028-05-05' }],
     })
     const by = (c: CalendarEvent['category']) => events.filter((e) => e.category === c)
-    expect(by('projects').map((e) => e.title)).toEqual(['P-9001 DI'])
+    expect(by('projects').map((e) => e.title)).toEqual(['P-9001 CD DI'])
     expect(by('travel')[0]).toMatchObject({ title: 'P-9001 Commissioning', location: project.siteAddress, busy: 'busy' })
     expect(by('jobInfo').map((e) => e.title)).toEqual(['P-9001 Install start', 'P-9001 Substantial completion'])
     expect(by('sprints')[0].title).toBe('Sprint 40')

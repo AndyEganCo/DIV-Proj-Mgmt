@@ -72,12 +72,45 @@ export interface HeatCell extends RangeLoad {
   peakWeekPct: number
 }
 
+/** One thing in a person's sprint, for the heat map hover */
+export interface HeatCellItem {
+  id: Id
+  kind: 'work' | 'off'
+  title: string
+  projectCode: string | null
+  workType: WorkType | null
+  start: ISODate
+  end: ISODate
+  /** 0 to 100 for work, null for time off */
+  allocation: number | null
+}
+
 export interface CapacityHeatMap {
   sprints: Sprint[]
   currentSprintId: Id | null
   people: User[]
   /** cells[userId][sprintId] */
   cells: Record<Id, Record<Id, HeatCell>>
+  /** items[userId][sprintId]: the work and time off in that sprint, by start date */
+  items: Record<Id, Record<Id, HeatCellItem[]>>
+}
+
+export function heatCellItems(sprint: Pick<Sprint, 'start' | 'end'>, assignments: Assignment[], off: TimeOff[], projectCode: (id: Id | null) => string | null): HeatCellItem[] {
+  const inSprint = (r: { start: ISODate; end: ISODate }) => r.start <= sprint.end && sprint.start <= r.end
+  const work: HeatCellItem[] = assignments.filter(inSprint).map((a) => ({
+    id: a.id,
+    kind: 'work',
+    title: a.title,
+    projectCode: projectCode(a.projectId),
+    workType: a.workType,
+    start: a.start,
+    end: a.end,
+    allocation: a.allocation,
+  }))
+  const away: HeatCellItem[] = off
+    .filter(inSprint)
+    .map((t) => ({ id: t.id, kind: 'off', title: t.label || t.type, projectCode: null, workType: null, start: t.start, end: t.end, allocation: null }))
+  return [...work, ...away].sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title))
 }
 
 /** People on the schedule: anyone with booked work. */
@@ -110,12 +143,16 @@ export async function getCapacityHeatMap(opts: { count?: number; region?: Region
     (u) => (!opts.region || u.region === opts.region) && (!opts.workType || u.skills.includes(opts.workType)),
   )
   const cells: CapacityHeatMap['cells'] = {}
+  const items: CapacityHeatMap['items'] = {}
+  const codes = new Map(db.projects.map((p) => [p.id, p.code]))
+  const code = (id: Id | null) => (id ? (codes.get(id) ?? null) : null)
   for (const u of people) {
     const mine = db.assignments.filter((a) => a.userId === u.id)
     const off = timeOffFor(u, db.timeOff)
     cells[u.id] = Object.fromEntries(sprints.map((s) => [s.id, heatCell(u, s, mine, off)]))
+    items[u.id] = Object.fromEntries(sprints.map((s) => [s.id, heatCellItems(s, mine, off, code)]))
   }
-  return { sprints, currentSprintId: current?.id ?? null, people, cells }
+  return { sprints, currentSprintId: current?.id ?? null, people, cells, items }
 }
 
 // ---------- Find who is free ----------
@@ -203,10 +240,10 @@ export function buildSprintSummaries(db: DemoDatabase, monday: ISODate, at = `${
     if (!mine.length) continue
     const load = computeRangeLoad(user, week, db.assignments, db.timeOff)
     const off = timeOffFor(user, db.timeOff).filter((t) => t.start <= week.end && week.start <= t.end)
-    const project = (id: Id) => db.projects.find((p) => p.id === id)
+    const project = (id: Id | null) => db.projects.find((p) => p.id === id)
     const lines = mine.map((a) => {
       const p = project(a.projectId)
-      return `${p?.code ?? ''} ${a.workType}, ${a.allocation}%${a.onSite ? ', on site' : ''}, through ${formatDate(a.end, 'MMM d')}`
+      return `${p?.code ?? 'Internal'} ${a.workType}, ${a.allocation}%${a.onSite ? ', on site' : ''}, through ${formatDate(a.end, 'MMM d')}`
     })
     const offLine = off.length ? ` Out: ${off.map((t) => `${t.label} ${formatDate(t.start, 'MMM d')}`).join(', ')}.` : ''
     db.outbox.unshift({
@@ -218,7 +255,7 @@ export function buildSprintSummaries(db: DemoDatabase, monday: ISODate, at = `${
       link: '/schedule',
       event: 'schedule.summary',
       createdAt: at,
-      digestItems: mine.map((a) => ({ title: a.title, link: `/projects/${a.projectId}` })),
+      digestItems: mine.map((a) => ({ title: a.title, link: a.projectId ? `/projects/${a.projectId}` : `/schedule?assignment=${a.id}` })),
     })
     sent += 1
   }

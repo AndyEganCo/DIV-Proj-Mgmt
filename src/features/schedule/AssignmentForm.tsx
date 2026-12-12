@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { overbookedWeeks, overbookingMessage, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
+import { overbookedWeeks, overbookingMessage, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
 import { WORK_TYPES, type Id, type WorkType } from '@/data/types'
 import { cn } from '@/lib/utils'
 
@@ -82,7 +82,8 @@ export function AssignmentForm({
           </NativeSelect>
         </FormRow>
         <FormRow label="Project" htmlFor={f('project')} className="sm:col-span-2">
-          <NativeSelect id={f('project')} value={d.projectId} onChange={(e) => set('projectId', e.target.value)} className="w-full">
+          <NativeSelect id={f('project')} value={d.projectId ?? ''} onChange={(e) => set('projectId', e.target.value || null)} className="w-full">
+            <NativeSelectOption value="">Internal work, no project</NativeSelectOption>
             {board.projects.map((p) => (
               <NativeSelectOption key={p.id} value={p.id}>
                 {p.code} {p.name}
@@ -99,8 +100,8 @@ export function AssignmentForm({
             ))}
           </NativeSelect>
         </FormRow>
-        <FormRow label="Title" htmlFor={f('title')}>
-          <Input id={f('title')} value={d.title} onChange={(e) => set('title', e.target.value)} placeholder={project ? `${project.code} ${d.workType}` : 'Title'} />
+        <FormRow label="Task name" htmlFor={f('title')}>
+          <Input id={f('title')} value={d.title} onChange={(e) => set('title', e.target.value)} placeholder={taskTitle(project, d.workType)} />
         </FormRow>
         <FormRow label="Start" htmlFor={f('start')}>
           <Input id={f('start')} type="date" value={d.start} onChange={(e) => set('start', e.target.value)} />

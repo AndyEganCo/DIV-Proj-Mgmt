@@ -33,6 +33,7 @@ import { PortalLayout } from '@/features/portal/PortalLayout'
 import { PortalProjectPage } from '@/features/portal/PortalProjectPage'
 import { RequirePortal } from '@/features/portal/RequirePortal'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
+import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
@@ -96,6 +97,7 @@ export const routes: RouteObject[] = [
           },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
+          { path: 'schedule/teams', element: <TeamsPage /> },
           { path: 'schedule/capacity', element: <CapacityPage /> },
           { path: 'schedule/requests', element: <RequestsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
