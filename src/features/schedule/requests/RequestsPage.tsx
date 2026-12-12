@@ -1,5 +1,6 @@
 import { CalendarPlus, Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
@@ -10,10 +11,11 @@ import type { AssignmentRequestStatus } from '@/data/types'
 import { todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { timeAgo } from '@/features/notifications/events'
-import { useHeatMap, useRequests } from '../capacity/hooks'
+import { useHeatMap, useMoveRequests, useRequests } from '../capacity/hooks'
 import { sprintSpan } from '../capacity/HeatMap'
 import { ScheduleTabs } from '../ScheduleTabs'
 import { ApproveDialog, DeclineDialog, NewRequestDialog } from './RequestDialogs'
+import { MoveRequestList } from './MoveRequests'
 
 const STATUS_STYLE: Record<AssignmentRequestStatus, string> = {
   Pending: 'bg-div-orange/15 text-[#a35a00] dark:text-div-orange',
@@ -128,14 +130,16 @@ function RequestCard({
   )
 }
 
-type View = 'pending' | 'decided' | 'mine'
+type View = 'pending' | 'decided' | 'mine' | 'moves'
 
 export function RequestsPage() {
   const me = getCurrentUser()
   const approver = canApproveRequests(me)
   const { data = [], isLoading } = useRequests()
   const { data: heat } = useHeatMap({})
-  const [view, setView] = useState<View>(approver ? 'pending' : 'mine')
+  const { data: moves = [] } = useMoveRequests()
+  const [params] = useSearchParams()
+  const [view, setView] = useState<View>(params.get('tab') === 'moves' ? 'moves' : approver ? 'pending' : 'mine')
   const [creating, setCreating] = useState(false)
   const [approving, setApproving] = useState<RequestView | null>(null)
   const [declining, setDeclining] = useState<RequestView | null>(null)
@@ -147,16 +151,18 @@ export function RequestsPage() {
   const defaultRange = nextSprint ? { start: nextSprint.start, end: nextSprint.end } : { start: todayISO(), end: todayISO() }
 
   const pending = data.filter((r) => r.status === 'Pending')
-  const lists: Record<View, RequestView[]> = {
+  const movesWaiting = moves.filter((m) => m.canDecide).length
+  const lists: Record<Exclude<View, 'moves'>, RequestView[]> = {
     pending,
     decided: data.filter((r) => r.status !== 'Pending'),
     mine: data.filter((r) => r.requestedById === me?.id),
   }
-  const shown = lists[view]
+  const shown = view === 'moves' ? [] : lists[view]
   const views: { key: View; label: string }[] = [
     { key: 'pending', label: `Waiting (${pending.length})` },
     { key: 'mine', label: `Mine (${lists.mine.length})` },
     { key: 'decided', label: 'Decided' },
+    { key: 'moves', label: movesWaiting ? `Moves (${movesWaiting} waiting)` : `Moves (${moves.length})` },
   ]
 
   return (
@@ -176,7 +182,7 @@ export function RequestsPage() {
       />
       <ScheduleTabs />
 
-      <div className="inline-flex w-fit rounded-full bg-muted p-0.5" role="group" aria-label="Show requests">
+      <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-lg border bg-card p-0.5" role="group" aria-label="Show requests">
         {views.map((v) => (
           <button
             key={v.key}
@@ -184,8 +190,8 @@ export function RequestsPage() {
             aria-pressed={view === v.key}
             onClick={() => setView(v.key)}
             className={cn(
-              'rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition',
-              view === v.key && 'bg-background text-foreground shadow-sm',
+              'rounded-md px-3 py-1 text-xs font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground',
+              view === v.key && 'bg-div-navy text-white hover:text-white dark:bg-accent',
             )}
           >
             {v.label}
@@ -193,7 +199,9 @@ export function RequestsPage() {
         ))}
       </div>
 
-      {isLoading ? (
+      {view === 'moves' ? (
+        <MoveRequestList moves={moves} />
+      ) : isLoading ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <Skeleton className="h-56 rounded-xl" />
           <Skeleton className="h-56 rounded-xl" />

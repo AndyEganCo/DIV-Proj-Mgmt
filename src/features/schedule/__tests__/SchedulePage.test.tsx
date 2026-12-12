@@ -4,6 +4,7 @@ import { durationDays, weekStartOf } from '@/data/api'
 import { read } from '@/data/store'
 import { formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { DAY_PX, dayOffset } from '../layout'
+import { HOLD_MS } from '../Timeline'
 import { renderApp } from '@/test/render'
 
 const TIMELINE = 'Team schedule timeline'
@@ -71,7 +72,7 @@ describe('team schedule', () => {
 
   it('opens a task with its project and project team', async () => {
     const user = userEvent.setup()
-    await renderApp('/schedule')
+    await renderApp('/schedule', 'u-dana-whitfield')
     await screen.findByRole('region', { name: TIMELINE })
     await user.type(screen.getByLabelText('Search people'), 'Jordan Pike')
     const a = read().assignments.find((x) => x.userId === 'u-jordan-pike' && x.projectId)!
@@ -80,7 +81,7 @@ describe('team schedule', () => {
     expect(within(dialog).getByText('Percent complete')).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: /Open project/ })).toHaveAttribute('href', `/projects/${a.projectId}`)
     expect(within(dialog).getByRole('region', { name: 'Project team' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: /Copy to next sprint/ })).toBeInTheDocument()
+    expect(await within(dialog).findByRole('button', { name: /Copy to next sprint/ })).toBeInTheDocument()
   })
 
   it('flags conflicts: double booked and booked on PTO', async () => {
@@ -175,6 +176,23 @@ describe('editing on the timeline', () => {
     fireEvent.pointerUp(bar, { clientX: 300 + DAY * 2, pointerId: 2 })
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.end).toBe(shiftISO(target.end, 2)))
     expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(target.start)
+  })
+
+  it('on a touch screen, a swipe scrolls and only press and hold moves a bar', async () => {
+    const { row } = await openFor('Jordan Pike')
+    const target = pastTask()
+    const bar = barFor(row, target)
+    fireEvent.pointerDown(bar, { clientX: 200, clientY: 10, button: 0, pointerId: 3, pointerType: 'touch' })
+    fireEvent.pointerMove(bar, { clientX: 200 + DAY * 7, clientY: 10, pointerId: 3, pointerType: 'touch' })
+    fireEvent.pointerUp(bar, { clientX: 200 + DAY * 7, clientY: 10, pointerId: 3, pointerType: 'touch' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 50))
+    expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(target.start)
+
+    fireEvent.pointerDown(bar, { clientX: 200, clientY: 10, button: 0, pointerId: 4, pointerType: 'touch' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 50))
+    fireEvent.pointerMove(bar, { clientX: 200 + DAY * 7, clientY: 10, pointerId: 4, pointerType: 'touch' })
+    fireEvent.pointerUp(bar, { clientX: 200 + DAY * 7, clientY: 10, pointerId: 4, pointerType: 'touch' })
+    await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(shiftISO(target.start, 7)))
   })
 
   it('adds a task from an empty day', async () => {
@@ -313,5 +331,57 @@ describe('project teams', () => {
     await waitFor(() =>
       expect(read().projectMembers.find((m) => m.projectId === p.id && m.userId === 'u-marcus-bell' && m.role === 'pm')?.start).toBe(shiftISO(p.startDate, 3)),
     )
+  })
+})
+
+describe('people who are not managers', () => {
+  const sam = () => read().users.find((u) => u.name === 'Sam Rivera')!
+  async function openAsSam() {
+    const user = userEvent.setup()
+    await renderApp('/schedule', sam().id)
+    await screen.findByRole('region', { name: TIMELINE })
+    await user.type(screen.getByLabelText('Search people'), 'Sam Rivera')
+    return { user, row: screen.getByTestId('schedule-row') }
+  }
+  const samTask = () => ({ ...read().assignments.find((a) => a.userId === sam().id && a.start > todayISO())! })
+  const samBar = (row: HTMLElement, a: { title: string; start: string; end: string }) =>
+    within(row).getByRole('button', { name: new RegExp(`^${a.title.replace(/[()]/g, '\\$&')} for Sam Rivera, ${formatDate(a.start, 'MMM d')}`) })
+
+  it('cannot drag their own bookings or add tasks, but can add time off from an open day', async () => {
+    const { user, row } = await openAsSam()
+    expect(screen.queryByRole('button', { name: /New task/ })).not.toBeInTheDocument()
+    const task = samTask()
+    const bar = samBar(row, task)
+    fireEvent.pointerDown(bar, { clientX: 200, button: 0, pointerId: 1 })
+    fireEvent.pointerMove(bar, { clientX: 200 + DAY_PX * 7, pointerId: 1 })
+    fireEvent.pointerUp(bar, { clientX: 200 + DAY_PX * 7, pointerId: 1 })
+    expect(read().assignments.find((a) => a.id === task.id)?.start).toBe(task.start)
+
+    const last = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).at(-1)!
+    const day = shiftISO(weekStartOf(last.start), 2)
+    const start = weekStartOf([...read().sprints].sort((a, b) => a.start.localeCompare(b.start))[0].start)
+    fireEvent.click(within(row).getByTestId('schedule-track'), { clientX: dayOffset(start, day) * DAY_PX + 2 })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Add time off', { selector: 'h2' })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('First day off')).toHaveValue(day)
+    fireEvent.change(within(dialog).getByLabelText('Last day off'), { target: { value: shiftISO(day, 2) } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add time off' }))
+    await waitFor(() => expect(read().timeOff.some((t) => t.userId === sam().id && t.start === day && t.end === shiftISO(day, 2))).toBe(true))
+  })
+
+  it('asks a manager to move their booking', async () => {
+    const { user, row } = await openAsSam()
+    const task = samTask()
+    await user.click(samBar(row, task))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: /Edit task/ })).not.toBeInTheDocument()
+    await user.click(await within(dialog).findByRole('button', { name: /Ask to move/ }))
+    fireEvent.change(within(dialog).getByLabelText('New start'), { target: { value: shiftISO(task.start, 7) } })
+    fireEvent.change(within(dialog).getByLabelText('New end'), { target: { value: shiftISO(task.end, 7) } })
+    await user.type(within(dialog).getByLabelText('Why'), 'Site walk moved')
+    await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
+    expect(await within(dialog).findByText(/is waiting on a manager/)).toBeInTheDocument()
+    expect(read().moveRequests).toEqual([expect.objectContaining({ assignmentId: task.id, start: shiftISO(task.start, 7), note: 'Site walk moved' })])
+    expect(read().assignments.find((a) => a.id === task.id)?.start).toBe(task.start)
   })
 })

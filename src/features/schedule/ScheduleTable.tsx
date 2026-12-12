@@ -51,6 +51,8 @@ export function ScheduleTable({
   onPatch,
   onAdd,
   onCopyForward,
+  canEdit = () => true,
+  meId,
 }: {
   sprint: Sprint
   groups: TableGroup[]
@@ -65,6 +67,10 @@ export function ScheduleTable({
   onPatch: (a: ScheduledAssignment, patch: AssignmentPatch) => void
   onAdd: (groupId: string) => void
   onCopyForward: (ids: string[]) => void
+  /** Managers edit tasks for these people. Other rows are read only. */
+  canEdit?: (userId: string) => boolean
+  /** The signed in person can update progress on their own tasks */
+  meId?: string
 }) {
   const sprintDays = durationDays(sprint)
   const toggle = (id: string, on: boolean) => {
@@ -123,7 +129,8 @@ export function ScheduleTable({
           ))}
           {groups.map((g) => {
             const isCollapsed = collapsed.has(g.id)
-            const ids = g.tasks.map((t) => t.id)
+            const ids = g.tasks.filter((t) => canEdit(t.userId)).map((t) => t.id)
+            const canAdd = g.people.some((p) => canEdit(p.id))
             const allOn = ids.length > 0 && ids.every((id) => selected.has(id))
             // Tasks and PTO rows, ordered by person then date like the sheet
             const rows = [
@@ -170,9 +177,11 @@ export function ScheduleTable({
                     </span>
                   </td>
                   <td colSpan={2} className="px-2 text-right">
-                    <Button size="sm" variant="ghost" className="h-7" onClick={() => onAdd(g.id)} aria-label={`Add task to ${g.title}`}>
-                      <Plus /> Add
-                    </Button>
+                    {canAdd && (
+                      <Button size="sm" variant="ghost" className="h-7" onClick={() => onAdd(g.id)} aria-label={`Add task to ${g.title}`}>
+                        <Plus /> Add
+                      </Button>
+                    )}
                   </td>
                 </tr>
                 {!isCollapsed &&
@@ -203,31 +212,52 @@ export function ScheduleTable({
                     }
                     const t = r.task
                     const flag = flags.get(t.id)
+                    const editable = canEdit(t.userId)
+                    const progress = editable || t.userId === meId
                     return (
                       <tr key={r.key} className={cn('border-b hover:bg-muted/30', selected.has(t.id) && 'bg-div-blue/5')} data-testid="task-row">
                         <td className="px-2">
-                          <Checkbox aria-label={`Select ${t.title}`} checked={selected.has(t.id)} onCheckedChange={(v) => toggle(t.id, !!v)} />
+                          {editable && (
+                            <Checkbox aria-label={`Select ${t.title}`} checked={selected.has(t.id)} onCheckedChange={(v) => toggle(t.id, !!v)} />
+                          )}
                         </td>
                         <td className={td}>
-                          <EditCell
-                            label={`Percent complete for ${t.title}`}
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={String(t.percentComplete)}
-                            suffix="%"
-                            className="ml-auto w-16 [&_input]:text-right"
-                            validate={(v) => Number(v) >= 0 && Number(v) <= 100}
-                            onCommit={(v) => {
-                              const pct = Math.round(Number(v))
-                              onPatch(t, { percentComplete: pct, status: statusFor(pct) })
-                            }}
-                          />
+                          {!progress ? (
+                            <span className="block px-1 text-right tabular-nums">{t.percentComplete}%</span>
+                          ) : (
+                            <EditCell
+                              label={`Percent complete for ${t.title}`}
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={String(t.percentComplete)}
+                              suffix="%"
+                              className="ml-auto w-16 [&_input]:text-right"
+                              validate={(v) => Number(v) >= 0 && Number(v) <= 100}
+                              onCommit={(v) => {
+                                const pct = Math.round(Number(v))
+                                onPatch(t, { percentComplete: pct, status: statusFor(pct) })
+                              }}
+                            />
+                          )}
                         </td>
                         <td className={cn(td, 'pl-4')}>
                           <span className="flex items-center gap-1.5">
-                            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: WORK_TYPE_COLOR[t.workType] }} title={t.workType} />
-                            <EditCell label={`Task name for ${t.title}`} value={t.title} onCommit={(v) => onPatch(t, { title: v })} className="flex-1" />
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: WORK_TYPE_COLOR[t.workType] }}
+                              title={t.workType}
+                            />
+                            {editable ? (
+                              <EditCell
+                                label={`Task name for ${t.title}`}
+                                value={t.title}
+                                onCommit={(v) => onPatch(t, { title: v })}
+                                className="flex-1"
+                              />
+                            ) : (
+                              <span className="flex-1 truncate px-1">{t.title}</span>
+                            )}
                             {flag && (
                               <span title={flag} aria-label={flag} className="shrink-0 text-div-red">
                                 <AlertTriangle className="size-4" />
@@ -236,52 +266,70 @@ export function ScheduleTable({
                           </span>
                         </td>
                         <td className={td}>
-                          <EditCell
-                            label={`Duration in working days for ${t.title}`}
-                            type="number"
-                            min={1}
-                            max={60}
-                            value={String(durationDays(t))}
-                            suffix="d"
-                            className="w-14"
-                            validate={(v) => Number(v) >= 1 && Number(v) <= 60}
-                            onCommit={(v) => onPatch(t, { end: endAfterWorkdays(t.start, Number(v)) })}
-                          />
+                          {editable ? (
+                            <EditCell
+                              label={`Duration in working days for ${t.title}`}
+                              type="number"
+                              min={1}
+                              max={60}
+                              value={String(durationDays(t))}
+                              suffix="d"
+                              className="w-14"
+                              validate={(v) => Number(v) >= 1 && Number(v) <= 60}
+                              onCommit={(v) => onPatch(t, { end: endAfterWorkdays(t.start, Number(v)) })}
+                            />
+                          ) : (
+                            <span className="px-1 tabular-nums">{`${durationDays(t)}d`}</span>
+                          )}
                         </td>
                         <td className={td}>
-                          <EditCell
-                            label={`Start for ${t.title}`}
-                            type="date"
-                            value={t.start}
-                            validate={(v) => ISO.test(v)}
-                            onCommit={(v) => onPatch(t, { start: v, end: endAfterWorkdays(v, durationDays(t)) })}
-                          />
+                          {editable ? (
+                            <EditCell
+                              label={`Start for ${t.title}`}
+                              type="date"
+                              value={t.start}
+                              validate={(v) => ISO.test(v)}
+                              onCommit={(v) => onPatch(t, { start: v, end: endAfterWorkdays(v, durationDays(t)) })}
+                            />
+                          ) : (
+                            <span className="px-1 tabular-nums">{formatDate(t.start, 'MM/dd/yy')}</span>
+                          )}
                         </td>
                         <td className={td}>
-                          <EditCell
-                            label={`Finish for ${t.title}`}
-                            type="date"
-                            value={t.end}
-                            min={t.start}
-                            validate={(v) => ISO.test(v) && v >= t.start}
-                            onCommit={(v) => onPatch(t, { end: v as ISODate })}
-                          />
+                          {editable ? (
+                            <EditCell
+                              label={`Finish for ${t.title}`}
+                              type="date"
+                              value={t.end}
+                              min={t.start}
+                              validate={(v) => ISO.test(v) && v >= t.start}
+                              onCommit={(v) => onPatch(t, { end: v as ISODate })}
+                            />
+                          ) : (
+                            <span className="px-1 tabular-nums">{formatDate(t.end, 'MM/dd/yy')}</span>
+                          )}
                         </td>
                         <td className={td}>
                           <span className="flex items-center gap-1.5">
                             <UserAvatar user={g.people.find((p) => p.id === t.userId)} className="size-6 text-[10px]" />
-                            <select
-                              aria-label={`Assigned to for ${t.title}`}
-                              value={t.userId}
-                              onChange={(e) => onPatch(t, { userId: e.target.value })}
-                              className="h-7 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm outline-none hover:border-border focus:border-div-blue focus:bg-background"
-                            >
-                              {g.people.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
-                            </select>
+                            {!editable ? (
+                              <span className="truncate">{g.people.find((p) => p.id === t.userId)?.name}</span>
+                            ) : (
+                              <select
+                                aria-label={`Assigned to for ${t.title}`}
+                                value={t.userId}
+                                onChange={(e) => onPatch(t, { userId: e.target.value })}
+                                className="h-7 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm outline-none hover:border-border focus:border-div-blue focus:bg-background"
+                              >
+                                {g.people
+                                  .filter((p) => p.id === t.userId || canEdit(p.id))
+                                  .map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.name}
+                                    </option>
+                                  ))}
+                              </select>
+                            )}
                           </span>
                         </td>
                         <td className="px-2">
@@ -299,10 +347,26 @@ export function ScheduleTable({
                           )}
                         </td>
                         <td className="px-1 text-right whitespace-nowrap">
-                          <Button size="icon" variant="ghost" className="size-7" aria-label={`Copy ${t.title} to next sprint`} title="Copy to next sprint" onClick={() => onCopyForward([t.id])}>
-                            <CopyPlus />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="size-7" aria-label={`Open ${t.title}`} title="Open" onClick={() => onOpen(t.id)}>
+                          {editable && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-7"
+                              aria-label={`Copy ${t.title} to next sprint`}
+                              title="Copy to next sprint"
+                              onClick={() => onCopyForward([t.id])}
+                            >
+                              <CopyPlus />
+                            </Button>
+                          )}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-7"
+                            aria-label={`Open ${t.title}`}
+                            title="Open"
+                            onClick={() => onOpen(t.id)}
+                          >
                             <ExternalLink />
                           </Button>
                         </td>
