@@ -1,6 +1,5 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { EquipmentTab } from '@/features/equipment/EquipmentTab'
-import { ComingSoon } from '@/components/ComingSoon'
 import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
@@ -154,7 +153,8 @@ export const routes: RouteObject[] = [
               { path: 'client', element: <ClientPortalTab /> },
               { path: 'lessons', element: <ProjectLessonsTab /> },
               { path: 'plans', element: <PlansTab /> },
-              { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
+              // Old tab, kept so saved links land on the team schedule
+              { path: 'team', element: <Navigate to="/schedule" replace /> },
             ],
           },
           { path: 'new-projects', element: <NewProjectsPage /> },

@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { RoadmapStatus } from '@/data/api'
-import { StartTourButton } from '@/features/tour/StartTourButton'
 import { cn } from '@/lib/utils'
 import { useDemoStory, useRoadmap } from './hooks'
 
@@ -66,7 +65,6 @@ export function AboutPage() {
         title="From issue tracker to full lifecycle"
         highlight="full lifecycle"
         description="One place to run a Diversified project, built in five phases. Each phase starts once the one before it is in use."
-        actions={<StartTourButton />}
       />
 
       {data && (

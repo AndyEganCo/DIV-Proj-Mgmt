@@ -359,6 +359,7 @@ export function EmailReviewCard({
           </div>
           <div className="flex gap-2">
             <Button
+              variant="secondary"
               size="sm"
               className="flex-1 sm:flex-none"
               disabled={!poId || busy}

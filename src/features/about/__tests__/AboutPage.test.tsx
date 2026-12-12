@@ -12,7 +12,8 @@ describe('roadmap page', () => {
     const story = (await screen.findByText('A late shipment')).closest('a')!
     expect(within(story).getByText(/Grace Fellowship/)).toBeInTheDocument()
     expect(screen.getByText(/Jordan Pike is booked at/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Take the guided tour/ })).toBeInTheDocument()
+    // The guided tour starts from the sign in screen only
+    expect(screen.queryByRole('button', { name: /Take the guided tour/ })).not.toBeInTheDocument()
   })
 
   it('is in the main navigation', async () => {

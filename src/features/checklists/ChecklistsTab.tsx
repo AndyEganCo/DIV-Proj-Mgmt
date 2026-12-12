@@ -12,21 +12,24 @@ import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from '
 
 const SIGNOFF_INITIAL = { lead: 'L', de: 'D', pm: 'P' } as const
 
+/** One figure in the summary strip. Kept small so the checklists themselves start near the top. */
 function Stat({ label, value, note, tone }: { label: string; value: string; note: string; tone?: 'red' | 'capri' }) {
   return (
-    <Card className="gap-1 rounded-3xl px-4 py-4 sm:px-5">
+    <div className="min-w-0 px-4 py-3">
       <div className="text-xs font-semibold text-muted-foreground">{label}</div>
       <div
         className={cn(
-          'font-display text-3xl font-bold tabular-nums text-div-navy dark:text-white',
+          'font-display text-xl font-bold tabular-nums text-div-navy dark:text-white',
           tone === 'red' && 'text-div-red dark:text-div-red',
           tone === 'capri' && 'text-[#00776f] dark:text-div-capri',
         )}
       >
         {value}
       </div>
-      <div className="text-xs text-muted-foreground">{note}</div>
-    </Card>
+      <div className="truncate text-xs text-muted-foreground" title={note}>
+        {note}
+      </div>
+    </div>
   )
 }
 
@@ -110,7 +113,7 @@ export function ChecklistsTab() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted-foreground">One checklist per discipline, like the DPC commissioning workbook. Mark each task done, problem or N/A, assign it, and send problems to the punch list. Then sign off as lead, DE and PM.</p>
+        <p className="max-w-xl text-sm text-muted-foreground">One checklist per discipline, like the DPC commissioning workbook. Problems go to the punch list.</p>
         <Button onClick={() => setApplyTo('')}>
           <Plus /> Start a checklist
         </Button>
@@ -124,7 +127,7 @@ export function ChecklistsTab() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <Card className="grid grid-cols-2 gap-0 divide-border py-0 sm:grid-cols-4 [&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-b-0 [&>*:nth-child(even)]:border-l sm:[&>*:not(:first-child)]:border-l">
             <Stat label="Complete" value={`${summary.progress.percent}%`} note={`${summary.progress.checked} of ${summary.progress.total} tasks checked`} tone={summary.progress.percent === 100 ? 'capri' : undefined} />
             <Stat
               label="Signed off"
@@ -139,7 +142,7 @@ export function ChecklistsTab() {
               tone={summary.progress.failed ? 'red' : undefined}
             />
             <Stat label="Open tasks" value={String(summary.progress.open)} note={`Across ${summary.checklists} ${summary.checklists === 1 ? 'checklist' : 'checklists'}`} />
-          </div>
+          </Card>
 
           <div className="grid gap-4 lg:grid-cols-2">
             {rooms.map(({ room, lists }) => (

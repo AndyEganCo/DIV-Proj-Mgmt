@@ -1,47 +1,26 @@
-import { ExternalLink } from 'lucide-react'
-import { NavLink, Outlet, useMatch, useParams } from 'react-router'
+import { ChevronDown, ExternalLink } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation, useMatch, useParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { StartPunchWalkButton } from '@/features/punch/StartPunchWalkButton'
-import { useProject } from './hooks'
+import { useMyProjectFocus, useProject } from './hooks'
+import { activeTabFor, splitProjectTabs } from './tabs'
 
 /** Stages where crews walk the site for punch */
 const PUNCH_STAGES = ['install', 'commissioning', 'closeout']
 
-const TABS = [
-  { to: '', label: 'Overview', end: true },
-  { to: 'issues', label: 'Issues' },
-  { to: 'punch', label: 'Punch list' },
-  { to: 'drawings', label: 'Drawings' },
-  { to: 'plans', label: 'Floor plans' },
-  { to: 'checklists', label: 'Checklists' },
-  { to: 'logs', label: 'Daily logs' },
-  { to: 'meeting', label: 'Meeting' },
-  { to: 'rfis', label: 'RFIs' },
-  { to: 'submittals', label: 'Submittals' },
-  { to: 'documents', label: 'Documents' },
-  { to: 'equipment', label: 'Equipment' },
-  { to: 'generate', label: 'Generate' },
-  { to: 'shipping', label: 'Shipping' },
-  { to: 'schedule', label: 'Schedule' },
-  { to: 'change-orders', label: 'Change orders' },
-  { to: 'budget', label: 'Budget' },
-  { to: 'status', label: 'Status report' },
-  { to: 'client', label: 'Client portal' },
-  { to: 'risks', label: 'Risks' },
-  { to: 'labels', label: 'QR labels' },
-  { to: 'closeout', label: 'Closeout' },
-  { to: 'service', label: 'Warranty and service' },
-  { to: 'lessons', label: 'Lessons' },
-  { to: 'team', label: 'Team and schedule' },
-]
 
 export function ProjectLayout() {
   const { projectId } = useParams()
   const { data: project, isLoading } = useProject(projectId)
-  const onPunchTab = useMatch('/projects/:projectId/punch')
+  // Header buttons live on the overview only, so each tab keeps one main action of its own.
+  const onOverview = useMatch('/projects/:projectId')
+  const { pathname } = useLocation()
+  const { data: focus = 'general' } = useMyProjectFocus(projectId)
   if (isLoading) return <Skeleton className="h-24 rounded-3xl" />
   if (!project) return <p>Project not found.</p>
   return (
@@ -52,35 +31,58 @@ export function ProjectLayout() {
           title={project.name}
           highlight={project.name.split(' ')[0]}
           actions={
-            <>
-              <Button variant="outline" asChild>
-                <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
-                  SharePoint folder <ExternalLink />
-                </a>
-              </Button>
-              {PUNCH_STAGES.includes(project.stage) && !onPunchTab && <StartPunchWalkButton projectId={project.id} />}
-            </>
+            onOverview ? (
+              <>
+                <Button variant="outline" asChild>
+                  <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
+                    SharePoint folder <ExternalLink />
+                  </a>
+                </Button>
+                {PUNCH_STAGES.includes(project.stage) && <StartPunchWalkButton projectId={project.id} />}
+              </>
+            ) : undefined
           }
         />
-        <div className="mb-6 flex gap-1 overflow-x-auto border-b">
-          {TABS.map((t) => (
-            <NavLink
-              key={t.to}
-              to={t.to}
-              end={t.end}
-              className={({ isActive }) =>
-                cn(
-                  '-mb-px border-b-2 border-transparent px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
-                  isActive && 'border-div-blue text-foreground',
-                )
-              }
-            >
-              {t.label}
-            </NavLink>
-          ))}
-        </div>
+        <ProjectTabs focus={focus} active={activeTabFor(pathname, project.id)} />
       </div>
       <Outlet context={{ project }} />
     </div>
+  )
+}
+
+const tabClass = '-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground'
+
+function ProjectTabs({ focus, active }: { focus: Parameters<typeof splitProjectTabs>[0]; active: string | null }) {
+  const { primary, more } = splitProjectTabs(focus, active)
+  const strip = useRef<HTMLDivElement>(null)
+  // On a phone the strip scrolls sideways: keep the open tab in view.
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [active])
+  return (
+    <nav aria-label="Project sections" className="mb-6 flex items-end gap-1 border-b">
+      <div ref={strip} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+        {primary.map((t) => (
+          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(tabClass, isActive && 'border-div-blue text-foreground')}>
+            {t.label}
+          </NavLink>
+        ))}
+      </div>
+      {more.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger className={cn(tabClass, 'inline-flex shrink-0 items-center gap-1')}>
+            More <ChevronDown className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-[60vh] w-52 overflow-y-auto">
+            {more.map((t) => (
+              <DropdownMenuItem key={t.to} asChild>
+                <Link to={t.to}>{t.label}</Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </nav>
   )
 }

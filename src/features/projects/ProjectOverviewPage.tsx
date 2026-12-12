@@ -14,10 +14,11 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { PastDueBadge, PriorityBadge } from '@/components/StatusBadge'
 import { initials, UserAvatar } from '@/components/UserAvatar'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PERSON_ROLE_LABEL, type ActivityItem, type KeyDate, type ProjectOverview } from '@/data/api'
@@ -29,7 +30,7 @@ import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { DrawingProgressCard } from '../drawings/DrawingProgressCard'
 import { D365ProjectCard } from '../equipment/D365ProjectCard'
 import { ClientActionItemsCard, FinancialsCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
-import { useProjectOverview } from './hooks'
+import { useMyProjectFocus, useProjectOverview } from './hooks'
 import { STAGE_LABEL, STAGES } from './stage'
 
 /** Bar segment colors. Status colors only, matching StatusBadge. */
@@ -47,10 +48,15 @@ const ago = (iso: string) => formatDistanceStrict(parseISO(iso), now(), { addSuf
 export function ProjectOverviewPage() {
   const { projectId } = useParams()
   const { data, isLoading } = useProjectOverview(projectId)
+  const { data: focus = 'general' } = useMyProjectFocus(projectId)
   if (isLoading) return <OverviewSkeleton />
   if (!data) return <p className="text-sm text-muted-foreground">Project not found.</p>
   const base = `/projects/${data.project.id}`
 
+  // Not everyone needs every card. Money and D365 detail are for PMs and leadership,
+  // the field sees its checklists and drawings first.
+  const showMoney = focus === 'pm' || focus === 'leadership'
+  const fieldFirst = focus === 'field' || focus === 'engineering'
   return (
     <div className="space-y-6">
       <Hero data={data} />
@@ -60,18 +66,19 @@ export function ProjectOverviewPage() {
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <IssuesByStatus data={data} base={base} />
           <PastDueList data={data} base={base} />
+          {fieldFirst && <ChecklistProgressCard projectId={data.project.id} />}
           <ScheduleCard projectId={data.project.id} />
-          <ClientActionItemsCard projectId={data.project.id} />
-          <FinancialsCard projectId={data.project.id} />
+          {focus !== 'field' && <ClientActionItemsCard projectId={data.project.id} />}
+          {showMoney && <FinancialsCard projectId={data.project.id} />}
           <RecentActivity items={data.recentActivity} base={base} />
           <SlotCards data={data} base={base} />
         </div>
         <div className="min-w-0 space-y-6">
           <DrawingProgressCard projectId={data.project.id} />
           <AssistantCard projectId={data.project.id} />
-          <D365ProjectCard projectId={data.project.id} />
-          <ChecklistProgressCard projectId={data.project.id} />
-          <People data={data} base={base} />
+          {focus !== 'field' && <D365ProjectCard projectId={data.project.id} />}
+          {!fieldFirst && <ChecklistProgressCard projectId={data.project.id} />}
+          <People data={data} />
           <SharePointCard data={data} />
         </div>
       </div>
@@ -100,7 +107,7 @@ function Hero({ data }: { data: ProjectOverview }) {
 
       <StageTracker stageIndex={stageIndex} />
 
-      <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+      <dl className="mt-5 grid gap-2 sm:mt-6 sm:grid-cols-3 sm:gap-3">
         {data.keyDates.map((d) => (
           <KeyDateTile key={d.key} d={d} />
         ))}
@@ -164,10 +171,10 @@ function StageTracker({ stageIndex }: { stageIndex: number }) {
 function KeyDateTile({ d }: { d: KeyDate }) {
   const rel = d.daysToGo === 0 ? 'Today' : d.daysToGo > 0 ? `${d.daysToGo} days to go` : `${-d.daysToGo} days ago`
   return (
-    <div className="rounded-lg border px-4 py-3">
-      <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
-      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
-        <span className="text-base font-semibold">{formatDate(d.date)}</span>
+    <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 sm:block sm:px-4 sm:py-3">
+      <dt className="min-w-0 text-xs font-medium text-muted-foreground">{d.label}</dt>
+      <dd className="flex shrink-0 flex-wrap items-baseline justify-end gap-x-2 sm:mt-0.5 sm:justify-between">
+        <span className="text-sm font-semibold sm:text-base">{formatDate(d.date)}</span>
         <span className="text-xs text-muted-foreground">{rel}</span>
       </dd>
     </div>
@@ -341,12 +348,17 @@ function RecentActivity({ items, base }: { items: ActivityItem[]; base: string }
 
 // ---------- People ----------
 
-function People({ data, base }: { data: ProjectOverview; base: string }) {
+/** People shown before "Show all". The PM and leads come first in the data. */
+const TEAM_PREVIEW = 6
+
+function People({ data }: { data: ProjectOverview }) {
   const { team, clientContacts } = data.people
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? team : team.slice(0, TEAM_PREVIEW)
   return (
-    <SectionCard title="Team and key people" action={<ViewLink to={`${base}/team`}>Schedule</ViewLink>}>
+    <SectionCard title="Team and key people" action={<ViewLink to="/schedule">Team schedule</ViewLink>}>
       <ul className="space-y-3" aria-label="Team and key people">
-        {team.map((p) => (
+        {shown.map((p) => (
           <li key={p.user.id} className="flex items-center gap-3">
             <UserAvatar user={p.user} />
             <div className="min-w-0 flex-1">
@@ -369,6 +381,11 @@ function People({ data, base }: { data: ProjectOverview; base: string }) {
           </li>
         ))}
       </ul>
+      {team.length > TEAM_PREVIEW && (
+        <Button variant="ghost" size="sm" className="mt-2 -ml-3" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+          {showAll ? 'Show fewer' : `Show all ${team.length} people`}
+        </Button>
+      )}
       <div className="mt-5 border-t pt-4">
         <div className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Client contacts</div>
         {clientContacts.length === 0 ? (
