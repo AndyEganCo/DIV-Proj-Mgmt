@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Copy, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -130,6 +130,11 @@ function CoView({ projectId }: { projectId: string }) {
         >
           <Copy /> Copy CO text
         </Button>
+        {data.lines.length > 0 && (
+          <Button asChild variant="ghost" size="sm" className="ml-2">
+            <Link to={`/projects/${projectId}/change-orders`}>Open change orders</Link>
+          </Button>
+        )}
       </div>
     </div>
   )

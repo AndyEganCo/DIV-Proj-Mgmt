@@ -1,0 +1,134 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import { CHANGE_ORDER_REASONS, CHANGE_ORDER_SOURCE_LABEL, createChangeOrder, issueNumber } from '@/data/api'
+import type { ChangeOrderReason, ChangeOrderSourceKind } from '@/data/types'
+import { useCoAction, useProjectIssues } from './hooks'
+
+const SOURCES = Object.keys(CHANGE_ORDER_SOURCE_LABEL) as ChangeOrderSourceKind[]
+
+/** Request a change order. Anyone on the team can, including from the field. Pricing comes next. */
+export function NewChangeOrderDialog({
+  projectId,
+  issueId,
+  open,
+  onOpenChange,
+}: {
+  projectId: string
+  issueId?: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const navigate = useNavigate()
+  const { data: issues = [] } = useProjectIssues(open ? projectId : undefined)
+  const [title, setTitle] = useState('')
+  const [scope, setScope] = useState('')
+  const [reason, setReason] = useState<ChangeOrderReason>('Owner request')
+  const [kind, setKind] = useState<ChangeOrderSourceKind>(issueId ? 'issue' : 'client')
+  const [picked, setPicked] = useState<string>(issueId ?? '')
+  const [ref, setRef] = useState('')
+  const create = useCoAction(createChangeOrder, (co) => `${co.number} requested`)
+
+  const issue = issues.find((i) => i.id === picked)
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    create.mutate(
+      [
+        {
+          projectId,
+          title: title.trim() || issue?.title || '',
+          scope,
+          reason,
+          source: kind === 'issue' ? { kind, issueId: picked || null, ref: issue ? issueNumber(issue.seq) : null } : { kind, ref: ref.trim() || null },
+        },
+      ],
+      {
+        onSuccess: (co) => {
+          onOpenChange(false)
+          navigate(`/projects/${projectId}/change-orders/${co.id}`)
+        },
+      },
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={submit} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle className="font-display">New change order</DialogTitle>
+            <DialogDescription>Log the request now. Scope, pricing and approval come next.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="co-title">Title</Label>
+            <Input
+              id="co-title"
+              value={title}
+              placeholder={issue?.title ?? 'Add confidence monitor at pulpit'}
+              onChange={(e) => setTitle(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="co-source">Requested from</Label>
+              <NativeSelect id="co-source" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as ChangeOrderSourceKind)}>
+                {SOURCES.map((s) => (
+                  <NativeSelectOption key={s} value={s}>
+                    {CHANGE_ORDER_SOURCE_LABEL[s]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="co-reason">Reason</Label>
+              <NativeSelect id="co-reason" className="w-full" value={reason} onChange={(e) => setReason(e.target.value as ChangeOrderReason)}>
+                {CHANGE_ORDER_REASONS.map((r) => (
+                  <NativeSelectOption key={r} value={r}>
+                    {r}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          {kind === 'issue' ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="co-issue">Issue</Label>
+              <NativeSelect id="co-issue" className="w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
+                <NativeSelectOption value="">Pick an issue</NativeSelectOption>
+                {issues.map((i) => (
+                  <NativeSelectOption key={i.id} value={i.id}>
+                    {issueNumber(i.seq)} {i.title}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <Label htmlFor="co-ref">{kind === 'rfi' ? 'RFI number' : 'Reference'}</Label>
+              <Input id="co-ref" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={kind === 'rfi' ? 'RFI-012' : 'Owner meeting, site walk'} />
+            </div>
+          )}
+          <div className="grid gap-1.5">
+            <Label htmlFor="co-scope">Scope of work</Label>
+            <Textarea id="co-scope" rows={3} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="What changes, where, and what is included. The client sees this." />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={create.isPending || !(title.trim() || issue)}>
+              Request change order
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

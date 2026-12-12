@@ -67,8 +67,10 @@ describe('seed', () => {
       expect(db.milestones.filter((m) => m.projectId === p.id)).toHaveLength(6)
       const lines = db.billingLines.filter((l) => l.projectId === p.id)
       expect(lines.filter((l) => l.kind === 'milestone').reduce((a, l) => a + (l.percentOfContract ?? 0), 0)).toBe(100)
-      // Change order lines come from CO documents; the team schedule projects have none yet
-      const cos = db.documents.filter((d) => d.projectId === p.id && d.type === 'Change Order').length
+      // Change order lines come from live CO documents (a declined CO's voided draft is off the log); the team schedule projects have none yet
+      const cos = db.documents.filter(
+        (d) => d.projectId === p.id && d.type === 'Change Order' && db.revisions.find((r) => r.id === d.currentRevisionId)?.status !== 'void',
+      ).length
       expect(lines.filter((l) => l.kind === 'changeOrder')).toHaveLength(cos)
     }
   })

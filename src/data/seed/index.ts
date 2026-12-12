@@ -25,6 +25,7 @@ import {
 } from './fixtures'
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
+import { seedChangeOrders } from './changeOrders'
 import { seedChecklists } from './checklists'
 import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
@@ -156,6 +157,7 @@ export function buildSeed(): DemoDatabase {
     projectTemplates: [],
     issuePins: [],
     timesheets: [],
+    changeOrders: [],
   }
 
   // ---------- Users ----------
@@ -721,6 +723,8 @@ export function buildSeed(): DemoDatabase {
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
 
+  // ---------- Change orders: priced, approved and signed history behind the CO documents (fixed values) ----------
+  seedChangeOrders(db, `${today}T00:00:00.000Z`)
   // ---------- Sales handoff: recently converted projects from D365 (fixed values, before status reports) ----------
   seedConversions(db)
 
