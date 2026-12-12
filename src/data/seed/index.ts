@@ -25,11 +25,13 @@ import {
   SYSTEMS,
   VENDORS,
 } from './fixtures'
+import { buildSprintSummaries } from '../api/capacity'
+import { weekStartOf } from '../api/scheduling'
 import { seedNotifications } from './notifications'
 import { seedPunch } from './punch'
 import { createRandom } from './random'
 
-export const DB_VERSION = 4
+export const DB_VERSION = 5
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -73,6 +75,7 @@ export function buildSeed(): DemoDatabase {
     poLines: [],
     shipments: [],
     inboundEmails: [],
+    imports: [],
   }
 
   // ---------- Users ----------
@@ -356,7 +359,7 @@ export function buildSeed(): DemoDatabase {
       workType: 'DI',
       start: db.sprints[7].start,
       end: db.sprints[8].end,
-      allocation: 100,
+      allocation: 50,
       notes: 'Need a DE for control room DI package after handoff meeting',
       status: 'Pending',
       createdAt: ts(-2),
@@ -373,7 +376,54 @@ export function buildSeed(): DemoDatabase {
       status: 'Pending',
       createdAt: ts(-1),
     },
+    {
+      id: 'ar-3',
+      projectId: 'p-p-1071',
+      requestedById: 'u-marcus-bell',
+      workType: 'Commissioning',
+      start: db.sprints[8].start,
+      end: db.sprints[8].end,
+      allocation: 100,
+      notes: 'Commissioning for the main room DSP and FOH. Rack build wraps the week before.',
+      status: 'Pending',
+      createdAt: `${iso(0)}T09:20:00.000Z`,
+    },
+    {
+      id: 'ar-5',
+      projectId: 'p-p-1078',
+      requestedById: 'u-tom-okafor',
+      workType: 'Programming',
+      start: db.sprints[7].start,
+      end: db.sprints[7].end,
+      allocation: 100,
+      notes: 'Control system programming for the studio wing',
+      status: 'Declined',
+      createdAt: `${iso(-6)}T15:10:00.000Z`,
+      decidedById: 'u-dana-whitfield',
+      decidedAt: `${iso(-5)}T13:30:00.000Z`,
+      decisionNote: `No programmer has room in Sprint ${db.sprints[7].number}. Resubmit for Sprint ${db.sprints[8].number} or split it at 50%.`,
+    },
   )
+  // One approved request, tied to a booking that already exists
+  const approvedBooking = db.assignments.find((a) => a.projectId === 'p-p-1042' && a.start > today)
+  if (approvedBooking)
+    db.assignmentRequests.push({
+      id: 'ar-4',
+      projectId: 'p-p-1042',
+      requestedById: 'u-marcus-bell',
+      workType: approvedBooking.workType,
+      start: approvedBooking.start,
+      end: approvedBooking.end,
+      allocation: approvedBooking.allocation,
+      notes: 'Keep the same engineer from DI if we can',
+      status: 'Approved',
+      createdAt: `${iso(-8)}T14:00:00.000Z`,
+      decidedById: 'u-dana-whitfield',
+      decidedAt: `${iso(-7)}T16:45:00.000Z`,
+      assignedUserId: approvedBooking.userId,
+      assignmentId: approvedBooking.id,
+      decisionNote: '',
+    })
 
   // ---------- Documents and revisions ----------
   db.projects.forEach((project) => {
@@ -580,6 +630,10 @@ export function buildSeed(): DemoDatabase {
   )
 
   // ---------- Notifications and outbox, replayed through notify() ----------
+  // This week's Monday "your sprint" emails, then everything else replayed
+  const monday = weekStartOf(today)
+  const mondayAt = `${monday}T11:00:00.000Z`
+  buildSprintSummaries(db, monday, mondayAt < now().toISOString() ? mondayAt : now().toISOString())
   seedNotifications(db)
 
   // ---------- Punch list (after notifications: a walk is quiet until it is assigned) ----------

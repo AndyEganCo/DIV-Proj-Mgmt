@@ -41,6 +41,8 @@ export interface Contact {
   email: string
   company: string
   role: string
+  /** Created from a name an import could not match. Someone should confirm who this is. */
+  needsReview?: boolean
 }
 
 export type ProjectRole = 'pm' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client'
@@ -210,6 +212,10 @@ export type NotificationEvent =
   | 'document.revised'
   | 'shipment.late'
   | 'shipment.delivered'
+  | 'request.created'
+  | 'request.approved'
+  | 'request.declined'
+  | 'schedule.summary'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -300,6 +306,14 @@ export interface AssignmentRequest {
   notes: string
   status: AssignmentRequestStatus
   createdAt: ISODateTime
+  /** Set when a director approves or declines */
+  decidedById?: Id | null
+  decidedAt?: ISODateTime | null
+  /** The person booked and the assignment created on approval */
+  assignedUserId?: Id | null
+  assignmentId?: Id | null
+  /** Reason given on decline, or a note on approval */
+  decisionNote?: string
 }
 
 export type TimeOffType = 'PTO' | 'Holiday' | 'Comp'
@@ -423,6 +437,25 @@ export interface InboundEmail {
   reviewStatus: InboundReviewStatus
 }
 
+// ---------- Imports ----------
+
+/** One Excel tracker import. Undo removes exactly what it created. */
+export interface ImportBatch {
+  id: Id
+  projectId: Id
+  fileName: string
+  sheetName: string
+  importedById: Id
+  importedAt: ISODateTime
+  issueIds: Id[]
+  /** Outside contacts this import created for names it could not match */
+  contactIds: Id[]
+  /** Rows left out: blank, the template example, or rows with errors */
+  skippedRows: number
+  undoneAt: ISODateTime | null
+  undoneById: Id | null
+}
+
 // ---------- The whole demo database ----------
 
 export interface DemoDatabase {
@@ -453,4 +486,5 @@ export interface DemoDatabase {
   poLines: PoLine[]
   shipments: Shipment[]
   inboundEmails: InboundEmail[]
+  imports: ImportBatch[]
 }

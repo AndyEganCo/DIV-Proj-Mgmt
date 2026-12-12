@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { AssignmentSheet } from './AssignmentSheet'
 import { useScheduleBoard } from './hooks'
 import { DAY_PX, dayOffset, REGION_ORDER, WEEK_PX, WORK_TYPE_COLOR } from './layout'
+import { ScheduleTabs } from './ScheduleTabs'
 import { ScheduleGrid, type ColorBy, type GroupData } from './ScheduleGrid'
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
@@ -109,6 +110,7 @@ export function SchedulePage() {
         highlight="People"
         description="Who is on what, when, and who is free. Engineers by week with sprints, PTO and holidays."
       />
+      <ScheduleTabs />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Engineers shown" value={stats.people} />

@@ -1,0 +1,113 @@
+import { shiftISO, todayISO } from '@/lib/dates'
+import {
+  approveAssignmentRequest,
+  canApproveRequests,
+  createAssignmentRequest,
+  declineAssignmentRequest,
+  getRequestCandidates,
+  listAssignmentRequests,
+  signInAs,
+  validateRequest,
+} from '../api'
+import { read, resetDemo } from '../store'
+
+const nextWeek = { start: shiftISO(todayISO(), 7), end: shiftISO(todayISO(), 11) }
+
+describe('booking requests', () => {
+  beforeEach(() => resetDemo())
+
+  it('seeds pending requests that wait on Dana Whitfield', async () => {
+    await signInAs('u-dana-whitfield')
+    const pending = await listAssignmentRequests({ status: 'Pending' })
+    expect(pending.length).toBeGreaterThanOrEqual(2)
+    expect(pending[0].createdAt <= pending[1].createdAt).toBe(true)
+    const dana = read().notifications.filter((n) => n.userId === 'u-dana-whitfield' && n.event === 'request.created')
+    expect(dana.length).toBeGreaterThan(0)
+    expect(dana.every((n) => n.link === '/schedule/requests')).toBe(true)
+    const all = await listAssignmentRequests()
+    expect(all.some((r) => r.status === 'Approved' && r.assignedUser)).toBe(true)
+    expect(all.some((r) => r.status === 'Declined' && r.decisionNote)).toBe(true)
+  })
+
+  it('only directors and admins approve', () => {
+    const users = read().users
+    const by = (id: string) => users.find((u) => u.id === id)!
+    expect(canApproveRequests(by('u-dana-whitfield'))).toBe(true)
+    expect(canApproveRequests(by('u-andy-egan'))).toBe(true)
+    expect(canApproveRequests(by('u-marcus-bell'))).toBe(false)
+    expect(canApproveRequests(null)).toBe(false)
+  })
+
+  it('validates the request', () => {
+    const ok = { projectId: 'p-p-1042', workType: 'DI' as const, ...nextWeek, allocation: 50, notes: '' }
+    expect(validateRequest(ok)).toBeNull()
+    expect(validateRequest({ ...ok, projectId: '' })).toBe('Pick a project')
+    expect(validateRequest({ ...ok, end: shiftISO(ok.start, -1) })).toBe('End date is before the start date')
+    expect(validateRequest({ ...ok, start: '2020-01-01', end: '2020-01-02' })).toBe('These dates are in the past')
+    expect(validateRequest({ ...ok, allocation: 0 })).toMatch(/Allocation/)
+  })
+
+  it('a PM request notifies the director, not the PM', async () => {
+    await signInAs('u-marcus-bell')
+    const before = read().notifications.length
+    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'IFC', ...nextWeek, allocation: 50, notes: ' Rack elevations ' })
+    expect(r).toMatchObject({ status: 'Pending', requestedById: 'u-marcus-bell', notes: 'Rack elevations' })
+    const added = read().notifications.slice(0, read().notifications.length - before)
+    expect(added.map((n) => n.userId)).toEqual(['u-dana-whitfield'])
+    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested IFC for P-1042' })
+    expect(read().outbox.slice(0, 2).flatMap((m) => m.to)).toContain('Dana Whitfield')
+  })
+
+  it('approving books the assignment and notifies the engineer and the PM', async () => {
+    await signInAs('u-dana-whitfield')
+    const req = read().assignmentRequests.find((r) => r.id === 'ar-1')!
+    const candidates = await getRequestCandidates('ar-1')
+    const pick = candidates.find((c) => c.skillMatch && c.fits) ?? candidates[0]
+    const before = read().assignments.length
+    const { request, assignment } = await approveAssignmentRequest('ar-1', pick.user.id, 'Kickoff Monday')
+    expect(read().assignments).toHaveLength(before + 1)
+    expect(assignment).toMatchObject({
+      userId: pick.user.id,
+      projectId: req.projectId,
+      workType: 'DI',
+      start: req.start,
+      end: req.end,
+      allocation: req.allocation,
+      approvedById: 'u-dana-whitfield',
+      requestedById: req.requestedById,
+    })
+    expect(request).toMatchObject({ status: 'Approved', assignedUserId: pick.user.id, assignmentId: assignment.id, decidedById: 'u-dana-whitfield' })
+    const notes = read().notifications.filter((n) => n.createdAt === read().notifications[0].createdAt)
+    const engineer = notes.find((n) => n.userId === pick.user.id)
+    expect(engineer).toMatchObject({ event: 'assignment.booked', title: `You are booked on ${assignment.title}` })
+    expect(notes.find((n) => n.userId === req.requestedById)?.event).toBe('request.approved')
+    expect(notes.some((n) => n.userId === 'u-dana-whitfield')).toBe(false)
+    expect(read().activity.some((a) => a.entity === 'assignment' && a.entityId === assignment.id && a.action === 'created')).toBe(true)
+    // The new booking shows in the candidate load for the same dates
+    const after = (await getRequestCandidates('ar-1')).find((c) => c.user.id === pick.user.id)!
+    expect(after.load.loadPct).toBeGreaterThan(pick.load.loadPct)
+    await expect(approveAssignmentRequest('ar-1', pick.user.id)).rejects.toThrow('already approved')
+  })
+
+  it('declining needs a reason and tells the PM', async () => {
+    await signInAs('u-dana-whitfield')
+    await expect(declineAssignmentRequest('ar-2', ' ')).rejects.toThrow(/reason/)
+    const r = await declineAssignmentRequest('ar-2', 'No one has room. Can it slip a week?')
+    expect(r).toMatchObject({ status: 'Declined', decisionNote: 'No one has room. Can it slip a week?' })
+    expect(read().notifications[0]).toMatchObject({ userId: 'u-priya-raman', event: 'request.declined' })
+  })
+
+  it('a PM cannot approve or decline', async () => {
+    await signInAs('u-marcus-bell')
+    await expect(approveAssignmentRequest('ar-1', 'u-sam-rivera')).rejects.toThrow(/director/)
+    await expect(declineAssignmentRequest('ar-1', 'no')).rejects.toThrow(/director/)
+  })
+
+  it('ranks candidates with the skill first', async () => {
+    const list = await getRequestCandidates('ar-2')
+    const firstMiss = list.findIndex((c) => !c.skillMatch)
+    const lastMatch = list.findLastIndex((c) => c.skillMatch)
+    expect(lastMatch).toBeLessThan(firstMiss === -1 ? Infinity : firstMiss)
+    expect(list[0].user.skills).toContain('BOM Review')
+  })
+})
