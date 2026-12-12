@@ -161,7 +161,6 @@ export function AssignmentSheet({
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         {state?.kind === 'create' && board && (
           <>
-            <div className="h-1.5 w-full shrink-0 bg-div-gradient" />
             <SheetHeader className="pt-2">
               <SheetTitle className="font-display text-xl">New booking</SheetTitle>
               <SheetDescription>Book an engineer on a project. They get a notice in the app, by email and in Teams.</SheetDescription>

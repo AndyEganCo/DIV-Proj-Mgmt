@@ -1,7 +1,7 @@
 import { LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { DivMark } from '@/components/DivMark'
+import { DivLogo } from '@/components/DivMark'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,21 +24,18 @@ export function PortalLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-muted/30">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+      <header className="sticky top-0 z-30 bg-div-navy text-white dark:border-b dark:bg-sidebar">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 md:px-6">
-          <Link to="/portal" className="flex min-w-0 items-center gap-2 text-div-navy dark:text-white">
-            <DivMark className="size-7" />
-            <span className="font-display text-sm font-bold">Diversified</span>
-            <span className="h-4 w-px bg-border" aria-hidden />
-            <span className="truncate text-sm text-muted-foreground">Client portal</span>
+          <Link to="/portal" className="flex min-w-0 items-center" aria-label="Diversified client portal">
+            <DivLogo product="Client portal" />
           </Link>
           <div className="flex-1" />
-          <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}>
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label="Toggle dark mode" onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}>
             {resolved === 'dark' ? <Sun /> : <Moon />}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-muted" aria-label="Account">
+              <button className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-white/10" aria-label="Account">
                 <UserAvatar user={user} />
                 <span className="hidden text-sm font-medium sm:inline">{user.name}</span>
               </button>

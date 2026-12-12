@@ -528,12 +528,19 @@ export interface ImportBatch {
 
 // ---------- Checklists (Phase 2) ----------
 
-export const CHECKLIST_CATEGORIES = ['Rack build', 'Audio', 'Video', 'Control', 'Network'] as const
+export const CHECKLIST_CATEGORIES = ['Pre-commissioning', 'Network', 'Video', 'Audio', 'Lighting', 'Control', 'Computer setup'] as const
 export type ChecklistCategory = (typeof CHECKLIST_CATEGORIES)[number]
 
+/** Stored as pass, fail, na. Shown as Done, Problem, N/A to match the Div sheet's Complete column. */
 export type ChecklistResult = 'pass' | 'fail' | 'na'
 /** Who signs a checklist, in order: install lead, then DE, then PM */
 export type ChecklistSignoffRole = 'lead' | 'de' | 'pm'
+
+/** Who a line is assigned to: a Div person, or an outside party such as the client or a subcontractor. */
+export interface ChecklistAssignee {
+  userId: Id | null
+  name: string
+}
 
 export interface ChecklistTemplateLine {
   id: Id
@@ -559,6 +566,8 @@ export interface ChecklistTemplate {
   activityArea: string
   /** Mock SharePoint path of the source template */
   sharePointPath: string
+  /** DPC site folder where config files from this work are saved, e.g. 3200-VIDEO */
+  dpcFolder: string
   sections: ChecklistTemplateSection[]
 }
 
@@ -573,6 +582,9 @@ export interface ChecklistItem {
   note: string
   photo: { name: string; url: string } | null
   issueId: Id | null
+  assignee: ChecklistAssignee | null
+  /** Added on site, not from the template. Can be removed. */
+  custom?: boolean
   updatedAt: ISODateTime | null
   updatedById: Id | null
 }
@@ -590,8 +602,9 @@ export interface Checklist {
   templateId: Id
   name: string
   category: ChecklistCategory
+  /** null means the whole site, which is how most discipline checklists run */
   locationId: Id | null
-  /** Optional system or rack name, e.g. Rack 2 or FOH DSP */
+  /** Optional system or equipment name, e.g. Main campus or ENG PC 1 */
   scope: string
   items: ChecklistItem[]
   signoffs: ChecklistSignoff[]

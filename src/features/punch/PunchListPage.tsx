@@ -88,7 +88,7 @@ export function PunchListPage() {
     <div className={cn('space-y-5', selected.size > 0 && 'pb-56 sm:pb-36')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-bold">
-          Punch <span className="text-div-blue">list</span>
+          Punch list
         </h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
@@ -306,7 +306,7 @@ function BulkBar({ ids, team, onDone, onClear }: { ids: Id[]; team: TeamMember[]
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:left-64 md:px-8" role="region" aria-label="Bulk edit">
-      <div className="mx-auto max-w-5xl rounded-3xl bg-div-hero p-4 text-white shadow-2xl ring-1 ring-white/10">
+      <div className="mx-auto max-w-5xl rounded-3xl bg-div-hero p-4 text-white shadow-lg ring-1 ring-white/10">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="font-display text-sm font-bold">
             {ids.length} selected

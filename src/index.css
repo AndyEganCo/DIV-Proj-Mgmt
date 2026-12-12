@@ -5,17 +5,19 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Diversified theme. Colors measured from onediversified.com (Dec 2026).
+  Diversified theme, matched to onediversified.com and the Circle D logo (Dec 2026).
   Change brand values here only. Components use the semantic tokens below.
+  Look: flat surfaces, thin borders, modest radius, one gradient (the logo's) for the main action.
 */
 :root {
-  --radius: 1rem;
+  --radius: 0.5rem;
 
   /* Brand */
-  --div-navy: #001e62;
-  --div-midnight: #080e2b;
-  --div-blue: #00abfa;
-  --div-blue-deep: #0762c8;
+  --div-navy: #141a55; /* site top bar */
+  --div-midnight: #0f1230; /* site page background */
+  --div-blue: #00abfa; /* logo azure */
+  --div-blue-deep: #0762c8; /* links and small text on light */
+  --div-cobalt: #0046d0; /* logo deep end */
   --div-lavender: #d8def8;
 
   /* Status accents (status only, never decoration) */
@@ -27,31 +29,31 @@
   --div-tiffany: #71dbd4;
 
   /* Semantic tokens, light */
-  --background: #f7f8fd;
-  --foreground: #0b1640;
+  --background: #f5f6fa;
+  --foreground: #12163d;
   --card: #ffffff;
-  --card-foreground: #0b1640;
+  --card-foreground: #12163d;
   --popover: #ffffff;
-  --popover-foreground: #0b1640;
-  --primary: var(--div-blue-deep);
+  --popover-foreground: #12163d;
+  --primary: #0b5bd3;
   --primary-foreground: #ffffff;
-  --secondary: #eef1fb;
-  --secondary-foreground: var(--div-navy);
-  --muted: #eef1fb;
-  --muted-foreground: #5b6487;
-  --accent: #e3f5fe;
-  --accent-foreground: var(--div-navy);
+  --secondary: #eef0f6;
+  --secondary-foreground: #141a55;
+  --muted: #f0f2f7;
+  --muted-foreground: #5a6180;
+  --accent: #eaf2fd;
+  --accent-foreground: #141a55;
   --destructive: var(--div-red);
   --destructive-foreground: #ffffff;
-  --border: #dde2f3;
-  --input: #d3d9ef;
+  --border: #e2e5ee;
+  --input: #d5d9e5;
   --ring: var(--div-blue);
   --link: var(--div-blue-deep);
 
   --sidebar: var(--div-navy);
   --sidebar-foreground: #ffffff;
   --sidebar-accent: rgba(255, 255, 255, 0.08);
-  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
 
   --chart-1: var(--div-blue);
   --chart-2: var(--div-blue-deep);
@@ -70,23 +72,23 @@
 
 .dark {
   --background: var(--div-midnight);
-  --foreground: #e8ecfa;
-  --card: #0f1738;
-  --card-foreground: #e8ecfa;
-  --popover: #0f1738;
-  --popover-foreground: #e8ecfa;
-  --primary: var(--div-blue);
-  --primary-foreground: #001433;
-  --secondary: #17214a;
-  --secondary-foreground: #e8ecfa;
-  --muted: #17214a;
-  --muted-foreground: #9aa4cc;
-  --accent: #14295e;
-  --accent-foreground: #e8ecfa;
-  --border: #1f2a55;
-  --input: #26336a;
-  --link: var(--div-blue);
-  --sidebar: #050a1f;
+  --foreground: #e6e9f7;
+  --card: #161a3f;
+  --card-foreground: #e6e9f7;
+  --popover: #1a1f49;
+  --popover-foreground: #e6e9f7;
+  --primary: #2f8cf5;
+  --primary-foreground: #ffffff;
+  --secondary: #1d2250;
+  --secondary-foreground: #e6e9f7;
+  --muted: #1b2048;
+  --muted-foreground: #9ba3c9;
+  --accent: #1f2a62;
+  --accent-foreground: #e6e9f7;
+  --border: #262b58;
+  --input: #303668;
+  --link: #4cb8fb;
+  --sidebar: #0b0e27;
 
   --chart-opened: #5b8cff;
   --chart-closed: #00b3a7;
@@ -99,6 +101,9 @@
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Ids and codes use Inter with tabular figures, not a typewriter face */
+  --font-mono: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono--font-feature-settings: "tnum", "zero";
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -134,6 +139,7 @@
   --color-div-midnight: var(--div-midnight);
   --color-div-blue: var(--div-blue);
   --color-div-blue-deep: var(--div-blue-deep);
+  --color-div-cobalt: var(--div-cobalt);
   --color-div-lavender: var(--div-lavender);
   --color-div-crimson: var(--div-crimson);
   --color-div-red: var(--div-red);
@@ -141,10 +147,13 @@
   --color-div-plum: var(--div-plum);
   --color-div-capri: var(--div-capri);
 
-  --radius-sm: calc(var(--radius) - 8px);
-  --radius-md: calc(var(--radius) - 4px);
+  /* Modest corners. 2xl and 3xl are capped so older screens stay in step. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 8px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-3xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -159,11 +168,17 @@
   }
 }
 
+/* The logo gradient. Primary buttons only, at most one per screen. */
 @utility bg-div-gradient {
-  background-image: linear-gradient(90deg, #00abfa 0%, #0762c8 100%);
+  background-image: linear-gradient(90deg, #00abfa 0%, #0046d0 100%);
 }
+/* Flat navy surface for the side nav and the few dark panels. Kept as a name for older screens; it is not a gradient. */
 @utility bg-div-hero {
-  background-image: linear-gradient(180deg, #001e62 0%, #080e2b 100%);
+  background-color: var(--sidebar);
+}
+/* The website's blue to purple to red ring. Decoration on the sign in screen only. */
+@utility bg-div-ring {
+  background-image: conic-gradient(from 200deg, #00abfa, #3b3fd6, #7a2bb8, #e4002b, #00abfa);
 }
 
 /* Print: documents such as the punch report print on white paper in any theme */

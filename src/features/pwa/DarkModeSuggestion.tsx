@@ -13,17 +13,18 @@ export function DarkModeSuggestion() {
   if (!data?.show || resolved === 'dark') return null
 
   return (
-    <div role="status" className="bg-div-hero relative mb-6 flex flex-wrap items-center gap-3 rounded-2xl p-4 pr-12 text-white shadow-sm" data-print="hide">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10">
-        <Moon className="size-5 text-div-blue" />
+    <div role="status" className="relative mb-5 flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 pr-12" data-print="hide">
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted">
+        <Moon className="size-4 text-muted-foreground" />
       </span>
       <div className="min-w-48 flex-1">
         <p className="font-display text-sm font-semibold">Try dark mode in the field</p>
-        <p className="text-xs text-white/70">Easier to read in a dim rack room, and kinder to your battery.</p>
+        <p className="text-xs text-muted-foreground">Easier to read in a dim rack room, and easier on the battery.</p>
       </div>
       <Button
         size="sm"
-        className="shrink-0 max-sm:ml-13"
+        variant="outline"
+        className="shrink-0 max-sm:ml-12"
         onClick={() => {
           setTheme('dark')
           answer.mutate('accepted')
@@ -34,7 +35,7 @@ export function DarkModeSuggestion() {
       <Button
         size="icon"
         variant="ghost"
-        className="absolute top-2 right-2 size-9 text-white/70 hover:bg-white/10 hover:text-white"
+        className="absolute top-1.5 right-1.5 size-9 text-muted-foreground"
         aria-label="Not now"
         onClick={() => answer.mutate('dismissed')}
       >

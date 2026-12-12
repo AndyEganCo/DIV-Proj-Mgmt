@@ -162,7 +162,7 @@ function Walk({ projectId, code, name, rooms }: { projectId: Id; code: string; n
           </Button>
           <div className="min-w-0 flex-1 leading-tight">
             <div className="font-display text-base font-bold">
-              Punch <span className="text-div-blue">walk</span>
+              Punch walk
             </div>
             <div className="truncate text-xs text-div-lavender/80">
               {code} · {name}
