@@ -62,7 +62,7 @@ describe('change order screens', () => {
   it('syncs a signed CO to D365', async () => {
     await renderApp(`/projects/${P}/change-orders/${co(2).id}`)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Sync to D365' }))
-    await waitFor(() => expect(co(2).d365?.number).toBe('HOWATLAN-24017-CO-002'))
+    await waitFor(() => expect(co(2).d365?.number).toBe(`${read().projects.find((p) => p.id === P)!.number}-CO-002`))
   })
 })
 

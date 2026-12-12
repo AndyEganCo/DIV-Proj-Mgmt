@@ -118,10 +118,11 @@ describe('change order workflow', () => {
     expect(snap.financials.lines.find((l) => l.label.startsWith('CO-009'))).toMatchObject({ contractStatus: 'Executed', value: changeOrderTotals(sent).price })
 
     await signInAs(MARCUS)
-    expect(await syncChangeOrderToD365(created.id)).toBe('HOWATLAN-24017-CO-009')
+    const num = `${read().projects.find((p) => p.id === P)!.number}-CO-009`
+    expect(await syncChangeOrderToD365(created.id)).toBe(num)
     const history = (await getChangeOrder(created.id))!.history.map((h) => h.text)
     expect(history).toContain('Client signed')
-    expect(history[0]).toBe('Synced to D365 as HOWATLAN-24017-CO-009')
+    expect(history[0]).toBe(`Synced to D365 as ${num}`)
   })
 
   it('waits on the director for a big CO, and a send back returns it to pricing', async () => {

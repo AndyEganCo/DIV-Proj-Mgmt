@@ -210,7 +210,7 @@ export function buildOverview(db: DemoDatabase, project: Project, today: string)
     team,
     contacts,
     recentActivity: recentActivity(db, issues, userById),
-    d365: syncFromD365(project, client),
+    d365: syncFromD365(project, client, db.d365Projects.find((h) => h.projectId === project.id)?.lastSyncedAt),
     sharePoint: listSharePointFolders(db, project),
     shipping: shippingSlot(db, project, today),
     documents: documentsSlot(db, project),
@@ -263,8 +263,8 @@ function recentActivity(db: DemoDatabase, issues: Issue[], userById: (id: Id) =>
  * Mock of the D365 project record sync. The real version reads the project
  * entity from Dynamics; today it echoes the seeded project and stamps a recent sync.
  */
-export function syncFromD365(project: Project, client: Organization): D365SyncInfo {
-  const synced = new Date(now().getTime() - 17 * 60 * 1000)
+export function syncFromD365(project: Project, client: Organization, lastSyncedAt?: string): D365SyncInfo {
+  const synced = lastSyncedAt ? new Date(lastSyncedAt) : new Date(now().getTime() - 17 * 60 * 1000)
   return {
     projectNumber: project.number,
     client: client.name,
