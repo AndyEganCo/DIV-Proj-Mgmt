@@ -1,8 +1,9 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { daysPast, isoDate, shiftISO, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
-import type { DemoDatabase, Id, Issue, IssueStatus, Project, ProjectStage, Region, User } from '../types'
+import type { DemoDatabase, HealthStatus, Id, Issue, IssueStatus, Project, ProjectStage, Region, User } from '../types'
 import { isClosed } from './issues'
+import { projectScheduleSummary } from './projectSchedule'
 import { computeWeekLoad, weekStartOf } from './scheduling'
 import { getCurrentUser, isAdmin } from './session'
 import { isArrived, lateLabel, shipmentLateness, type LateReason } from './shipping'
@@ -132,13 +133,20 @@ export function canViewPortfolio(user: Pick<User, 'appRole' | 'title'> | null = 
  * red when a Critical issue is past due, 5 or more issues are past due, or 4 or more shipments are late.
  * orange when 2 or more issues are past due or any shipment is late. green otherwise.
  */
-export function projectHealth(input: { pastDue: number; criticalPastDue: number; lateShipments: number }): { health: Health; reasons: string[] } {
+export function projectHealth(input: {
+  pastDue: number
+  criticalPastDue: number
+  lateShipments: number
+  /** From the project schedule: its health and the reasons for it */
+  schedule?: { health: HealthStatus; reasons: string[] } | null
+}): { health: Health; reasons: string[] } {
   const reasons: string[] = []
   if (input.pastDue) reasons.push(`${input.pastDue} past due`)
   if (input.criticalPastDue) reasons.push(`${input.criticalPastDue} Critical past due`)
   if (input.lateShipments) reasons.push(`${input.lateShipments} late ${input.lateShipments === 1 ? 'shipment' : 'shipments'}`)
-  const red = input.criticalPastDue > 0 || input.pastDue >= 5 || input.lateShipments >= 4
-  const orange = input.pastDue >= 2 || input.lateShipments > 0
+  if (input.schedule && input.schedule.health !== 'On track') reasons.push(...input.schedule.reasons)
+  const red = input.criticalPastDue > 0 || input.pastDue >= 5 || input.lateShipments >= 4 || input.schedule?.health === 'At risk'
+  const orange = input.pastDue >= 2 || input.lateShipments > 0 || input.schedule?.health === 'Needs attention'
   return { health: red ? 'red' : orange ? 'orange' : 'green', reasons }
 }
 
@@ -195,6 +203,7 @@ export function buildPortfolioStats(db: DemoDatabase, today: string, filter: Por
       pastDue: pastDue.length,
       criticalPastDue: pastDue.filter((i) => i.priority === 'Critical').length,
       lateShipments,
+      schedule: projectScheduleSummary(db, p.id, today),
     })
     const pm = db.users.find((u) => u.id === p.pmId)
     return {

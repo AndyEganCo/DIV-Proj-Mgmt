@@ -18,6 +18,7 @@ import type {
 } from '../types'
 import { isClosed, issueNumber } from './issues'
 import { notify } from './notify'
+import { milestoneSlipDays, projectScheduleSummary } from './projectSchedule'
 import { weekStartOf } from './scheduling'
 import { getCurrentUserId, requireCurrentUser } from './session'
 
@@ -64,9 +65,11 @@ export const CONTACT_ROLES: KeyRole[] = ['accountExec', 'pm', 'coordinator']
 
 // ---------- Pure helpers ----------
 
-export function milestoneState(m: Pick<Milestone, 'start' | 'target' | 'percentComplete'>, today: string = todayISO()): MilestoneState {
+export function milestoneState(m: Pick<Milestone, 'start' | 'target' | 'percentComplete' | 'baselineTarget'>, today: string = todayISO()): MilestoneState {
   if (m.percentComplete >= 100) return 'Complete'
   if (m.target < today) return 'Behind'
+  // Forecast past the approved baseline
+  if (m.baselineTarget && m.target > m.baselineTarget) return 'Behind'
   if (m.start <= today) return 'In progress'
   return 'Not started'
 }
@@ -92,6 +95,13 @@ export function financialTotals(originalContract: number, lines: { invoiced: num
 export const reportWeekOf = (date: string = todayISO()) => weekStartOf(date)
 
 export const emptyNarrative = (): StatusNarrative => ({ summary: '', completed: [], lookingAhead: [], risks: [], needFromClient: [] })
+
+/** A new draft starts from last week's health, with schedule health from the project schedule when there is one */
+export function draftHealth(last: StatusHealth | undefined, scheduleHealth: HealthStatus | undefined): StatusHealth {
+  const schedule = scheduleHealth ?? last?.schedule ?? 'On track'
+  const budget = last?.budget ?? 'On track'
+  return { overall: worstHealth({ schedule, budget }), schedule, budget }
+}
 
 /** The worst of the three health values */
 export function worstHealth(h: Omit<StatusHealth, 'overall'>): HealthStatus {
@@ -179,7 +189,14 @@ export function buildStatusSnapshot(db: DemoDatabase, projectId: Id, today: stri
     team: keyTeam(db, project),
     phaseIndex,
     phaseEstCompletion: phaseEstCompletion(milestones, phaseIndex),
-    milestones: milestones.map((m) => ({ name: m.name, start: m.start, target: m.target, percentComplete: m.percentComplete, state: milestoneState(m, today) })),
+    milestones: milestones.map((m) => ({
+      name: m.name,
+      start: m.start,
+      target: m.target,
+      percentComplete: m.percentComplete,
+      state: milestoneState(m, today),
+      slipDays: Math.max(0, milestoneSlipDays(m)),
+    })),
     actionItems: actionItems(db, projectId, today),
     financials: financials(db, project),
   }
@@ -367,7 +384,7 @@ export async function createStatusReportDraft(projectId: Id): Promise<StatusRepo
       projectId,
       weekOf: reportWeekOf(today),
       status: 'draft',
-      health: last ? { ...last.health } : { overall: 'On track', schedule: 'On track', budget: 'On track' },
+      health: draftHealth(last?.health, projectScheduleSummary(db, projectId, today)?.health),
       estCompletion: last?.estCompletion ?? project.substantialCompletion,
       narrative: {
         summary: last?.narrative.summary ?? '',

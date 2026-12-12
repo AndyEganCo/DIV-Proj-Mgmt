@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { shiftISO, todayISO } from '@/lib/dates'
 import { buildStatusSnapshot, reportWeekOf } from '../api/statusReports'
+import { seedProjectSchedules } from './projectSchedule'
 import type { BillingLine, DemoDatabase, HealthStatus, Milestone, Project, ProjectStage, Region, StatusNarrative, StatusReport, User } from '../types'
 
 /**
@@ -89,6 +90,9 @@ export function seedProjectStatus(db: DemoDatabase, today = todayISO()) {
     db.milestones.push(...buildMilestones(project, today))
     db.billingLines.push(...buildBillingLines(db, project))
   })
+
+  // ---------- Project schedules, which roll up into the milestones above ----------
+  seedProjectSchedules(db, today)
 
   // ---------- Three weeks of published reports ----------
   const thisWeek = reportWeekOf(today)

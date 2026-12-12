@@ -19,6 +19,7 @@ import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { ProjectSchedulePage } from '@/features/project-schedule/ProjectSchedulePage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
 import { PunchListPage } from '@/features/punch/PunchListPage'
@@ -87,6 +88,7 @@ export const routes: RouteObject[] = [
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
+              { path: 'schedule', element: <ProjectSchedulePage /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },

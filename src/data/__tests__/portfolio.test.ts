@@ -107,7 +107,7 @@ describe('portfolio api', () => {
     const stats = buildPortfolioStats(db, TODAY)
     const row = stats.projects.find((p) => p.code === 'P-1042')!
     expect(row).toMatchObject({ openIssues: 3, pastDue: 2, criticalOpen: 1, lateShipments: 0, health: 'red' })
-    expect(row.healthReasons).toEqual(['2 past due', '1 Critical past due'])
+    expect(row.healthReasons).toEqual(['2 past due', '1 Critical past due', 'Finish 8 days behind baseline'])
     expect(row.pm?.name).toBe('Marcus Bell')
     // Red projects sort to the top
     expect(stats.projects[0].health).toBe('red')
