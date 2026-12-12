@@ -28,8 +28,8 @@ describe('tracker import dialog', () => {
     await user.click(screen.getByRole('switch'))
     expect(rows.getAllByRole('listitem', { name: /^Row \d+$/ })).toHaveLength(6)
 
-    await user.click(screen.getByRole('button', { name: 'Import 16 issues to P-1085' }))
-    expect(await screen.findByText('16 issues imported to P-1085')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import 16 issues to HOWATLAN-0021185' }))
+    expect(await screen.findByText('16 issues imported to HOWATLAN-0021185')).toBeInTheDocument()
     await waitFor(() => expect(read().imports).toHaveLength(1))
     expect(read().issues.filter((i) => i.tags.includes('imported'))).toHaveLength(16)
 

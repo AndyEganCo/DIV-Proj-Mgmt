@@ -1,6 +1,8 @@
 import { CircleAlert, ExternalLink, FileSpreadsheet, FileStack, FileText, PenLine } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { DocumentPreviewSheet, DocumentThumbnail } from '@/components/document-preview'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,7 +11,7 @@ import { DOCUMENT_TYPE_LABEL, DOCUMENT_TYPE_ORDER, type DocumentSummary } from '
 import type { DocumentType, User } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { D365Badge, formatUsd, PurposeBadge, RevisionPill } from './badges'
-import { useDocuments, useUserMap } from './hooks'
+import { useDocumentFile, useDocuments, useUserMap } from './hooks'
 
 export const DOCUMENT_ICON: Record<DocumentType, LucideIcon> = {
   'Drawing Set': FileStack,
@@ -30,9 +32,13 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 
 function DocumentRow({ doc, users }: { doc: DocumentSummary; users: Map<string, User> }) {
   const issuer = doc.current ? users.get(doc.current.issuedById) : undefined
+  const file = useDocumentFile(doc.id)
+  const [previewing, setPreviewing] = useState(false)
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-56">
+      <DocumentThumbnail file={file.data} loading={file.isLoading} onOpen={() => setPreviewing(true)} label={`Preview ${doc.number} ${doc.current?.label ?? ''}`.trim()} />
+      <DocumentPreviewSheet file={file.data} open={previewing} onOpenChange={setPreviewing} title={`${doc.number} ${doc.title}`} description={file.data ? `${doc.current?.label ?? ''} · ${file.data.path}` : undefined} />
+      <div className="min-w-0 flex-1 basis-48">
         <Link to={doc.id} className="group block">
           <span className="font-mono text-xs text-muted-foreground">{doc.number}</span>
           <span className="block truncate text-sm font-semibold group-hover:text-link group-hover:underline">{doc.title}</span>

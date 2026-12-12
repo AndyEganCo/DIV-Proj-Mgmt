@@ -111,7 +111,7 @@ describe('forwarded email intake', () => {
   it('sends shipment.late to the PM and lead when the new ETA lands after needed by', async () => {
     const { fedex } = await samples()
     const db = read()
-    const project = db.projects.find((p) => p.code === 'P-1071')!
+    const project = db.projects.find((p) => p.code === 'HOWATLAN-0021171')!
     const lead = db.projectMembers.find((m) => m.projectId === project.id && m.role === 'lead')!.userId
     const res = await ingestForwardedEmail(fedex)
     expect(res.shipment?.status).toBe('Delayed')
@@ -218,7 +218,7 @@ describe('receiving in the field', () => {
     const issue = await logReceivingIssue('sh-4601', res.receipt.id, { lineId: nvx.id, kind: 'shortage' })
     expect(issue.title).toBe(`Short 2 of ${nvx.qty} DM-NVX-363 on PO-4601`)
     expect(issue).toMatchObject({ priority: 'High', tags: ['shipping', 'shortage'] })
-    expect(issue.assigneeId).toBe(read().projects.find((p) => p.code === 'P-1071')!.pmId)
+    expect(issue.assigneeId).toBe(read().projects.find((p) => p.code === 'HOWATLAN-0021171')!.pmId)
     expect(read().attachments.filter((a) => a.issueId === issue.id)).toHaveLength(1)
     const again = await logReceivingIssue('sh-4601', res.receipt.id, { lineId: nvx.id, kind: 'shortage' })
     expect(again.id).toBe(issue.id)

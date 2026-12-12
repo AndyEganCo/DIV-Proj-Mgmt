@@ -27,7 +27,7 @@ describe('issue a new revision', () => {
     expect(screen.getAllByText('Moved the FOH rack to the booth').length).toBeGreaterThan(0)
     const db = read()
     expect(db.revisions.find((r) => r.id === 'd-p-1042-dwg-2')!.status).toBe('superseded')
-    expect(db.outbox.some((o) => o.event === 'document.revised' && o.subject === 'P-1042-AV IFC Rev 3 issued')).toBe(true)
+    expect(db.outbox.some((o) => o.event === 'document.revised' && o.subject === 'HOWATLAN-0021142-AV IFC Rev 3 issued')).toBe(true)
   })
 
   it('previews BOM changes before issuing', async () => {
@@ -59,7 +59,7 @@ describe('issue a new revision', () => {
     const issue = read().issues.find((i) => i.projectId === 'p-p-1042')!
     await renderApp(`/projects/p-p-1042/issues/${issue.id}`)
     await updateIssue(issue.id, { documentRevisionId: 'd-p-1042-dwg-1' })
-    expect(await screen.findByText(/Found on superseded rev\. P-1042-AV IFC Rev 2 is current/)).toBeInTheDocument()
+    expect(await screen.findByText(/Found on superseded rev\. HOWATLAN-0021142-AV IFC Rev 2 is current/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'check it there' })).toHaveAttribute('href', '/projects/p-p-1042/documents/d-p-1042-dwg')
   })
 })

@@ -105,7 +105,7 @@ describe('portfolio api', () => {
       issue({ id: 'd', status: 'Complete', dueDate: '2026-12-01', closedDate: '2026-12-09', createdAt: '2026-12-07T09:00:00.000Z' }),
     ])
     const stats = buildPortfolioStats(db, TODAY)
-    const row = stats.projects.find((p) => p.code === 'P-1042')!
+    const row = stats.projects.find((p) => p.code === 'HOWATLAN-0021142')!
     expect(row).toMatchObject({ openIssues: 3, pastDue: 2, criticalOpen: 1, lateShipments: 0, health: 'red' })
     expect(row.healthReasons).toEqual(['2 past due', '1 Critical past due'])
     expect(row.pm?.name).toBe('Marcus Bell')

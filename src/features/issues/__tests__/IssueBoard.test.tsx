@@ -46,7 +46,7 @@ describe('issue board', () => {
     await renderApp('/issues?layout=board&group=assignee')
     const board = await screen.findByTestId('issue-board')
     expect(within(board).getByRole('region', { name: /^Unassigned, / })).toBeInTheDocument()
-    expect(within(board).getAllByText(/^P-\d+ T-\d{4}$/).length).toBeGreaterThan(0)
+    expect(within(board).getAllByText(/^HOWATLAN-\d{7} T-\d{4}$/).length).toBeGreaterThan(0)
     expect(screen.getByRole('combobox')).toHaveValue('assignee')
   })
 })

@@ -18,7 +18,7 @@ describe('QR labels', () => {
     const db = read()
     const withIssue = db.issues.find((i) => i.projectId === 'p-p-1042' && i.locationId && i.status === 'In Progress')!
     const view = buildScanView(db, 'room', withIssue.locationId!)!
-    expect(view.project.code).toBe('P-1042')
+    expect(view.project.code).toBe('HOWATLAN-0021142')
     expect(view.openIssues.map((i) => i.id)).toContain(withIssue.id)
     expect(view.openIssues.every((i) => i.status !== 'Complete' && i.status !== 'Cancelled')).toBe(true)
     const room = db.locations.find((l) => l.id === withIssue.locationId)!.room

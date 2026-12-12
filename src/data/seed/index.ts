@@ -43,8 +43,9 @@ import { seedClientUpdates } from './clientUpdates'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
+import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 22
+export const DB_VERSION = 23
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -150,6 +151,7 @@ export function buildSeed(): DemoDatabase {
     clientUpdates: [],
     timesheets: [],
     changeOrders: [],
+    projectBudgets: [],
   }
 
   // ---------- Users ----------
@@ -730,6 +732,7 @@ export function buildSeed(): DemoDatabase {
   seedD365Records(db)
   // Signed COs put their equipment on the IR; CO lines link to IR lines and RFIs (fixed values)
   linkSeedChangeOrders(db)
+
   // ---------- Risk register (fixed values) ----------
   seedRisks(db, today)
 
@@ -747,8 +750,31 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Weekly client update history (fixed values) ----------
   seedClientUpdates(db, today)
+  // ---------- Project budgets: sold labor, equipment and other costs (fixed values, after D365 and timesheets) ----------
+  seedBudgets(db, today)
 
-  return db
+  // Last: people see only the D365 number. Keep the P- key internal.
+  return showD365Numbers(db)
+}
+
+/**
+ * The seed is keyed on short P- codes (P-1042). Users should only ever see the
+ * D365 Project ID, so swap every P- code in visible text (titles, document
+ * numbers, notifications, file names) for the project's number and keep the
+ * short code as the hidden `key`. Ids are lowercase (p-p-1042) and stay as they are.
+ */
+export function showD365Numbers(db: DemoDatabase): DemoDatabase {
+  const map = new Map(
+    db.projects.map((p) => [p.key ?? p.code, p.number] as const).filter(([k]) => /^P-\d+$/.test(k)),
+  )
+  if (!map.size) return db
+  const re = new RegExp(`\\b(${[...map.keys()].join('|')})\\b`, 'g')
+  const swapped = JSON.parse(JSON.stringify(db), (_k, v) => (typeof v === 'string' && v.includes('P-') ? v.replace(re, (c) => map.get(c)!) : v)) as DemoDatabase
+  swapped.projects.forEach((p) => {
+    const old = [...map.entries()].find(([, n]) => n === p.number)
+    if (old) p.key = old[0]
+  })
+  return swapped
 }
 
 export function seedSummary(db: DemoDatabase) {

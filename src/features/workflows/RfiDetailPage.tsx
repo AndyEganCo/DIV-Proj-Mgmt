@@ -14,6 +14,7 @@ import { RfiChangeOrdersCard } from '@/features/change-orders/RfiChangeOrdersCar
 import { getCurrentUserId, type ProjectSummary, type RfiDetail } from '@/data/api'
 import type { RfiImpact, WorkflowMessage } from '@/data/types'
 import { formatDate } from '@/lib/dates'
+import { LinkedDocumentPreview } from '@/features/documents/LinkedDocumentPreview'
 import { useCloseRfi, useFollowUpRfi, useRespondToRfi, useRfi, useSendRfi, useUpdateRfi, useVoidRfi, useWorkflowFormOptions } from './hooks'
 import { AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, parseRefKey, PartySelect, refKey, RfiStatusBadge } from './parts'
 
@@ -270,6 +271,8 @@ export function RfiDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          <LinkedDocumentPreview documentId={rfi.documentId} revisionId={rfi.revisionId} title={rfi.drawingRef ? `Drawing, ${rfi.drawingRef}` : 'Drawing'} />
 
           <Card className="gap-3 rounded-xl">
             <CardHeader>

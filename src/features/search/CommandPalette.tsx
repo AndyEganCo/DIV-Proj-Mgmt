@@ -289,7 +289,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   {!searching && (
                     <CommandEmpty>
                       <Search className="mx-auto mb-2 size-5 text-muted-foreground" />
-                      No matches for "{query.trim()}". Try an issue number like P-1042-012, a PO number or a name.
+                      No matches for "{query.trim()}". Try an issue number like T-0012, a PO number or a name.
                     </CommandEmpty>
                   )}
                   {actionsFirst ? [actionsBlock, resultsBlock, navBlock] : [resultsBlock, actionsBlock, navBlock]}
