@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -246,6 +246,11 @@ export type NotificationEvent =
   | 'project.converted'
   | 'project.roleAssigned'
   | 'statusReport.published'
+  | 'rfi.sent'
+  | 'rfi.answered'
+  | 'rfi.closed'
+  | 'submittal.submitted'
+  | 'submittal.returned'
   | 'risk.assigned'
   | 'minutes.published'
   | 'expense.submitted'
@@ -774,7 +779,8 @@ export interface StatusReportSnapshot {
   phaseIndex: number
   phaseEstCompletion: ISODate | null
   milestones: { name: string; start: ISODate; target: ISODate; percentComplete: number; state: MilestoneState }[]
-  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean }[]
+  /** Open client action items and RFIs. issueId holds the RFI id on an RFI row (older snapshots have issues only). */
+  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean; kind?: 'issue' | 'rfi'; link?: string }[]
   financials: {
     originalContract: number
     executedDate: ISODate | null
@@ -799,6 +805,119 @@ export interface StatusReport {
   updatedAt: ISODateTime
   publishedById: Id | null
   publishedAt: ISODateTime | null
+}
+
+// ---------- RFIs and submittals ----------
+
+/** A Div user or an outside contact (architect, GC, owner rep). */
+export interface PartyRef {
+  kind: 'user' | 'contact'
+  id: Id
+}
+
+export const RFI_STATUSES = ['Draft', 'Open', 'Answered', 'Closed', 'Void'] as const
+export type RfiStatus = (typeof RFI_STATUSES)[number]
+export type RfiImpact = 'None' | 'Yes' | 'TBD'
+
+/** A request for information sent to the architect, engineer, GC or owner. Display as RFI-001. */
+export interface Rfi {
+  id: Id
+  projectId: Id
+  /** Permanent per project sequence */
+  seq: number
+  subject: string
+  question: string
+  /** What Div proposes, so the reviewer can just say yes */
+  proposal: string
+  /** CSI spec section, e.g. 27 41 16 */
+  specSection: string
+  /** Sheet or detail, e.g. AV-501 detail 3 */
+  drawingRef: string
+  /** Drawing set and revision the question is about */
+  documentId: Id | null
+  revisionId: Id | null
+  /** Issue the RFI came from, if any */
+  issueId: Id | null
+  status: RfiStatus
+  /** Who has to act next. null when closed or void. */
+  ballInCourt: PartyRef | null
+  /** Who must answer */
+  assignedTo: PartyRef
+  /** Div person who wrote and owns the RFI */
+  authorId: Id
+  /** Copied on every send and answer */
+  distribution: PartyRef[]
+  costImpact: RfiImpact
+  scheduleImpact: RfiImpact
+  dueDate: ISODate | null
+  sentAt: ISODateTime | null
+  answeredAt: ISODateTime | null
+  closedAt: ISODateTime | null
+  /** Shown on the client status report RFI log */
+  clientVisible: boolean
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
+export const SUBMITTAL_STATUSES = ['Draft', 'Submitted', 'Returned', 'Closed'] as const
+export type SubmittalStatus = (typeof SUBMITTAL_STATUSES)[number]
+export const SUBMITTAL_ACTIONS = ['Approved', 'Approved as noted', 'Revise and resubmit', 'Rejected'] as const
+export type SubmittalAction = (typeof SUBMITTAL_ACTIONS)[number]
+export const SUBMITTAL_TYPES = ['Product data', 'Shop drawings', 'Samples', 'Mockup', 'O&M manuals', 'Warranty'] as const
+export type SubmittalType = (typeof SUBMITTAL_TYPES)[number]
+
+/** A package sent for review and approval before Div orders or installs. Display as SUB-001 Rev 0. */
+export interface Submittal {
+  id: Id
+  projectId: Id
+  seq: number
+  /** 0 for the first submission, +1 for each resubmittal */
+  revision: number
+  title: string
+  type: SubmittalType
+  specSection: string
+  /** Submittal document in Documents, if the package lives there */
+  documentId: Id | null
+  /** Document revision sent with the current submission */
+  revisionId: Id | null
+  status: SubmittalStatus
+  /** The reviewer's action on the latest return */
+  action: SubmittalAction | null
+  ballInCourt: PartyRef | null
+  /** Architect or engineer who reviews it */
+  reviewer: PartyRef
+  /** Div person who prepares it */
+  preparedById: Id
+  distribution: PartyRef[]
+  dueDate: ISODate | null
+  /** Date the gear has to be on site, which drives the order date */
+  requiredOnSite: ISODate | null
+  leadTimeDays: number | null
+  submittedAt: ISODateTime | null
+  returnedAt: ISODateTime | null
+  closedAt: ISODateTime | null
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
+export type WorkflowMessageKind = 'question' | 'response' | 'answer' | 'submitted' | 'review' | 'note'
+
+/** One entry in an RFI or submittal thread, with any attachments. */
+export interface WorkflowMessage {
+  id: Id
+  itemKind: 'rfi' | 'submittal'
+  itemId: Id
+  author: PartyRef
+  /** Div person who logged it, when it came in by email from an outside party */
+  loggedById: Id | null
+  kind: WorkflowMessageKind
+  body: string
+  /** Reviewer action, on a submittal review */
+  action?: SubmittalAction
+  /** Submittal revision this entry belongs to */
+  revision?: number
+  attachments: { name: string; url: string }[]
+  createdAt: ISODateTime
 }
 
 // ---------- D365 project record (header and Items Required) ----------
@@ -1036,6 +1155,9 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  rfis: Rfi[]
+  submittals: Submittal[]
+  workflowMessages: WorkflowMessage[]
   d365Projects: D365ProjectHeader[]
   itemRequirements: ItemRequirement[]
   risks: Risk[]
