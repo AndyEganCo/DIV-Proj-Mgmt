@@ -157,9 +157,9 @@ describe('project drawings', () => {
   it('moves the phase and tells the PM', async () => {
     await setDrawingPhase(P1063, 'review')
     expect((await getProjectDrawings(P1063))!.phase).toBe('review')
-    const pm = read().projects.find((p) => p.id === P1063)!.pmId
+    const { pmId: pm, code } = read().projects.find((p) => p.id === P1063)!
     const n = read().notifications.filter((x) => x.event === 'drawings.phase')
-    expect(n.find((x) => x.userId === pm)).toMatchObject({ link: '/projects/p-p-1063/drawings', title: 'P-1063 drawings moved to Review' })
+    expect(n.find((x) => x.userId === pm)).toMatchObject({ link: '/projects/p-p-1063/drawings', title: `${code} drawings moved to Review` })
     expect(n.some((x) => x.userId === 'u-jordan-pike')).toBe(false)
   })
 })
