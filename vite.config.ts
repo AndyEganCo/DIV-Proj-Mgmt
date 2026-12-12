@@ -41,6 +41,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,xlsx}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: '/index.html',
+        // Vercel Web Analytics endpoints must reach the network, never the app shell
+        navigateFallbackDenylist: [/^\/_vercel\//],
         cleanupOutdatedCaches: true,
       },
     }),
