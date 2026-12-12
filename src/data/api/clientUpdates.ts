@@ -22,6 +22,12 @@ export interface ClientUpdateDraft {
   lastSent: (ClientUpdate & { sentByName: string }) | null
 }
 
+const OVERALL: Record<string, string> = {
+  'On track': 'Overall we are on track.',
+  'Needs attention': 'Overall a few things need attention, covered below.',
+  'At risk': 'Overall the schedule is at risk, and the plan to recover is below.',
+}
+
 const bullets = (lines: string[]) => lines.filter((l) => l.trim()).map((l) => `- ${l.trim()}`)
 
 /** Pure, exported for tests */
@@ -49,7 +55,7 @@ export function buildClientUpdate(db: DemoDatabase, projectId: Id, senderId: Id)
   const parts: string[] = [
     greeting,
     '',
-    `Here is where ${project.name} stands for the week of ${formatDate(report.weekOf, 'MMMM d')}. Overall we are ${report.health.overall.toLowerCase()}.`,
+    `Here is where ${project.name} stands for the week of ${formatDate(report.weekOf, 'MMMM d')}. ${OVERALL[report.health.overall] ?? ''}`.trim(),
     '',
     n.summary.trim(),
   ]
