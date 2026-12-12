@@ -6,6 +6,7 @@
 export * from './issues'
 export * from './lookups'
 export * from './notifications'
+export * from './overview'
 export * from './people'
 export * from './projects'
 export * from './session'

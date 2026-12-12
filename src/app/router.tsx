@@ -3,6 +3,7 @@ import { ComingSoon } from '@/components/ComingSoon'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { HomePage } from '@/features/home/HomePage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
+import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
@@ -25,7 +26,7 @@ export const routes: RouteObject[] = [
             path: 'projects/:projectId',
             element: <ProjectLayout />,
             children: [
-              { index: true, element: <ComingSoon title="Project overview">Status, key dates, open issues, team and contacts.</ComingSoon> },
+              { index: true, element: <ProjectOverviewPage /> },
               { path: 'issues', element: <ComingSoon title="Project issues">List and board views of this project's issues.</ComingSoon> },
               { path: 'issues/:issueId', element: <ComingSoon title="Issue detail">Fields, people, updates, photos and history.</ComingSoon> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
