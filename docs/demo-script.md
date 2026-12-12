@@ -8,7 +8,7 @@ The short version is built in: on the sign in screen, click **Take the guided to
 
 1. Open the app in a desktop browser. If you have shown it before, open your name in the top right and pick **Reset demo data** so every number below matches.
 2. Have a phone handy for the field part (optional). The app installs to the home screen and works at phone width.
-3. The story lives on one job: **P-1042 Grace Fellowship Worship Center**, in install, PM Marcus Bell. Three real problems are seeded there and stay there until someone fixes them:
+3. The story lives on one job: **HOWATLAN-0021142 Grace Fellowship Worship Center**, in install, PM Marcus Bell. Three real problems are seeded there and stay there until someone fixes them:
     * a late shipment (PO-4502 will land weeks after install needed it)
     * an over booked engineer (Jordan Pike at 150 percent next sprint)
     * an open issue found on a superseded drawing (T-0002 on IFC Rev 1, Rev 2 is current)
@@ -69,7 +69,7 @@ Close: "We want to pilot this on two or three live projects. What we need is IT 
 
 * **Search**: press Ctrl K anywhere to find a project, issue or PO.
 * **Punch**: on the project page, **Start punch walk** is a full screen mode for walking a room and logging punch items fast.
-* **Checklists**: Riverside Performing Arts Center (P-1057) is in commissioning. Its **Checklists** tab has DPC checklists per room; a failed line opens an issue.
+* **Checklists**: Riverside Performing Arts Center (HOWATLAN-0021157) is in commissioning. Its **Checklists** tab has DPC checklists per room; a failed line opens an issue.
 * **Reminders**: **Notifications** shows daily reminders, past due escalation and the weekly digest.
 * **Admin**: as Andy Egan, **Admin** manages lists, people and project teams.
 

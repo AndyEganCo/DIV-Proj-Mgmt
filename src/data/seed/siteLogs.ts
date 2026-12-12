@@ -221,15 +221,15 @@ function lastWorkdays(today: ISODate, n: number): ISODate[] {
 }
 
 export function seedSiteLogs(db: DemoDatabase, today: ISODate = todayISO()) {
-  const plan: [code: string, days: Day[]][] = [
-    ['P-1042', GRACE],
-    ['P-1057', RIVERSIDE],
-    ['P-1078', LAKESIDE],
+  const plan: [projectId: string, days: Day[]][] = [
+    ['p-p-1042', GRACE],
+    ['p-p-1057', RIVERSIDE],
+    ['p-p-1078', LAKESIDE],
   ]
-  plan.forEach(([code, script]) => {
-    const project = db.projects.find((p) => p.code === code)
+  plan.forEach(([projectId, script]) => {
+    const project = db.projects.find((p) => p.id === projectId)
     if (!project) return
-    const pc = code.toLowerCase()
+    const pc = projectId.slice(2)
     const members = db.projectMembers.filter((m) => m.projectId === project.id)
     const lead = members.find((m) => m.role === 'lead')?.userId ?? project.pmId
     const field = members.filter((m) => m.role === 'lead' || m.role === 'installer').map((m) => db.users.find((u) => u.id === m.userId)!)

@@ -50,6 +50,7 @@ import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
 import { RfiLogPage } from '@/features/workflows/RfiLogPage'
 import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
 import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
+import { BudgetTab } from '@/features/budget/BudgetTab'
 import { ApprovalsPage } from '@/features/timesheets/ApprovalsPage'
 import { TimesheetPage } from '@/features/timesheets/TimesheetPage'
 import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
@@ -122,6 +123,7 @@ export const routes: RouteObject[] = [
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'change-orders', element: <ChangeOrdersTab /> },
               { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> },
+              { path: 'budget', element: <BudgetTab /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'risks', element: <RisksTab /> },

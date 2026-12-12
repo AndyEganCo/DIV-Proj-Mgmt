@@ -74,8 +74,13 @@ export interface Project {
   id: Id
   /** D365 Project ID, e.g. HOWATLAN-0021142: team prefix, a dash, then a 7 digit number. See D365ProjectHeader. */
   number: string
-  /** Short code used in issue numbers, e.g. P-1042 */
+  /**
+   * What people see as the project's number in issue refs, titles and lists.
+   * Equals the D365 Project ID (HOWATLAN-0021142). Never show `key`.
+   */
   code: string
+  /** Internal short key the demo seed was built on (P-1042). Ids derive from it. Hidden. */
+  key?: string
   name: string
   clientOrgId: Id
   siteAddress: string
@@ -192,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'siteLog'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'siteLog'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -418,8 +423,9 @@ export interface AssignmentRequest {
   projectId: Id
   requestedById: Id
   workType: WorkType
-  start: ISODate
-  end: ISODate
+  /** null while the request is unscheduled: the approver puts dates on it */
+  start: ISODate | null
+  end: ISODate | null
   allocation: number
   notes: string
   status: AssignmentRequestStatus
@@ -432,6 +438,29 @@ export interface AssignmentRequest {
   assignmentId?: Id | null
   /** Reason given on decline, or a note on approval */
   decisionNote?: string
+  /** What the approver changed before approving, in plain words */
+  changes?: string[]
+}
+
+/**
+ * How much of the team schedule someone sees when they open it. Admins set a
+ * default per role and can override it per person.
+ */
+export const VIEW_SCOPES = ['everyone', 'myTeams', 'myTeam', 'myProjects', 'justMe'] as const
+export type ViewScope = (typeof VIEW_SCOPES)[number]
+/** Roles for view defaults, worked out from title, team and projects */
+export const VIEW_ROLES = ['leader', 'teamLead', 'engineer', 'pm', 'field'] as const
+export type ViewRole = (typeof VIEW_ROLES)[number]
+export interface ViewScopeRule {
+  id: Id
+  /** A rule is for a role or for one person. A person rule wins. */
+  role: ViewRole | null
+  userId: Id | null
+  scope: ViewScope
+  /** Can switch to everyone from the schedule */
+  canSeeAll: boolean
+  updatedById?: Id | null
+  updatedAt?: ISODateTime | null
 }
 
 export type TimeOffType = 'PTO' | 'Holiday' | 'Comp'
@@ -1342,6 +1371,7 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  viewScopes: ViewScopeRule[]
   rfis: Rfi[]
   submittals: Submittal[]
   workflowMessages: WorkflowMessage[]
@@ -1355,6 +1385,7 @@ export interface DemoDatabase {
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
   siteLogs: SiteLog[]
+  projectBudgets: ProjectBudget[]
 }
 
 // ---------- Risk register ----------
@@ -1465,6 +1496,36 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Project budgets ----------
+
+/** Labor hours a signed change order adds to the budget, by work type */
+export interface BudgetChangeOrderLabor {
+  /** The CO document */
+  documentId: Id
+  hours: Partial<Record<TimeCategory, number>>
+}
+
+/**
+ * The sold budget for a project, as estimating handed it over. Revenue comes
+ * from the contract value and signed COs, equipment actuals from the D365
+ * Items Required, and labor actuals from timesheets.
+ */
+export interface ProjectBudget {
+  projectId: Id
+  /** Blended cost per labor hour, USD */
+  laborCostRate: number
+  /** Sold labor hours by work type, before change orders */
+  laborHours: Partial<Record<TimeCategory, number>>
+  /** Sold equipment and material cost, before change orders */
+  equipmentCost: number
+  /** Freight, travel expenses, subcontractors */
+  otherCost: number
+  /** Hours booked in D365 before timesheets moved to the hub */
+  priorHours: Partial<Record<TimeCategory, number>>
+  priorHoursAsOf: ISODate | null
+  changeOrderLabor: BudgetChangeOrderLabor[]
 }
 
 // ---------- Travel and expenses ----------

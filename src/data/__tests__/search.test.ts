@@ -9,15 +9,15 @@ describe('parseIssueRef', () => {
   it.each([
     ['T-0012', { seq: 12 }],
     ['t12', { seq: 12 }],
-    ['P-1042-012', { projectCode: 'P-1042', seq: 12 }],
+    ['HOWATLAN-0021142-012', { projectCode: 'HOWATLAN-0021142', seq: 12 }],
     ['p1042-12', { projectCode: 'P-1042', seq: 12 }],
-    ['P-1042 T-0012', { projectCode: 'P-1042', seq: 12 }],
+    ['HOWATLAN-0021142 T-0012', { projectCode: 'HOWATLAN-0021142', seq: 12 }],
     ['P-1042T12', { projectCode: 'P-1042', seq: 12 }],
   ])('reads %s', (input, expected) => {
     expect(parseIssueRef(input)).toEqual(expected)
   })
 
-  it.each(['P-1042', 'PO-4501', 'P-1042-BOM', 'speaker', ''])('ignores %s', (input) => {
+  it.each(['HOWATLAN-0021142', 'PO-4501', 'HOWATLAN-0021142-BOM', 'speaker', ''])('ignores %s', (input) => {
     expect(parseIssueRef(input)).toBeNull()
   })
 })
@@ -27,13 +27,13 @@ describe('searchEverything', () => {
     expect(await searchEverything('   ')).toEqual({ query: '   ', total: 0, groups: [] })
   })
 
-  it('puts the exact issue on top for P-1042-012 and P-1042 T-0012', () => {
+  it('puts the exact issue on top for HOWATLAN-0021142-012 and HOWATLAN-0021142 T-0012', () => {
     const issue = read().issues.find((i) => i.projectId === 'p-p-1042' && i.seq === 12)!
-    for (const q of ['P-1042-012', 'P-1042 T-0012', 'p1042-12']) {
+    for (const q of ['HOWATLAN-0021142-012', 'HOWATLAN-0021142 T-0012', 'p1042-12']) {
       const top = first(q)
       expect(top.kind).toBe('issue')
       expect(top.id).toBe(issue.id)
-      expect(top.ref).toBe(`P-1042 ${issueNumber(12)}`)
+      expect(top.ref).toBe(`HOWATLAN-0021142 ${issueNumber(12)}`)
       expect(top.link).toBe(`/projects/p-p-1042/issues/${issue.id}`)
     }
   })
@@ -69,15 +69,15 @@ describe('searchEverything', () => {
   })
 
   it('finds a project by code, D365 number, name or client', () => {
-    expect(first('P-1057')).toMatchObject({ kind: 'project', id: 'p-p-1057', link: '/projects/p-p-1057' })
+    expect(first('HOWATLAN-0021157')).toMatchObject({ kind: 'project', id: 'p-p-1057', link: '/projects/p-p-1057' })
     expect(first('HOWATLAN-0021142')).toMatchObject({ kind: 'project', id: 'p-p-1042' })
     expect(first('riverside performing')).toMatchObject({ kind: 'project', id: 'p-p-1057' })
   })
 
   it('finds documents by number and links to the document page', () => {
-    const top = first('P-1042-BOM')
+    const top = first('HOWATLAN-0021142-BOM')
     expect(top).toMatchObject({ kind: 'document', id: 'd-p-1042-bom', link: '/projects/p-p-1042/documents/d-p-1042-bom' })
-    expect(top.subtitle).toContain('P-1042')
+    expect(top.subtitle).toContain('HOWATLAN-0021142')
   })
 
   it('finds a PO by number with or without the dash', () => {

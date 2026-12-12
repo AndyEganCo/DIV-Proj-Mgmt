@@ -50,7 +50,7 @@ describe('punch walk', () => {
     expect(await screen.findByText(/10 items from your walk are selected/)).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Bulk edit' })).toHaveTextContent('10 selected')
     const pm = db.projects.find((p) => p.id === P)!.pmId
-    expect(read().notifications.filter((n) => n.userId === pm && n.title === 'Wes Harlan logged 10 punch items on P-1057')).toHaveLength(1)
+    expect(read().notifications.filter((n) => n.userId === pm && n.title === 'Wes Harlan logged 10 punch items on HOWATLAN-0021157')).toHaveLength(1)
   })
 
   it('asks for a title before saving', async () => {
@@ -80,7 +80,7 @@ describe('punch list review', () => {
     await user.click(within(bar).getByRole('button', { name: `Apply to ${count}` }))
 
     expect(await screen.findByText(`Updated ${count} items`)).toBeInTheDocument()
-    const assigned = read().notifications.filter((n) => n.userId === target && n.title === `${count} punch items on P-1057 assigned to you`)
+    const assigned = read().notifications.filter((n) => n.userId === target && n.title === `${count} punch items on HOWATLAN-0021157 assigned to you`)
     expect(assigned).toHaveLength(1)
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Bulk edit' })).not.toBeInTheDocument())
   })

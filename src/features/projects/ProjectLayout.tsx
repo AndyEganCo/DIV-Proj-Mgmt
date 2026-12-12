@@ -23,6 +23,7 @@ const TABS = [
   { to: 'equipment', label: 'Equipment' },
   { to: 'shipping', label: 'Shipping' },
   { to: 'change-orders', label: 'Change orders' },
+  { to: 'budget', label: 'Budget' },
   { to: 'status', label: 'Status report' },
   { to: 'risks', label: 'Risks' },
   { to: 'labels', label: 'QR labels' },
@@ -39,7 +40,7 @@ export function ProjectLayout() {
     <div>
       <div data-print="hide">
         <PageHeader
-          eyebrow={`${project.code} · ${project.number} · ${project.client.name}`}
+          eyebrow={`${project.number} · ${project.client.name}`}
           title={project.name}
           highlight={project.name.split(' ')[0]}
           actions={

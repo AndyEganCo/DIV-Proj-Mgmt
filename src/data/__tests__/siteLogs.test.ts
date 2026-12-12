@@ -121,7 +121,7 @@ describe('writing a log', () => {
 
   it('lists today for an install lead on site', async () => {
     const rows = await listMyTodaySiteLogs()
-    expect(rows.map((r) => r.code)).toContain('P-1042')
+    expect(rows.map((r) => r.projectId)).toContain(GRACE)
     expect(rows.every((r) => r.logId === null)).toBe(true)
   })
 })

@@ -11,7 +11,7 @@ const currentSprint = () => [...read().sprints].sort((a, b) => a.start.localeCom
 
 describe('team schedule', () => {
   it('shows every engineer grouped by team, with utilization', async () => {
-    await renderApp('/schedule')
+    await renderApp('/schedule', 'u-dana-whitfield')
     expect(await screen.findByRole('region', { name: TIMELINE })).toBeInTheDocument()
     const onTeams = read().users.filter((u) => u.teamId)
     const others = new Set(read().assignments.map((a) => a.userId).filter((id) => !onTeams.some((u) => u.id === id)))
@@ -22,10 +22,30 @@ describe('team schedule', () => {
     expect(screen.getAllByLabelText(/^Utilization /).length).toBeGreaterThan(onTeams.length)
   })
 
-  it('filters by team, search and my schedule', async () => {
+  it('opens on the view the admin set, and widens or narrows it', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-marcus-bell')
+    await screen.findByRole('region', { name: TIMELINE })
+    const db = read()
+    const mine = new Set(db.projects.filter((p) => p.pmId === 'u-marcus-bell').map((p) => p.id))
+    const onMine = new Set(db.assignments.filter((a) => a.projectId && mine.has(a.projectId)).map((a) => a.userId))
+    const show = await screen.findByLabelText('Show')
+    expect(show).toHaveValue('myProjects')
+    const names = screen.getAllByTestId('schedule-row').map((r) => r.textContent ?? '')
+    expect(names.length).toBeLessThan(db.users.filter((u) => u.teamId).length)
+    for (const id of onMine) {
+      const u = db.users.find((x) => x.id === id)!
+      if (u.teamId) expect(names.some((n) => n.includes(u.name))).toBe(true)
+    }
+    await user.selectOptions(show, 'everyone')
+    expect(screen.getAllByTestId('schedule-row').length).toBeGreaterThan(names.length)
+  })
+
+  it('filters by team, search and just me', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule', 'u-jordan-pike')
     await screen.findByRole('region', { name: TIMELINE })
+    await user.selectOptions(await screen.findByLabelText('Show'), 'everyone')
     await user.selectOptions(screen.getByLabelText('Team'), 't-cad')
     expect(screen.getAllByTestId('schedule-row')).toHaveLength(read().users.filter((u) => u.teamId === 't-cad').length)
     await user.type(screen.getByLabelText('Search people'), 'kavya')
@@ -33,7 +53,7 @@ describe('team schedule', () => {
     await user.type(screen.getByLabelText('Search people'), 'zzz')
     expect(await screen.findByText('No one matches these filters.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Clear/ }))
-    await user.click(screen.getByRole('button', { name: /My schedule/ }))
+    await user.selectOptions(screen.getByLabelText('Show'), 'justMe')
     const rows = screen.getAllByTestId('schedule-row')
     expect(rows).toHaveLength(1)
     expect(within(rows[0]).getByText('Jordan Pike')).toBeInTheDocument()
@@ -230,7 +250,7 @@ describe('grid view', () => {
   }
 
   it('lists the sprint by team like the Smartsheet, with holidays and PTO rows', async () => {
-    await renderApp('/schedule?view=grid')
+    await renderApp('/schedule?view=grid', 'u-dana-whitfield')
     const s = currentSprint()
     const table = await screen.findByRole('table', { name: `Sprint ${s.number} tasks` })
     expect(within(table).getByRole('button', { name: 'Green Team' })).toBeInTheDocument()
@@ -281,12 +301,12 @@ describe('project teams', () => {
     await renderApp('/schedule/teams')
     expect(await screen.findByRole('region', { name: 'Project teams timeline' })).toBeInTheDocument()
     for (const role of ['Project managers', 'Onsite leads', 'Installers']) expect(screen.getByRole('region', { name: role })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Marcus Bell, project manager on P-1042/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Marcus Bell, project manager on HOWATLAN-0021142/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Grid/ }))
     const table = await screen.findByRole('table', { name: 'Project teams' })
     const p = read().projects.find((x) => x.id === 'p-p-1042')!
-    const input = within(table).getByLabelText('Expected start for Marcus Bell on P-1042')
+    const input = within(table).getByLabelText('Expected start for Marcus Bell on HOWATLAN-0021142')
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: shiftISO(p.startDate, 3) } })
     fireEvent.blur(input)
