@@ -83,6 +83,7 @@ export function buildSeed(): DemoDatabase {
     checklists: [],
     jobRuns: [],
     clientApprovals: [],
+    calendarFeeds: [],
   }
 
   // ---------- Users ----------

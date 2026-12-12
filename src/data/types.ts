@@ -359,6 +359,26 @@ export interface TimeOff {
   end: ISODate
 }
 
+/** Layers of a person's schedule that can go to their own calendar app. */
+export const CALENDAR_CATEGORIES = ['travel', 'projects', 'jobInfo', 'sprints', 'timeOff'] as const
+export type CalendarCategory = (typeof CALENDAR_CATEGORIES)[number]
+
+/** One calendar the person subscribes to: any mix of categories. */
+export interface PersonalCalendar {
+  id: Id
+  name: string
+  categories: CalendarCategory[]
+}
+
+/** One person's calendar sync setup and the secret token in their subscribe links. */
+export interface CalendarFeedSetting {
+  userId: Id
+  /** Secret in the subscribe URLs. Resetting it breaks old links. */
+  token: string
+  calendars: PersonalCalendar[]
+  updatedAt: string
+}
+
 // ---------- Documents (Phase 3) ----------
 
 export type DocumentType = 'BOM' | 'Change Order' | 'Drawing Set' | 'Submittal'
@@ -645,4 +665,5 @@ export interface DemoDatabase {
   checklists: Checklist[]
   jobRuns: JobRun[]
   clientApprovals: ClientApproval[]
+  calendarFeeds: CalendarFeedSetting[]
 }

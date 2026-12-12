@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Download, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, Download, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -143,6 +143,9 @@ export function AppLayout() {
                 <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
+                <CalendarPlus /> My calendars
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={async () => {
                   await signOut()
