@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
-import { getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { canViewPortfolio, getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -27,7 +27,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const unread = notifications.filter((n) => !n.read).length
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3">
-      {NAV.filter((item) => !('adminOnly' in item) || isAdmin()).map(({ to, label, icon: Icon, ...rest }) => (
+      {NAV.filter((item) => (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio())).map(({ to, label, icon: Icon, ...rest }) => (
         <NavLink
           key={to}
           to={to}
