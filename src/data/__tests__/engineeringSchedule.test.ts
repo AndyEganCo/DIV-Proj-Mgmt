@@ -199,7 +199,7 @@ describe('project teams by role', () => {
     await updateMemberDates('p-p-1042', 'u-wes-harlan', 'lead', { start: '2026-11-02', end: '2027-02-12' })
     const t = await getRoleTimeline()
     expect(t.bookings.find((b) => b.projectId === 'p-p-1042' && b.userId === 'u-wes-harlan')).toMatchObject({ start: '2026-11-02', end: '2027-02-12', custom: true })
-    expect(read().notifications.some((n) => n.userId === 'u-wes-harlan' && n.title === 'P-1042 dates changed')).toBe(true)
+    expect(read().notifications.some((n) => n.userId === 'u-wes-harlan' && n.title === 'HOWATLAN-0021142 dates changed')).toBe(true)
     await expect(updateMemberDates('p-p-1042', 'u-wes-harlan', 'lead', { start: '2027-03-01', end: '2027-02-01' })).rejects.toThrow('before the start')
     await expect(updateMemberDates('p-p-1042', 'u-paul-jensen', 'lead', { start: '2027-01-01', end: '2027-02-01' })).rejects.toThrow('not on this project')
   })

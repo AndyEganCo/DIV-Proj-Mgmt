@@ -39,7 +39,7 @@ export function seedConversions(db: DemoDatabase) {
     ['P-1063', 46, 'OPP-25-0288', 3480915.25, SOFIA, 11],
   ]
   for (const [code, daysAgo, opp, value, rep, hour] of older) {
-    const project = db.projects.find((p) => p.code === code)
+    const project = db.projects.find((p) => (p.key ?? p.code) === code)
     if (!project) continue
     const pm = project.pmId
     const de = db.projectMembers.find((m) => m.projectId === project.id && m.role === 'de')?.userId ?? pm

@@ -115,7 +115,7 @@ describe('drafts fill from project data', () => {
     const db = read()
     const t = db.transmittals.find((x) => x.documentId === 'd-p-1042-dwg')!
     const tr = buildTransmittalDraft(db, GRACE, MARCUS, { kind: 'transmittal', id: t.id, label: '' })
-    expect(tr.items[0]).toMatchObject({ number: 'P-1042-AV', revision: 'IFC Rev 1', type: 'Shop Drawings' })
+    expect(tr.items[0]).toMatchObject({ number: db.documents.find((d) => d.id === 'd-p-1042-dwg')!.number, revision: 'IFC Rev 1', type: 'Shop Drawings' })
     expect(tr.remarks).toBe(t.note)
     const ko = buildKickoffDraft(db, GRACE, MARCUS)
     expect(ko.info.projectManager).toBe('Marcus Bell')

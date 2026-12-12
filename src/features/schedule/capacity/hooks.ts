@@ -12,6 +12,7 @@ import {
   listProjects,
   queueSprintSummaries,
   type FreeQuery,
+  type RequestChanges,
 } from '@/data/api'
 import type { Id, Region, WorkType } from '@/data/types'
 
@@ -25,8 +26,13 @@ export const useRequests = () => useQuery({ queryKey: ['schedule', 'requests'], 
 
 export const usePendingCount = () => useQuery({ queryKey: ['schedule', 'requests', 'pending'], queryFn: countPendingRequests })
 
-export const useCandidates = (requestId: Id | null) =>
-  useQuery({ queryKey: ['schedule', 'candidates', requestId], queryFn: () => getRequestCandidates(requestId!), enabled: !!requestId })
+export const useCandidates = (requestId: Id | null, edits: RequestChanges = {}) =>
+  useQuery({
+    queryKey: ['schedule', 'candidates', requestId, edits],
+    queryFn: () => getRequestCandidates(requestId!, edits),
+    enabled: !!requestId,
+    placeholderData: (prev) => prev,
+  })
 
 export const useRequestProjects = () => useQuery({ queryKey: ['projects', { mine: false }], queryFn: () => listProjects() })
 
@@ -34,6 +40,9 @@ const onError = (e: Error) => toast.error(e.message)
 
 export const useCreateRequest = () => useMutation({ mutationFn: createAssignmentRequest, onError })
 export const useApproveRequest = () =>
-  useMutation({ mutationFn: ({ id, userId, note }: { id: Id; userId: Id; note?: string }) => approveAssignmentRequest(id, userId, note), onError })
+  useMutation({
+    mutationFn: ({ id, userId, note, edits }: { id: Id; userId: Id; note?: string; edits?: RequestChanges }) => approveAssignmentRequest(id, userId, note, edits),
+    onError,
+  })
 export const useDeclineRequest = () => useMutation({ mutationFn: ({ id, reason }: { id: Id; reason: string }) => declineAssignmentRequest(id, reason), onError })
 export const useQueueSummaries = () => useMutation({ mutationFn: queueSprintSummaries, onError })

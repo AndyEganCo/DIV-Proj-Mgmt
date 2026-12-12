@@ -40,6 +40,8 @@ export interface ProjectOverview {
   contacts: Contact[]
   recentActivity: ActivityItem[]
   d365: D365SyncInfo
+  /** Div team and key people, one row per person, plus client side contacts */
+  people: ProjectPeople
   sharePoint: SharePointFolderSummary
   shipping: ShippingSlot
   documents: DocumentsSlot
@@ -77,6 +79,93 @@ export interface PastDueItem {
 export interface TeamMember {
   user: User
   role: ProjectRole
+}
+
+/** A role someone plays on the project. Team roles come from project members, key roles from the project record (D365). */
+export type PersonRole = ProjectRole | 'leadership' | 'techOps' | 'accountExec' | 'coordinator'
+
+export const PERSON_ROLE_LABEL: Record<PersonRole, string> = {
+  leadership: 'Leadership',
+  accountExec: 'Account executive',
+  pm: 'Project manager',
+  coordinator: 'Coordinator',
+  techOps: 'Technical operations',
+  de: 'Design engineer',
+  programmer: 'Programmer',
+  lead: 'Install lead',
+  installer: 'Installer',
+  viewer: 'Viewer',
+  client: 'Client',
+}
+
+const PERSON_ROLE_ORDER: PersonRole[] = ['pm', 'accountExec', 'coordinator', 'de', 'programmer', 'lead', 'installer', 'leadership', 'techOps', 'viewer']
+
+export interface ProjectPerson {
+  user: User
+  /** Every role this person has here, most important first. A person shows once. */
+  roles: PersonRole[]
+}
+
+export interface ClientContactPerson {
+  id: Id
+  name: string
+  role: string
+  company: string
+  email: string
+  phone: string | null
+  /** Has a client portal login */
+  portal: boolean
+}
+
+export interface ProjectPeople {
+  team: ProjectPerson[]
+  clientContacts: ClientContactPerson[]
+}
+
+/**
+ * Everyone on the project in two lists: the Div team and key people (members
+ * plus the account exec, coordinator, leadership and tech ops from the project
+ * record), merged so each person appears once with all their roles; and the
+ * client side (portal users and outside contacts: owner rep, GC, facilities).
+ */
+export function buildProjectPeople(db: DemoDatabase, project: Project, contacts: Contact[]): ProjectPeople {
+  const byUser = new Map<Id, Set<PersonRole>>()
+  const add = (userId: Id | null | undefined, role: PersonRole) => {
+    if (!userId || !db.users.some((u) => u.id === userId)) return
+    if (!byUser.has(userId)) byUser.set(userId, new Set())
+    byUser.get(userId)!.add(role)
+  }
+  const clientUsers: User[] = []
+  db.projectMembers
+    .filter((m) => m.projectId === project.id)
+    .forEach((m) => {
+      if (m.role === 'client') {
+        const u = db.users.find((x) => x.id === m.userId)
+        if (u) clientUsers.push(u)
+      } else add(m.userId, m.role)
+    })
+  add(project.accountExecId, 'accountExec')
+  add(project.coordinatorId, 'coordinator')
+  add(project.leadershipId, 'leadership')
+  add(project.techOpsId, 'techOps')
+
+  const rank = (r: PersonRole) => PERSON_ROLE_ORDER.indexOf(r)
+  const team = [...byUser.entries()]
+    .map(([userId, roles]) => {
+      const sorted = [...roles].sort((a, b) => rank(a) - rank(b))
+      // Viewer means "can see the project". Drop it when the person has a real role.
+      return { user: db.users.find((u) => u.id === userId)!, roles: sorted.length > 1 ? sorted.filter((r) => r !== 'viewer') : sorted }
+    })
+    .sort((a, b) => rank(a.roles[0]) - rank(b.roles[0]) || a.user.name.localeCompare(b.user.name))
+
+  const orgName = (orgId: Id) => db.organizations.find((o) => o.id === orgId)?.name ?? ''
+  const clientContacts: ClientContactPerson[] = [
+    ...clientUsers.map((u) => ({ id: u.id, name: u.name, role: u.title, company: orgName(u.orgId), email: u.email, phone: u.phone ?? null, portal: true })),
+    ...contacts
+      .filter((c) => !clientUsers.some((u) => u.email.toLowerCase() === c.email.toLowerCase() || u.name === c.name))
+      .map((c) => ({ id: c.id, name: c.name, role: c.role, company: c.company, email: c.email, phone: null, portal: false })),
+  ]
+  return { team, clientContacts }
 }
 
 export interface ActivityItem {
@@ -209,6 +298,7 @@ export function buildOverview(db: DemoDatabase, project: Project, today: string)
     topPastDue,
     team,
     contacts,
+    people: buildProjectPeople(db, project, contacts),
     recentActivity: recentActivity(db, issues, userById),
     d365: syncFromD365(project, client, db.d365Projects.find((h) => h.projectId === project.id)?.lastSyncedAt),
     sharePoint: listSharePointFolders(db, project),

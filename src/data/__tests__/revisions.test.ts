@@ -66,7 +66,7 @@ describe('issue a new revision', () => {
       label: 'IFC Rev 3',
       purpose: 'IFC',
       changeSummary: 'Moved the FOH rack to the booth',
-      fileName: 'P-1042-AV IFC Rev 3.pdf',
+      fileName: 'HOWATLAN-0021142-AV IFC Rev 3.pdf',
       recipientIds: ['u-marcus-bell'],
     })
     const db = read()
@@ -76,7 +76,7 @@ describe('issue a new revision', () => {
     expect(result.revision).toMatchObject({
       status: 'current',
       sharePointVersionId: '4.0',
-      fileName: 'P-1042-AV IFC Rev 3.pdf',
+      fileName: 'HOWATLAN-0021142-AV IFC Rev 3.pdf',
       issuedById: 'u-marcus-bell',
     })
     expect(db.revisions.filter((r) => r.documentId === DWG && r.status === 'current')).toHaveLength(1)
@@ -104,7 +104,7 @@ describe('issue a new revision', () => {
     expect(transmittal.sentTo).toContain(contact.name)
     expect(db.transmittals.some((t) => t.id === transmittal.id)).toBe(true)
 
-    const notices = db.notifications.filter((n) => n.event === 'document.revised' && n.title === 'P-1042-AV IFC Rev 3 issued')
+    const notices = db.notifications.filter((n) => n.event === 'document.revised' && n.title === 'HOWATLAN-0021142-AV IFC Rev 3 issued')
     expect(notices.length).toBe(team.filter((id) => id !== 'u-marcus-bell').length)
     expect(notices.map((n) => n.userId)).not.toContain('u-marcus-bell')
     expect(notices[0].body).toContain('Moved the FOH rack to the booth.')
