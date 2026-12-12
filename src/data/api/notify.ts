@@ -65,3 +65,38 @@ export function notify(db: DemoDatabase, input: NotifyInput) {
 
   return recipients
 }
+
+/**
+ * Rolls up the 24 hours of notices before `at` into one digest per channel for
+ * everyone on daily email or Teams. `skip` lets the daily job leave out digests
+ * it already sent today. Returns a key for each digest queued.
+ */
+export function queueDailyDigests(db: DemoDatabase, at: string, skip: (key: string) => boolean = () => false): string[] {
+  const since = new Date(new Date(at).getTime() - 24 * 60 * 60 * 1000).toISOString()
+  const keys: string[] = []
+  for (const user of db.users) {
+    const recent = db.notifications
+      .filter((n) => n.userId === user.id && n.createdAt >= since && n.createdAt <= at)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    if (!recent.length) continue
+    for (const channel of ['email', 'teams'] as const) {
+      if (prefFor(db, user.id, channel) !== 'daily') continue
+      const key = `digest:${user.id}:${channel}:${at.slice(0, 10)}`
+      if (skip(key)) continue
+      db.outbox.unshift({
+        id: newId('ob'),
+        channel,
+        to: [channel === 'email' ? user.email : user.name],
+        subject: `Your daily digest: ${recent.length} ${recent.length === 1 ? 'update' : 'updates'}`,
+        body: 'Here is what changed on your projects in the last 24 hours.',
+        link: '/notifications',
+        event: recent[0].event,
+        createdAt: at,
+        digestItems: recent.map((n) => ({ title: n.title, link: n.link })),
+        digestKind: 'daily',
+      })
+      keys.push(key)
+    }
+  }
+  return keys
+}

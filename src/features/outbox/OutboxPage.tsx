@@ -13,6 +13,7 @@ import { useOutbox, useSendDailyDigest } from '@/features/notifications/hooks'
 import { useProjects } from '@/features/projects/hooks'
 import { cn } from '@/lib/utils'
 import { EmailPreview } from './EmailPreview'
+import { messageKind } from './linkLabel'
 import { TeamsPreview } from './TeamsPreview'
 
 type ChannelFilter = 'all' | OutboxMessage['channel']
@@ -114,7 +115,7 @@ export function OutboxPage() {
                         <span className="block truncate text-sm font-semibold">{m.subject}</span>
                         <span className="block truncate text-xs text-muted-foreground">To {m.to.join(', ')}</span>
                         <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>{m.digestItems ? 'Daily digest' : EVENT_META[m.event].label}</span>
+                          <span>{messageKind(m)}</span>
                           <span aria-hidden>·</span>
                           <time dateTime={m.createdAt}>{timeAgo(m.createdAt)}</time>
                         </span>

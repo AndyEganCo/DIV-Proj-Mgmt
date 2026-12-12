@@ -1,5 +1,9 @@
+import type { OutboxMessage } from '@/data/types'
+import { EVENT_META } from '@/features/notifications/events'
+
 /** The call to action a message carries, based on where its link goes. */
 export function actionLabel(link: string, digest = false) {
+  if (link.endsWith('/meeting')) return 'Open meeting view'
   if (digest) return 'Open notifications'
   if (/\/issues\/[^/]+$/.test(link)) return 'Open issue'
   if (link.includes('/documents')) return 'Open document'
@@ -10,3 +14,10 @@ export function actionLabel(link: string, digest = false) {
 
 /** Mock sender. Becomes the real shared mailbox when email goes live. */
 export const EMAIL_FROM = 'Diversified Project Hub <projecthub@onediversified.example>'
+
+/** What kind of message this is, in words: the event, or which digest. */
+export function messageKind(m: OutboxMessage) {
+  if (m.digestKind === 'meeting') return 'Weekly meeting digest'
+  if (m.digestItems) return 'Daily digest'
+  return EVENT_META[m.event].label
+}
