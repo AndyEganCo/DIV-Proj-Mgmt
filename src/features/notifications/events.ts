@@ -14,6 +14,7 @@ import {
   ClipboardX,
   CirclePlus,
   FileStack,
+  FilePen,
   FileText,
   MessageSquare,
   MessagesSquare,
@@ -62,6 +63,12 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'timesheet.approved': { label: 'Timesheet approved', icon: Clock, tone: 'done' },
   'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
   'timesheet.reminder': { label: 'Timesheet reminder', icon: Clock, tone: 'warn' },
+  'changeOrder.submitted': { label: 'Change order to approve', icon: FilePen, tone: 'info' },
+  'changeOrder.approved': { label: 'Change order approved', icon: BadgeCheck, tone: 'done' },
+  'changeOrder.rejected': { label: 'Change order sent back', icon: Undo2, tone: 'warn' },
+  'changeOrder.sent': { label: 'Change order to sign', icon: FilePen, tone: 'info' },
+  'changeOrder.signed': { label: 'Change order signed', icon: BadgeCheck, tone: 'done' },
+  'changeOrder.declined': { label: 'Change order declined', icon: Undo2, tone: 'warn' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

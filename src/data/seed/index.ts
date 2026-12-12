@@ -25,6 +25,7 @@ import {
 } from './fixtures'
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
+import { seedChangeOrders } from './changeOrders'
 import { seedChecklists } from './checklists'
 import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
@@ -35,7 +36,7 @@ import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 16
+export const DB_VERSION = 17
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -129,6 +130,7 @@ export function buildSeed(): DemoDatabase {
     billingLines: [],
     statusReports: [],
     timesheets: [],
+    changeOrders: [],
   }
 
   // ---------- Users ----------
@@ -693,6 +695,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
+
+  // ---------- Change orders: priced, approved and signed history behind the CO documents (fixed values) ----------
+  seedChangeOrders(db, `${today}T00:00:00.000Z`)
 
   // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
   seedProjectStatus(db, today)

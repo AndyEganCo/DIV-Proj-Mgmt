@@ -6,12 +6,12 @@ describe('documents screens', () => {
     await renderApp('/projects/p-p-1042/documents')
     expect(await screen.findByText('Drawing sets')).toBeInTheDocument()
     expect(screen.getByText('BOMs')).toBeInTheDocument()
-    expect(screen.getByText('Change orders')).toBeInTheDocument()
+    expect(screen.getByText('Change orders', { selector: '[data-slot=card-title] *, [data-slot=card-title]' })).toBeInTheDocument()
     expect(screen.getByText('Submittals')).toBeInTheDocument()
     expect(screen.getByText('AV Drawing Set')).toBeInTheDocument()
     expect(screen.getAllByText('IFC Rev 2').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Linked to D365')).toHaveLength(3)
-    expect(screen.getAllByLabelText(/in SharePoint$/).length).toBe(6)
+    expect(screen.getAllByText('Linked to D365')).toHaveLength(2)
+    expect(screen.getAllByLabelText(/in SharePoint$/).length).toBe(7)
   })
 
   it('shows the drawing set history, transmittals and linked issues', async () => {

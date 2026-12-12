@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'changeOrder'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -248,6 +248,12 @@ export type NotificationEvent =
   | 'timesheet.approved'
   | 'timesheet.returned'
   | 'timesheet.reminder'
+  | 'changeOrder.submitted'
+  | 'changeOrder.approved'
+  | 'changeOrder.rejected'
+  | 'changeOrder.sent'
+  | 'changeOrder.signed'
+  | 'changeOrder.declined'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -791,6 +797,95 @@ export interface StatusReport {
   publishedAt: ISODateTime | null
 }
 
+// ---------- Change orders ----------
+
+/**
+ * Where a change order stands. requested: logged, not priced. pricing: scope and
+ * lines being built. review: internal approval. approved: ready to send.
+ * sent: with the client in the portal. signed: the client signed. declined: the
+ * client said no. void: withdrawn.
+ */
+export const CHANGE_ORDER_STATUSES = ['requested', 'pricing', 'review', 'approved', 'sent', 'signed', 'declined', 'void'] as const
+export type ChangeOrderStatus = (typeof CHANGE_ORDER_STATUSES)[number]
+
+export type ChangeOrderReason = 'Owner request' | 'Unforeseen condition' | 'Design change' | 'Code or AHJ' | 'Owner furnished equipment'
+export type ChangeOrderSourceKind = 'issue' | 'rfi' | 'field' | 'client'
+
+export interface ChangeOrderSource {
+  kind: ChangeOrderSourceKind
+  issueId?: Id | null
+  /** db.rfis row, once the RFI workflow lands */
+  rfiId?: Id | null
+  /** Display reference, e.g. RFI-012 or a field note */
+  ref?: string | null
+}
+
+export type ChangeOrderLineKind = 'labor' | 'equipment' | 'other'
+/** Service roles on the Div CO form: install tech, install lead, programming, engineering, PM, PC */
+export type LaborRole = 'Install tech' | 'Install lead' | 'Programmer' | 'Engineering' | 'Project management' | 'Project coordination'
+
+export interface ChangeOrderLine {
+  id: Id
+  kind: ChangeOrderLineKind
+  description: string
+  /** Labor lines only */
+  laborRole?: LaborRole | null
+  manufacturer?: string | null
+  partNumber?: string | null
+  qty: number
+  /** hr for labor, ea for equipment, lot for other */
+  unit: 'hr' | 'ea' | 'lot'
+  unitCost: number
+  unitPrice: number
+  /** D365 Items Required line this equipment adds to or replaces (ItemRequirement.id) */
+  irLineId?: Id | null
+}
+
+export type ChangeOrderApprovalStep = 'engineering' | 'director'
+export interface ChangeOrderApproval {
+  step: ChangeOrderApprovalStep
+  /** Which submission this decision belongs to. A resubmit starts a new round. */
+  round: number
+  decision: 'approved' | 'rejected'
+  byId: Id
+  at: ISODateTime
+  note: string
+}
+
+export interface ChangeOrder {
+  id: Id
+  projectId: Id
+  /** CO-001, per project */
+  number: string
+  title: string
+  /** Scope of work, in plain words. The client sees this. */
+  scope: string
+  reason: ChangeOrderReason
+  source: ChangeOrderSource
+  status: ChangeOrderStatus
+  /** Working days the change adds to the schedule */
+  scheduleDays: number
+  lines: ChangeOrderLine[]
+  requestedById: Id
+  requestedAt: ISODateTime
+  /** Current submission round for internal approval, 0 until first submitted */
+  round: number
+  approvals: ChangeOrderApproval[]
+  /** The CO document in SharePoint, created when it first goes to the client */
+  documentId: Id | null
+  sentAt: ISODateTime | null
+  sentById: Id | null
+  /** Client decision in the portal */
+  clientDecidedAt: ISODateTime | null
+  clientDecidedById: Id | null
+  /** Typed signature on approval */
+  signatureName: string | null
+  declineReason: string | null
+  /** Mock D365 project contract line, set by syncChangeOrderToD365 */
+  d365: { number: string; syncedAt: ISODateTime; syncedById: Id } | null
+  updatedAt: ISODateTime
+}
+
 // ---------- The whole demo database ----------
 
 export interface DemoDatabase {
@@ -832,6 +927,7 @@ export interface DemoDatabase {
   billingLines: BillingLine[]
   statusReports: StatusReport[]
   timesheets: Timesheet[]
+  changeOrders: ChangeOrder[]
 }
 
 // ---------- Time entry (Phase 2) ----------
