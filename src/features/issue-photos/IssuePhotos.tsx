@@ -7,6 +7,7 @@ import { canRemoveAttachment, getCurrentUserId } from '@/data/api'
 import type { Attachment, Id } from '@/data/types'
 import { useAddAttachment, useAttachments, useRemoveAttachment } from '../issue-form/hooks'
 import { PhotoInput } from './PhotoInput'
+import { PhotoMarkup } from '@/features/plans/PhotoMarkup'
 import { PhotoLightbox } from './PhotoLightbox'
 
 /** Thumbnail strip. Used by the issue form preview and the issue detail page. */
@@ -56,6 +57,7 @@ export function IssuePhotos({ issueId }: { issueId: Id }) {
   const add = useAddAttachment()
   const remove = useRemoveAttachment()
   const [open, setOpen] = useState<number | null>(null)
+  const [markup, setMarkup] = useState<Attachment | null>(null)
   const me = getCurrentUserId()
   const shown = photos.filter((p) => p.kind === 'photo')
 
@@ -111,6 +113,23 @@ export function IssuePhotos({ issueId }: { issueId: Id }) {
         onClose={() => setOpen(null)}
         onRemove={(p) => void onRemove(p)}
         canRemove={(p) => !!me && canRemoveAttachment(me, p)}
+        onMarkup={(p) => {
+          setOpen(null)
+          setMarkup(p)
+        }}
+      />
+      <PhotoMarkup
+        photo={markup}
+        onOpenChange={(o) => !o && setMarkup(null)}
+        onSave={async (copy) => {
+          try {
+            await add.mutateAsync({ issueId, photo: copy })
+            setMarkup(null)
+            toast.success('Marked up copy saved')
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : 'The marked up copy was not saved')
+          }
+        }}
       />
     </Card>
   )

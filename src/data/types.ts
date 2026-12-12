@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'drawings'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'drawings'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -264,6 +264,8 @@ export type NotificationEvent =
   | 'expense.approved'
   | 'expense.rejected'
   | 'client.weeklyUpdate'
+  | 'service.handoff'
+  | 'service.ticket'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -1587,6 +1589,12 @@ export interface DemoDatabase {
   changeOrders: ChangeOrder[]
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
+  warranties: Warranty[]
+  serviceHandoffs: ServiceHandoff[]
+  serviceTickets: ServiceTicket[]
+  lessons: Lesson[]
+  projectTemplates: ProjectTemplate[]
+  issuePins: IssuePin[]
   siteLogs: SiteLog[]
   projectBudgets: ProjectBudget[]
 }
@@ -1841,4 +1849,112 @@ export interface ClientUpdate {
   toContactIds: Id[]
   sentById: Id
   sentAt: ISODateTime
+}
+
+// ---------- Warranty, service and hypercare ----------
+
+export type WarrantyCoverage = 'Diversified labor' | 'Manufacturer' | 'Extended service plan'
+
+export interface Warranty {
+  id: Id
+  projectId: Id
+  system: string
+  coverage: WarrantyCoverage
+  provider: string
+  start: ISODate
+  end: ISODate
+  terms: string
+}
+
+export interface HandoffItem {
+  key: string
+  label: string
+  done: boolean
+  doneById: Id | null
+  doneAt: ISODateTime | null
+}
+
+/** Closeout handoff from the project team to service, plus the hypercare window from D365 */
+export interface ServiceHandoff {
+  projectId: Id
+  serviceLeadId: Id | null
+  items: HandoffItem[]
+  acceptedById: Id | null
+  acceptedAt: ISODateTime | null
+  /** Hypercare window, read from the D365 project (mocked) */
+  hypercareStart: ISODate | null
+  hypercareEnd: ISODate | null
+  d365SyncedAt: ISODateTime | null
+}
+
+export type ServiceTicketStatus = 'Open' | 'Scheduled' | 'Resolved'
+
+export interface ServiceTicket {
+  id: Id
+  projectId: Id
+  number: string
+  title: string
+  system: string
+  priority: IssuePriority
+  status: ServiceTicketStatus
+  reportedBy: string
+  assigneeId: Id | null
+  inWarranty: boolean
+  openedAt: ISODateTime
+  scheduledFor: ISODate | null
+  resolvedAt: ISODateTime | null
+}
+
+// ---------- Lessons learned and project templates ----------
+
+export const LESSON_PHASES = ['Sales handoff', 'Design', 'Procurement', 'Install', 'Commissioning', 'Closeout'] as const
+export type LessonPhase = (typeof LESSON_PHASES)[number]
+
+export interface Lesson {
+  id: Id
+  /** The job it came from, or null for a general lesson */
+  projectId: Id | null
+  title: string
+  body: string
+  phase: LessonPhase
+  kind: 'Repeat' | 'Avoid'
+  systems: string[]
+  authorId: Id
+  createdAt: ISODateTime
+  /** People who found it useful */
+  helpfulIds: Id[]
+}
+
+export const VENUE_TYPES = ['House of worship', 'Performing arts', 'Broadcast', 'Education and esports', 'Corporate'] as const
+export type VenueType = (typeof VENUE_TYPES)[number]
+
+/** A project setup saved from a past job, applied to start the next one */
+export interface ProjectTemplate {
+  id: Id
+  name: string
+  description: string
+  venueType: VenueType
+  sourceProjectId: Id | null
+  checklistTemplateIds: Id[]
+  /** Day offsets from the project start date */
+  milestones: { name: string; startDay: number; endDay: number }[]
+  risks: { title: string; category: RiskCategory; likelihood: number; impact: number; mitigation: string }[]
+  lessonIds: Id[]
+  createdById: Id
+  createdAt: ISODateTime
+}
+
+// ---------- Floor plans and issue pins (extended #63) ----------
+
+/** Where an issue sits on a floor plan sheet. x and y are fractions of the sheet, 0 to 1. */
+export interface IssuePin {
+  id: Id
+  projectId: Id
+  issueId: Id
+  building: string
+  floor: string
+  x: number
+  y: number
+  createdAt: ISODateTime
+  createdById: Id
 }

@@ -36,6 +36,11 @@ import { MinutesPage } from '@/features/minutes/MinutesPage'
 import { LabelsTab } from '@/features/labels/LabelsTab'
 import { ScanPage } from '@/features/labels/ScanPage'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
+import { ForecastPage } from '@/features/forecast/ForecastPage'
+import { ServiceTab } from '@/features/service/ServiceTab'
+import { LessonsPage } from '@/features/lessons/LessonsPage'
+import { ProjectLessonsTab } from '@/features/lessons/ProjectLessonsTab'
+import { PlansTab } from '@/features/plans/PlansTab'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -103,6 +108,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'forecast', element: <ForecastPage /> },
           { path: 'projects', element: <ProjectsPage /> },
           {
             path: 'projects/:projectId',
@@ -138,6 +144,9 @@ export const routes: RouteObject[] = [
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'risks', element: <RisksTab /> },
               { path: 'labels', element: <LabelsTab /> },
+              { path: 'service', element: <ServiceTab /> },
+              { path: 'lessons', element: <ProjectLessonsTab /> },
+              { path: 'plans', element: <PlansTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
@@ -150,6 +159,7 @@ export const routes: RouteObject[] = [
           { path: 'schedule/utilization', element: <UtilizationPage /> },
           { path: 'timesheets', element: <TimesheetPage /> },
           { path: 'expenses', element: <ExpensesPage /> },
+          { path: 'lessons', element: <LessonsPage /> },
           { path: 'timesheets/approvals', element: <ApprovalsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
