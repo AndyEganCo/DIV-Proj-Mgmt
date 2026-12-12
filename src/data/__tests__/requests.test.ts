@@ -64,6 +64,7 @@ describe('booking requests', () => {
     const candidates = await getRequestCandidates('ar-1')
     const pick = candidates.find((c) => c.skillMatch && c.fits) ?? candidates[0]
     const before = read().assignments.length
+    const since = new Date().toISOString()
     const { request, assignment } = await approveAssignmentRequest('ar-1', pick.user.id, 'Kickoff Monday')
     expect(read().assignments).toHaveLength(before + 1)
     expect(assignment).toMatchObject({
@@ -77,7 +78,8 @@ describe('booking requests', () => {
       requestedById: req.requestedById,
     })
     expect(request).toMatchObject({ status: 'Approved', assignedUserId: pick.user.id, assignmentId: assignment.id, decidedById: 'u-dana-whitfield' })
-    const notes = read().notifications.filter((n) => n.createdAt === read().notifications[0].createdAt)
+    // Each notify() call stamps its own time, so match everything from this approval rather than one exact millisecond
+    const notes = read().notifications.filter((n) => n.createdAt >= since)
     const engineer = notes.find((n) => n.userId === pick.user.id)
     expect(engineer).toMatchObject({ event: 'assignment.booked', title: `You are booked on ${assignment.title}` })
     expect(notes.find((n) => n.userId === req.requestedById)?.event).toBe('request.approved')
