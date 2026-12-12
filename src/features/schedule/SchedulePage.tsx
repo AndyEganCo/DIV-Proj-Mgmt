@@ -7,7 +7,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useSearchParams } from 'react-router'
 import { defaultBookingRange, overbookedWeeks, overbookingMessage, weekStartOf, type ScheduledAssignment } from '@/data/api'
 import { WORK_TYPES, type ISODate, type Region, type User, type WorkType } from '@/data/types'
 import { todayISO } from '@/lib/dates'
@@ -32,7 +31,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 
 export function SchedulePage() {
   const { data: board, isLoading } = useScheduleBoard()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   // Global search links a person here as /schedule?q=<name>
   const linkedQuery = params.get('q')
   const [search, setSearch] = useState(() => linkedQuery ?? '')
@@ -43,7 +42,6 @@ export function SchedulePage() {
   const [workType, setWorkType] = useState<WorkType | ''>('')
   const [projectId, setProjectId] = useState('')
   const [colorBy, setColorBy] = useState<ColorBy>('project')
-  const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState<AssignmentDraft | null>(null)
   const [editing, setEditing] = useState(false)
   const edits = useBoardEdits()

@@ -249,6 +249,8 @@ export async function getIssueHistory(issueId: Id): Promise<HistoryEntry[]> {
   const db = read()
   return db.activity
     .filter((a) => a.entity === 'issue' && a.entityId === issueId)
+    // Newest first. Reverse before the stable sort so entries written in the same millisecond keep their real order.
+    .reverse()
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((a) => describe(db, a))
 }

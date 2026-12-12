@@ -298,6 +298,7 @@ export async function getAssignmentActivity(id: Id): Promise<AssignmentActivity[
   return db.activity
     .filter((e) => e.entity === 'assignment' && e.entityId === id)
     .map((e) => ({ ...e, actorName: db.users.find((u) => u.id === e.actorId)?.name ?? 'Someone' }))
+    .reverse()
     .sort((a, b) => b.at.localeCompare(a.at))
 }
 
