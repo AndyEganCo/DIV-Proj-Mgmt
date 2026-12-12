@@ -31,15 +31,18 @@ import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
 import { seedProjectStatus } from './statusReports'
+import { seedD365Records } from './d365Record'
 import { seedRisks } from './risks'
 import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
+import { seedExpenses } from './expenses'
+import { seedClientUpdates } from './clientUpdates'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 18
+export const DB_VERSION = 19
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -133,9 +136,13 @@ export function buildSeed(): DemoDatabase {
     milestones: [],
     billingLines: [],
     statusReports: [],
+    d365Projects: [],
+    itemRequirements: [],
     risks: [],
     minutes: [],
     racks: [],
+    expenses: [],
+    clientUpdates: [],
     timesheets: [],
   }
 
@@ -718,6 +725,8 @@ export function buildSeed(): DemoDatabase {
   // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
   seedProjectStatus(db, today)
 
+  // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
+  seedD365Records(db)
   // ---------- Risk register (fixed values) ----------
   seedRisks(db, today)
 
@@ -729,6 +738,12 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Timesheets: six weeks from bookings (fixed values) ----------
   seedTimesheets(db, today)
+
+  // ---------- Travel and expenses (fixed values) ----------
+  seedExpenses(db, today)
+
+  // ---------- Weekly client update history (fixed values) ----------
+  seedClientUpdates(db, today)
 
   return db
 }

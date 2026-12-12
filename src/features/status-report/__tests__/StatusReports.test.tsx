@@ -11,7 +11,7 @@ describe('status reports', () => {
     expect(screen.getByText('Financial log')).toBeInTheDocument()
     expect(screen.getByText('Client action items and RFIs')).toBeInTheDocument()
     expect(screen.getByText('Key people')).toBeInTheDocument()
-    expect(screen.getByText('Colin Mercer')).toBeInTheDocument()
+    expect(screen.getAllByText('Colin Mercer').length).toBeGreaterThan(0)
     expect(screen.getByText(/Step 3, Project installation/)).toBeInTheDocument()
   })
 
@@ -22,7 +22,7 @@ describe('status reports', () => {
     const doc = await screen.findByRole('article', { name: 'Project status report' })
     expect(within(doc).getByText('Project status report')).toBeInTheDocument()
     expect(within(doc).getByText('Project financial log')).toBeInTheDocument()
-    expect(within(doc).getAllByText('HOWATLAN-24017').length).toBeGreaterThan(0)
+    expect(within(doc).getAllByText('HOWATLAN-0021142').length).toBeGreaterThan(0)
     expect(within(doc).getByText('Total contract value')).toBeInTheDocument()
   })
 
