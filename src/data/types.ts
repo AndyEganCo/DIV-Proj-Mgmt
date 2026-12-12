@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -246,6 +246,9 @@ export type NotificationEvent =
   | 'statusReport.published'
   | 'risk.assigned'
   | 'minutes.published'
+  | 'expense.submitted'
+  | 'expense.approved'
+  | 'expense.rejected'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -837,6 +840,7 @@ export interface DemoDatabase {
   minutes: MeetingMinutes[]
   racks: Rack[]
   timesheets: Timesheet[]
+  expenses: Expense[]
 }
 
 // ---------- Risk register ----------
@@ -947,4 +951,34 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Travel and expenses ----------
+
+export const EXPENSE_CATEGORIES = ['Airfare', 'Hotel', 'Rental car', 'Mileage', 'Meals', 'Per diem', 'Parking and tolls', 'Materials', 'Other'] as const
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+export type ExpenseStatus = 'Draft' | 'Submitted' | 'Approved' | 'Rejected'
+
+export interface Expense {
+  id: Id
+  userId: Id
+  /** null for overhead, e.g. a training trip */
+  projectId: Id | null
+  date: ISODate
+  category: ExpenseCategory
+  vendor: string
+  /** US dollars. Mileage is miles times the rate. */
+  amount: number
+  miles: number | null
+  note: string
+  /** Receipt photo as a data URL, or null */
+  receiptUrl: string | null
+  /** Fields the receipt reader filled, for the "read from receipt" hint */
+  readFromReceipt: boolean
+  status: ExpenseStatus
+  submittedAt: ISODateTime | null
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  decisionNote: string
+  createdAt: ISODateTime
 }

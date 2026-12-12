@@ -34,11 +34,12 @@ import { seedProjectStatus } from './statusReports'
 import { seedRisks } from './risks'
 import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
+import { seedExpenses } from './expenses'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 17
+export const DB_VERSION = 18
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -134,6 +135,7 @@ export function buildSeed(): DemoDatabase {
     risks: [],
     minutes: [],
     racks: [],
+    expenses: [],
     timesheets: [],
   }
 
@@ -714,6 +716,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Timesheets: six weeks from bookings (fixed values) ----------
   seedTimesheets(db, today)
+
+  // ---------- Travel and expenses (fixed values) ----------
+  seedExpenses(db, today)
 
   return db
 }
