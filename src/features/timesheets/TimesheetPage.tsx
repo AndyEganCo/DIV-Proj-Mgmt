@@ -105,7 +105,7 @@ function TimesheetEditor({ sheet }: { sheet: TimesheetView }) {
 
       <CardContent className="px-0">
         {/* Column headings on wide screens */}
-        <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_repeat(7,3.25rem)_3.5rem_2rem] items-end gap-1.5 border-b px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid">
+        <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(8.5rem,1fr)_repeat(7,3.25rem)_3.5rem_2rem] items-end gap-1.5 border-b px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid">
           <span>Project</span>
           <span>Work type</span>
           {days.map((d, i) => (
@@ -124,7 +124,7 @@ function TimesheetEditor({ sheet }: { sheet: TimesheetView }) {
           {rows.map((r, idx) => (
             <li
               key={r.key}
-              className="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_repeat(7,3.25rem)_3.5rem_2rem] md:items-center md:gap-1.5 md:py-2"
+              className="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(8.5rem,1fr)_repeat(7,3.25rem)_3.5rem_2rem] md:items-center md:gap-1.5 md:py-2"
               aria-label={`Row ${idx + 1}`}
             >
               <div className="[&>[data-slot=native-select-wrapper]]:w-full">
@@ -214,7 +214,7 @@ function TimesheetEditor({ sheet }: { sheet: TimesheetView }) {
           ))}
         </ul>
 
-        <div className="grid grid-cols-7 gap-1 border-t bg-muted/30 px-4 py-2 text-sm md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_repeat(7,3.25rem)_3.5rem_2rem] md:gap-1.5">
+        <div className="grid grid-cols-7 gap-1 border-t bg-muted/30 px-4 py-2 text-sm md:grid-cols-[minmax(0,1.5fr)_minmax(8.5rem,1fr)_repeat(7,3.25rem)_3.5rem_2rem] md:gap-1.5">
           <span className="hidden font-semibold md:col-span-2 md:block">Daily total</span>
           {totals.map((t, i) => (
             <span key={i} className={cn('text-center tabular-nums', t > 10 && 'font-semibold text-[#a35a00] dark:text-div-orange')} title={offDays.get(i)}>

@@ -24,7 +24,7 @@ describe('timesheet screens', () => {
     await renderApp('/timesheets', 'u-jordan-pike')
     await screen.findByRole('heading', { name: 'Timesheet' })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Previous week' }))
-    expect(await screen.findByText(/Move those hours and resubmit/)).toBeInTheDocument()
+    expect(await screen.findByText(/split it out and resubmit/)).toBeInTheDocument()
   })
 
   it('lets a director approve the queue', async () => {

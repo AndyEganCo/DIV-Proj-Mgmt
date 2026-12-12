@@ -88,7 +88,9 @@ export function seedTimesheets(db: DemoDatabase, today: ISODate) {
     jordan.status = 'Returned'
     jordan.decidedById = APPROVER
     jordan.decidedAt = `${thisWeek}T14:20:00.000Z`
-    jordan.decisionNote = 'Thursday looks like IFC markups for P-1057, not P-1042. Move those hours and resubmit.'
+    const row = jordan.rows[0]
+    const code = db.projects.find((p) => p.id === row.projectId)?.code ?? 'the project'
+    jordan.decisionNote = `Thursday has ${row.hours[3]} hours of ${row.category} on ${code}. If part of that was markups for another project, split it out and resubmit.`
     notify(db, {
       event: 'timesheet.returned',
       recipientIds: [jordan.userId],

@@ -66,7 +66,7 @@ export function ApprovalsPage() {
       {isLoading || !data ? (
         <Skeleton className="h-80 rounded-xl" />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_20rem]">
           <Card className="gap-0 py-0">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b px-4 py-3 [.border-b]:pb-3">
               <CardTitle className="text-base">Waiting for approval ({pending.length})</CardTitle>
@@ -121,8 +121,8 @@ export function ApprovalsPage() {
                               {p.overtime && <div className="text-[11px] font-medium text-[#a35a00] dark:text-div-orange">Over 40</div>}
                             </td>
                             <td className="px-2 py-2.5 text-right tabular-nums">
-                              {hrs(p.bookedHours)}
-                              {Math.abs(gap) >= 8 && (
+                              {p.bookedHours ? hrs(p.bookedHours) : <span className="text-muted-foreground">-</span>}
+                              {p.bookedHours > 0 && Math.abs(gap) >= 8 && (
                                 <div className="text-[11px] text-muted-foreground">
                                   {gap > 0 ? '+' : ''}
                                   {hrs(gap)} vs booked
@@ -132,7 +132,7 @@ export function ApprovalsPage() {
                             <td className="hidden px-2 py-2.5 lg:table-cell">
                               <div className="flex flex-wrap gap-1">
                                 {p.byProject.map((b, i) => (
-                                  <span key={i} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs">
+                                  <span key={i} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs whitespace-nowrap">
                                     <span className="font-medium">{b.project?.code ?? 'Internal'}</span>
                                     <span className="text-muted-foreground">{b.category}</span>
                                     <span className="tabular-nums">{hrs(b.hours)}</span>
@@ -163,8 +163,8 @@ export function ApprovalsPage() {
             </CardContent>
           </Card>
 
-          <div className="space-y-4">
-            <Card className="gap-0 py-0">
+          <div className="grid h-fit gap-4 md:grid-cols-2 2xl:grid-cols-1">
+            <Card className="h-fit gap-0 py-0">
               <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
                 <CardTitle className="text-sm">Not submitted for {formatDate(shiftISO(weekStartOf(todayISO()), -7), 'MMM d')}</CardTitle>
               </CardHeader>
@@ -200,12 +200,12 @@ export function ApprovalsPage() {
               )}
             </Card>
 
-            <Card className="gap-0 py-0">
+            <Card className="h-fit gap-0 py-0">
               <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
                 <CardTitle className="text-sm">Recently decided</CardTitle>
               </CardHeader>
               <ul className="divide-y">
-                {data.recent.map((r) => (
+                {data.recent.slice(0, 8).map((r) => (
                   <li key={r.id} className="flex items-center gap-2 px-4 py-2 text-sm">
                     <span className="min-w-0 flex-1 truncate">
                       {r.user.name} <span className="text-muted-foreground">· {formatDate(r.weekStart, 'MMM d')}</span>
