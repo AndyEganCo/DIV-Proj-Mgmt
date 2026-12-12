@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch'
 import { updateIssue } from '@/data/api'
 import type { User } from '@/data/types'
 import { cn } from '@/lib/utils'
+import { SupersededRevisionHint } from '@/features/documents/SupersededRevisionHint'
 import { useAction, useLocations, useLookup, useRevisionOptions, type IssueDetailData } from './hooks'
 import { BlurSaveTextarea, FieldLabel } from './parts'
 
@@ -134,6 +135,7 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          <SupersededRevisionHint revisionId={issue.documentRevisionId} />
         </Row>
         <Row label="Tags" className="col-span-2">
           <TagEditor tags={issue.tags} onChange={(tags) => patch({ tags })} />
