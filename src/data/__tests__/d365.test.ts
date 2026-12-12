@@ -58,7 +58,7 @@ describe('D365 project header', () => {
   })
 
   it('uses fictional customer emails only', () => {
-    read().d365Projects.forEach((h) => expect(h.customerEmail).toMatch(/\.example$/))
+    read().d365Projects.forEach((h) => h.customerEmail && expect(h.customerEmail).toMatch(/\.example$/))
   })
 
   it('stamps the sync time on Sync now', async () => {

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
 
 describe('leadership dashboard', () => {
@@ -12,9 +13,9 @@ describe('leadership dashboard', () => {
     for (const title of ['Issue aging', 'Opened vs closed', 'Engineering utilization', 'Shipping exceptions'])
       expect(screen.getByText(title, { selector: '[data-slot=card-title]' })).toBeInTheDocument()
     const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('row')).toHaveLength(7)
+    expect(within(table).getAllByRole('row')).toHaveLength(read().projects.length + 1)
     expect(within(table).getByText('Grace Fellowship Worship Center')).toBeInTheDocument()
-    expect(within(table).getAllByText(/At risk|Watch|On track/).length).toBe(6)
+    expect(within(table).getAllByText(/At risk|Watch|On track/).length).toBe(read().projects.length)
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
   })
 

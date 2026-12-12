@@ -44,7 +44,7 @@ Open your name in the top right, pick **Switch person**, and sign in as **Wes Ha
 
 Switch person to **Dana Whitfield**.
 
-1. **People board**. Engineers by week, colored by project, with sprints, PTO and holidays (including the GCC India team). This replaces the engineering Smartsheet. Drag a booking to move it.
+1. **Team schedule**. Engineers by sprint and team, like the FP Engineering Smartsheet it replaces, with PTO and holidays (including the GCC India team). Drag any sprint line to zoom, drag a task to move it, and switch to the grid for the text view. Utilization and conflicts update as you edit. Then the **Project teams** tab: PMs, onsite leads and installers on each project over time.
 2. **Capacity** tab. Load by sprint for everyone. Jordan Pike sits at 150 percent in the next sprint. "We see it before the sprint starts, not after someone burns out."
 3. **Requests** tab. PMs ask for an engineer, Dana approves by picking who to book.
 4. **Dashboard** in the left nav. The leadership view across all projects: health rolls up from past due issues and late shipments, with a region filter and engineering load for the sprint.

@@ -160,7 +160,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     },
     {
       id: 'people-board',
-      label: 'Go to people board',
+      label: 'Go to team schedule',
       hint: 'Who is booked where, by week',
       icon: CalendarRange,
       keywords: 'schedule people engineers booking',

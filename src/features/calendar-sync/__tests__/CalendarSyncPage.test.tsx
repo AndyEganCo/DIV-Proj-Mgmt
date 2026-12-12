@@ -26,7 +26,7 @@ describe('my calendars page', () => {
     expect(await screen.findByRole('article', { name: 'Sprints only' })).toBeInTheDocument()
   })
 
-  it('links from the people board', async () => {
+  it('links from the team schedule', async () => {
     await renderApp('/schedule')
     expect(await screen.findByRole('link', { name: /Add to my calendar/ })).toHaveAttribute('href', '/settings/calendars')
   })

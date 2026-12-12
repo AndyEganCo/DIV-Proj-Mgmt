@@ -31,7 +31,7 @@ async function setup() {
 }
 
 const book = (over: Partial<Parameters<typeof createAssignment>[0]> = {}) =>
-  createAssignment({ userId: JORDAN, projectId: PROJECT, workType: 'DI', start: MON, end: FRI, allocation: 100, onSite: false, ...over })
+  createAssignment({ userId: JORDAN, projectId: PROJECT, workType: 'CD DI', start: MON, end: FRI, allocation: 100, onSite: false, ...over })
 
 describe('range helpers', () => {
   it('shifts a whole booking by days', () => {
@@ -100,10 +100,10 @@ describe('createAssignment', () => {
     const { assignment, overbooked } = await book({ onSite: true })
     expect(overbooked).toEqual([])
     const db = read()
-    expect(db.assignments.find((a) => a.id === assignment.id)).toMatchObject({ title: 'P-1042 DI', status: 'Planned', requestedById: DANA })
+    expect(db.assignments.find((a) => a.id === assignment.id)).toMatchObject({ title: 'Grace Fellowship - CD DI', status: 'Planned', requestedById: DANA })
     expect(db.activity.find((e) => e.entityId === assignment.id)).toMatchObject({ entity: 'assignment', action: 'created', actorId: DANA })
     const n = db.notifications.find((x) => x.userId === JORDAN && x.event === 'assignment.booked' && x.link.includes(assignment.id))
-    expect(n?.title).toBe('You are booked on P-1042 DI')
+    expect(n?.title).toBe('You are booked on Grace Fellowship - CD DI')
     expect(n?.body).toContain('on site')
     expect(db.outbox.some((m) => m.event === 'assignment.booked' && m.link.includes(assignment.id))).toBe(true)
   })
@@ -116,7 +116,7 @@ describe('createAssignment', () => {
 
   it('returns the weeks it over books', async () => {
     await book({ allocation: 70 })
-    const { overbooked } = await book({ allocation: 50, workType: 'IFC' })
+    const { overbooked } = await book({ allocation: 50, workType: 'CD IFC' })
     expect(overbooked.map((w) => w.loadPct)).toEqual([120])
   })
 
@@ -138,7 +138,7 @@ describe('changing a booking', () => {
     const start = log.find((e) => e.action === 'moved' && e.field === 'start')
     expect(start).toMatchObject({ oldValue: MON, newValue: '2028-03-13', actorName: 'Dana Whitfield' })
     const n = read().notifications.find((x) => x.userId === JORDAN && x.event === 'assignment.changed')
-    expect(n?.title).toBe('P-1042 DI moved')
+    expect(n?.title).toBe('Grace Fellowship - CD DI moved')
     expect(n?.body).toContain('now Mar 13 to Mar 17, was Mar 6 to Mar 10')
   })
 
@@ -148,7 +148,7 @@ describe('changing a booking', () => {
     expect(longer.end).toBe('2028-03-13')
     const log = await getAssignmentActivity(assignment.id)
     expect(log.filter((e) => e.action === 'resized')).toHaveLength(1)
-    expect(read().notifications.find((x) => x.event === 'assignment.changed' && x.userId === JORDAN)?.title).toBe('P-1042 DI dates changed')
+    expect(read().notifications.find((x) => x.event === 'assignment.changed' && x.userId === JORDAN)?.title).toBe('Grace Fellowship - CD DI dates changed')
   })
 
   it('hands a booking to someone else and tells both people', async () => {
@@ -170,7 +170,7 @@ describe('changing a booking', () => {
     const { assignment } = await book()
     const removed = await deleteAssignment(assignment.id)
     expect(read().assignments.some((a) => a.id === assignment.id)).toBe(false)
-    expect(read().notifications.find((x) => x.userId === JORDAN && x.event === 'assignment.removed')?.title).toBe('Booking removed: P-1042 DI')
+    expect(read().notifications.find((x) => x.userId === JORDAN && x.event === 'assignment.removed')?.title).toBe('Booking removed: Grace Fellowship - CD DI')
     await restoreAssignment(removed)
     expect(read().assignments.find((a) => a.id === assignment.id)).toMatchObject({ start: MON, end: FRI })
     const actions = (await getAssignmentActivity(assignment.id)).map((e) => e.action)
