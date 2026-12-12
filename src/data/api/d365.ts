@@ -373,3 +373,93 @@ export async function getToldVsSold(projectId: Id): Promise<ToldVsSoldView> {
     signedChangeOrders: signedCos.reduce((s, r) => s + (r?.value ?? 0), 0),
   }
 }
+
+// ---------- Adding lines (change orders) ----------
+
+export interface NewIrLine {
+  manufacturer: string
+  partNumber: string
+  description: string
+  qty: number
+  unitCost: number
+  unitPrice: number
+  /** WBS task, e.g. 'CO-01 Confidence monitor' */
+  task: string
+  wbsId: string
+  /** Quote section, or CO-01 for change order lines */
+  crmSystem: string | null
+  wbsNotes?: string | null
+  ofe?: boolean
+}
+
+/** A stable D365 style item number for a part the IR has not seen. The real sync gets it from the item master. */
+export function itemNumberFor(partNumber: string): string {
+  let h = 0
+  for (const c of normPart(partNumber)) h = (h * 31 + c.charCodeAt(0)) % 900000
+  return `DIV-A5${String(100000 + h).padStart(7, '0')}`
+}
+
+/**
+ * Mock of adding lines to the D365 Items Required list, the way a signed change
+ * order does. Line numbers continue from the project's highest; the activity
+ * number and author copy the project's existing lines. Call inside write().
+ */
+export function appendIrLines(db: DemoDatabase, projectId: Id, lines: NewIrLine[], modifiedBy = 'D365 sync'): ItemRequirement[] {
+  const existing = db.itemRequirements.filter((l) => l.projectId === projectId)
+  const code = db.projects.find((p) => p.id === projectId)?.code.toLowerCase() ?? projectId
+  const activityNumber = existing[0]?.activityNumber ?? ''
+  let lineNumber = existing.reduce((m, l) => Math.max(m, l.lineNumber), 0)
+  const at = now().toISOString()
+  const created = lines.map((l): ItemRequirement => {
+    lineNumber++
+    const r2 = (n: number) => Math.round(n * 100) / 100
+    return {
+      id: `ir-${code}-${lineNumber}`,
+      projectId,
+      lineNumber,
+      wbsId: l.wbsId,
+      task: l.task,
+      itemNumber: itemNumberFor(l.partNumber),
+      ofe: !!l.ofe,
+      releasedToOrder: false,
+      notes: null,
+      engineeringNotes: null,
+      manufacturer: l.manufacturer,
+      partNumber: l.partNumber,
+      description: l.description,
+      qty: l.qty,
+      unitCost: l.unitCost,
+      extCost: r2(l.unitCost * l.qty),
+      unitPrice: l.unitPrice,
+      extPrice: r2(l.unitPrice * l.qty),
+      requestedShipDate: null,
+      vendorQuote: null,
+      poNumber: null,
+      eta: null,
+      poConfirmedDeliveryDate: null,
+      poTrackingNumber: null,
+      poReceiptDate: null,
+      receivedQty: 0,
+      reservationQty: 0,
+      deliverRemainder: l.ofe ? 0 : l.qty,
+      wbsNotes: l.wbsNotes ?? null,
+      lineStatus: 'Open order',
+      poLineStatus: null,
+      poVendorName: null,
+      poVendorAccount: null,
+      vspVendorAccount: null,
+      rma: { open: false, consumed: false, returnedQty: 0, replacement: false, qtyConsumed: 0, nonConsumed: false, qtyNonConsumed: 0 },
+      originalQty: l.qty,
+      netQty: l.qty,
+      crmSystem: l.crmSystem,
+      lineProperty: 'BILL',
+      category: 'Equipment',
+      activityNumber,
+      freeform: null,
+      modifiedBy,
+      modifiedAt: at,
+    }
+  })
+  db.itemRequirements.push(...created)
+  return created
+}

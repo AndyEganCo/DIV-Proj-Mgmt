@@ -14,9 +14,11 @@ import type {
   Project,
   User,
 } from '../types'
+import { appendIrLines } from './d365'
 import { issueNumber } from './issues'
 import { notify } from './notify'
 import { clientProjectIds, isClientUser } from './portal'
+import { rfiLink, rfiNumber } from './rfis'
 import { requireCurrentUser } from './session'
 
 /**
@@ -241,7 +243,8 @@ export interface ChangeOrderLog {
 
 function sourceLabel(db: DemoDatabase, co: ChangeOrder): string {
   const issue = co.source.issueId ? db.issues.find((i) => i.id === co.source.issueId) : undefined
-  const detail = issue ? issueNumber(issue.seq) : co.source.ref
+  const rfi = co.source.rfiId ? db.rfis.find((r) => r.id === co.source.rfiId) : undefined
+  const detail = issue ? issueNumber(issue.seq) : rfi ? rfiNumber(rfi.seq) : co.source.ref
   return detail ? `${CHANGE_ORDER_SOURCE_LABEL[co.source.kind]}, ${detail}` : CHANGE_ORDER_SOURCE_LABEL[co.source.kind]
 }
 
@@ -307,6 +310,9 @@ export type ChangeOrderAction = 'edit' | 'submit' | 'approve' | 'send' | 'revise
 export interface ChangeOrderDetail extends ChangeOrderRow {
   project: { id: Id; code: string; name: string; number: string; clientName: string }
   sourceIssue: { id: Id; number: string; title: string } | null
+  sourceRfi: { id: Id; number: string; subject: string; link: string } | null
+  /** D365 IR line number per CO line id, for equipment lines on the Items Required list */
+  irLines: Record<Id, number>
   requiredSteps: ChangeOrderApprovalStep[]
   /** One per required step in the current round */
   steps: { step: ChangeOrderApprovalStep; decision: 'approved' | 'rejected' | null; byName: string | null; at: string | null; note: string }[]
@@ -338,6 +344,7 @@ function describeEntry(e: { action: string; field?: string; oldValue?: string | 
   if (e.field === 'approval') return e.newValue ?? 'Approval'
   if (e.field === 'd365') return `Synced to D365 as ${e.newValue}`
   if (e.field === 'lines') return e.newValue ?? 'Changed the lines'
+  if (e.field === 'irLines') return `Equipment lines on D365 Items Required: ${e.newValue}`
   if (e.field) return `Changed ${e.field}`
   return e.action
 }
@@ -366,6 +373,7 @@ export function buildChangeOrderDetail(db: DemoDatabase, id: Id, me: User): Chan
   const project = projectOf(db, co.projectId)
   const name = (uid: Id | null | undefined) => (uid ? (db.users.find((u) => u.id === uid)?.name ?? 'Unknown') : null)
   const issue = co.source.issueId ? db.issues.find((i) => i.id === co.source.issueId) : undefined
+  const rfi = co.source.rfiId ? db.rfis.find((r) => r.id === co.source.rfiId) : undefined
   const required = requiredApprovalSteps(co)
   const round = currentApprovals(co)
   const steps = required.map((step) => {
@@ -384,6 +392,8 @@ export function buildChangeOrderDetail(db: DemoDatabase, id: Id, me: User): Chan
       clientName: db.organizations.find((o) => o.id === project.clientOrgId)?.name ?? '',
     },
     sourceIssue: issue ? { id: issue.id, number: issueNumber(issue.seq), title: issue.title } : null,
+    sourceRfi: rfi ? { id: rfi.id, number: rfiNumber(rfi.seq), subject: rfi.subject, link: rfiLink(rfi) } : null,
+    irLines: irLineNumbers(db, co),
     requiredSteps: required,
     steps,
     canApprove: co.status === 'review' ? steps.filter((s) => s.decision !== 'approved' && canApproveStep(db, me, co, s.step)).map((s) => s.step) : [],
@@ -457,6 +467,23 @@ export async function createChangeOrder(input: NewChangeOrder): Promise<ChangeOr
       const issue = db.issues.find((i) => i.id === co.source.issueId)
       if (issue)
         db.activity.push({ id: newId('a'), entity: 'issue', entityId: issue.id, projectId: issue.projectId, actorId: me.id, action: 'updated', field: 'changeOrder', oldValue: null, newValue: co.number, at })
+    }
+    if (co.source.rfiId) {
+      const rfi = db.rfis.find((r) => r.id === co.source.rfiId && r.projectId === co.projectId)
+      if (!rfi) throw new Error('That RFI is not on this project')
+      co.source = { ...co.source, kind: 'rfi', ref: rfiNumber(rfi.seq) }
+      db.activity.push({
+        id: newId('a'),
+        entity: 'rfi',
+        entityId: rfi.id,
+        projectId: rfi.projectId,
+        actorId: me.id,
+        action: 'updated',
+        field: 'changeOrder',
+        oldValue: null,
+        newValue: co.number,
+        at,
+      })
     }
     // A field request goes to the PM to price
     if (project.pmId !== me.id)
@@ -787,9 +814,72 @@ export async function syncChangeOrderToD365(id: Id): Promise<string> {
     const at = new Date().toISOString()
     co.d365 = { number: `${project.number}-${co.number}`, syncedAt: at, syncedById: me.id }
     audit(db, co, me.id, 'updated', 'd365', null, co.d365.number, at)
+    const added = pushChangeOrderToIr(db, co, me.name)
+    if (added.length) audit(db, co, me.id, 'updated', 'irLines', null, `${added.length} added to Items Required`, at)
     co.updatedAt = at
     return co.d365.number
   })
+}
+
+// ---------- D365 Items Required ----------
+
+/** The IR task and quote section tag for a CO: CO-001 is CO-01 on the IR, the way Div's D365 records it. */
+export function irTagFor(coNumber: string): string {
+  const n = Number(coNumber.replace(/\D/g, '')) || 0
+  return `CO-${String(n).padStart(2, '0')}`
+}
+
+const partKey = (p: string | null | undefined) => (p ?? '').trim().toUpperCase()
+
+/**
+ * Put a signed CO's equipment on the project's D365 Items Required list. An
+ * equipment line already on the IR under this CO (same tag and part number) is
+ * linked; the rest are added as new IR lines under one WBS task. Labor and other
+ * lines stay off the IR. Returns the lines it added. Call inside write().
+ */
+export function pushChangeOrderToIr(db: DemoDatabase, co: ChangeOrder, modifiedBy = 'D365 sync') {
+  const tag = irTagFor(co.number)
+  const ir = db.itemRequirements.filter((l) => l.projectId === co.projectId)
+  const coLines = ir.filter((l) => l.crmSystem === tag)
+  const pending: ChangeOrderLine[] = []
+  for (const line of co.lines) {
+    if (line.kind !== 'equipment') continue
+    if (line.irLineId && ir.some((l) => l.id === line.irLineId)) continue
+    const match = coLines.find((l) => partKey(l.partNumber) === partKey(line.partNumber) && !co.lines.some((x) => x.irLineId === l.id))
+    if (match) line.irLineId = match.id
+    else pending.push(line)
+  }
+  if (!pending.length) return []
+  const wbsId = coLines[0]?.wbsId ?? String(ir.reduce((m, l) => Math.max(m, Number(l.wbsId) || 0), 0) + 1)
+  const added = appendIrLines(
+    db,
+    co.projectId,
+    pending.map((l) => ({
+      manufacturer: l.manufacturer ?? '',
+      partNumber: l.partNumber ?? '',
+      description: `${l.description} (${co.number})`,
+      qty: l.qty,
+      unitCost: l.unitCost,
+      unitPrice: l.unitPrice,
+      task: coLines[0]?.task ?? `${tag} ${co.title}`,
+      wbsId,
+      crmSystem: tag,
+      wbsNotes: `Added by ${co.number}, signed by owner`,
+    })),
+    modifiedBy,
+  )
+  pending.forEach((l, i) => (l.irLineId = added[i].id))
+  return added
+}
+
+/** IR line numbers for a CO's linked lines, keyed by CO line id. */
+export function irLineNumbers(db: DemoDatabase, co: ChangeOrder): Record<Id, number> {
+  const out: Record<Id, number> = {}
+  for (const l of co.lines) {
+    const ir = l.irLineId ? db.itemRequirements.find((x) => x.id === l.irLineId) : undefined
+    if (ir) out[l.id] = ir.lineNumber
+  }
+  return out
 }
 
 // ---------- Client portal ----------
@@ -925,4 +1015,11 @@ export async function listChangeOrdersForIssue(issueId: Id): Promise<ChangeOrder
   const db = read()
   requireInternal(db)
   return db.changeOrders.filter((c) => c.source.issueId === issueId).map((c) => rowOf(db, c))
+}
+
+export async function listChangeOrdersForRfi(rfiId: Id): Promise<ChangeOrderRow[]> {
+  await latency()
+  const db = read()
+  requireInternal(db)
+  return db.changeOrders.filter((c) => c.source.rfiId === rfiId).map((c) => rowOf(db, c))
 }

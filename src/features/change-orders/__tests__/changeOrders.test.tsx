@@ -94,4 +94,26 @@ describe('change orders on the issue page', () => {
     expect(await screen.findByRole('link', { name: 'Start a change order' })).toBeInTheDocument()
     expect(await screen.findByText(c.title)).toBeInTheDocument()
   })
+
+  it('requests a CO from an RFI with cost impact', async () => {
+    const rfi = read().rfis.find((r) => r.projectId === P && r.costImpact === 'Yes' && !read().changeOrders.some((c) => c.source.rfiId === r.id))!
+    await renderApp(`/projects/${P}/rfis/${rfi.id}`)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: 'Request change order' }))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByLabelText('RFI')).toHaveValue(rfi.id))
+    await user.click(within(dialog).getByRole('button', { name: 'Request change order' }))
+    expect(await screen.findByRole('heading', { name: rfi.subject })).toBeInTheDocument()
+    const created = read().changeOrders.find((c) => c.source.rfiId === rfi.id)!
+    expect(created.source.kind).toBe('rfi')
+    expect(screen.getByRole('link', { name: created.source.ref! })).toHaveAttribute('href', `/projects/${P}/rfis/${rfi.id}`)
+  })
+
+  it('shows the IR line number on a synced CO', async () => {
+    const synced = read().changeOrders.find((c) => c.d365 && c.number === 'CO-001' && c.projectId === P)!
+    await renderApp(`/projects/${P}/change-orders/${synced.id}`)
+    const links = await screen.findAllByRole('link', { name: /^IR line \d+$/ })
+    expect(links.length).toBe(synced.lines.filter((l) => l.kind === 'equipment').length)
+    expect(links[0]).toHaveAttribute('href', `/projects/${P}/equipment`)
+  })
 })

@@ -10,6 +10,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { RfiChangeOrdersCard } from '@/features/change-orders/RfiChangeOrdersCard'
 import { getCurrentUserId, type ProjectSummary, type RfiDetail } from '@/data/api'
 import type { RfiImpact, WorkflowMessage } from '@/data/types'
 import { formatDate } from '@/lib/dates'
@@ -291,6 +292,7 @@ export function RfiDetailPage() {
         </div>
         <div className="grid min-w-0 content-start gap-5">
           <Details detail={detail} />
+          <RfiChangeOrdersCard rfi={rfi} />
           {sharePointBase && (
             <Button variant="outline" asChild className="w-fit">
               <a href={`${sharePointBase}/RFIs`} target="_blank" rel="noreferrer">

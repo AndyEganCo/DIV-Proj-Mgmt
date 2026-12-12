@@ -25,7 +25,7 @@ import {
 } from './fixtures'
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
-import { seedChangeOrders } from './changeOrders'
+import { linkSeedChangeOrders, seedChangeOrders } from './changeOrders'
 import { seedChecklists } from './checklists'
 import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
@@ -44,7 +44,7 @@ import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 21
+export const DB_VERSION = 22
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -728,6 +728,8 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
   seedD365Records(db)
+  // Signed COs put their equipment on the IR; CO lines link to IR lines and RFIs (fixed values)
+  linkSeedChangeOrders(db)
   // ---------- Risk register (fixed values) ----------
   seedRisks(db, today)
 

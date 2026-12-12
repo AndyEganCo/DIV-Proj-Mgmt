@@ -143,6 +143,10 @@ function ScopeCard({ co }: { co: ChangeOrderDetail }) {
               <Link to={`/projects/${co.projectId}/issues/${co.sourceIssue.id}`} className="text-link hover:underline" title={co.sourceIssue.title}>
                 {co.sourceIssue.number}
               </Link>
+            ) : co.sourceRfi ? (
+              <Link to={co.sourceRfi.link} className="text-link hover:underline" title={co.sourceRfi.subject}>
+                {co.sourceRfi.number}
+              </Link>
             ) : (
               <>
                 {CHANGE_ORDER_SOURCE_LABEL[co.source.kind]}
@@ -296,9 +300,13 @@ function LinesCard({ co }: { co: ChangeOrderDetail }) {
                     <div className="text-xs text-muted-foreground">
                       {l.kind === 'labor' ? l.description : [l.manufacturer, l.partNumber].filter(Boolean).join(' ') || (l.kind === 'other' ? 'Material or other' : '')}
                       {l.irLineId && (
-                        <span className="ml-2 inline-flex items-center gap-0.5">
-                          <Link2 className="size-3" /> IR line
-                        </span>
+                        <Link
+                          to={`/projects/${co.projectId}/equipment`}
+                          className="ml-2 inline-flex items-center gap-0.5 text-link hover:underline"
+                          title="On the D365 Items Required list"
+                        >
+                          <Link2 className="size-3" /> {co.irLines[l.id] ? `IR line ${co.irLines[l.id]}` : 'IR line'}
+                        </Link>
                       )}
                     </div>
                   </td>
