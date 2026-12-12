@@ -54,7 +54,7 @@ export const useNote = () => useMutation({ mutationFn: ({ itemId, note }: { item
 export const useRaise = () =>
   useMutation({
     mutationFn: ({ itemId, kind }: { itemId: Id; kind: 'issue' | 'rfi' }) => raiseFromPrompt(itemId, kind),
-    onSuccess: (issue) => toast.success(`${issue.tags.includes('rfi') ? 'RFI' : 'Issue'} T-${String(issue.seq).padStart(4, '0')} logged`),
+    onSuccess: (r) => toast.success(r.kind === 'rfi' ? `${r.label} saved as a draft in the RFI log` : `${r.label} logged`),
     onError: fail,
   })
 

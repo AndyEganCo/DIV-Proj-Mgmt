@@ -9,11 +9,12 @@ import type {
   DrawingItem,
   DrawingPhase,
   Id,
-  Issue,
   RevisionPurpose,
 } from '../types'
 import { DRAWING_PHASES } from '../types'
 import { createIssue } from './issues'
+import { createRfi, rfiLink, rfiNumber } from './rfis'
+import { userRef } from './workflow'
 import { notify } from './notify'
 import { requireAdmin, requireCurrentUser } from './session'
 
@@ -73,7 +74,7 @@ export function checkProgress(items: Pick<DrawingItem, 'answer'>[]): CheckProgre
   return { total: items.length, done, na, open: items.length - done - na, percent: pct(done + na, items.length) }
 }
 
-export function promptProgress(items: Pick<DrawingItem, 'answer' | 'issueId'>[]): PromptProgress {
+export function promptProgress(items: Pick<DrawingItem, 'answer' | 'issueId' | 'rfiId'>[]): PromptProgress {
   const yes = items.filter((i) => i.answer === 'yes').length
   const no = items.filter((i) => i.answer === 'no').length
   const na = items.filter((i) => i.answer === 'na').length
@@ -84,7 +85,7 @@ export function promptProgress(items: Pick<DrawingItem, 'answer' | 'issueId'>[])
     no,
     na,
     open: items.length - answered,
-    noWithoutIssue: items.filter((i) => i.answer === 'no' && !i.issueId).length,
+    noWithoutIssue: items.filter((i) => i.answer === 'no' && !i.issueId && !i.rfiId).length,
     percent: pct(answered, items.length),
   }
 }
@@ -126,6 +127,7 @@ function copyDefault(projectId: Id, d: DesignDefault): DrawingItem {
     note: '',
     revisionId: null,
     issueId: null,
+    rfiId: null,
     answeredById: null,
     answeredAt: null,
   }
@@ -149,7 +151,8 @@ export interface DrawingItemRow extends DrawingItem {
   categoryName: string
   answeredByName: string | null
   revisionLabel: string | null
-  issueLabel: string | null
+  /** Issue or RFI raised from this line, with its route */
+  raised: { label: string; link: string } | null
 }
 
 export interface ProjectDrawings {
@@ -190,12 +193,17 @@ export async function getProjectDrawings(projectId: Id): Promise<ProjectDrawings
 
   const row = (i: DrawingItem): DrawingItemRow => {
     const issue = i.issueId ? db.issues.find((x) => x.id === i.issueId) : null
+    const rfi = i.rfiId ? db.rfis.find((x) => x.id === i.rfiId) : null
     return {
       ...i,
       categoryName: categories.find((c) => c.id === i.categoryId)?.name ?? 'Other',
       answeredByName: userName(i.answeredById),
       revisionLabel: i.revisionId ? (revLabel.get(i.revisionId) ?? null) : null,
-      issueLabel: issue ? `${issue.tags.includes('rfi') ? 'RFI' : 'Issue'} T-${String(issue.seq).padStart(4, '0')}` : null,
+      raised: rfi
+        ? { label: `${rfiNumber(rfi.seq)} ${rfi.status.toLowerCase()}`, link: rfiLink(rfi) }
+        : issue
+          ? { label: `Issue T-${String(issue.seq).padStart(4, '0')}`, link: `/projects/${projectId}/issues/${issue.id}` }
+          : null,
     }
   }
   const checks = items
@@ -413,41 +421,59 @@ const AREA_FOR_CATEGORY: Record<string, string> = {
 
 /**
  * Turn a "no" into tracked work. An issue goes to the DE to fix in the
- * drawings. An RFI is a question for the client, GC or EC, tagged rfi.
+ * drawings. An RFI is saved as a draft in the RFI log, assigned to the PM to
+ * route to the client, GC or EC, and tied to the current drawing set revision.
  */
-export async function raiseFromPrompt(itemId: Id, kind: 'issue' | 'rfi'): Promise<Issue> {
+export async function raiseFromPrompt(itemId: Id, kind: 'issue' | 'rfi'): Promise<{ kind: 'issue' | 'rfi'; label: string; link: string }> {
   await latency()
   const db0 = read()
   const item = db0.drawingItems.find((i) => i.id === itemId)
   if (!item) throw new Error('Line not found')
   if (item.answer !== 'no') throw new Error('Only a "no" can become an issue or RFI')
-  if (item.issueId) throw new Error('Already raised')
+  if (item.issueId || item.rfiId) throw new Error('Already raised')
   const me = requireCurrentUser()
   const project = db0.projects.find((p) => p.id === item.projectId)!
   const de = db0.projectMembers.find((m) => m.projectId === item.projectId && m.role === 'de')?.userId ?? me.id
   const category = db0.designCategories.find((c) => c.id === item.categoryId)?.name ?? ''
-  const rfi = kind === 'rfi'
   const set = drawingSet(db0, item.projectId)
+  const context = `From the drawings "Did you think about?" list (${category}): ${item.text}. Answered no.`
+
+  if (kind === 'rfi') {
+    const rfi = await createRfi({
+      projectId: item.projectId,
+      subject: issueTitleForPrompt(item, false),
+      question: [context, item.note].filter(Boolean).join('\n\n'),
+      revisionId: set?.currentRevisionId ?? null,
+      assignedTo: userRef(project.pmId),
+      send: false,
+    })
+    write((db) => {
+      const line = findItem(db, itemId)
+      line.rfiId = rfi.id
+      audit(db, line.projectId, line.id, me.id, 'rfi raised', `line:${line.text}`, null, rfiNumber(rfi.seq))
+    })
+    return { kind, label: rfiNumber(rfi.seq), link: rfiLink(rfi) }
+  }
 
   const issue = await createIssue({
     projectId: item.projectId,
-    title: issueTitleForPrompt(item, rfi),
-    description: [`From the drawings "Did you think about?" list (${category}): ${item.text}. Answered no.`, item.note].filter(Boolean).join('\n\n'),
+    title: issueTitleForPrompt(item, false),
+    description: [context, item.note].filter(Boolean).join('\n\n'),
     activityArea: AREA_FOR_CATEGORY[category] ?? 'Client / Owner Coordination',
-    reason: rfi ? 'Information Needed' : 'Design Conflict',
+    reason: 'Design Conflict',
     priority: 'Medium',
-    assigneeId: rfi ? project.pmId : de,
-    nextStep: rfi ? 'Send the RFI to the client, GC or EC and log the answer' : 'Cover it in the next drawing revision',
-    meetingAgenda: rfi,
-    tags: rfi ? ['drawings', 'rfi'] : ['drawings'],
+    assigneeId: de,
+    nextStep: 'Cover it in the next drawing revision',
+    tags: ['drawings'],
     documentRevisionId: set?.currentRevisionId ?? null,
   })
+  const label = `T-${String(issue.seq).padStart(4, '0')}`
   write((db) => {
     const line = findItem(db, itemId)
     line.issueId = issue.id
-    audit(db, line.projectId, line.id, me.id, rfi ? 'rfi raised' : 'issue raised', `line:${line.text}`, null, `T-${String(issue.seq).padStart(4, '0')}`)
+    audit(db, line.projectId, line.id, me.id, 'issue raised', `line:${line.text}`, null, label)
   })
-  return issue
+  return { kind, label: `Issue ${label}`, link: `/projects/${item.projectId}/issues/${issue.id}` }
 }
 
 // ---------- Admin: company defaults ----------

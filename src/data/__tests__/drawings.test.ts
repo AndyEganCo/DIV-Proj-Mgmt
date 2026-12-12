@@ -112,16 +112,27 @@ describe('project drawings', () => {
     await expect(answerDrawingItem(line.id, 'no')).rejects.toThrow('done or N/A')
   })
 
-  it('turns a no into an RFI tagged rfi, linked both ways', async () => {
+  it('turns a no into a draft RFI for the PM, on the current drawing set, linked both ways', async () => {
     const line = read().drawingItems.find((i) => i.projectId === P1063 && i.answer === 'no')!
-    const issue = await raiseFromPrompt(line.id, 'rfi')
-    expect(issue.tags).toEqual(['drawings', 'rfi'])
-    expect(issue.title.startsWith('RFI: ')).toBe(true)
-    expect(issue.reason).toBe('Information Needed')
-    expect(read().drawingItems.find((i) => i.id === line.id)!.issueId).toBe(issue.id)
+    const r = await raiseFromPrompt(line.id, 'rfi')
+    const rfiId = read().drawingItems.find((i) => i.id === line.id)!.rfiId!
+    const rfi = read().rfis.find((x) => x.id === rfiId)!
+    expect(rfi).toMatchObject({ status: 'Draft', revisionId: 'd-p-1063-dwg-2', assignedTo: { kind: 'user', id: read().projects.find((p) => p.id === P1063)!.pmId } })
+    expect(rfi.question).toContain(line.note)
+    expect(r.link).toBe(`/projects/${P1063}/rfis/${rfi.id}`)
     await expect(raiseFromPrompt(line.id, 'issue')).rejects.toThrow('Already raised')
     const d = (await getProjectDrawings(P1063))!
-    expect(d.prompts.find((p) => p.id === line.id)!.issueLabel).toMatch(/^RFI T-\d{4}$/)
+    expect(d.prompts.find((p) => p.id === line.id)!.raised).toEqual({ label: `${r.label} draft`, link: r.link })
+    expect(d.promptProgress.noWithoutIssue).toBe(1)
+  })
+
+  it('turns a no into an issue for the DE', async () => {
+    const line = read().drawingItems.find((i) => i.projectId === P1063 && i.answer === 'no')!
+    const r = await raiseFromPrompt(line.id, 'issue')
+    const issue = read().issues.find((i) => i.id === read().drawingItems.find((x) => x.id === line.id)!.issueId)!
+    expect(issue.tags).toEqual(['drawings'])
+    expect(issue.documentRevisionId).toBe('d-p-1063-dwg-2')
+    expect(r.label).toMatch(/^Issue T-\d{4}$/)
   })
 
   it('only raises from a no', async () => {

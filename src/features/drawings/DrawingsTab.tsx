@@ -395,12 +395,12 @@ function PromptRow({ row, data }: { row: DrawingItemRow; data: ProjectDrawings }
           {data.canEdit && <RowMenu row={row} data={data} />}
         </div>
       </div>
-      {(noteOpen || row.issueId) && (
+      {(noteOpen || row.raised) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {noteOpen && <NoteInput row={row} disabled={!data.canEdit} autoFocus={showNote && !row.note} />}
-          {row.issueId ? (
-            <Link to={`/projects/${data.projectId}/issues/${row.issueId}`} className="text-xs font-semibold text-link hover:underline">
-              {row.issueLabel}
+          {row.raised ? (
+            <Link to={row.raised.link} className="text-xs font-semibold text-link hover:underline">
+              {row.raised.label}
             </Link>
           ) : (
             row.answer === 'no' &&
@@ -410,7 +410,7 @@ function PromptRow({ row, data }: { row: DrawingItemRow; data: ProjectDrawings }
                   Log issue
                 </Button>
                 <Button size="xs" variant="outline" disabled={raise.isPending} onClick={() => raise.mutate({ itemId: row.id, kind: 'rfi' })}>
-                  Send RFI
+                  Draft RFI
                 </Button>
               </span>
             )

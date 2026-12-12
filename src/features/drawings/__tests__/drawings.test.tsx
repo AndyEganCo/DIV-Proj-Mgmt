@@ -30,8 +30,8 @@ describe('drawings tab', () => {
     expect(within(group).getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText(`Note: ${prompt}`)).toHaveDisplayValue(/^Rack room is tight/)
     const rackRoom = screen.getByRole('region', { name: 'Rack room' })
-    fireEvent.click(within(rackRoom).getByRole('button', { name: 'Send RFI' }))
-    expect(await within(rackRoom).findByRole('link', { name: /RFI T-\d{4}/ })).toBeInTheDocument()
+    fireEvent.click(within(rackRoom).getByRole('button', { name: 'Draft RFI' }))
+    expect(await within(rackRoom).findByRole('link', { name: /RFI-\d{2} draft/ })).toBeInTheDocument()
 
     const open = 'Lectern with mic, power and inputs'
     fireEvent.click(within(screen.getByRole('group', { name: `Answer: ${open}` })).getByRole('button', { name: 'N/A' }))
