@@ -31,7 +31,7 @@ export function seedClosedOutProject(db: DemoDatabase, today: string) {
   if (!db.projects.some((p) => p.id === pid)) {
     db.projects.push({
       id: pid,
-      number: 'HOWATLAN-23988',
+      number: 'HOWATLAN-0020988',
       code: 'P-1019',
       name: 'Cornerstone Chapel AV Refresh',
       clientOrgId: 'org-cornerstone-chapel',
@@ -42,7 +42,7 @@ export function seedClosedOutProject(db: DemoDatabase, today: string) {
       installDate: iso(-110),
       substantialCompletion: iso(-45),
       pmId: 'u-marcus-bell',
-      sharePointUrl: 'https://diversified.sharepoint.example/sites/DPC/Projects/HOWATLAN-23988',
+      sharePointUrl: 'https://diversified.sharepoint.example/sites/DPC/Projects/HOWATLAN-0020988',
       color: '#2F5D8A',
       contractValue: 684000,
       contractExecutedDate: iso(-250),
