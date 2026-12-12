@@ -1,5 +1,5 @@
 import { addDays, startOfWeek } from 'date-fns'
-import { isoDate, now, shiftISO, todayISO } from '@/lib/dates'
+import { daysPast, isoDate, now, shiftISO, todayISO } from '@/lib/dates'
 import type {
   Assignment,
   BomLine,
@@ -515,6 +515,20 @@ export function buildSeed(): DemoDatabase {
         sourceEmailId: null,
       })
     }
+  })
+
+  // Gear needed over six weeks ago has long since landed. Keep late shipments to work that is still ahead.
+  db.shipments.forEach((s) => {
+    const po = db.purchaseOrders.find((p) => p.id === s.poId)!
+    if (s.status === 'Received' || daysPast(po.neededBy) <= 45) return
+    const project = db.projects.find((p) => p.id === po.projectId)!
+    s.status = 'Received'
+    s.trackingNumber ||= s.carrier === 'UPS' ? `1Z${po.number.slice(3)}0${s.id.slice(3)}4417` : `7781${po.number.slice(3)}${s.id.slice(3).padStart(3, '0')}`
+    s.shipDate ??= shiftISO(po.neededBy, -9)
+    s.deliveredDate = shiftISO(po.neededBy, -3)
+    s.eta = s.deliveredDate
+    s.receivedById = db.projectMembers.find((m) => m.projectId === project.id && m.role === 'lead')?.userId ?? null
+    db.poLines.filter((l) => s.lineIds.includes(l.id)).forEach((l) => (l.receivedQty = l.qty))
   })
 
   // Inbound emails: most matched, two need review

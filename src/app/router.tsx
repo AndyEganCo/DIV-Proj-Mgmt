@@ -12,6 +12,8 @@ import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
+import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
+import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -39,13 +41,13 @@ export const routes: RouteObject[] = [
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
-              { path: 'shipping', element: <ComingSoon title="Project shipping">POs, shipments and what has arrived per room.</ComingSoon> },
+              { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
-          { path: 'shipping', element: <ComingSoon title="Shipping">Inbound email queue, late shipments and tracking.</ComingSoon> },
+          { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <ComingSoon title="Notifications" /> },
           { path: 'outbox', element: <ComingSoon title="Email and Teams outbox">Every email and Teams post the app would have sent.</ComingSoon> },
           { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
