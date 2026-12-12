@@ -1,4 +1,6 @@
 import {
+  NotebookPen,
+  ShieldAlert,
   AlarmClock,
   AtSign,
   BadgeCheck,
@@ -67,6 +69,8 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'rfi.closed': { label: 'RFI closed', icon: CircleCheck, tone: 'done' },
   'submittal.submitted': { label: 'Submittal for review', icon: FileInput, tone: 'info' },
   'submittal.returned': { label: 'Submittal returned', icon: FileCheck2, tone: 'info' },
+  'risk.assigned': { label: 'Risk', icon: ShieldAlert, tone: 'warn' },
+  'minutes.published': { label: 'Minutes', icon: NotebookPen, tone: 'info' },
   'timesheet.submitted': { label: 'Timesheet submitted', icon: Clock, tone: 'info' },
   'timesheet.approved': { label: 'Timesheet approved', icon: Clock, tone: 'done' },
   'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
