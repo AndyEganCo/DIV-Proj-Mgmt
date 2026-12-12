@@ -16,7 +16,7 @@ export function HomePage() {
   return (
     <div className="space-y-6">
       <PageHeader title={`Good to see you, ${me.name.split(' ')[0]}`} highlight={me.name.split(' ')[0]} description={`${issues.length} open items assigned to you, ${pastDue} past due.`} />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="font-display">My open issues</CardTitle>
@@ -24,11 +24,15 @@ export function HomePage() {
           <CardContent className="divide-y">
             {issues.length === 0 && <p className="text-sm text-muted-foreground">Nothing assigned to you. Nice.</p>}
             {issues.slice(0, 12).map((i) => (
-              <Link key={i.id} to={`/projects/${i.projectId}/issues/${i.id}`} className="flex flex-wrap items-center gap-3 py-3 hover:bg-muted/50">
-                <span className="w-28 font-mono text-xs text-muted-foreground">
+              <Link
+                key={i.id}
+                to={`/projects/${i.projectId}/issues/${i.id}`}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 hover:bg-muted/50"
+              >
+                <span className="font-mono text-xs text-muted-foreground sm:w-28">
                   {code(i.projectId)} {issueNumber(i.seq)}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.title}</span>
+                <span className="min-w-0 basis-full truncate text-sm font-medium sm:flex-1 sm:basis-auto">{i.title}</span>
                 {i.dueDate && <PastDueBadge days={daysPast(i.dueDate)} />}
                 <PriorityBadge priority={i.priority} />
                 <StatusBadge status={i.status} />

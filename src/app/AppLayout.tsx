@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { LogOut, Menu, Moon, RotateCcw, Sun } from 'lucide-react'
+import { Download, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { DivMark } from '@/components/DivMark'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -16,9 +16,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
+import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
 import { canViewPortfolio, getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
 import { useDailyJobsOnLoad } from '@/features/notifications/hooks'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { DarkModeSuggestion } from '@/features/pwa/DarkModeSuggestion'
+import { promptInstall, useCanInstall } from '@/features/pwa/install'
+import { MobileTabBar } from '@/features/pwa/MobileTabBar'
 import { GlobalSearch } from '@/features/search/GlobalSearch'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -71,6 +75,21 @@ export function AppLayout() {
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
   useDailyJobsOnLoad()
+  const canInstall = useCanInstall()
+  // ?new=issue opens the new issue form: the tab bar's New button and the home screen shortcut use it
+  const [params, setParams] = useSearchParams()
+  const newIssueOpen = params.get('new') === 'issue'
+  const projectMatch = useMatch('/projects/:projectId/*')
+  const setNewIssueOpen = (next: boolean) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        if (next) p.set('new', 'issue')
+        else p.delete('new')
+        return p
+      },
+      { replace: !next },
+    )
 
   return (
     <div className="flex min-h-dvh">
@@ -90,13 +109,14 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header data-print="hide" className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:px-8">
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
-            <Menu />
-          </Button>
+          <NavLink to="/" className="flex items-center gap-2 md:hidden" aria-label="Diversified Project Hub, my work">
+            <DivMark className="size-7" />
+            <span className="font-display text-sm font-bold">Project Hub</span>
+          </NavLink>
           <GlobalSearch />
           <div className="flex-1" />
           <NotificationBell />
-          <NewIssueButton compact className="max-sm:size-9 max-sm:px-0" />
+          <NewIssueButton compact className="max-md:hidden" />
           <Button
             variant="ghost"
             size="icon"
@@ -126,6 +146,15 @@ export function AppLayout() {
               >
                 <LogOut /> Switch person
               </DropdownMenuItem>
+              {canInstall && (
+                <DropdownMenuItem
+                  onClick={async () => {
+                    if (await promptInstall()) toast.success('Project Hub is on your home screen')
+                  }}
+                >
+                  <Download /> Install app
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onClick={() => {
                   resetDemo()
@@ -137,10 +166,14 @@ export function AppLayout() {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0">
+        <main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8 print:p-0">
+          <DarkModeSuggestion />
           <Outlet />
         </main>
       </div>
+
+      <MobileTabBar onNew={() => setNewIssueOpen(true)} onMore={() => setOpen(true)} />
+      <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={projectMatch?.params.projectId} />
     </div>
   )
 }
