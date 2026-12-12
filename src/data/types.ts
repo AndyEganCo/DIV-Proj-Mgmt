@@ -244,8 +244,28 @@ export interface OutboxMessage {
   link: string
   event: NotificationEvent
   createdAt: ISODateTime
-  /** Set on a daily digest: the notices it rolls up */
-  digestItems?: { title: string; link: string }[]
+  /** Set on a digest: the notices or agenda items it rolls up */
+  digestItems?: { title: string; link: string; meta?: string }[]
+  /** Which digest this is. Missing on a digest means the daily one. */
+  digestKind?: 'daily' | 'meeting'
+}
+
+/**
+ * One run of the overnight reminder job (Supabase cron plus an Edge Function
+ * later). sentKeys records every reminder and digest it sent, so a rerun on the
+ * same day never sends the same thing twice.
+ */
+export interface JobRun {
+  id: Id
+  job: 'daily'
+  /** The day the job ran for */
+  date: ISODate
+  ranAt: ISODateTime
+  trigger: 'auto' | 'manual'
+  /** Who pressed the button, for a manual run */
+  ranById: Id | null
+  summary: { dueSoon: number; pastDue: number; dailyDigests: number; meetingDigests: number }
+  sentKeys: string[]
 }
 
 export interface NotificationPref {
@@ -503,4 +523,5 @@ export interface DemoDatabase {
   shipments: Shipment[]
   inboundEmails: InboundEmail[]
   imports: ImportBatch[]
+  jobRuns: JobRun[]
 }

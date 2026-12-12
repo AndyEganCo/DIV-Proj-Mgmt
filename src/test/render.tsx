@@ -4,11 +4,29 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient, Providers } from '@/app/providers'
 import { routes } from '@/app/router'
 import { signInAs } from '@/data/api'
-import { resetDemo } from '@/data/store'
+import { resetDemo, write } from '@/data/store'
+import { now, todayISO } from '@/lib/dates'
 
-/** Render the real app at a path, signed in as a demo persona. */
-export async function renderApp(path = '/', userId: string | null = 'u-marcus-bell') {
+/**
+ * Render the real app at a path, signed in as a demo persona. The daily
+ * reminder job, which the app runs on load, is marked done for today unless
+ * a test asks for it, so it cannot add notices mid test.
+ */
+export async function renderApp(path = '/', userId: string | null = 'u-marcus-bell', { dailyJob = false } = {}) {
   resetDemo()
+  if (!dailyJob)
+    write((db) =>
+      db.jobRuns.unshift({
+        id: 'job-test',
+        job: 'daily',
+        date: todayISO(),
+        ranAt: now().toISOString(),
+        trigger: 'auto',
+        ranById: null,
+        summary: { dueSoon: 0, pastDue: 0, dailyDigests: 0, meetingDigests: 0 },
+        sentKeys: [],
+      }),
+    )
   if (userId) await signInAs(userId)
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(

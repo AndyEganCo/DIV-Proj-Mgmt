@@ -1,12 +1,13 @@
-import { FolderKanban, ListOrdered, Users } from 'lucide-react'
+import { BellRing, FolderKanban, ListOrdered, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ListsTab } from './ListsTab'
 import { PeopleTab } from './PeopleTab'
 import { ProjectsTab } from './ProjectsTab'
+import { RemindersTab } from './RemindersTab'
 
-const TABS = ['lists', 'people', 'projects'] as const
+const TABS = ['lists', 'people', 'projects', 'reminders'] as const
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams()
@@ -16,18 +17,21 @@ export function AdminPage() {
       <PageHeader
         title="Admin settings"
         highlight="Admin"
-        description="Dropdown lists, people and project teams, so the app fits how each team works."
+        description="Dropdown lists, people, project teams and reminders, so the app fits how each team works."
       />
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })} className="gap-6">
-        <TabsList className="h-10 w-full rounded-full p-1 sm:w-fit">
-          <TabsTrigger value="lists" className="rounded-full px-4">
+        <TabsList className="h-10 w-full justify-start overflow-x-auto rounded-full max-sm:[&_svg]:hidden p-1 sm:w-fit">
+          <TabsTrigger value="lists" className="rounded-full px-3 sm:px-4">
             <ListOrdered /> Lists
           </TabsTrigger>
-          <TabsTrigger value="people" className="rounded-full px-4">
+          <TabsTrigger value="people" className="rounded-full px-3 sm:px-4">
             <Users /> People
           </TabsTrigger>
-          <TabsTrigger value="projects" className="rounded-full px-4">
+          <TabsTrigger value="projects" className="rounded-full px-3 sm:px-4">
             <FolderKanban /> Projects
+          </TabsTrigger>
+          <TabsTrigger value="reminders" className="rounded-full px-3 sm:px-4">
+            <BellRing /> Reminders
           </TabsTrigger>
         </TabsList>
         <TabsContent value="lists">
@@ -38,6 +42,9 @@ export function AdminPage() {
         </TabsContent>
         <TabsContent value="projects">
           <ProjectsTab />
+        </TabsContent>
+        <TabsContent value="reminders">
+          <RemindersTab />
         </TabsContent>
       </Tabs>
     </div>

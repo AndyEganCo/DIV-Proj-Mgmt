@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
 
@@ -35,5 +35,20 @@ describe('admin page', () => {
     const pm = await screen.findByText('Project PM')
     expect(within(pm.closest('li')!).getByRole('combobox')).toHaveValue('pm')
     expect(screen.getByRole('button', { name: /add to team/i })).toBeDisabled()
+  })
+})
+
+describe('admin reminders tab', () => {
+  it('shows the rules and history, and a rerun sends nothing twice', async () => {
+    await renderApp('/admin?tab=reminders', 'u-andy-egan', { dailyJob: true })
+    expect(await screen.findByText('Reminders and digests')).toBeInTheDocument()
+    expect(screen.getByText('Past due escalation')).toBeInTheDocument()
+    expect(screen.getByText('Weekly meeting digest')).toBeInTheDocument()
+    const history = await screen.findByRole('list', { name: 'Run history' })
+    // Seeded yesterday, then the app ran today's job on load
+    await waitFor(() => expect(within(history).getAllByRole('listitem')).toHaveLength(2), { timeout: 3000 })
+    fireEvent.click(screen.getByRole('button', { name: /run daily job now/i }))
+    expect(await screen.findByText('Nothing new to send')).toBeInTheDocument()
+    await waitFor(() => expect(within(history).getByText('Run by Andy Egan')).toBeInTheDocument())
   })
 })

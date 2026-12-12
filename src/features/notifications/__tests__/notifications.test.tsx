@@ -44,6 +44,15 @@ describe('email and Teams outbox', () => {
     await waitFor(() => expect(screen.getAllByText('Issue closed').length).toBeGreaterThan(0))
   })
 
+  it('previews the weekly meeting digest with its agenda items', async () => {
+    await renderApp('/outbox', 'u-andy-egan')
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Event' }), { target: { value: 'meeting.digest' } })
+    const list = await screen.findByRole('list', { name: 'Sent messages' })
+    await waitFor(() => within(list).getAllByText(/weekly meeting:/))
+    expect(screen.getAllByText('Weekly meeting digest').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'Open meeting view' }).length).toBeGreaterThan(0)
+  })
+
   it('sends daily digests on demand', async () => {
     await renderApp('/outbox', 'u-andy-egan')
     fireEvent.click(await screen.findByRole('button', { name: /Send daily digests/ }))

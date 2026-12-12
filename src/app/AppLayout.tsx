@@ -16,8 +16,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
-import { getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { canViewPortfolio, getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { useDailyJobsOnLoad } from '@/features/notifications/hooks'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { GlobalSearch } from '@/features/search/GlobalSearch'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV } from './nav'
@@ -27,7 +29,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const unread = notifications.filter((n) => !n.read).length
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3">
-      {NAV.filter((item) => !('adminOnly' in item) || isAdmin()).map(({ to, label, icon: Icon, ...rest }) => (
+      {NAV.filter((item) => (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio())).map(({ to, label, icon: Icon, ...rest }) => (
         <NavLink
           key={to}
           to={to}
@@ -68,6 +70,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  useDailyJobsOnLoad()
 
   return (
     <div className="flex min-h-dvh">
@@ -90,6 +93,7 @@ export function AppLayout() {
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
+          <GlobalSearch />
           <div className="flex-1" />
           <NotificationBell />
           <NewIssueButton compact className="max-sm:size-9 max-sm:px-0" />
