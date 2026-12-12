@@ -5,6 +5,7 @@ import { EVENT_META } from '@/features/notifications/events'
 export function actionLabel(link: string, digest = false) {
   if (link.endsWith('/meeting')) return 'Open meeting view'
   if (digest) return 'Open notifications'
+  if (link.startsWith('/portal')) return 'Review in your portal'
   if (/\/issues\/[^/]+$/.test(link)) return 'Open issue'
   if (link.includes('/documents')) return 'Open document'
   if (link.includes('/shipping')) return 'Open shipping'
