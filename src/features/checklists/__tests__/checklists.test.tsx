@@ -37,22 +37,69 @@ describe('checklists tab', () => {
 })
 
 describe('checklist page', () => {
-  it('marks a task done with one tap and moves the percent', async () => {
+  it('marks a task done with one tap on its row and moves the percent', async () => {
     await renderApp('/projects/p-p-1042/checklists/cl-1042-4')
     expect(await screen.findByTestId('checklist-percent')).toHaveTextContent('0%')
-    const first = screen.getByRole('group', { name: 'Result for task 1' })
-    fireEvent.click(within(first).getByRole('button', { name: /Done/ }))
+    const second = screen.getByRole('checkbox', { name: /^Task 2:/ })
+    expect(second).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(second)
     await waitFor(() => expect(screen.getByTestId('checklist-percent')).toHaveTextContent('2%'))
-    expect(within(first).getByRole('button', { name: /Done/ })).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(item('cl-1042-4', 0).result).toBe('pass'))
+    expect(screen.getByRole('checkbox', { name: /^Task 2:/ })).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(item('cl-1042-4', 1).result).toBe('pass'))
   })
 
-  it('assigns a task to an outside party', async () => {
+  it('folds a section away once its last task is done', async () => {
     await renderApp('/projects/p-p-1042/checklists/cl-1042-4')
-    const select = await screen.findByLabelText('Assigned to, task 23')
+    await screen.findByTestId('checklist-percent')
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Task 1:/ }))
+    const header = screen.getByRole('heading', { name: 'Engineering computers' }).closest('button')!
+    await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'))
+    expect(within(header).getByText('Complete')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /^Task 1:/ })).not.toBeInTheDocument()
+    fireEvent.click(header)
+    expect(screen.getByRole('checkbox', { name: /^Task 1:/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('keeps notes, results and the assignee behind a tap on the task', async () => {
+    await renderApp('/projects/p-p-1042/checklists/cl-1042-4')
+    await screen.findByTestId('checklist-percent')
+    expect(screen.queryByRole('group', { name: 'Result for task 23' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Details for task 23' }))
+    const select = screen.getByLabelText('Assigned to, task 23')
     await waitFor(() => expect(within(select).getByRole('option', { name: 'Lumen Camera Services' })).toBeInTheDocument())
     fireEvent.change(select, { target: { value: 'Lumen Camera Services' } })
     await waitFor(() => expect(item('cl-1042-4', 22).assignee).toEqual({ userId: null, name: 'Lumen Camera Services' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Result for task 23' })).getByRole('button', { name: /Problem/ }))
+    await waitFor(() => expect(item('cl-1042-4', 22).result).toBe('fail'))
+    expect(screen.getByRole('checkbox', { name: /^Task 23:/ })).toHaveAttribute('aria-checked', 'mixed')
+  })
+
+  it('works from the keyboard and moves to the next open task', async () => {
+    await renderApp('/projects/p-p-1042/checklists/cl-1042-4')
+    await screen.findByTestId('checklist-percent')
+    const first = screen.getByRole('checkbox', { name: /^Task 1:/ })
+    first.focus()
+    fireEvent.keyDown(first, { key: 'x' })
+    await waitFor(() => expect(item('cl-1042-4', 0).result).toBe('pass'))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^Task 2:/ })).toHaveFocus())
+    fireEvent.keyDown(document.activeElement!, { key: 'n' })
+    await waitFor(() => expect(item('cl-1042-4', 1).result).toBe('na'))
+    fireEvent.keyDown(document.activeElement!, { key: 'k' })
+    expect(screen.getByRole('checkbox', { name: /^Task 2:/ })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
+    expect(screen.getByRole('group', { name: 'Result for task 2' })).toBeInTheDocument()
+  })
+
+  it('marks the rest of a section done and folds it away', async () => {
+    await renderApp('/projects/p-p-1042/checklists/cl-1042-4')
+    await screen.findByTestId('checklist-percent')
+    const sectionId = item('cl-1042-4', 1).sectionId
+    const title = item('cl-1042-4', 1).sectionTitle
+    fireEvent.click(screen.getByRole('button', { name: `Mark rest of ${title} done` }))
+    await waitFor(() => expect(read().checklists.find((c) => c.id === 'cl-1042-4')!.items.filter((i) => i.sectionId === sectionId).every((i) => i.result === 'pass')).toBe(true))
+    const header = screen.getByRole('heading', { name: title }).closest('button')!
+    await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'))
+    expect(within(header).getByText('Complete')).toBeInTheDocument()
   })
 
   it('sends a problem to the punch list in one tap and links it', async () => {
@@ -75,10 +122,12 @@ describe('checklist page', () => {
     expect(screen.getByText('Added on site')).toBeInTheDocument()
   })
 
-  it('filters to tasks assigned to me', async () => {
+  it('filters to tasks assigned to me and to open tasks', async () => {
     await renderApp('/projects/p-p-1057/checklists/cl-1057-1', 'u-erin-castillo')
-    fireEvent.click(await screen.findByRole('radio', { name: /Assigned to me 2/ }))
-    expect(screen.getAllByRole('group', { name: /Result for task/ })).toHaveLength(2)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Mine 2' }))
+    expect(screen.getAllByRole('checkbox', { name: /^Task \d+:/ })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('radio', { name: /^Open/ }))
+    screen.queryAllByRole('checkbox', { name: /^Task \d+:/ }).forEach((box) => expect(box).not.toHaveAttribute('aria-checked', 'true'))
   })
 
   it('explains who signs next and lets the PM sign last', async () => {

@@ -31,6 +31,7 @@ import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
 import { seedProjectStatus } from './statusReports'
+import { seedD365Records } from './d365Record'
 import { seedRisks } from './risks'
 import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
@@ -134,6 +135,8 @@ export function buildSeed(): DemoDatabase {
     milestones: [],
     billingLines: [],
     statusReports: [],
+    d365Projects: [],
+    itemRequirements: [],
     risks: [],
     minutes: [],
     racks: [],
@@ -712,6 +715,8 @@ export function buildSeed(): DemoDatabase {
   seedClosedOutProject(db, today)
   seedProjectStatus(db, today)
 
+  // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
+  seedD365Records(db)
   // ---------- Risk register (fixed values) ----------
   seedRisks(db, today)
 
