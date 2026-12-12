@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Mic } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
@@ -11,12 +12,14 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/compon
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { issueNumber, type NewAttachment, type ProjectSummary } from '@/data/api'
+import { issueNumber, parseSpokenIssue, type NewAttachment, type ProjectSummary } from '@/data/api'
 import { ISSUE_PRIORITIES } from '@/data/types'
+import { todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
 import { PhotoStrip } from '../issue-photos/IssuePhotos'
 import { useCreateIssueWithPhotos, useFormProjects, useLocations, useLookup, useProjectMembers } from './hooks'
+import { VoiceCapture } from './VoiceCapture'
 import { emptyIssueForm, issueFormSchema, toNewIssue, type IssueFormValues } from './schema'
 
 const selectClass = 'h-10 w-full py-1.5 text-base md:h-9 md:text-sm'
@@ -159,20 +162,55 @@ function LoadedForm({
     }
   })
 
+  const [voice, setVoice] = useState(false)
+  const [filledByVoice, setFilledByVoice] = useState<string[]>([])
+  function applyVoice(transcript: string) {
+    const got = parseSpokenIssue(transcript, {
+      today: todayISO(),
+      locations: selectedProject ? locations : [],
+      systems,
+      activityAreas: areas,
+      people: members.map((m) => ({ id: m.user.id, name: m.user.name })),
+    })
+    const opts = { shouldDirty: true, shouldValidate: true }
+    setValue('title', got.title, opts)
+    setValue('description', got.description, opts)
+    if (got.locationId) setValue('locationId', got.locationId, opts)
+    if (got.system) setValue('system', got.system, opts)
+    if (got.activityArea) setValue('activityArea', got.activityArea, opts)
+    setValue('priority', got.priority, opts)
+    if (got.dueDate) setValue('dueDate', got.dueDate, opts)
+    if (got.assigneeId) setValue('assigneeId', got.assigneeId, opts)
+    const LABEL: Record<string, string> = { title: 'title', locationId: 'room', system: 'system', activityArea: 'area', priority: 'priority', dueDate: 'due date', assigneeId: 'assignee' }
+    setFilledByVoice(got.filled.map((f) => LABEL[f] ?? f))
+    setVoice(false)
+  }
+
   const titleField = register('title')
   const members_ = [...members].sort((a, b) => a.user.name.localeCompare(b.user.name))
 
   return (
     <>
       <DialogHeader className="border-b px-5 py-4 text-left sm:px-6">
-        <DialogTitle className="font-display text-lg">
-          New issue
-        </DialogTitle>
-        <DialogDescription>Title is all you need. Add a photo and the rest if you have it.</DialogDescription>
+        <div className="flex items-start justify-between gap-3">
+          <div className="grid gap-1.5">
+            <DialogTitle className="font-display text-lg">New issue</DialogTitle>
+            <DialogDescription>Title is all you need. Add a photo and the rest if you have it.</DialogDescription>
+          </div>
+          {!voice && (
+            <Button type="button" variant="outline" size="sm" className="mr-8 shrink-0" onClick={() => setVoice(true)}>
+              <Mic /> Speak it
+            </Button>
+          )}
+        </div>
       </DialogHeader>
 
       <form id="new-issue-form" onSubmit={onSubmit} noValidate className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
         <div className="grid gap-5">
+          {voice && <VoiceCapture onUse={applyVoice} onClose={() => setVoice(false)} />}
+          {filledByVoice.length > 0 && !voice && (
+            <p className="-mt-2 text-xs text-muted-foreground">Filled from what you said: {filledByVoice.join(', ')}. Check it before you save.</p>
+          )}
           <Field label="Project" htmlFor="ni-project" error={errors.projectId?.message}>
             <NativeSelect
               id="ni-project"
