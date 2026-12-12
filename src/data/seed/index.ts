@@ -32,9 +32,10 @@ import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
+import { seedProjectStatus } from './statusReports'
 import { createRandom } from './random'
 
-export const DB_VERSION = 11
+export const DB_VERSION = 12
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -84,6 +85,9 @@ export function buildSeed(): DemoDatabase {
     jobRuns: [],
     clientApprovals: [],
     calendarFeeds: [],
+    milestones: [],
+    billingLines: [],
+    statusReports: [],
   }
 
   // ---------- Users ----------
@@ -695,6 +699,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
+
+  // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
+  seedProjectStatus(db, today)
 
   return db
 }
