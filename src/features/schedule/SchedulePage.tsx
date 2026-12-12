@@ -1,6 +1,6 @@
-import { CalendarClock, Plus, Search } from 'lucide-react'
+import { CalendarClock, CalendarPlus, Plus, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -171,6 +171,13 @@ export function SchedulePage() {
         title="People board"
         highlight="People"
         description="Who is on what, when, and who is free. Drag a bar to move it, drag an edge to change dates, or click an open day to book someone."
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/settings/calendars">
+              <CalendarPlus /> Add to my calendar
+            </Link>
+          </Button>
+        }
       />
       <ScheduleTabs />
 
