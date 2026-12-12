@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder' | 'closeout'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -277,6 +277,9 @@ export type NotificationEvent =
   | 'changeOrder.sent'
   | 'changeOrder.signed'
   | 'changeOrder.declined'
+  | 'closeout.signoffRequested'
+  | 'closeout.signed'
+  | 'closeout.closed'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -1601,6 +1604,7 @@ export interface DemoDatabase {
   issuePins: IssuePin[]
   siteLogs: SiteLog[]
   projectBudgets: ProjectBudget[]
+  closeouts: ProjectCloseout[]
 }
 
 // ---------- Risk register ----------
@@ -1961,4 +1965,74 @@ export interface IssuePin {
   y: number
   createdAt: ISODateTime
   createdById: Id
+}
+
+// ---------- Closeout ----------
+
+/** Deliverables in the closeout package, each filed to its DPC SharePoint folder */
+export type CloseoutPackageKey = 'asbuilt' | 'om' | 'configs' | 'warranty'
+export type CloseoutPackageStatus = 'Not started' | 'In progress' | 'Filed' | 'Sent'
+
+export interface CloseoutPackageItem {
+  key: CloseoutPackageKey
+  label: string
+  /** DPC folder number, for example 4310 */
+  dpcFolder: string
+  ownerId: Id | null
+  status: CloseoutPackageStatus
+  fileName: string | null
+  filedById: Id | null
+  filedAt: ISODateTime | null
+  sentAt: ISODateTime | null
+  /** Contacts or client users it went to */
+  sentToIds: Id[]
+}
+
+/** A client signature on a training sign in sheet or the final acceptance */
+export interface CloseoutSignature {
+  /** Who we asked: a contact id or a client user id */
+  requestedFromId: Id | null
+  requestedById: Id | null
+  requestedAt: ISODateTime | null
+  signedName: string | null
+  /** The client user who signed in the portal, or null when signed on site */
+  signedById: Id | null
+  /** The Diversified person who recorded an on site signature */
+  recordedById: Id | null
+  signedAt: ISODateTime | null
+  note: string
+}
+
+export interface TrainingSession {
+  id: Id
+  system: string
+  title: string
+  date: ISODate
+  hours: number
+  trainerId: Id
+  attendees: string[]
+  signature: CloseoutSignature
+}
+
+export interface CloseoutTask {
+  key: string
+  label: string
+  done: boolean
+  doneById: Id | null
+  doneAt: ISODateTime | null
+}
+
+/** One per project. Created on first use. */
+export interface ProjectCloseout {
+  projectId: Id
+  package: CloseoutPackageItem[]
+  training: TrainingSession[]
+  /** Manual steps on the closeout checklist. Everything else is read from the project. */
+  tasks: CloseoutTask[]
+  finalAcceptance: CloseoutSignature
+  /** Open punch items the owner accepted as exceptions, by issue id */
+  exceptionIssueIds: Id[]
+  closedAt: ISODateTime | null
+  closedById: Id | null
+  certificateFileName: string | null
 }
