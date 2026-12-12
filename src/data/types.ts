@@ -416,6 +416,21 @@ export interface Shipment {
   lineIds: Id[]
   receivedById: Id | null
   sourceEmailId: Id | null
+  /** Check ins in the field, oldest first. Missing on shipments nobody has received yet. */
+  receipts?: ShipmentReceipt[]
+}
+
+export type ReceivingProblemKind = 'shortage' | 'damage'
+
+export interface ShipmentReceipt {
+  id: Id
+  receivedById: Id
+  receivedAt: ISODateTime
+  /** Packing slip photo as a data: URL in the demo */
+  packingSlip: { name: string; url: string } | null
+  lines: { lineId: Id; qty: number; damaged: number }[]
+  /** Issues logged from this receipt, one per line and kind */
+  issues: { lineId: Id; kind: ReceivingProblemKind; issueId: Id }[]
 }
 
 export type InboundReviewStatus = 'matched' | 'needs review' | 'ignored'

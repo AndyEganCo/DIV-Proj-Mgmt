@@ -1,13 +1,14 @@
-import { AlertTriangle, CheckCircle2, Circle, ExternalLink, MapPin, Truck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Circle, CloudLightning, ExternalLink, MapPin, RefreshCw, Truck } from 'lucide-react'
+import { toast } from 'sonner'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { lateLabel, type Lateness, type ShipmentView } from '@/data/api'
+import { isArrived, lateLabel, type Lateness, type ShipmentView } from '@/data/api'
 import type { ShipmentStatus } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { useCarrierTracking } from './hooks'
+import { useCarrierTracking, useRefreshTracking } from './hooks'
 
 const pill = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
 
@@ -86,6 +87,18 @@ export function TrackingCell({ shipment }: { shipment: ShipmentView }) {
 export function TrackButton({ shipment }: { shipment: ShipmentView }) {
   const [open, setOpen] = useState(false)
   const { data: events, isLoading } = useCarrierTracking(shipment.id, open)
+  const refresh = useRefreshTracking()
+  const run = (delayDays?: number) =>
+    refresh.mutate(
+      { shipmentId: shipment.id, delayDays },
+      {
+        onSuccess: (r) => {
+          if (r.lateNoticeSent) toast.warning(r.summary, { description: 'Now lands after the needed by date. Late notice sent to the PM and install lead.' })
+          else toast.success(r.summary)
+        },
+        onError: (e) => toast.error(e.message),
+      },
+    )
   return (
     <>
       <Button size="sm" variant="outline" className="h-7 shrink-0 px-3 text-xs" onClick={() => setOpen(true)}>
@@ -122,13 +135,25 @@ export function TrackButton({ shipment }: { shipment: ShipmentView }) {
               </li>
             ))}
           </ol>
-          {shipment.trackingUrl && (
-            <Button variant="ghost" size="sm" asChild className="self-start">
-              <a href={shipment.trackingUrl} target="_blank" rel="noreferrer">
-                Open on {shipment.carrier} <ExternalLink />
-              </a>
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+            {!isArrived(shipment.status) && (
+              <>
+                <Button size="sm" variant="outline" disabled={refresh.isPending} onClick={() => run()}>
+                  <RefreshCw className={cn(refresh.isPending && 'animate-spin')} /> Refresh tracking
+                </Button>
+                <Button size="sm" variant="ghost" disabled={refresh.isPending} onClick={() => run(5)}>
+                  <CloudLightning /> Simulate a delay
+                </Button>
+              </>
+            )}
+            {shipment.trackingUrl && (
+              <Button variant="ghost" size="sm" asChild className="sm:ml-auto">
+                <a href={shipment.trackingUrl} target="_blank" rel="noreferrer">
+                  Open on {shipment.carrier} <ExternalLink />
+                </a>
+              </Button>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </>
