@@ -166,6 +166,14 @@
   h1, h2, h3, h4 {
     @apply font-display;
   }
+  /*
+   * A grid with no column template gets one implicit column sized to its widest child,
+   * so a wide table or long line pushed whole pages past 375px on phones. Give every grid
+   * a single shrinkable column by default. Any grid-cols-* utility still wins (utilities layer).
+   */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* The logo gradient. Primary buttons only, at most one per screen. */
