@@ -33,8 +33,9 @@ import { seedDemoStory } from './story'
 import { seedProjectStatus } from './statusReports'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
+import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 
-export const DB_VERSION = 15
+export const DB_VERSION = 16
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -108,6 +109,7 @@ export function buildSeed(): DemoDatabase {
     notificationPrefs: [],
     sprints: [],
     teams: [],
+    viewScopes: DEFAULT_VIEW_SCOPES.map((r) => ({ ...r })),
     assignments: [],
     assignmentRequests: [],
     timeOff: [],

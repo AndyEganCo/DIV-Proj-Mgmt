@@ -15,16 +15,17 @@ import {
   overbookingMessage,
   rollup,
   utilizationFor,
+  VIEW_SCOPE_MINE,
   type Conflict,
   type ScheduledAssignment,
   type Utilization,
 } from '@/data/api'
-import { WORK_TYPE_GROUP, WORK_TYPES, type ISODate, type Sprint, type User, type WorkType } from '@/data/types'
+import { WORK_TYPE_GROUP, WORK_TYPES, type ISODate, type Sprint, type User, type ViewScope, type WorkType } from '@/data/types'
 import { formatDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
 import { AssignmentSheet, type SheetState } from './AssignmentSheet'
-import { useBoardEdits, useScheduleBoard } from './hooks'
+import { useBoardEdits, useMyViewScope, useScheduleBoard } from './hooks'
 import { dayOffset, DAY_PX, nearestScale, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilBar, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
@@ -77,7 +78,8 @@ export function SchedulePage() {
   const [teamId, setTeamId] = useState('')
   const [projectId, setProjectId] = useState('')
   const [workType, setWorkType] = useState<WorkType | ''>('')
-  const [mine, setMine] = useStoredState('schedule.mine', false)
+  const { data: myScope } = useMyViewScope()
+  const [scopePick, setScopePick] = useState<ViewScope | null>(null)
   const [conflictsOnly, setConflictsOnly] = useState(false)
   const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
@@ -128,13 +130,6 @@ export function SchedulePage() {
   const focusConflicts = useMemo(() => (focus ? conflicts.filter((c) => c.start <= focus.end && focus.start <= c.end) : []), [conflicts, focus])
 
   // ---------- Filters ----------
-  const myIds = useMemo(() => {
-    if (!board || !me) return null
-    if (people.some((p) => p.id === me.id)) return { people: new Set([me.id]), projects: null as Set<string> | null }
-    // PMs are not on an engineering team: show the engineers on their projects
-    const projects = new Set(board.projects.filter((p) => p.pmId === me.id).map((p) => p.id))
-    return { people: null as Set<string> | null, projects }
-  }, [board, me, people])
 
   const personId = params.get('person')
   const onlyPerson = personId ? people.find((p) => p.id === personId) : undefined
@@ -151,21 +146,26 @@ export function SchedulePage() {
     [setParams],
   )
 
-  // A person link from the heat map wins over My schedule, so they always show
-  const mineOn = mine && !onlyPerson
+  // What the admin set this person to see by default. They can switch between their choices.
+  const scope: ViewScope | null = myScope ? (scopePick && myScope.choices.includes(scopePick) ? scopePick : myScope.scope) : null
+  const scopeIds = useMemo(() => {
+    // A person link from the heat map always shows that person
+    if (!myScope || !scope || onlyPerson) return null
+    const ids = myScope.people[scope]
+    return ids ? new Set(ids) : null
+  }, [myScope, scope, onlyPerson])
   const visibleTasks = useMemo(() => {
     if (!board) return []
     return board.assignments.filter(
       (a) =>
         (!projectId || a.projectId === projectId) &&
-        (!workType || a.workType === workType) &&
-        (!mineOn || !myIds?.projects || (a.projectId && myIds.projects.has(a.projectId))),
+        (!workType || a.workType === workType),
     )
-  }, [board, projectId, workType, mineOn, myIds])
+  }, [board, projectId, workType])
 
   const visiblePeople = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const taskFilter = !!(projectId || workType || (mineOn && myIds?.projects))
+    const taskFilter = !!(projectId || workType)
     const withTasks = new Set(visibleTasks.map((a) => a.userId))
     const flagged = new Set(conflicts.map((c) => c.userId))
     return people.filter(
@@ -173,11 +173,11 @@ export function SchedulePage() {
         (!onlyPerson || p.id === onlyPerson.id) &&
         (!teamId || (teamId === OTHER ? !p.teamId : p.teamId === teamId)) &&
         (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)) &&
-        (!mineOn || !myIds?.people || myIds.people.has(p.id)) &&
+        (!scopeIds || scopeIds.has(p.id)) &&
         (!taskFilter || withTasks.has(p.id)) &&
         (!conflictsOnly || flagged.has(p.id)),
     )
-  }, [people, onlyPerson, search, teamId, mineOn, myIds, projectId, workType, visibleTasks, conflictsOnly, conflicts])
+  }, [people, onlyPerson, search, teamId, scopeIds, projectId, workType, visibleTasks, conflictsOnly, conflicts])
 
   const teamGroups = useMemo(() => {
     if (!board) return []
@@ -362,7 +362,7 @@ export function SchedulePage() {
       : WORK_TYPES.filter((w) => visibleTasks.some((a) => a.workType === w)).map((w) => ({ key: w, label: w, title: WORK_TYPE_GROUP[w], color: WORK_TYPE_COLOR[w] }))
 
   const scale = nearestScale(dayPx)
-  const filtersOn = !!(search || teamId || projectId || workType || mine || conflictsOnly || onlyPerson)
+  const filtersOn = !!(search || teamId || projectId || workType || conflictsOnly || onlyPerson)
 
   return (
     <div className="space-y-4">
@@ -471,9 +471,15 @@ export function SchedulePage() {
             <UserRound /> Only {onlyPerson.name} <X />
           </Button>
         )}
-        <Button variant={mine ? 'secondary' : 'outline'} aria-pressed={mine} onClick={() => setMine(!mine)} disabled={!me}>
-          <UserRound /> My schedule
-        </Button>
+        {myScope && !onlyPerson && myScope.choices.length > 1 && (
+          <NativeSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setScopePick(e.target.value as ViewScope)}>
+            {myScope.choices.map((c) => (
+              <NativeSelectOption key={c} value={c}>
+                {VIEW_SCOPE_MINE[c]}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
         <Button variant={conflictsOnly ? 'secondary' : 'outline'} aria-pressed={conflictsOnly} onClick={() => setConflictsOnly(!conflictsOnly)}>
           <AlertTriangle /> Conflicts
         </Button>
@@ -485,7 +491,6 @@ export function SchedulePage() {
               setTeamId('')
               setProjectId('')
               setWorkType('')
-              setMine(false)
               setConflictsOnly(false)
               showEveryone()
             }}

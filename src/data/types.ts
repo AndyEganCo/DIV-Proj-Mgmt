@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -408,6 +408,27 @@ export interface AssignmentRequest {
   assignmentId?: Id | null
   /** Reason given on decline, or a note on approval */
   decisionNote?: string
+}
+
+/**
+ * How much of the team schedule someone sees when they open it. Admins set a
+ * default per role and can override it per person.
+ */
+export const VIEW_SCOPES = ['everyone', 'myTeams', 'myTeam', 'myProjects', 'justMe'] as const
+export type ViewScope = (typeof VIEW_SCOPES)[number]
+/** Roles for view defaults, worked out from title, team and projects */
+export const VIEW_ROLES = ['leader', 'teamLead', 'engineer', 'pm', 'field'] as const
+export type ViewRole = (typeof VIEW_ROLES)[number]
+export interface ViewScopeRule {
+  id: Id
+  /** A rule is for a role or for one person. A person rule wins. */
+  role: ViewRole | null
+  userId: Id | null
+  scope: ViewScope
+  /** Can switch to everyone from the schedule */
+  canSeeAll: boolean
+  updatedById?: Id | null
+  updatedAt?: ISODateTime | null
 }
 
 export type TimeOffType = 'PTO' | 'Holiday' | 'Comp'
@@ -827,4 +848,5 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  viewScopes: ViewScopeRule[]
 }
