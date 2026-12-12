@@ -12,13 +12,17 @@ import type {
   GeneratedSource,
   Id,
   KickoffForm,
+  ChangeOrder,
+  ChangeOrderLine,
   LaborRole,
+  PartyRef,
+  Rfi,
   Project,
   RfiForm,
   Submittal,
   TransmittalForm,
 } from '../types'
-import { changeOrderTotals } from './changeOrders'
+import { changeOrderTotals, nextChangeOrderNumber } from './changeOrders'
 import { isClosed, issueNumber } from './issues'
 import { rfiNumber } from './rfis'
 import { submittalNumber } from './submittals'
@@ -752,6 +756,199 @@ export async function getGeneratedDocument(id: Id) {
   }
 }
 
+// ---------- Register links: a blank RFI or CO goes into its log ----------
+
+const RFI_DRAFT_SUBJECT = 'Untitled RFI'
+const CO_DRAFT_TITLE = 'Untitled change order'
+
+const rfiQuestion = (form: RfiForm) => form.items.map((i) => i.question.trim()).filter(Boolean).join('\n\n')
+const rfiProposal = (form: RfiForm) => form.items.map((i) => i.proposal.trim()).filter(Boolean).join('\n')
+
+/** Who an RFI goes to when the form has nobody picked: the GC, else the client contact, else the author */
+function defaultRfiParty(db: DemoDatabase, projectId: Id, actorId: Id): PartyRef {
+  const c = docgenContext(db, projectId)
+  const contact = c.gc ?? c.clientContact
+  return contact ? { kind: 'contact', id: contact.id } : { kind: 'user', id: actorId }
+}
+
+function registerRfi(db: DemoDatabase, projectId: Id, form: RfiForm, issueId: Id | null, actorId: Id, at: string): Rfi {
+  const seq = Math.max(0, ...db.rfis.filter((r) => r.projectId === projectId).map((r) => r.seq)) + 1
+  const rfi: Rfi = {
+    id: newId('rfi'),
+    projectId,
+    seq,
+    subject: form.title.trim() || RFI_DRAFT_SUBJECT,
+    question: rfiQuestion(form),
+    proposal: rfiProposal(form),
+    specSection: '',
+    drawingRef: form.items[0]?.reference.trim() ?? '',
+    documentId: null,
+    revisionId: null,
+    issueId,
+    status: 'Draft',
+    ballInCourt: { kind: 'user', id: actorId },
+    assignedTo: defaultRfiParty(db, projectId, actorId),
+    authorId: actorId,
+    distribution: [],
+    costImpact: 'TBD',
+    scheduleImpact: 'TBD',
+    dueDate: form.neededBy,
+    sentAt: null,
+    answeredAt: null,
+    closedAt: null,
+    clientVisible: false,
+    createdAt: at,
+    updatedAt: at,
+  }
+  db.rfis.push(rfi)
+  db.activity.push({ id: newId('act'), entity: 'rfi', entityId: rfi.id, projectId, actorId, action: 'created', newValue: 'From the Generate tab', at })
+  return rfi
+}
+
+/** Keep a draft RFI in step with its form. Once sent, the RFI page owns it. */
+function syncRfi(db: DemoDatabase, rfiId: Id, form: RfiForm, actorId: Id, at: string) {
+  const rfi = db.rfis.find((r) => r.id === rfiId)
+  if (!rfi || rfi.status !== 'Draft') return
+  const next = {
+    subject: form.title.trim() || RFI_DRAFT_SUBJECT,
+    question: rfiQuestion(form),
+    proposal: rfiProposal(form),
+    drawingRef: form.items[0]?.reference.trim() ?? '',
+    dueDate: form.neededBy,
+  }
+  ;(Object.keys(next) as (keyof typeof next)[]).forEach((k) => {
+    if (rfi[k] === next[k]) return
+    db.activity.push({ id: newId('act'), entity: 'rfi', entityId: rfi.id, projectId: rfi.projectId, actorId, action: 'updated', field: k, oldValue: String(rfi[k] ?? ''), newValue: String(next[k] ?? ''), at })
+    Object.assign(rfi, { [k]: next[k] })
+  })
+  rfi.updatedAt = at
+}
+
+const ROLE_FOR_MODEL = Object.fromEntries(Object.entries(SERVICE_MODEL).map(([role, model]) => [model, role])) as Record<string, LaborRole>
+
+/** The form's priced lines as CO log lines. Price = cost / (1 - margin), as on the template. */
+function coLinesFromForm(form: ChangeOrderForm): ChangeOrderLine[] {
+  const lines: ChangeOrderLine[] = []
+  for (const l of form.equipment) {
+    if (!l.qty || !(l.description || l.model)) continue
+    const other = l.model === 'Other'
+    lines.push({
+      id: newId('col'),
+      kind: other ? 'other' : 'equipment',
+      description: l.description || l.model,
+      manufacturer: l.manufacturer || null,
+      partNumber: other ? null : l.model || null,
+      qty: l.qty,
+      unit: other ? 'lot' : 'ea',
+      unitCost: l.unitCost,
+      unitPrice: coUnitPrice(l),
+    })
+  }
+  for (const l of form.services) {
+    if (!l.qty) continue
+    lines.push({
+      id: newId('col'),
+      kind: 'labor',
+      description: l.description,
+      laborRole: ROLE_FOR_MODEL[l.model] ?? null,
+      qty: l.qty,
+      unit: 'hr',
+      unitCost: l.unitCost,
+      unitPrice: coUnitPrice(l),
+    })
+  }
+  return lines
+}
+
+function registerChangeOrder(db: DemoDatabase, projectId: Id, form: ChangeOrderForm, source: GeneratedSource | null, actorId: Id, at: string): ChangeOrder {
+  const rfi = source?.kind === 'rfi' ? db.rfis.find((r) => r.id === source.id) : null
+  const co: ChangeOrder = {
+    id: newId('co'),
+    projectId,
+    number: nextChangeOrderNumber(db, projectId),
+    title: form.title.trim() || CO_DRAFT_TITLE,
+    scope: form.narrative.trim(),
+    reason: form.reason === 'clientRequest' ? 'Owner request' : 'Design change',
+    source: rfi
+      ? { kind: 'rfi', rfiId: rfi.id, ref: rfiNumber(rfi.seq) }
+      : source?.kind === 'issue'
+        ? { kind: 'issue', issueId: source.id }
+        : { kind: 'field', ref: 'Generate tab' },
+    status: 'requested',
+    scheduleDays: 0,
+    lines: coLinesFromForm(form),
+    requestedById: actorId,
+    requestedAt: at,
+    round: 0,
+    approvals: [],
+    documentId: null,
+    sentAt: null,
+    sentById: null,
+    clientDecidedAt: null,
+    clientDecidedById: null,
+    signatureName: null,
+    declineReason: null,
+    d365: null,
+    updatedAt: at,
+  }
+  db.changeOrders.push(co)
+  db.activity.push({ id: newId('act'), entity: 'changeOrder', entityId: co.id, projectId, actorId, action: 'created', newValue: 'From the Generate tab', at })
+  return co
+}
+
+/** Keep a CO that is still being priced in step with its form. Once in review, the CO page owns it. */
+function syncChangeOrder(db: DemoDatabase, coId: Id, form: ChangeOrderForm, actorId: Id, at: string) {
+  const co = db.changeOrders.find((x) => x.id === coId)
+  if (!co || (co.status !== 'requested' && co.status !== 'pricing')) return
+  const audit = (field: string, oldValue: string, newValue: string) =>
+    db.activity.push({ id: newId('act'), entity: 'changeOrder', entityId: co.id, projectId: co.projectId, actorId, action: 'updated', field, oldValue, newValue, at })
+  const title = form.title.trim() || CO_DRAFT_TITLE
+  if (co.title !== title) audit('title', co.title, title)
+  if (co.scope !== form.narrative.trim()) audit('scope', co.scope, form.narrative.trim())
+  const lines = coLinesFromForm(form)
+  const before = changeOrderTotals(co).price
+  const after = changeOrderTotals({ lines }).price
+  if (before !== after || co.lines.length !== lines.length) audit('lines', String(before), String(after))
+  co.title = title
+  co.scope = form.narrative.trim()
+  co.lines = lines
+  co.updatedAt = at
+}
+
+/**
+ * A blank RFI or CO (or one started from an issue or RFI answer) gets its
+ * record in the RFI or CO log right away, so the form is never a second copy.
+ * Returns the form numbered from the record and the source that links them.
+ */
+function linkToRegister(db: DemoDatabase, projectId: Id, form: GeneratedForm, source: GeneratedSource | null, actorId: Id, at: string) {
+  if (form.kind === 'rfi' && source?.kind !== 'rfi') {
+    const rfi = registerRfi(db, projectId, form, source?.kind === 'issue' ? source.id : null, actorId, at)
+    return { form: { ...form, number: rfiNumber(rfi.seq) }, source: { kind: 'rfi' as const, id: rfi.id, label: `${rfiNumber(rfi.seq)} ${rfi.subject}` } }
+  }
+  if (form.kind === 'changeOrder' && source?.kind !== 'changeOrder' && source?.kind !== 'document') {
+    const co = registerChangeOrder(db, projectId, form, source, actorId, at)
+    return { form: { ...form, number: co.number }, source: { kind: 'changeOrder' as const, id: co.id, label: `${co.number} ${co.title}` } }
+  }
+  return { form, source }
+}
+
+/** Remove a record that only exists because of a deleted draft and was never worked */
+function unlinkFromRegister(db: DemoDatabase, doc: GeneratedDocument) {
+  const others = db.generatedDocuments.some((d) => d.id !== doc.id && d.source?.kind === doc.source?.kind && d.source?.id === doc.source?.id)
+  if (others || !doc.source) return
+  if (doc.source.kind === 'rfi') {
+    const rfi = db.rfis.find((r) => r.id === doc.source!.id)
+    const untouched = rfi?.status === 'Draft' && !db.workflowMessages.some((m) => m.itemKind === 'rfi' && m.itemId === rfi.id)
+    const fromHere = db.activity.some((a) => a.entity === 'rfi' && a.entityId === rfi?.id && a.action === 'created' && a.newValue === 'From the Generate tab')
+    if (rfi && untouched && fromHere) db.rfis = db.rfis.filter((r) => r.id !== rfi.id)
+  }
+  if (doc.source.kind === 'changeOrder') {
+    const co = db.changeOrders.find((x) => x.id === doc.source!.id)
+    const fromHere = db.activity.some((a) => a.entity === 'changeOrder' && a.entityId === co?.id && a.action === 'created' && a.newValue === 'From the Generate tab')
+    if (co && (co.status === 'requested' || co.status === 'pricing') && co.round === 0 && fromHere) db.changeOrders = db.changeOrders.filter((x) => x.id !== co.id)
+  }
+}
+
 function insertDocument(db: DemoDatabase, projectId: Id, form: GeneratedForm, source: GeneratedSource | null, actorId: Id, at: string): GeneratedDocument {
   const project = db.projects.find((p) => p.id === projectId)!
   const doc: GeneratedDocument = {
@@ -782,7 +979,11 @@ function insertDocument(db: DemoDatabase, projectId: Id, form: GeneratedForm, so
 export async function createGeneratedDocument(projectId: Id, kind: GeneratedDocKind, source: GeneratedSource | null = null): Promise<GeneratedDocument> {
   await latency()
   const user = requireCurrentUser()
-  return write((db) => insertDocument(db, projectId, buildDraft(db, projectId, kind, user.id, source), source, user.id, now().toISOString()))
+  return write((db) => {
+    const at = now().toISOString()
+    const linked = linkToRegister(db, projectId, buildDraft(db, projectId, kind, user.id, source), source, user.id, at)
+    return insertDocument(db, projectId, linked.form, linked.source, user.id, at)
+  })
 }
 
 /** Seed helper and adapters from other areas: save a form that was built elsewhere */
@@ -811,6 +1012,8 @@ export async function updateGeneratedDocument(id: Id, form: GeneratedForm): Prom
     doc.number = form.number
     doc.title = title
     doc.updatedAt = at
+    if (form.kind === 'rfi' && doc.source?.kind === 'rfi') syncRfi(db, doc.source.id, form, user.id, at)
+    if (form.kind === 'changeOrder' && doc.source?.kind === 'changeOrder') syncChangeOrder(db, doc.source.id, form, user.id, at)
     return doc
   })
 }
@@ -821,6 +1024,7 @@ export async function deleteGeneratedDocument(id: Id) {
     const doc = db.generatedDocuments.find((d) => d.id === id)
     if (!doc) return
     if (doc.status === 'filed') throw new Error('Filed documents stay on record')
+    unlinkFromRegister(db, doc)
     db.generatedDocuments = db.generatedDocuments.filter((d) => d.id !== id)
   })
 }
