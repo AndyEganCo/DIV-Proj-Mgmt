@@ -38,6 +38,7 @@ import { ScanPage } from '@/features/labels/ScanPage'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { ForecastPage } from '@/features/forecast/ForecastPage'
 import { ServiceTab } from '@/features/service/ServiceTab'
+import { CloseoutTab } from '@/features/closeout/CloseoutTab'
 import { LessonsPage } from '@/features/lessons/LessonsPage'
 import { ProjectLessonsTab } from '@/features/lessons/ProjectLessonsTab'
 import { PlansTab } from '@/features/plans/PlansTab'
@@ -144,6 +145,7 @@ export const routes: RouteObject[] = [
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'risks', element: <RisksTab /> },
               { path: 'labels', element: <LabelsTab /> },
+              { path: 'closeout', element: <CloseoutTab /> },
               { path: 'service', element: <ServiceTab /> },
               { path: 'lessons', element: <ProjectLessonsTab /> },
               { path: 'plans', element: <PlansTab /> },
