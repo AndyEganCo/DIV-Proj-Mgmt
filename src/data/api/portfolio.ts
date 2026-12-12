@@ -4,6 +4,7 @@ import { latency, read } from '../store'
 import type { DemoDatabase, HealthStatus, Id, Issue, IssueStatus, Project, ProjectStage, Region, User } from '../types'
 import { isClosed } from './issues'
 import { projectScheduleSummary } from './projectSchedule'
+import { highOpenRisks } from './risks'
 import { computeWeekLoad, weekStartOf } from './scheduling'
 import { getCurrentUser, isAdmin } from './session'
 import { isArrived, lateLabel, shipmentLateness, type LateReason } from './shipping'
@@ -131,22 +132,26 @@ export function canViewPortfolio(user: Pick<User, 'appRole' | 'title'> | null = 
 /**
  * Health rules, kept simple enough to explain in one breath:
  * red when a Critical issue is past due, 5 or more issues are past due, or 4 or more shipments are late.
+ * Open high risks from the register count too: 3 or more is red, any is orange.
  * orange when 2 or more issues are past due or any shipment is late. green otherwise.
  */
 export function projectHealth(input: {
   pastDue: number
   criticalPastDue: number
   lateShipments: number
+  highRisks?: number
   /** From the project schedule: its health and the reasons for it */
   schedule?: { health: HealthStatus; reasons: string[] } | null
 }): { health: Health; reasons: string[] } {
   const reasons: string[] = []
+  const highRisks = input.highRisks ?? 0
   if (input.pastDue) reasons.push(`${input.pastDue} past due`)
   if (input.criticalPastDue) reasons.push(`${input.criticalPastDue} Critical past due`)
   if (input.lateShipments) reasons.push(`${input.lateShipments} late ${input.lateShipments === 1 ? 'shipment' : 'shipments'}`)
+  if (highRisks) reasons.push(`${highRisks} high ${highRisks === 1 ? 'risk' : 'risks'}`)
   if (input.schedule && input.schedule.health !== 'On track') reasons.push(...input.schedule.reasons)
-  const red = input.criticalPastDue > 0 || input.pastDue >= 5 || input.lateShipments >= 4 || input.schedule?.health === 'At risk'
-  const orange = input.pastDue >= 2 || input.lateShipments > 0 || input.schedule?.health === 'Needs attention'
+  const red = input.criticalPastDue > 0 || input.pastDue >= 5 || input.lateShipments >= 4 || highRisks >= 3 || input.schedule?.health === 'At risk'
+  const orange = input.pastDue >= 2 || input.lateShipments > 0 || highRisks > 0 || input.schedule?.health === 'Needs attention'
   return { health: red ? 'red' : orange ? 'orange' : 'green', reasons }
 }
 
@@ -204,6 +209,7 @@ export function buildPortfolioStats(db: DemoDatabase, today: string, filter: Por
       criticalPastDue: pastDue.filter((i) => i.priority === 'Critical').length,
       lateShipments,
       schedule: projectScheduleSummary(db, p.id, today),
+      highRisks: highOpenRisks(db, p.id).length,
     })
     const pm = db.users.find((u) => u.id === p.pmId)
     return {

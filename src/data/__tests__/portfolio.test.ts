@@ -46,10 +46,10 @@ function issue(over: Partial<Issue>): Issue {
   }
 }
 
-/** Seeded database with one project's issues swapped for a known set and no shipments. */
+/** Seeded database with one project's issues swapped for a known set, no shipments and no risks. */
 function dbWith(issues: Issue[]): DemoDatabase {
   const base = structuredClone(read())
-  return { ...base, issues: [...base.issues.filter((i) => i.projectId !== 'p-p-1042'), ...issues], shipments: [] }
+  return { ...base, issues: [...base.issues.filter((i) => i.projectId !== 'p-p-1042'), ...issues], shipments: [], risks: [] }
 }
 
 describe('portfolio api', () => {

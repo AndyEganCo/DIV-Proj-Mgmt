@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'scheduleTask' | 'timesheet'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'scheduleTask' | 'timesheet' | 'risk' | 'minutes'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -245,6 +245,8 @@ export type NotificationEvent =
   | 'client.commented'
   | 'statusReport.published'
   | 'schedule.slipped'
+  | 'risk.assigned'
+  | 'minutes.published'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -878,7 +880,85 @@ export interface DemoDatabase {
   billingLines: BillingLine[]
   statusReports: StatusReport[]
   scheduleTasks: ScheduleTask[]
+  risks: Risk[]
+  minutes: MeetingMinutes[]
+  racks: Rack[]
   timesheets: Timesheet[]
+}
+
+// ---------- Risk register ----------
+
+export type RiskStatus = 'Open' | 'Mitigating' | 'Closed'
+export const RISK_STATUSES: RiskStatus[] = ['Open', 'Mitigating', 'Closed']
+export type RiskCategory = 'Schedule' | 'Cost' | 'Technical' | 'Site' | 'Client' | 'Supply chain'
+export const RISK_CATEGORIES: RiskCategory[] = ['Schedule', 'Cost', 'Technical', 'Site', 'Client', 'Supply chain']
+
+export interface Risk {
+  id: Id
+  projectId: Id
+  /** Per project number, shown as R-01 */
+  seq: number
+  title: string
+  description: string
+  category: RiskCategory
+  /** 1 (rare) to 5 (almost certain) */
+  likelihood: number
+  /** 1 (minor) to 5 (severe) */
+  impact: number
+  ownerId: Id
+  mitigation: string
+  status: RiskStatus
+  /** Date the mitigation should be in place */
+  dueDate: ISODate | null
+  createdAt: ISODateTime
+  createdById: Id
+  updatedAt: ISODateTime
+}
+
+// ---------- Meeting minutes ----------
+
+export interface ActionItem {
+  id: Id
+  text: string
+  ownerId: Id | null
+  dueDate: ISODate | null
+  /** Set once the action item was turned into an issue */
+  issueId: Id | null
+  done: boolean
+}
+
+export interface MeetingMinutes {
+  id: Id
+  projectId: Id
+  title: string
+  date: ISODate
+  attendeeIds: Id[]
+  /** People outside the team, typed in, e.g. "GC superintendent" */
+  guests: string[]
+  notes: string
+  decisions: string[]
+  actionItems: ActionItem[]
+  status: 'draft' | 'published'
+  publishedAt: ISODateTime | null
+  createdById: Id
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
+// ---------- Racks (QR labels) ----------
+
+/** An equipment rack in a room. Racks and rooms carry QR labels that open their issues, checklists and gear. */
+export interface Rack {
+  id: Id
+  projectId: Id
+  locationId: Id
+  /** Label name from the drawings, e.g. AR-1 */
+  name: string
+  description: string
+  /** Rack units, e.g. 42 */
+  units: number
+  /** Part numbers from the BOM that mount in this rack */
+  parts: string[]
 }
 
 // ---------- Time entry (Phase 2) ----------
