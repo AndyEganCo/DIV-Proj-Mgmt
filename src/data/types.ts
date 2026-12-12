@@ -359,6 +359,8 @@ export interface DocumentRevision {
   bomLines?: BomLine[]
   /** Change order value in USD, for change orders only */
   value?: number
+  /** File uploaded with the revision (mock SharePoint upload) */
+  fileName?: string
 }
 
 export interface BomLine {
