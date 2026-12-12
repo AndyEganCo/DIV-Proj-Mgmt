@@ -31,6 +31,42 @@ describe('requests page', () => {
     expect(read().assignments.some((a) => a.id === booked?.assignmentId)).toBe(true)
   })
 
+  it('edits an unscheduled request while approving: puts dates on it and changes the allocation', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/requests', 'u-dana-whitfield')
+    const card = await screen.findByRole('article', { name: 'HOWATLAN-0021157 Change Order request' })
+    expect(within(card).getByText('No dates yet')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: /Approve and book/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Put dates on it to book')).toBeInTheDocument()
+    const sprint = read().sprints.filter((s) => s.start > new Date().toISOString().slice(0, 10)).sort((a, b) => a.start.localeCompare(b.start))[0]
+    await user.type(within(dialog).getByLabelText('Start'), sprint.start)
+    await user.type(within(dialog).getByLabelText('End'), sprint.end)
+    await user.selectOptions(within(dialog).getByLabelText('Allocation'), '100')
+    expect(within(dialog).getByText(/Dates set to .*Allocation 50% to 100%/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: /Show everyone/ }))
+    const options = await within(dialog).findAllByRole('radio')
+    await user.click(options[0])
+    await user.click(within(dialog).getByRole('button', { name: /^Book / }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const done = read().assignmentRequests.find((r) => r.id === 'ar-6')!
+    expect(done).toMatchObject({ status: 'Approved', start: sprint.start, end: sprint.end, allocation: 100 })
+    expect(read().assignments.find((a) => a.id === done.assignmentId)).toMatchObject({ start: sprint.start, end: sprint.end, allocation: 100 })
+  })
+
+  it('a PM can send a request with no dates', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/requests', 'u-marcus-bell')
+    await screen.findAllByTestId('request-card')
+    await user.click(screen.getByRole('button', { name: /New request/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText('Project'), 'p-p-1071')
+    await user.click(within(dialog).getByRole('checkbox', { name: 'No dates yet' }))
+    expect(within(dialog).queryByLabelText('Start')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
+    await waitFor(() => expect(read().assignmentRequests.some((r) => r.projectId === 'p-p-1071' && r.start === null && r.requestedById === 'u-marcus-bell')).toBe(true))
+  })
+
   it('a PM sends a new request and sees it under mine', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/requests', 'u-marcus-bell')

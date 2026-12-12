@@ -1,4 +1,4 @@
-import { daysPast, formatDate, todayISO } from '@/lib/dates'
+import { daysPast, formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { DemoDatabase, Id, Issue, PartyRef } from '../types'
 import { rankFreePeople, type FreePerson } from './capacity'
@@ -291,7 +291,7 @@ export function buildBookingSuggestion(db: DemoDatabase, requestId: Id): Booking
   if (!r) return null
   const ids = new Set(db.assignments.map((a) => a.userId))
   const people = db.users.filter((u) => ids.has(u.id) || u.skills.includes(r.workType))
-  const ranked = rankFreePeople(db, { start: r.start, end: r.end, workType: r.workType, allocation: r.allocation }, people)
+  const ranked = rankFreePeople(db, { start: r.start ?? todayISO(), end: r.end ?? shiftISO(todayISO(), 13), workType: r.workType, allocation: r.allocation }, people)
   const known = new Set(db.assignments.filter((a) => a.projectId === r.projectId).map((a) => a.userId))
   return pickBooking(ranked, (id) => known.has(id))
 }
