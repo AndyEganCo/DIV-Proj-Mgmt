@@ -22,6 +22,7 @@ const TABS = [
   { to: 'submittals', label: 'Submittals' },
   { to: 'documents', label: 'Documents' },
   { to: 'equipment', label: 'Equipment' },
+  { to: 'generate', label: 'Generate' },
   { to: 'shipping', label: 'Shipping' },
   { to: 'schedule', label: 'Schedule' },
   { to: 'change-orders', label: 'Change orders' },

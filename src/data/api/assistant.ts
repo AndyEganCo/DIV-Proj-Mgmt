@@ -161,7 +161,7 @@ export interface ChangeOrderDraft {
   text: string
 }
 
-export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id): ChangeOrderDraft {
+export function buildAssistantCoDraft(db: DemoDatabase, projectId: Id): ChangeOrderDraft {
   const p = db.projects.find((x) => x.id === projectId)
   if (!p) throw new Error('Project not found')
   const check = buildBomIrCheck(db, projectId)
@@ -193,7 +193,7 @@ export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id): ChangeOr
 
 export async function draftChangeOrder(projectId: Id): Promise<ChangeOrderDraft> {
   await latency()
-  return buildChangeOrderDraft(read(), projectId)
+  return buildAssistantCoDraft(read(), projectId)
 }
 
 // ---------- RFI draft ----------
@@ -207,7 +207,7 @@ export interface RfiDraft {
   assignedToName: string
 }
 
-export function buildRfiDraft(db: DemoDatabase, issue: Issue): RfiDraft {
+export function buildAssistantRfiDraft(db: DemoDatabase, issue: Issue): RfiDraft {
   const p = db.projects.find((x) => x.id === issue.projectId)
   const loc = issue.locationId ? db.locations.find((l) => l.id === issue.locationId) : null
   const where = loc ? ` in ${loc.room} (${loc.building})` : ''
@@ -231,7 +231,7 @@ export async function draftRfiFromIssue(issueId: Id): Promise<RfiDraft> {
   const db = read()
   const issue = db.issues.find((i) => i.id === issueId)
   if (!issue) throw new Error('Issue not found')
-  return buildRfiDraft(db, issue)
+  return buildAssistantRfiDraft(db, issue)
 }
 
 /** Issues the assistant would turn into RFIs first: waiting on info, then the oldest open */

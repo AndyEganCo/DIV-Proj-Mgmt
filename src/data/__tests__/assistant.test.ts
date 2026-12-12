@@ -2,9 +2,9 @@ import { pinToday } from '@/lib/dates'
 import {
   buildBomIrCheck,
   buildBookingSuggestion,
-  buildChangeOrderDraft,
+  buildAssistantCoDraft,
   buildProjectSummary,
-  buildRfiDraft,
+  buildAssistantRfiDraft,
   pickBooking,
   rfiCandidates,
   saveRfiDraft,
@@ -48,7 +48,7 @@ describe('assistant', () => {
 
   it('drafts a change order from the gear that is not sold', () => {
     const code = read().projects.find((p) => buildBomIrCheck(read(), p.id).findings.some((f) => f.diff > 0))!.key ?? ''
-    const co = buildChangeOrderDraft(read(), project(code).id)
+    const co = buildAssistantCoDraft(read(), project(code).id)
     expect(co.lines.length).toBeGreaterThan(0)
     expect(co.lines.every((l) => l.qty > 0)).toBe(true)
     expect(co.total).toBe(Math.round(co.lines.reduce((s, l) => s + (l.ext ?? 0), 0) * 100) / 100)
@@ -58,7 +58,7 @@ describe('assistant', () => {
   it('drafts an RFI from an issue and saves it as a draft', async () => {
     const [first] = rfiCandidates(read(), project().id)
     const issue = read().issues.find((i) => i.id === first.id)!
-    const draft = buildRfiDraft(read(), issue)
+    const draft = buildAssistantRfiDraft(read(), issue)
     expect(draft.subject).toBe(issue.title)
     expect(draft.question).toMatch(/Please confirm/)
     const rfi = await saveRfiDraft(project().id, draft, { kind: 'user', id: 'u-marcus-bell' })
