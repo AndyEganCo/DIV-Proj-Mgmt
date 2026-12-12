@@ -1,7 +1,7 @@
 """
 Builds public/samples/project-issues-tracker-sample.xlsx: a Project Issues
 Tracker workbook in the format teams use today, filled with fictional data for
-the Metro Broadcast Center Control Room demo project (P-1085).
+the Metro Broadcast Center Control Room demo project (HOWATLAN-0021185).
 
 It is meant to exercise the importer: title rows above the header, the template
 example row, blank rows, typed dates, an unknown status, a duplicate task number,

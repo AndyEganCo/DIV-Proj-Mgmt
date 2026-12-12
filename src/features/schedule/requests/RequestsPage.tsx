@@ -50,7 +50,7 @@ function RequestCard({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {r.project.code} · {r.project.number}
+              {r.project.number}
             </div>
             <h3 className="truncate font-display text-base font-bold">
               {r.workType} for {r.project.name}

@@ -54,7 +54,7 @@ describe('booking requests', () => {
     expect(r).toMatchObject({ status: 'Pending', requestedById: 'u-marcus-bell', notes: 'Rack elevations' })
     const added = read().notifications.slice(0, read().notifications.length - before)
     expect(added.map((n) => n.userId)).toEqual(['u-dana-whitfield'])
-    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested CD IFC for P-1042' })
+    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested CD IFC for HOWATLAN-0021142' })
     expect(read().outbox.slice(0, 2).flatMap((m) => m.to)).toContain('Dana Whitfield')
   })
 

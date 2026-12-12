@@ -193,7 +193,7 @@ export function AssignmentSheet({
             <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
               <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project ? `${a.project.code} · ${a.project.number}` : 'Internal work'}
+                {a.project ? a.project.number : 'Internal work'}
               </div>
               <SheetTitle className="font-display text-xl">Edit task</SheetTitle>
               <SheetDescription>{a.title}</SheetDescription>
@@ -218,7 +218,7 @@ export function AssignmentSheet({
             <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
               <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project ? `${a.project.code} · ${a.project.number}` : 'Internal work'}
+                {a.project ? a.project.number : 'Internal work'}
               </div>
               <SheetTitle className="font-display text-xl">{a.title}</SheetTitle>
               <SheetDescription>{a.project?.name ?? 'Not tied to a project'}</SheetDescription>

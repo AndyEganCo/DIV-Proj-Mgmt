@@ -21,7 +21,7 @@ describe('issue list api', () => {
   it('lists one project with names filled in', async () => {
     const rows = await listIssueRows({ projectId: 'p-p-1042' })
     expect(rows.length).toBeGreaterThan(0)
-    expect(rows.every((r) => r.projectId === 'p-p-1042' && r.projectCode === 'P-1042')).toBe(true)
+    expect(rows.every((r) => r.projectId === 'p-p-1042' && r.projectCode === 'HOWATLAN-0021142')).toBe(true)
     expect(rows[0].ownerPmName).toBeTruthy()
   })
 

@@ -22,7 +22,7 @@ export function ProjectsPage() {
                 <div className="h-1.5" style={{ backgroundColor: p.color }} />
                 <CardContent className="flex flex-1 flex-col gap-3 px-6 pb-6">
                   <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                    {p.code} · {p.number}
+                    {p.number}
                   </div>
                   <div>
                     <h2 className="text-lg leading-snug font-bold">{p.name}</h2>

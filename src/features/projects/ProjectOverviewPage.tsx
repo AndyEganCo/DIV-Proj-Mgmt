@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Package,
   PencilLine,
+  Phone,
   Plus,
   RefreshCw,
 } from 'lucide-react'
@@ -19,26 +20,16 @@ import { PastDueBadge, PriorityBadge } from '@/components/StatusBadge'
 import { initials, UserAvatar } from '@/components/UserAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { ActivityItem, KeyDate, ProjectOverview } from '@/data/api'
-import type { IssueStatus, ProjectRole } from '@/data/types'
+import { PERSON_ROLE_LABEL, type ActivityItem, type KeyDate, type ProjectOverview } from '@/data/api'
+import type { IssueStatus } from '@/data/types'
 import { formatDate, now } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { DrawingProgressCard } from '../drawings/DrawingProgressCard'
 import { D365ProjectCard } from '../equipment/D365ProjectCard'
-import { ClientActionItemsCard, FinancialsCard, KeyPeopleCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
+import { ClientActionItemsCard, FinancialsCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
 import { useProjectOverview } from './hooks'
 import { STAGE_LABEL, STAGES } from './stage'
-
-const ROLE_LABEL: Record<ProjectRole, string> = {
-  pm: 'Project manager',
-  de: 'Design engineer',
-  programmer: 'Programmer',
-  lead: 'Install lead',
-  installer: 'Installer',
-  client: 'Client',
-  viewer: 'Viewer',
-}
 
 /** Bar segment colors. Status colors only, matching StatusBadge. */
 const STATUS_BAR: Record<IssueStatus, string> = {
@@ -78,8 +69,7 @@ export function ProjectOverviewPage() {
           <DrawingProgressCard projectId={data.project.id} />
           <D365ProjectCard projectId={data.project.id} />
           <ChecklistProgressCard projectId={data.project.id} />
-          <Team data={data} base={base} />
-          <KeyPeopleCard projectId={data.project.id} />
+          <People data={data} base={base} />
           <SharePointCard data={data} />
         </div>
       </div>
@@ -349,54 +339,79 @@ function RecentActivity({ items, base }: { items: ActivityItem[]; base: string }
 
 // ---------- People ----------
 
-function Team({ data, base }: { data: ProjectOverview; base: string }) {
+function People({ data, base }: { data: ProjectOverview; base: string }) {
+  const { team, clientContacts } = data.people
   return (
-    <SectionCard title="Team" action={<ViewLink to={`${base}/team`}>Schedule</ViewLink>}>
-      <ul className="space-y-3">
-        {data.team.map((m) => (
-          <li key={m.user.id} className="flex items-center gap-3">
-            <UserAvatar user={m.user} />
+    <SectionCard title="Team and key people" action={<ViewLink to={`${base}/team`}>Schedule</ViewLink>}>
+      <ul className="space-y-3" aria-label="Team and key people">
+        {team.map((p) => (
+          <li key={p.user.id} className="flex items-center gap-3">
+            <UserAvatar user={p.user} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{m.user.name}</div>
-              <div className="truncate text-xs text-muted-foreground">{m.user.title}</div>
+              <div className="truncate text-sm font-medium">{p.user.name}</div>
+              <div className="mt-0.5 flex flex-wrap gap-1">
+                {p.roles.map((r) => (
+                  <span
+                    key={r}
+                    className={cn(
+                      'rounded-md px-1.5 py-0.5 text-[11px] font-semibold',
+                      r === 'pm' ? 'bg-div-navy text-white dark:bg-div-blue dark:text-div-midnight' : 'bg-secondary text-secondary-foreground',
+                    )}
+                  >
+                    {PERSON_ROLE_LABEL[r]}
+                  </span>
+                ))}
+              </div>
             </div>
-            <span
-              className={cn(
-                'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                m.role === 'pm' ? 'bg-div-navy text-white dark:bg-div-blue dark:text-div-midnight' : 'bg-secondary text-secondary-foreground',
-              )}
-            >
-              {ROLE_LABEL[m.role]}
-            </span>
+            <ContactLinks name={p.user.name} email={p.user.email} phone={p.user.phone} />
           </li>
         ))}
       </ul>
       <div className="mt-5 border-t pt-4">
-        <div className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Outside contacts</div>
-        {data.contacts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No outside contacts yet.</p>
+        <div className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Client contacts</div>
+        {clientContacts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No client contacts yet.</p>
         ) : (
-          <ul className="space-y-3">
-            {data.contacts.map((c) => (
+          <ul className="space-y-3" aria-label="Client contacts">
+            {clientContacts.map((c) => (
               <li key={c.id} className="flex items-center gap-3">
                 <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-div-lavender text-xs font-semibold text-div-navy">
                   {initials(c.name)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{c.name}</div>
+                  <div className="truncate text-sm font-medium">
+                    {c.name}
+                    {c.portal && <span className="ml-1.5 rounded-md bg-div-plum/10 px-1.5 py-0.5 text-[11px] font-semibold text-div-plum">Portal</span>}
+                  </div>
                   <div className="truncate text-xs text-muted-foreground">
                     {c.role}, {c.company}
                   </div>
                 </div>
-                <a href={`mailto:${c.email}`} className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Email ${c.name}`}>
-                  <Mail className="size-4" />
-                </a>
+                <ContactLinks name={c.name} email={c.email} phone={c.phone ?? undefined} />
               </li>
             ))}
           </ul>
         )}
       </div>
     </SectionCard>
+  )
+}
+
+function ContactLinks({ name, email, phone }: { name: string; email: string; phone?: string }) {
+  const btn = 'rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+  return (
+    <div className="flex shrink-0 items-center">
+      <a href={`mailto:${email}`} className={btn} aria-label={`Email ${name}`} title={email}>
+        <Mail className="size-4" />
+      </a>
+      {phone ? (
+        <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`} className={btn} aria-label={`Call ${name}, ${phone}`} title={phone}>
+          <Phone className="size-4" />
+        </a>
+      ) : (
+        <span className="size-7" aria-hidden />
+      )}
+    </div>
   )
 }
 

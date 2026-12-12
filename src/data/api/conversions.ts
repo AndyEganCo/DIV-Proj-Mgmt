@@ -64,7 +64,9 @@ export function addConvertedProject(db: DemoDatabase, f: D365Conversion, convert
   const project: Project = {
     id: projectId,
     number: f.number,
-    code: f.code,
+    // People see the D365 number. The short P- code is the hidden key ids derive from.
+    code: f.number,
+    key: f.code,
     name: f.name,
     clientOrgId: org.id,
     siteAddress: f.site,
