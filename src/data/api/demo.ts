@@ -56,9 +56,10 @@ export const ROADMAP: RoadmapPhase[] = [
   {
     number: 2,
     name: 'People and field',
-    summary: 'A live people board that replaces the engineering Smartsheet, then checklists and punch in the field.',
+    summary: 'A live team schedule that replaces the engineering Smartsheet, then checklists and punch in the field.',
     items: [
-      { label: 'People board by week with sprints, PTO and holidays', status: 'live', to: '/schedule' },
+      { label: 'Team schedule by sprint and team, with PTO, holidays and live utilization', status: 'live', to: '/schedule' },
+      { label: 'Project teams by role: PMs, onsite leads and installers over time', status: 'live', to: '/schedule/teams' },
       { label: 'Drag to book, capacity heat map and find who is free', status: 'live', to: '/schedule/capacity' },
       { label: 'Booking requests from PMs, approved by the director', status: 'live', to: '/schedule/requests' },
       { label: 'Punch walk mode and punch report', status: 'live', to: '/projects/p-p-1042/punch' },

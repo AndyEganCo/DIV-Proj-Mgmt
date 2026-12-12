@@ -38,7 +38,7 @@ function NewRequestForm({ defaultRange, onDone }: { defaultRange: { start: ISODa
   const { data: projects = [] } = useRequestProjects()
   const create = useCreateRequest()
   const [projectId, setProjectId] = useState('')
-  const [workType, setWorkType] = useState<WorkType>('DI')
+  const [workType, setWorkType] = useState<WorkType>('CD DI')
   const [start, setStart] = useState(defaultRange.start)
   const [end, setEnd] = useState(defaultRange.end)
   const [allocation, setAllocation] = useState(100)

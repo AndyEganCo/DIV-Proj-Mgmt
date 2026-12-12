@@ -168,7 +168,7 @@ export async function approveAssignmentRequest(id: Id, userId: Id, note = ''): P
       start: r.start,
       end: r.end,
       allocation: r.allocation,
-      onSite: r.workType === 'On Site' || r.workType === 'Site Visit' || r.workType === 'Commissioning',
+      onSite: ['On Site', 'Site Visit', 'Commissioning', 'Punch List'].includes(r.workType),
       status: r.start <= today ? 'In Progress' : 'Planned',
       percentComplete: 0,
       notes: r.notes,

@@ -148,15 +148,17 @@ describe('scheduling api', () => {
   it('lists sprints in order', async () => {
     const sprints = await listSprints()
     expect(sprints).toHaveLength(26)
-    expect(sprints.map((s) => s.number)).toEqual([...sprints.map((s) => s.number)].sort((a, b) => a - b))
+    expect(sprints.map((s) => s.start)).toEqual([...sprints.map((s) => s.start)].sort())
+    // Numbered within the year the way the team counts them: Sprint 26 is followed by Sprint 1
+    sprints.slice(1).forEach((s, i) => expect(s.number === sprints[i].number + 1 || s.number === 1).toBe(true))
   })
 
   it('filters assignments by range, project and region', async () => {
     const all = await listAssignments()
-    const project = all[0].projectId
+    const project = all.find((a) => a.projectId)!.projectId!
     const byProject = await listAssignments(undefined, { projectId: project })
     expect(byProject.length).toBeGreaterThan(0)
-    expect(byProject.every((a) => a.projectId === project && a.project.code)).toBe(true)
+    expect(byProject.every((a) => a.projectId === project && a.project?.code)).toBe(true)
 
     const india = await listAssignments(undefined, { region: 'GCC India' })
     const indiaIds = new Set(
