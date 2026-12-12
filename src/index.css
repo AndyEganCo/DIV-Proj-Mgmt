@@ -151,14 +151,30 @@
   background-image: linear-gradient(180deg, #001e62 0%, #080e2b 100%);
 }
 
-/*
-  Print and Save as PDF. App chrome marked data-print="hide" drops out, the
-  page prints light even in dark mode, and brand bands keep their color.
-*/
-@page {
-  size: letter landscape;
-  margin: 0.45in;
+/* Print: documents such as the punch report print on white paper in any theme */
+@media print {
+  @page {
+    size: letter;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: white !important;
+  }
+  .punch-report {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .punch-report thead {
+    display: table-header-group;
+  }
 }
+
+/*
+  Meeting agenda print and Save as PDF. App chrome marked data-print="hide"
+  drops out, the page prints light even in dark mode, and brand bands keep
+  their color. PrintAgenda sets landscape letter while it is on screen.
+*/
 @media print {
   [data-print="hide"],
   [data-sonner-toaster] {
@@ -173,10 +189,6 @@
     --muted-foreground: #4b5375;
     --border: #d3d9ef;
     color-scheme: light;
-  }
-  html,
-  body {
-    background: #ffffff !important;
   }
   .print-exact {
     -webkit-print-color-adjust: exact;

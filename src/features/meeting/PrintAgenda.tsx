@@ -10,6 +10,8 @@ export function PrintAgenda({ agenda }: { agenda: MeetingAgenda }) {
   const { project, stats } = agenda
   return (
     <div className="print-agenda hidden text-[9.5pt] leading-snug text-black print:block" aria-hidden>
+      {/* Landscape letter for the agenda only. Later @page rules win, and this one goes away with the page. */}
+      <style>{'@page { size: letter landscape; margin: 0.45in; }'}</style>
       <header className="print-exact bg-div-hero mb-4 flex items-center justify-between gap-6 rounded-lg px-5 py-4 text-white">
         <div className="flex items-center gap-3">
           <DivMark className="size-9 text-white" />
