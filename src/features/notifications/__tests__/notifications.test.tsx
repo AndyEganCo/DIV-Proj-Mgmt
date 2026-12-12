@@ -48,7 +48,7 @@ describe('email and Teams outbox', () => {
     await renderApp('/outbox', 'u-andy-egan')
     fireEvent.change(await screen.findByRole('combobox', { name: 'Event' }), { target: { value: 'meeting.digest' } })
     const list = await screen.findByRole('list', { name: 'Sent messages' })
-    await waitFor(() => within(list).getAllByText(/weekly meeting agenda/))
+    await waitFor(() => within(list).getAllByText(/weekly meeting:/))
     expect(screen.getAllByText('Weekly meeting digest').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('link', { name: 'Open meeting view' }).length).toBeGreaterThan(0)
   })

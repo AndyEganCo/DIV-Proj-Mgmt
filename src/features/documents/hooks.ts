@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
-import { compareBom, getDocument, listDocuments, listUsers } from '@/data/api'
-import type { User } from '@/data/types'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { compareBom, getDocument, getRevisionDraftContext, getSupersededRevisionHint, issueRevision, listDocuments, listUsers, previewBomRevision } from '@/data/api'
+import type { BomLine, User } from '@/data/types'
 
 export const useDocuments = (projectId: string | undefined) =>
   useQuery({ queryKey: ['documents', projectId], queryFn: () => listDocuments(projectId!), enabled: !!projectId })
@@ -16,3 +16,17 @@ export function useUserMap() {
   const { data = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
   return new Map<string, User>(data.map((u) => [u.id, u]))
 }
+
+/** Suggested label, recipients and current BOM for the issue revision form. */
+export const useRevisionDraftContext = (documentId: string | undefined) =>
+  useQuery({ queryKey: ['revisionDraft', documentId], queryFn: () => getRevisionDraftContext(documentId!), enabled: !!documentId })
+
+/** Compare pasted BOM lines with the current revision. */
+export const useBomPreview = (documentId: string, lines: BomLine[] | null) =>
+  useQuery({ queryKey: ['bomPreview', documentId, lines], queryFn: () => previewBomRevision(documentId, lines!), enabled: !!lines?.length })
+
+export const useIssueRevision = () => useMutation({ mutationFn: issueRevision })
+
+/** What replaced the revision an issue was found on, if anything did. */
+export const useSupersededRevisionHint = (revisionId: string | null | undefined) =>
+  useQuery({ queryKey: ['supersededHint', revisionId], queryFn: () => getSupersededRevisionHint(revisionId!), enabled: !!revisionId })

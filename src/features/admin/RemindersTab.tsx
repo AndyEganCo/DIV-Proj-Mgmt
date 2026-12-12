@@ -34,7 +34,7 @@ const RULES: { icon: LucideIcon; tone: keyof typeof TONE_CLASS; title: string; d
     icon: ClipboardList,
     tone: 'info',
     title: 'Weekly meeting digest',
-    detail: 'The first run each week emails the PM, DEs and lead on each project a list of open meeting agenda items, past due first.',
+    detail: 'The first run each week emails each project team its meeting agenda, the same one the meeting view sends: flagged and past due items, past due first.',
   },
 ]
 

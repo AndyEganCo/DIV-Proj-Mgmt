@@ -212,11 +212,11 @@ export type NotificationEvent =
   | 'document.revised'
   | 'shipment.late'
   | 'shipment.delivered'
+  | 'meeting.digest'
   | 'request.created'
   | 'request.approved'
   | 'request.declined'
   | 'schedule.summary'
-  | 'meeting.digest'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -380,6 +380,8 @@ export interface DocumentRevision {
   bomLines?: BomLine[]
   /** Change order value in USD, for change orders only */
   value?: number
+  /** File uploaded with the revision (mock SharePoint upload) */
+  fileName?: string
 }
 
 export interface BomLine {
@@ -435,6 +437,21 @@ export interface Shipment {
   lineIds: Id[]
   receivedById: Id | null
   sourceEmailId: Id | null
+  /** Check ins in the field, oldest first. Missing on shipments nobody has received yet. */
+  receipts?: ShipmentReceipt[]
+}
+
+export type ReceivingProblemKind = 'shortage' | 'damage'
+
+export interface ShipmentReceipt {
+  id: Id
+  receivedById: Id
+  receivedAt: ISODateTime
+  /** Packing slip photo as a data: URL in the demo */
+  packingSlip: { name: string; url: string } | null
+  lines: { lineId: Id; qty: number; damaged: number }[]
+  /** Issues logged from this receipt, one per line and kind */
+  issues: { lineId: Id; kind: ReceivingProblemKind; issueId: Id }[]
 }
 
 export type InboundReviewStatus = 'matched' | 'needs review' | 'ignored'

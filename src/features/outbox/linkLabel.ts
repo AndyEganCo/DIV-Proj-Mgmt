@@ -12,12 +12,12 @@ export function actionLabel(link: string, digest = false) {
   return 'Open in Project Hub'
 }
 
+/** Digests with their own event (meeting, sprint summary) keep its label. Other rollups are the daily digest. */
+const OWN_DIGESTS: OutboxMessage['event'][] = ['meeting.digest', 'schedule.summary']
+export function digestLabel(message: OutboxMessage) {
+  return message.digestItems && !OWN_DIGESTS.includes(message.event) ? 'Daily digest' : EVENT_META[message.event].label
+}
+
 /** Mock sender. Becomes the real shared mailbox when email goes live. */
 export const EMAIL_FROM = 'Diversified Project Hub <projecthub@onediversified.example>'
 
-/** What kind of message this is, in words: the event, or which digest. */
-export function messageKind(m: OutboxMessage) {
-  if (m.digestKind === 'meeting') return 'Weekly meeting digest'
-  if (m.digestItems) return 'Daily digest'
-  return EVENT_META[m.event].label
-}

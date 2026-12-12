@@ -3,13 +3,13 @@ import { Hash } from 'lucide-react'
 import { Link } from 'react-router'
 import { DivMark } from '@/components/DivMark'
 import type { OutboxMessage } from '@/data/types'
-import { actionLabel, messageKind } from './linkLabel'
+import { actionLabel, digestLabel } from './linkLabel'
 
 /** What the post will look like in Teams: an Adaptive Card from the Project Hub app. */
 export function TeamsPreview({ message, projectLabel }: { message: OutboxMessage; projectLabel?: string }) {
   const digest = !!message.digestItems
   const facts: [string, string][] = [
-    ['Event', messageKind(message)],
+    ['Event', digestLabel(message)],
     ...(projectLabel ? ([['Project', projectLabel]] as [string, string][]) : []),
     ['For', message.to.join(', ')],
   ]

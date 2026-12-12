@@ -144,7 +144,7 @@ describe('daily jobs', () => {
     expect(mine[0].digestItems?.map((d) => d.title)).toContain('P-1042 T-0008 is 4 days past due')
   })
 
-  it('sends one weekly meeting digest per project, past due first', async () => {
+  it('sends one weekly meeting digest per project with agenda items, past due first', async () => {
     onlyIssues(
       issue({ id: 'a', seq: 1, dueDate: '2026-12-20', meetingAgenda: true, priority: 'Critical' }),
       issue({ id: 'b', seq: 2, dueDate: '2026-12-05', meetingAgenda: true }),
@@ -153,10 +153,11 @@ describe('daily jobs', () => {
     await runDailyJobs(TODAY)
     const digests = read().outbox.filter((m) => m.digestKind === 'meeting')
     expect(digests).toHaveLength(1)
-    expect(digests[0].subject).toBe('P-1042 weekly meeting agenda: 2 items')
+    expect(digests[0].subject).toBe('P-1042 weekly meeting: 1 past due, 2 items to cover')
     expect(digests[0].link).toBe(`/projects/${P}/meeting`)
     expect(digests[0].to).toContain('marcus.bell@onediversified.example')
-    expect(digests[0].digestItems!.map((d) => d.meta)).toEqual(['In Progress, 7 days past due, Jordan Pike', 'In Progress, due Dec 20, Jordan Pike'])
+    // Same email the meeting view sends: past due first
+    expect(digests[0].digestItems!.map((d) => d.link)).toEqual([`/projects/${P}/issues/b`, `/projects/${P}/issues/a`])
 
     // Saturday and Sunday are the same week; the next Monday sends a fresh one
     expect((await runDailyJobs('2026-12-13')).summary.meetingDigests).toBe(0)

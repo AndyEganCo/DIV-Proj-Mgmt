@@ -3,11 +3,11 @@ import {
   AtSign,
   CalendarCheck,
   CalendarClock,
+  CalendarDays,
   CalendarPlus,
   CalendarRange,
   CalendarX,
   CircleCheck,
-  ClipboardList,
   CirclePlus,
   FileStack,
   MessageSquare,
@@ -38,11 +38,11 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'document.revised': { label: 'New revision', icon: FileStack, tone: 'info' },
   'shipment.late': { label: 'Shipment late', icon: PackageX, tone: 'danger' },
   'shipment.delivered': { label: 'Delivered', icon: PackageCheck, tone: 'done' },
+  'meeting.digest': { label: 'Weekly meeting digest', icon: CalendarDays, tone: 'info' },
   'request.created': { label: 'Booking request', icon: CalendarPlus, tone: 'info' },
   'request.approved': { label: 'Request approved', icon: CalendarCheck, tone: 'done' },
   'request.declined': { label: 'Request declined', icon: CalendarX, tone: 'warn' },
   'schedule.summary': { label: 'Sprint summary', icon: CalendarRange, tone: 'info' },
-  'meeting.digest': { label: 'Meeting digest', icon: ClipboardList, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

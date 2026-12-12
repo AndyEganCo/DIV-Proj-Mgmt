@@ -624,6 +624,46 @@ export function buildSeed(): DemoDatabase {
     },
   )
 
+  // Three open POs on Harbor Point that the sample forwarded emails ship (see data/api/shippingIntake.ts).
+  // Fixed values so the forwarded email demo always lands the same way.
+  const harbor = db.projects.find((p) => p.code === 'P-1071')
+  if (harbor) {
+    const harborRooms = db.locations.filter((l) => l.projectId === harbor.id).map((l) => l.room)
+    const room = (i: number) => harborRooms[i % harborRooms.length] ?? 'Sanctuary'
+    const demoPos: [string, string, number, number, [string, number][]][] = [
+      ['4601', 'Northline AV Supply', -12, 20, [['DM-NVX-363', 6], ['MX-55', 4]]],
+      ['4602', 'Crestview Distribution', -18, 10, [['CP4N', 1], ['M4250-26G4F', 2]]],
+      ['4603', 'Keystone Lighting Supply', -15, 14, [['ION-XE20', 1], ['ST-1100', 3]]],
+    ]
+    demoPos.forEach(([num, vendor, ordered, needed, parts], pi) => {
+      const poId = `po-${num}`
+      db.purchaseOrders.push({ id: poId, projectId: harbor.id, number: `PO-${num}`, vendor, orderedAt: iso(ordered), neededBy: iso(needed) })
+      const lines: PoLine[] = parts.map(([part, qty], li) => ({
+        id: `${poId}-l${li}`,
+        poId,
+        partNumber: part,
+        description: GEAR.find((g) => g.part === part)?.description ?? part,
+        qty,
+        receivedQty: 0,
+        room: room(pi + li),
+      }))
+      db.poLines.push(...lines)
+      db.shipments.push({
+        id: `sh-${num}`,
+        poId,
+        carrier: '',
+        trackingNumber: '',
+        shipDate: null,
+        eta: null,
+        deliveredDate: null,
+        status: 'Ordered',
+        lineIds: lines.map((l) => l.id),
+        receivedById: null,
+        sourceEmailId: null,
+      })
+    })
+  }
+
   db.users.forEach((u) =>
     (['inApp', 'email', 'teams'] as const).forEach((channel) =>
       db.notificationPrefs.push({ userId: u.id, channel, frequency: channel === 'teams' && u.region === 'GCC India' ? 'daily' : 'instant' }),

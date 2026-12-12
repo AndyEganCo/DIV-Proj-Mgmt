@@ -3,7 +3,8 @@ import { formatDate, isoDate, now, todayISO } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, ISODate, Issue, JobRun } from '../types'
 import { pastDueDays } from './issueList'
-import { notify, prefFor, queueDailyDigests } from './notify'
+import { meetingDigestFor } from './meeting'
+import { notify, queueDailyDigests } from './notify'
 import { getCurrentUser } from './session'
 
 /**
@@ -18,7 +19,6 @@ export const DUE_SOON_DAYS = 2
 /** The hour the job runs, local time. */
 export const JOB_HOUR = 7
 
-const PRIORITY_RANK: Record<Issue['priority'], number> = { Critical: 0, High: 1, Medium: 2, Low: 3 }
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
@@ -113,41 +113,12 @@ export function runDailyJobsIn(db: DemoDatabase, date: ISODate, trigger: JobRun[
     }
   }
 
-  // 2. Weekly meeting digest: one email per project with open agenda items, first run of the week
+  // 2. Weekly meeting digest: the same email as the meeting view's send button, once per project per week
   const week = weekStart(date)
   for (const p of db.projects) {
-    const items = db.issues
-      .filter((i) => i.projectId === p.id && i.meetingAgenda && pastDueDays(i, date) !== null)
-      .map((i) => ({ issue: i, days: pastDueDays(i, date)! }))
-      .sort((a, b) => Number(b.days > 0) - Number(a.days > 0) || b.days - a.days || PRIORITY_RANK[a.issue.priority] - PRIORITY_RANK[b.issue.priority])
-    if (!items.length) continue
-    const team = db.projectMembers.filter((m) => m.projectId === p.id && ['pm', 'de', 'lead'].includes(m.role)).map((m) => m.userId)
-    const to = [...new Set([p.pmId, ...team])]
-      .map((id) => db.users.find((u) => u.id === id))
-      .filter((u) => u && prefFor(db, u.id, 'email') !== 'off')
-      .map((u) => u!.email)
-    if (!to.length || !take(`meeting:${p.id}:${week}`)) continue
-    const late = items.filter((x) => x.days > 0).length
-    db.outbox.unshift({
-      id: newId('ob'),
-      channel: 'email',
-      to,
-      subject: `${p.code} weekly meeting agenda: ${plural(items.length, 'item')}`,
-      body: `Open issues flagged for this week's coordination meeting on ${p.name}, past due first.${late ? ` ${late} ${late === 1 ? 'is' : 'are'} past due.` : ''}`,
-      link: `/projects/${p.id}/meeting`,
-      event: 'meeting.digest',
-      createdAt: at,
-      digestKind: 'meeting',
-      digestItems: items.map(({ issue, days }) => ({
-        title: `${label(issue)} ${issue.title}`,
-        link: link(issue),
-        meta: [
-          issue.status,
-          days > 0 ? `${plural(days, 'day')} past due` : issue.dueDate ? `due ${formatDate(issue.dueDate, 'MMM d')}` : 'no due date',
-          userName(issue.assigneeId) ?? 'Unassigned',
-        ].join(', '),
-      })),
-    })
+    const digest = meetingDigestFor(db, p.id)
+    if (!digest?.to.length || !take(`meeting:${p.id}:${week}`)) continue
+    db.outbox.unshift({ id: newId('ob'), ...digest, createdAt: at, digestKind: 'meeting' })
     summary.meetingDigests += 1
   }
 
