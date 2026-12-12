@@ -62,7 +62,7 @@ export const ROADMAP: RoadmapPhase[] = [
       { label: 'Drag to book, capacity heat map and find who is free', status: 'live', to: '/schedule/capacity' },
       { label: 'Booking requests from PMs, approved by the director', status: 'live', to: '/schedule/requests' },
       { label: 'Punch walk mode and punch report', status: 'live', to: '/projects/p-p-1042/punch' },
-      { label: 'DPC commissioning checklists per room, a fail opens an issue', status: 'live', to: '/projects/p-p-1057/checklists' },
+      { label: 'DPC commissioning checklists by discipline, a problem goes to the punch list', status: 'live', to: '/projects/p-p-1057/checklists' },
       { label: 'Install on a phone home screen, dark mode for the field', status: 'live' },
       { label: 'Log issues with no signal, sync when back online', status: 'planned' },
     ],
