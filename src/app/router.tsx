@@ -27,6 +27,7 @@ import { MinutesListPage } from '@/features/minutes/MinutesListPage'
 import { MinutesPage } from '@/features/minutes/MinutesPage'
 import { LabelsTab } from '@/features/labels/LabelsTab'
 import { ScanPage } from '@/features/labels/ScanPage'
+import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -116,6 +117,7 @@ export const routes: RouteObject[] = [
           { path: 'schedule/requests', element: <RequestsPage /> },
           { path: 'schedule/utilization', element: <UtilizationPage /> },
           { path: 'timesheets', element: <TimesheetPage /> },
+          { path: 'expenses', element: <ExpensesPage /> },
           { path: 'timesheets/approvals', element: <ApprovalsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
