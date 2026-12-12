@@ -9,6 +9,9 @@ import { ChecklistsTab } from '@/features/checklists/ChecklistsTab'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
+import { DocEditorPage } from '@/features/docgen/DocEditorPage'
+import { DocPrintPage } from '@/features/docgen/DocPrintPage'
+import { GeneratePage } from '@/features/docgen/GeneratePage'
 import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
@@ -52,6 +55,7 @@ export const routes: RouteObject[] = [
       { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
       { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
       { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> },
+      { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> },
       // Client portal: client accounts only, with its own lighter chrome
       {
         path: 'portal',
@@ -87,6 +91,8 @@ export const routes: RouteObject[] = [
               { path: 'meeting', element: <MeetingPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
+              { path: 'generate', element: <GeneratePage /> },
+              { path: 'generate/:docId', element: <DocEditorPage /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
