@@ -153,7 +153,7 @@ function LoadedForm({
     <>
       <DialogHeader className="border-b px-5 py-4 text-left sm:px-6">
         <DialogTitle className="font-display text-lg">
-          New <span className="text-div-blue">issue</span>
+          New issue
         </DialogTitle>
         <DialogDescription>Title is all you need. Add a photo and the rest if you have it.</DialogDescription>
       </DialogHeader>

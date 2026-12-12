@@ -15,7 +15,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Good to see you, ${me.name.split(' ')[0]}`} highlight={me.name.split(' ')[0]} description={`${issues.length} open items assigned to you, ${pastDue} past due.`} />
+      <PageHeader title="My work" eyebrow={me.name} description={`${issues.length} open items assigned to you, ${pastDue} past due.`} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>

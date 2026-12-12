@@ -35,7 +35,7 @@ function Highlight({ selector }: { selector: string }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-40 rounded-2xl ring-4 ring-div-blue/70 transition-all"
+      className="pointer-events-none fixed z-40 rounded-lg ring-2 ring-div-blue transition-all"
       style={{ top: box.top - 6, left: box.left - 6, width: box.width + 12, height: box.height + 12 }}
     />
   )
@@ -57,7 +57,7 @@ export function DemoTour() {
       <div aria-hidden className="h-64 md:hidden" />
       <section
         aria-label="Guided tour"
-        className="bg-div-hero fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 rounded-3xl p-5 text-white shadow-2xl ring-1 ring-white/10 sm:inset-x-auto sm:right-6 sm:w-96 md:bottom-6"
+        className="bg-div-hero fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 rounded-3xl p-5 text-white shadow-lg ring-1 ring-white/10 sm:inset-x-auto sm:right-6 sm:w-96 md:bottom-6"
       >
         <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-white/60 uppercase">
           <span>

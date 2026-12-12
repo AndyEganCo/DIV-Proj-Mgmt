@@ -29,7 +29,6 @@ export function EmailPreview({ message }: { message: OutboxMessage }) {
               <div className="text-[11px] text-white/60">Project Hub</div>
             </div>
           </div>
-          <div className="bg-div-gradient h-1" />
           <div className="space-y-4 px-6 py-6">
             <div className="text-xs font-semibold tracking-wider text-div-blue-deep uppercase dark:text-div-blue">
               {digestLabel(message)}

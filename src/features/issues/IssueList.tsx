@@ -51,15 +51,15 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
               aria-pressed={selected}
               onClick={() => reset({ view: v.id, sort: query.sort, dir: query.dir })}
               className={cn(
-                'inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                selected ? 'border-transparent bg-div-navy text-white dark:bg-div-blue dark:text-div-navy' : 'bg-card text-foreground hover:bg-muted',
+                'inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                selected ? 'border-transparent bg-div-navy text-white dark:bg-accent' : 'bg-card text-foreground hover:bg-muted',
               )}
             >
               {v.label}
               <span
                 aria-label={`${counts[v.id]} open`}
                 className={cn(
-                  'rounded-full px-1.5 text-xs tabular-nums',
+                  'rounded px-1.5 text-xs tabular-nums',
                   selected ? 'bg-white/20' : 'bg-muted text-muted-foreground',
                   !selected && v.id === 'overdue' && counts.overdue > 0 && 'bg-div-red/15 text-div-red dark:bg-div-red dark:text-white',
                 )}

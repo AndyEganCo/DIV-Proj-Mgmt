@@ -257,7 +257,7 @@ export function DocumentPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="bg-div-gradient flex size-11 shrink-0 items-center justify-center rounded-2xl text-white">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-div-blue/10 text-div-blue-deep dark:text-div-blue">
             <Icon className="size-5" />
           </span>
           <div className="min-w-0">

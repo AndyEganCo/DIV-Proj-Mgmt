@@ -82,13 +82,13 @@ export function ProjectOverviewPage() {
 function Hero({ data }: { data: ProjectOverview }) {
   const { d365, stageIndex } = data
   return (
-    <section className="overflow-hidden rounded-3xl bg-div-hero p-5 text-white shadow-sm sm:p-7" aria-label="Project status">
+    <section className="rounded-xl border bg-card p-5 sm:p-6" aria-label="Project status">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xs font-semibold tracking-wider text-div-lavender/80 uppercase">Current stage</div>
-          <div className="font-display text-2xl font-bold sm:text-3xl">
-            <span className="text-div-blue">{STAGE_LABEL[data.project.stage]}</span>
-            <span className="ml-2 text-base font-semibold text-div-lavender/70">
+          <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Current stage</div>
+          <div className="font-display text-xl font-bold sm:text-2xl">
+            <span className="text-div-navy dark:text-white">{STAGE_LABEL[data.project.stage]}</span>
+            <span className="ml-2 text-sm font-medium text-muted-foreground">
               Stage {stageIndex + 1} of {STAGES.length}
             </span>
           </div>
@@ -109,16 +109,16 @@ function Hero({ data }: { data: ProjectOverview }) {
 
 function D365Badge({ d365 }: { d365: ProjectOverview['d365'] }) {
   return (
-    <div className="max-w-full rounded-2xl bg-white/10 px-3.5 py-2.5 text-xs ring-1 ring-white/15 backdrop-blur">
+    <div className="max-w-full rounded-lg border bg-muted/50 px-3.5 py-2.5 text-xs">
       <div className="flex items-center gap-1.5 font-semibold">
-        <RefreshCw className="size-3.5 text-div-blue" aria-hidden />
+        <RefreshCw className="size-3.5 text-muted-foreground" aria-hidden />
         Synced from D365
-        <span className="font-normal text-div-lavender/70">· {ago(d365.lastSyncedAt)}</span>
+        <span className="font-normal text-muted-foreground">· {ago(d365.lastSyncedAt)}</span>
       </div>
-      <div className="mt-1 truncate text-div-lavender/90">
-        <span className="font-semibold text-white">{d365.projectNumber}</span> · {d365.client}
+      <div className="mt-1 truncate text-muted-foreground">
+        <span className="font-semibold text-foreground">{d365.projectNumber}</span> · {d365.client}
       </div>
-      <div className="truncate text-div-lavender/70">{d365.site}</div>
+      <div className="truncate text-muted-foreground">{d365.site}</div>
     </div>
   )
 }
@@ -133,19 +133,19 @@ function StageTracker({ stageIndex }: { stageIndex: number }) {
           <li key={s} className="min-w-0" aria-current={current ? 'step' : undefined}>
             <div
               className={cn(
-                'h-2 rounded-full',
-                done && 'bg-div-gradient',
-                current && 'bg-div-blue shadow-[0_0_12px_var(--div-blue)]',
-                !done && !current && 'bg-white/15',
+                'h-1.5 rounded-full',
+                done && 'bg-div-blue-deep dark:bg-div-blue',
+                current && 'bg-div-blue',
+                !done && !current && 'bg-muted',
               )}
             />
             <div
               className={cn(
                 'mt-2 hidden items-center gap-1 truncate text-xs sm:flex',
-                current ? 'font-semibold text-white' : done ? 'text-div-lavender/80' : 'text-div-lavender/50',
+                current ? 'font-semibold text-foreground' : 'text-muted-foreground',
               )}
             >
-              {done && <Check className="size-3 shrink-0 text-div-blue" aria-hidden />}
+              {done && <Check className="size-3 shrink-0 text-div-blue-deep dark:text-div-blue" aria-hidden />}
               {current && <CircleDot className="size-3 shrink-0 text-div-blue" aria-hidden />}
               <span className="truncate">{STAGE_LABEL[s]}</span>
             </div>
@@ -162,11 +162,11 @@ function StageTracker({ stageIndex }: { stageIndex: number }) {
 function KeyDateTile({ d }: { d: KeyDate }) {
   const rel = d.daysToGo === 0 ? 'Today' : d.daysToGo > 0 ? `${d.daysToGo} days to go` : `${-d.daysToGo} days ago`
   return (
-    <div className="rounded-2xl bg-white/5 px-4 py-3 ring-1 ring-white/10">
-      <dt className="text-xs font-medium text-div-lavender/70">{d.label}</dt>
+    <div className="rounded-lg border px-4 py-3">
+      <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
       <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
-        <span className="font-display text-lg font-bold">{formatDate(d.date)}</span>
-        <span className={cn('text-xs font-semibold', d.daysToGo > 0 ? 'text-div-blue' : 'text-div-lavender/60')}>{rel}</span>
+        <span className="text-base font-semibold">{formatDate(d.date)}</span>
+        <span className="text-xs text-muted-foreground">{rel}</span>
       </dd>
     </div>
   )
@@ -185,12 +185,12 @@ function Stats({ data, base }: { data: ProjectOverview; base: string }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       {tiles.map((t) => (
-        <Link key={t.label} to={`${base}/issues`} className="group rounded-3xl focus-visible:outline-2">
-          <Card className="h-full gap-1 rounded-3xl px-4 py-4 transition group-hover:ring-2 group-hover:ring-div-blue sm:px-6 sm:py-5">
-            <div className="text-xs font-semibold text-muted-foreground sm:text-sm">{t.label}</div>
+        <Link key={t.label} to={`${base}/issues`} className="group rounded-xl focus-visible:outline-2">
+          <Card className="h-full gap-1 px-4 py-4 transition-colors group-hover:border-div-blue sm:px-5">
+            <div className="text-xs font-medium text-muted-foreground">{t.label}</div>
             <div
               className={cn(
-                'font-display text-4xl font-bold tabular-nums text-div-navy sm:text-5xl dark:text-white',
+                'font-display text-2xl font-bold tabular-nums text-div-navy sm:text-3xl dark:text-white',
                 t.tone === 'red' && 'text-div-red dark:text-div-red',
                 t.tone === 'capri' && 'text-[#00776f] dark:text-div-capri',
               )}
@@ -209,7 +209,7 @@ function Stats({ data, base }: { data: ProjectOverview; base: string }) {
 
 function SectionCard({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <Card className={cn('gap-4 rounded-3xl', className)}>
+    <Card className={cn('gap-4', className)}>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="font-display text-base">{title}</CardTitle>
         {action}
@@ -353,7 +353,7 @@ function Team({ data, base }: { data: ProjectOverview; base: string }) {
             <span
               className={cn(
                 'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                m.role === 'pm' ? 'bg-div-gradient text-white' : 'bg-secondary text-secondary-foreground',
+                m.role === 'pm' ? 'bg-div-navy text-white dark:bg-div-blue dark:text-div-midnight' : 'bg-secondary text-secondary-foreground',
               )}
             >
               {ROLE_LABEL[m.role]}
@@ -439,7 +439,7 @@ function SlotCards({ data, base }: { data: ProjectOverview; base: string }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4">
       <Link to={`${base}/shipping`} className="group rounded-3xl">
-        <Card className="h-full gap-1 rounded-3xl px-4 py-4 transition group-hover:ring-2 group-hover:ring-div-blue sm:px-5">
+        <Card className="h-full gap-1 rounded-3xl px-4 py-4 transition-colors group-hover:border-div-blue sm:px-5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <Package className="size-3.5" aria-hidden /> Shipments
           </div>
@@ -459,7 +459,7 @@ function SlotCards({ data, base }: { data: ProjectOverview; base: string }) {
         </Card>
       </Link>
       <Link to={`${base}/documents`} className="group rounded-3xl">
-        <Card className="h-full gap-1 rounded-3xl px-4 py-4 transition group-hover:ring-2 group-hover:ring-div-blue sm:px-5">
+        <Card className="h-full gap-1 rounded-3xl px-4 py-4 transition-colors group-hover:border-div-blue sm:px-5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <FileText className="size-3.5" aria-hidden /> Documents
           </div>

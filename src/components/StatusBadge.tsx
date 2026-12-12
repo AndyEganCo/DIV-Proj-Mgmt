@@ -18,7 +18,7 @@ const PRIORITY: Record<IssuePriority, string> = {
   Low: 'bg-muted text-muted-foreground',
 }
 
-const pill = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
+const pill = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 
 export function StatusBadge({ status, className }: { status: IssueStatus; className?: string }) {
   return <span className={cn(pill, STATUS[status], className)}>{status}</span>

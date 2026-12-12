@@ -27,7 +27,7 @@ export function ChecklistProgressCard({ projectId }: { projectId: string }) {
           <div className="space-y-4">
             <div className="flex items-end justify-between gap-3">
               <div>
-                <div className={cn('font-display text-4xl font-bold tabular-nums text-div-navy dark:text-white', data.progress.percent === 100 && 'text-[#00776f] dark:text-div-capri')}>
+                <div className={cn('font-display text-2xl font-bold tabular-nums text-div-navy dark:text-white', data.progress.percent === 100 && 'text-[#00776f] dark:text-div-capri')}>
                   {data.progress.percent}%
                 </div>
                 <div className="text-xs text-muted-foreground">
