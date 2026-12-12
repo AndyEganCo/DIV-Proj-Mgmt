@@ -187,7 +187,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -239,6 +239,10 @@ export type NotificationEvent =
   | 'client.rejected'
   | 'client.commented'
   | 'statusReport.published'
+  | 'timesheet.submitted'
+  | 'timesheet.approved'
+  | 'timesheet.returned'
+  | 'timesheet.reminder'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -775,4 +779,40 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  timesheets: Timesheet[]
+}
+
+// ---------- Time entry (Phase 2) ----------
+
+/** What an hour was spent on: the board's work types plus PM, travel and internal time. */
+export const TIME_CATEGORIES = [...WORK_TYPES, 'Project management', 'Travel', 'Internal'] as const
+export type TimeCategory = (typeof TIME_CATEGORIES)[number]
+
+export type TimesheetStatus = 'Draft' | 'Submitted' | 'Approved' | 'Returned'
+
+export interface TimesheetRow {
+  id: Id
+  /** null for internal time (training, meetings, PTO paperwork) */
+  projectId: Id | null
+  category: TimeCategory
+  /** Seven values, Monday to Sunday */
+  hours: number[]
+  note: string
+  /** The booking this row was prefilled from, if any */
+  assignmentId?: Id | null
+}
+
+export interface Timesheet {
+  id: Id
+  userId: Id
+  /** Monday of the week */
+  weekStart: ISODate
+  status: TimesheetStatus
+  rows: TimesheetRow[]
+  updatedAt: ISODateTime
+  submittedAt: ISODateTime | null
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  /** Why it was returned, or an approver's comment */
+  decisionNote: string
 }
