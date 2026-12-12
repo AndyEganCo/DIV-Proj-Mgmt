@@ -265,7 +265,7 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
             </Fact>
             <Fact label="D365">
               <span title={`Quote ${c.quoteNumber}. Synced ${stamp(c.syncedAt)}`}>
-                {c.opportunityNumber} <span className="text-muted-foreground">· {project.number}</span>
+                {c.opportunityNumber}
               </span>
             </Fact>
             <Fact label="Install">{formatDate(project.installDate, 'MMM d, yyyy')}</Fact>

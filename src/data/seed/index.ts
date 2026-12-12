@@ -42,7 +42,7 @@ import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 19
+export const DB_VERSION = 20
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -747,13 +747,15 @@ export function buildSeed(): DemoDatabase {
  * short code as the hidden `key`. Ids are lowercase (p-p-1042) and stay as they are.
  */
 export function showD365Numbers(db: DemoDatabase): DemoDatabase {
-  const map = new Map(db.projects.filter((p) => /^P-\d+$/.test(p.code)).map((p) => [p.code, p.number]))
+  const map = new Map(
+    db.projects.map((p) => [p.key ?? p.code, p.number] as const).filter(([k]) => /^P-\d+$/.test(k)),
+  )
   if (!map.size) return db
   const re = new RegExp(`\\b(${[...map.keys()].join('|')})\\b`, 'g')
   const swapped = JSON.parse(JSON.stringify(db), (_k, v) => (typeof v === 'string' && v.includes('P-') ? v.replace(re, (c) => map.get(c)!) : v)) as DemoDatabase
   swapped.projects.forEach((p) => {
     const old = [...map.entries()].find(([, n]) => n === p.number)
-    if (old && p.code === p.number) p.key = old[0]
+    if (old) p.key = old[0]
   })
   return swapped
 }
