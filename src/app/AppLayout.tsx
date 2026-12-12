@@ -17,6 +17,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { canViewPortfolio, getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { useDailyJobsOnLoad } from '@/features/notifications/hooks'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { GlobalSearch } from '@/features/search/GlobalSearch'
 import { useTheme } from '@/lib/theme'
@@ -69,6 +70,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  useDailyJobsOnLoad()
 
   return (
     <div className="flex min-h-dvh">

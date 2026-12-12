@@ -287,6 +287,16 @@ function buildDigest(db: DemoDatabase, agenda: MeetingAgenda, exceptUserId?: Id)
   }
 }
 
+/**
+ * The meeting digest for a project, for the weekly job (runDailyJobs) to queue.
+ * Null when the project is missing or nothing is on the agenda. Call inside write().
+ */
+export function meetingDigestFor(db: DemoDatabase, projectId: Id): Omit<OutboxMessage, 'id'> | null {
+  const agenda = buildAgenda(db, projectId)
+  if (!agenda || !agenda.stats.total) return null
+  return buildDigest(db, agenda)
+}
+
 /** What the project team would get by email before the meeting. Nothing is sent. */
 export async function getMeetingDigestPreview(projectId: Id): Promise<OutboxMessage | null> {
   await latency()

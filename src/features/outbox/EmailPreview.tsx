@@ -43,6 +43,7 @@ export function EmailPreview({ message }: { message: OutboxMessage }) {
                     <Link to={item.link} className="text-link hover:underline">
                       {item.title}
                     </Link>
+                    {item.meta && <div className="mt-0.5 text-xs text-muted-foreground">{item.meta}</div>}
                   </li>
                 ))}
               </ul>

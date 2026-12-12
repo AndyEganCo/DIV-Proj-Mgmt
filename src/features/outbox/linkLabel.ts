@@ -20,3 +20,4 @@ export function digestLabel(message: OutboxMessage) {
 
 /** Mock sender. Becomes the real shared mailbox when email goes live. */
 export const EMAIL_FROM = 'Diversified Project Hub <projecthub@onediversified.example>'
+
