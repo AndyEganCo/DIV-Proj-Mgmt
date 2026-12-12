@@ -36,7 +36,7 @@ describe('meeting page', () => {
     await renderApp('/projects/p-p-1042/meeting')
     await user.click(await screen.findByRole('button', { name: /Team digest/ }))
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByRole('heading', { name: /P-1042 weekly meeting:/ })).toBeInTheDocument()
+    expect(await within(dialog).findByRole('heading', { name: /HOWATLAN-0021142 weekly meeting:/ })).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Open meeting view' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /Send to team now/ })).toBeInTheDocument()
   })

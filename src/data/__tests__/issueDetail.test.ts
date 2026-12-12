@@ -98,7 +98,7 @@ describe('issue detail api', () => {
     const issue = await freshIssue()
     await addComment(issue.id, '@Jordan Pike can you check the DSP gain?', ['u-jordan-pike'])
     const n = read().notifications.find((x) => x.userId === 'u-jordan-pike' && x.event === 'issue.mentioned')
-    expect(n?.title).toMatch(/^Marcus Bell mentioned you on P-1042 T-\d{4}$/)
+    expect(n?.title).toMatch(/^Marcus Bell mentioned you on HOWATLAN-0021142 T-\d{4}$/)
     expect(n?.link).toBe(`/projects/${PROJECT}/issues/${issue.id}`)
   })
 

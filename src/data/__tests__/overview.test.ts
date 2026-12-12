@@ -120,3 +120,27 @@ describe('project overview api', () => {
     expect(new Date(o.d365.lastSyncedAt).getTime()).toBeLessThan(new Date(`${TODAY}T12:00:00`).getTime())
   })
 })
+
+describe('project people', () => {
+  beforeEach(() => resetDemo())
+
+  it('lists each Div person once with all their roles, key people included', async () => {
+    const o = (await getProjectOverview('p-p-1042'))!
+    const ids = o.people.team.map((p) => p.user.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(o.people.team[0].roles[0]).toBe('pm')
+    const roles = o.people.team.flatMap((p) => p.roles)
+    expect(roles).toEqual(expect.arrayContaining(['pm', 'accountExec', 'coordinator', 'de', 'lead', 'leadership', 'techOps']))
+    const project = read().projects.find((p) => p.id === 'p-p-1042')!
+    expect(o.people.team.find((p) => p.user.id === project.accountExecId)?.roles).toContain('accountExec')
+    expect(o.people.team.some((p) => p.roles.includes('client'))).toBe(false)
+  })
+
+  it('puts the client portal login and outside contacts under client contacts', async () => {
+    const o = (await getProjectOverview('p-p-1042'))!
+    const names = o.people.clientContacts.map((c) => c.name)
+    expect(new Set(names).size).toBe(names.length)
+    expect(o.people.clientContacts.some((c) => c.portal)).toBe(true)
+    expect(names).toContain('Carla Mendes')
+  })
+})

@@ -41,7 +41,7 @@ export function ProjectLayout() {
     <div>
       <div data-print="hide">
         <PageHeader
-          eyebrow={`${project.code} · ${project.number} · ${project.client.name}`}
+          eyebrow={`${project.number} · ${project.client.name}`}
           title={project.name}
           highlight={project.name.split(' ')[0]}
           actions={

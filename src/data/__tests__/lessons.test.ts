@@ -19,7 +19,7 @@ describe('lessons learned and templates', () => {
   })
 
   it('suggests lessons from other jobs that fit the stage and systems, never its own', () => {
-    const p = read().projects.find((x) => x.code === 'P-1042')!
+    const p = read().projects.find((x) => (x.key ?? x.code) === 'P-1042')!
     const got = relevantLessons(read(), p.id)
     expect(got.length).toBeGreaterThan(0)
     expect(got.every((l) => l.projectId !== p.id)).toBe(true)

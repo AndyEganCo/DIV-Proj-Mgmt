@@ -10,7 +10,8 @@ describe('project overview page', () => {
     expect(screen.getByText('Closed this week')).toBeInTheDocument()
     expect(screen.getByText('Issues by status')).toBeInTheDocument()
     expect(screen.getByText('Most past due')).toBeInTheDocument()
-    expect(screen.getByText('Outside contacts')).toBeInTheDocument()
+    expect(screen.getByText('Client contacts')).toBeInTheDocument()
+    expect(screen.getByText('Team and key people')).toBeInTheDocument()
     expect(screen.getByText('Files in SharePoint')).toBeInTheDocument()
     const current = screen.getByLabelText('Stage tracker').querySelector('[aria-current="step"]') as HTMLElement
     expect(within(current).getByText(/Install, current/)).toBeInTheDocument()

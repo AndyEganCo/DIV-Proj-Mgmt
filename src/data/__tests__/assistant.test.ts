@@ -23,7 +23,7 @@ describe('assistant', () => {
   })
   afterEach(() => pinToday(null))
 
-  const project = (code = 'P-1042') => read().projects.find((p) => p.code === code)!
+  const project = (code = 'P-1042') => read().projects.find((p) => (p.key ?? p.code) === code)!
 
   it('summarizes a project from its data', () => {
     const s = buildProjectSummary(read(), project().id, TODAY)
@@ -47,7 +47,7 @@ describe('assistant', () => {
   })
 
   it('drafts a change order from the gear that is not sold', () => {
-    const code = read().projects.find((p) => buildBomIrCheck(read(), p.id).findings.some((f) => f.diff > 0))!.code
+    const code = read().projects.find((p) => buildBomIrCheck(read(), p.id).findings.some((f) => f.diff > 0))!.key ?? ''
     const co = buildChangeOrderDraft(read(), project(code).id)
     expect(co.lines.length).toBeGreaterThan(0)
     expect(co.lines.every((l) => l.qty > 0)).toBe(true)

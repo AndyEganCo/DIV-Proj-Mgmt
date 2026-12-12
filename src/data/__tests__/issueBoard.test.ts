@@ -39,7 +39,7 @@ describe('moveIssueOnBoard', () => {
   })
 
   it('changes status, audits it and notifies the assignee like any status change', async () => {
-    // T-0006 on P-1042 is In Progress and assigned to Aisha Morgan
+    // T-0006 on HOWATLAN-0021142 is In Progress and assigned to Aisha Morgan
     const result = await moveIssueOnBoard('i-p-1042-6', 'status', 'On Hold')
     expect(result.kind).toBe('moved')
     expect(issue('i-p-1042-6').status).toBe('On Hold')
@@ -70,7 +70,7 @@ describe('moveIssueOnBoard', () => {
     expect(issue('i-p-1042-6').assigneeId).toBe('u-wes-harlan')
     await moveIssueOnBoard('i-p-1042-6', 'assignee', '')
     expect(issue('i-p-1042-6').assigneeId).toBeNull()
-    await expect(moveIssueOnBoard('i-p-1042-6', 'assignee', 'u-paul-jensen')).rejects.toThrow('is not on the P-1042 team')
+    await expect(moveIssueOnBoard('i-p-1042-6', 'assignee', 'u-paul-jensen')).rejects.toThrow('is not on the HOWATLAN-0021142 team')
   })
 
   it('moves an issue to another system', async () => {

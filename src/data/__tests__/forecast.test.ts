@@ -43,7 +43,7 @@ describe('portfolio forecast', () => {
 
   it('flags a project whose milestone is well behind pace', () => {
     const db = structuredClone(read())
-    const p = db.projects.find((x) => x.code === 'P-1042')!
+    const p = db.projects.find((x) => (x.key ?? x.code) === 'P-1042')!
     db.milestones = db.milestones.filter((m) => m.projectId !== p.id)
     db.risks = db.risks.filter((r) => r.projectId !== p.id)
     db.shipments = []
@@ -56,7 +56,7 @@ describe('portfolio forecast', () => {
       percentComplete: 20,
       sortOrder: 1,
     })
-    const f = forecastProjects(db, TODAY).find((x) => x.code === 'P-1042')!
+    const f = forecastProjects(db, TODAY).find((x) => x.id === 'p-p-1042')!
     expect(f.slipDays).toBeGreaterThan(14)
     expect(f.level).toBe('Likely to slip')
     expect(f.reasons.join(' ')).toMatch(/Rack build is 20% done/)
@@ -65,11 +65,11 @@ describe('portfolio forecast', () => {
 
   it('a project on pace stays on plan', () => {
     const db = structuredClone(read())
-    const p = db.projects.find((x) => x.code === 'P-1063')!
+    const p = db.projects.find((x) => (x.key ?? x.code) === 'P-1063')!
     db.milestones = db.milestones.filter((m) => m.projectId !== p.id)
     db.risks = db.risks.filter((r) => r.projectId !== p.id)
     db.shipments = []
     db.milestones.push({ id: 'm-y', projectId: p.id, name: 'IFC', start: '2026-11-12', target: '2026-12-12', percentComplete: 95, sortOrder: 1 })
-    expect(forecastProjects(db, TODAY).find((x) => x.code === 'P-1063')!.level).toBe('On plan')
+    expect(forecastProjects(db, TODAY).find((x) => x.id === 'p-p-1063')!.level).toBe('On plan')
   })
 })

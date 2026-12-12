@@ -12,7 +12,7 @@ describe('floor plans and issue pins', () => {
   })
   afterEach(() => pinToday(null))
 
-  const project = () => read().projects.find((p) => p.code === 'P-1042')!
+  const project = () => read().projects.find((p) => (p.key ?? p.code) === 'P-1042')!
 
   it('lays rooms out inside the sheet without overlap', () => {
     const rooms = layoutRooms(['A', 'B', 'C', 'D', 'E'].map((r, i) => ({ locationId: `l${i}`, room: r })))

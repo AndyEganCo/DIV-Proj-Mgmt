@@ -18,7 +18,7 @@ describe('issue list screens', () => {
     const user = userEvent.setup()
     await renderApp('/issues')
     const table = await screen.findByTestId('issue-table')
-    expect(within(table).getAllByText(/^P-\d+ T-\d{4}$/).length).toBeGreaterThan(0)
+    expect(within(table).getAllByText(/^HOWATLAN-\d{7} T-\d{4}$/).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: /Overdue/ }))
     expect(screen.getByRole('button', { name: /Overdue/ })).toHaveAttribute('aria-pressed', 'true')
     const rows = within(await screen.findByTestId('issue-table')).getAllByRole('row').slice(1)

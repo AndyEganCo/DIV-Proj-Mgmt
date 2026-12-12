@@ -31,7 +31,7 @@ function row(over: Partial<IssueRow> = {}): IssueRow {
     createdById: 'u-pm',
     updatedAt: '2026-12-01T09:00:00Z',
     updatedById: 'u-pm',
-    projectCode: 'P-1042',
+    projectCode: 'HOWATLAN-0021142',
     projectName: 'Grace Fellowship',
     ownerPmName: 'Marcus Bell',
     assigneeName: 'Me Person',
