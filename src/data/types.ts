@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder' | 'closeout'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timeOff' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder' | 'closeout'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -241,6 +241,7 @@ export type NotificationEvent =
   | 'request.created'
   | 'request.approved'
   | 'request.declined'
+  | 'timeOff.added'
   | 'schedule.summary'
   | 'checklist.failed'
   | 'checklist.signedOff'
@@ -425,6 +426,29 @@ export interface Assignment {
 }
 
 export type AssignmentRequestStatus = 'Pending' | 'Approved' | 'Declined'
+/**
+ * Someone asks to move their own booking. Only a manager can move a booking,
+ * so the person proposes new dates and a manager approves, edits or declines.
+ */
+export interface MoveRequest {
+  id: Id
+  assignmentId: Id
+  /** The person on the booking */
+  userId: Id
+  requestedById: Id
+  /** The booking's dates when the request was sent */
+  fromStart: ISODate
+  fromEnd: ISODate
+  start: ISODate
+  end: ISODate
+  note: string
+  status: AssignmentRequestStatus
+  createdAt: ISODateTime
+  decidedById?: Id | null
+  decidedAt?: ISODateTime | null
+  decisionNote?: string
+}
+
 export interface AssignmentRequest {
   id: Id
   projectId: Id
@@ -1559,6 +1583,7 @@ export interface DemoDatabase {
   teams: Team[]
   assignments: Assignment[]
   assignmentRequests: AssignmentRequest[]
+  moveRequests: MoveRequest[]
   timeOff: TimeOff[]
   documents: ProjectDocument[]
   revisions: DocumentRevision[]

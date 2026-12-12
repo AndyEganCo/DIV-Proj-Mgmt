@@ -2,6 +2,11 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   approveAssignmentRequest,
+  approveMoveRequest,
+  declineMoveRequest,
+  listMoveRequests,
+  requestBookingMove,
+  type MoveRequestInput,
   countPendingRequests,
   createAssignmentRequest,
   declineAssignmentRequest,
@@ -14,7 +19,7 @@ import {
   type FreeQuery,
   type RequestChanges,
 } from '@/data/api'
-import type { Id, Region, WorkType } from '@/data/types'
+import type { Id, ISODate, Region, WorkType } from '@/data/types'
 
 export const useHeatMap = (opts: { region?: Region; workType?: WorkType; count?: number }) =>
   useQuery({ queryKey: ['schedule', 'heatmap', opts], queryFn: () => getCapacityHeatMap(opts), placeholderData: keepPreviousData })
@@ -45,4 +50,10 @@ export const useApproveRequest = () =>
     onError,
   })
 export const useDeclineRequest = () => useMutation({ mutationFn: ({ id, reason }: { id: Id; reason: string }) => declineAssignmentRequest(id, reason), onError })
+export const useMoveRequests = () => useQuery({ queryKey: ['schedule', 'moves'], queryFn: () => listMoveRequests() })
+export const useRequestMove = () =>
+  useMutation({ mutationFn: ({ id, input }: { id: Id; input: MoveRequestInput }) => requestBookingMove(id, input), onError })
+export const useApproveMove = () =>
+  useMutation({ mutationFn: ({ id, start, end, note }: { id: Id; start?: ISODate; end?: ISODate; note?: string }) => approveMoveRequest(id, { start, end, note }), onError })
+export const useDeclineMove = () => useMutation({ mutationFn: ({ id, reason }: { id: Id; reason: string }) => declineMoveRequest(id, reason), onError })
 export const useQueueSummaries = () => useMutation({ mutationFn: queueSprintSummaries, onError })

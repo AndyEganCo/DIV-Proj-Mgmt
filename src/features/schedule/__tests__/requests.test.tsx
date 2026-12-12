@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { read } from '@/data/store'
+import { read, write } from '@/data/store'
+import { shiftISO, todayISO } from '@/lib/dates'
 import { renderApp } from '@/test/render'
 
 describe('requests page', () => {
@@ -40,7 +41,9 @@ describe('requests page', () => {
     await user.click(within(card).getByRole('button', { name: /Approve and book/ }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Put dates on it to book')).toBeInTheDocument()
-    const sprint = read().sprints.filter((s) => s.start > new Date().toISOString().slice(0, 10)).sort((a, b) => a.start.localeCompare(b.start))[0]
+    const sprint = read()
+      .sprints.filter((s) => s.start > new Date().toISOString().slice(0, 10))
+      .sort((a, b) => a.start.localeCompare(b.start))[0]
     await user.type(within(dialog).getByLabelText('Start'), sprint.start)
     await user.type(within(dialog).getByLabelText('End'), sprint.end)
     await user.selectOptions(within(dialog).getByLabelText('Allocation'), '100')
@@ -65,7 +68,9 @@ describe('requests page', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'No dates yet' }))
     expect(within(dialog).queryByLabelText('Start')).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
-    await waitFor(() => expect(read().assignmentRequests.some((r) => r.projectId === 'p-p-1071' && r.start === null && r.requestedById === 'u-marcus-bell')).toBe(true))
+    await waitFor(() =>
+      expect(read().assignmentRequests.some((r) => r.projectId === 'p-p-1071' && r.start === null && r.requestedById === 'u-marcus-bell')).toBe(true),
+    )
   })
 
   it('a PM sends a new request and sees it under mine', async () => {
@@ -82,5 +87,39 @@ describe('requests page', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
     await waitFor(() => expect(screen.getAllByTestId('request-card')).toHaveLength(mine + 1))
     expect(screen.getByText('Q-SYS UCI for the lobby')).toBeInTheDocument()
+  })
+})
+
+describe('move requests', () => {
+  it('lets the team lead move a booking as asked from the Moves view', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/requests?tab=moves', 'u-jordan-pike')
+    await screen.findByText(/No move requests/)
+    const sam = read().users.find((u) => u.name === 'Sam Rivera')!
+    const task = { ...read().assignments.find((a) => a.userId === sam.id && a.start > todayISO())! }
+    const start = shiftISO(task.start, 7)
+    const end = shiftISO(task.end, 7)
+    write((db) => {
+      db.moveRequests.push({
+        id: 'mr-1',
+        assignmentId: task.id,
+        userId: sam.id,
+        requestedById: sam.id,
+        fromStart: task.start,
+        fromEnd: task.end,
+        start,
+        end,
+        note: 'Site walk moved',
+        status: 'Pending',
+        createdAt: new Date().toISOString(),
+      })
+    })
+    const card = await screen.findByTestId('move-request')
+    expect(within(card).getByText('Site walk moved')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: /Move it/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Move booking' }))
+    await waitFor(() => expect(read().assignments.find((a) => a.id === task.id)?.start).toBe(shiftISO(task.start, 7)))
+    expect(read().moveRequests[0].status).toBe('Approved')
   })
 })

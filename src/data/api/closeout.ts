@@ -453,7 +453,7 @@ export async function sendCloseoutItem(projectId: Id, key: CloseoutPackageKey, t
       actorId: me.id,
       title: `${project.number} ${p.label}`,
       body: `${me.name} sent the ${p.label} for ${project.name}: ${p.fileName}. It is also in your project portal.`,
-      link: `/portal/projects/${projectId}`,
+      link: `/portal/projects/${projectId}?tab=closeout`,
       projectId,
       at,
     })
@@ -526,7 +526,7 @@ export async function requestCloseoutSignoff(projectId: Id, target: CloseoutSign
         target.kind === 'final'
           ? `${me.name} is asking for final acceptance of ${project.name}.${open ? ` ${open} open punch ${open === 1 ? 'item is' : 'items are'} listed as exceptions we will finish.` : ''} Warranty starts on the date you sign.`
           : `${me.name} is asking you to confirm the training took place. Sign in your project portal.`,
-      link: `/portal/projects/${projectId}`,
+      link: `/portal/projects/${projectId}?tab=closeout`,
       projectId,
       at,
     })
