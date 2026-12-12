@@ -413,14 +413,16 @@ function SharePointCard({ data }: { data: ProjectOverview }) {
         {sharePoint.folders.map((f) => (
           <div key={f.name}>
             <div className="flex items-center gap-2 text-sm font-semibold">
-              {f.files.length ? <FolderOpen className="size-4 text-div-blue-deep dark:text-div-blue" aria-hidden /> : <Folder className="size-4 text-muted-foreground" aria-hidden />}
-              <span className="flex-1">{f.name}</span>
-              <span className="text-xs font-normal text-muted-foreground">
+              {f.files.length ? <FolderOpen className="size-4 shrink-0 text-div-blue-deep dark:text-div-blue" aria-hidden /> : <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+              <a href={f.url} target="_blank" rel="noreferrer" title={f.path} className="min-w-0 flex-1 truncate hover:text-link hover:underline">
+                {f.label} <span className="font-mono text-xs font-normal text-muted-foreground">{f.name}</span>
+              </a>
+              <span className="shrink-0 text-xs font-normal text-muted-foreground">
                 {f.files.length} {f.files.length === 1 ? 'file' : 'files'}
               </span>
             </div>
             {f.files.length === 0 ? (
-              <p className="mt-1 pl-6 text-xs text-muted-foreground">Empty until install starts</p>
+              <p className="mt-1 pl-6 text-xs text-muted-foreground">Empty for now</p>
             ) : (
               <ul className="mt-1.5 space-y-1 pl-6">
                 {f.files.slice(0, 3).map((file) => (
