@@ -6,9 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { CHANGE_ORDER_REASONS, CHANGE_ORDER_SOURCE_LABEL, createChangeOrder, issueNumber } from '@/data/api'
+import { CHANGE_ORDER_REASONS, CHANGE_ORDER_SOURCE_LABEL, createChangeOrder, issueNumber, rfiNumber } from '@/data/api'
 import type { ChangeOrderReason, ChangeOrderSourceKind } from '@/data/types'
-import { useCoAction, useProjectIssues } from './hooks'
+import { useCoAction, useProjectIssues, useProjectRfis } from './hooks'
 
 const SOURCES = Object.keys(CHANGE_ORDER_SOURCE_LABEL) as ChangeOrderSourceKind[]
 
@@ -16,11 +16,14 @@ const SOURCES = Object.keys(CHANGE_ORDER_SOURCE_LABEL) as ChangeOrderSourceKind[
 export function NewChangeOrderDialog({
   projectId,
   issueId,
+  rfiId,
   open,
   onOpenChange,
 }: {
   projectId: string
   issueId?: string | null
+  /** Started from an RFI with cost impact */
+  rfiId?: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -29,12 +32,16 @@ export function NewChangeOrderDialog({
   const [title, setTitle] = useState('')
   const [scope, setScope] = useState('')
   const [reason, setReason] = useState<ChangeOrderReason>('Owner request')
-  const [kind, setKind] = useState<ChangeOrderSourceKind>(issueId ? 'issue' : 'client')
+  const { data: rfis = [] } = useProjectRfis(open ? projectId : undefined)
+  const [kind, setKind] = useState<ChangeOrderSourceKind>(issueId ? 'issue' : rfiId ? 'rfi' : 'client')
   const [picked, setPicked] = useState<string>(issueId ?? '')
+  const [pickedRfi, setPickedRfi] = useState<string>(rfiId ?? '')
   const [ref, setRef] = useState('')
   const create = useCoAction(createChangeOrder, (co) => `${co.number} requested`)
 
   const issue = issues.find((i) => i.id === picked)
+  const rfi = rfis.find((r) => r.id === pickedRfi)
+  const suggested = kind === 'issue' ? issue?.title : kind === 'rfi' ? rfi?.subject : undefined
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -42,10 +49,15 @@ export function NewChangeOrderDialog({
       [
         {
           projectId,
-          title: title.trim() || issue?.title || '',
+          title: title.trim() || suggested || '',
           scope,
           reason,
-          source: kind === 'issue' ? { kind, issueId: picked || null, ref: issue ? issueNumber(issue.seq) : null } : { kind, ref: ref.trim() || null },
+          source:
+            kind === 'issue'
+              ? { kind, issueId: picked || null, ref: issue ? issueNumber(issue.seq) : null }
+              : kind === 'rfi' && rfi
+                ? { kind, rfiId: rfi.id, ref: rfiNumber(rfi.seq) }
+                : { kind, ref: ref.trim() || null },
         },
       ],
       {
@@ -70,7 +82,7 @@ export function NewChangeOrderDialog({
             <Input
               id="co-title"
               value={title}
-              placeholder={issue?.title ?? 'Add confidence monitor at pulpit'}
+              placeholder={suggested ?? 'Add confidence monitor at pulpit'}
               onChange={(e) => setTitle(e.target.value)}
               autoFocus
             />
@@ -109,21 +121,45 @@ export function NewChangeOrderDialog({
                 ))}
               </NativeSelect>
             </div>
+          ) : kind === 'rfi' && rfis.length > 0 ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="co-rfi">RFI</Label>
+              <NativeSelect id="co-rfi" className="w-full" value={pickedRfi} onChange={(e) => setPickedRfi(e.target.value)}>
+                <NativeSelectOption value="">Pick an RFI</NativeSelectOption>
+                {rfis.map((r) => (
+                  <NativeSelectOption key={r.id} value={r.id}>
+                    {rfiNumber(r.seq)} {r.subject}
+                    {r.costImpact === 'Yes' ? ', cost impact' : ''}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
           ) : (
             <div className="grid gap-1.5">
               <Label htmlFor="co-ref">{kind === 'rfi' ? 'RFI number' : 'Reference'}</Label>
-              <Input id="co-ref" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={kind === 'rfi' ? 'RFI-012' : 'Owner meeting, site walk'} />
+              <Input
+                id="co-ref"
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+                placeholder={kind === 'rfi' ? 'RFI-12' : 'Owner meeting, site walk'}
+              />
             </div>
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="co-scope">Scope of work</Label>
-            <Textarea id="co-scope" rows={3} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="What changes, where, and what is included. The client sees this." />
+            <Textarea
+              id="co-scope"
+              rows={3}
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+              placeholder="What changes, where, and what is included. The client sees this."
+            />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={create.isPending || !(title.trim() || issue)}>
+            <Button type="submit" disabled={create.isPending || !(title.trim() || suggested)}>
               Request change order
             </Button>
           </DialogFooter>

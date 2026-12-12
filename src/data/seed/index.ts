@@ -25,7 +25,7 @@ import {
 } from './fixtures'
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
-import { seedChangeOrders } from './changeOrders'
+import { linkSeedChangeOrders, seedChangeOrders } from './changeOrders'
 import { seedChecklists } from './checklists'
 import { seedDrawings } from './drawings'
 import { seedConversions } from './conversions'
@@ -771,6 +771,8 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
   seedD365Records(db)
+  // Signed COs put their equipment on the IR; CO lines link to IR lines and RFIs (fixed values)
+  linkSeedChangeOrders(db)
   // ---------- Generated Div documents: RFI, transmittal, CO draft (fixed values) ----------
   seedGeneratedDocuments(db, today)
 

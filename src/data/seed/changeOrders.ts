@@ -1,5 +1,6 @@
 import { notify } from '../api/notify'
-import { changeOrderTotals, LABOR_RATES, requiredApprovalSteps } from '../api/changeOrders'
+import { changeOrderTotals, LABOR_RATES, pushChangeOrderToIr, requiredApprovalSteps } from '../api/changeOrders'
+import { rfiNumber } from '../api/rfis'
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderReason, ChangeOrderSource, ChangeOrderStatus, DemoDatabase, Id, LaborRole } from '../types'
 import { CLIENT_USER_ID } from './portal'
 
@@ -26,7 +27,7 @@ const TEMPLATES: Record<string, Template> = {
     reason: 'Owner request',
     scheduleDays: 1,
     lines: [
-      ['equipment', 'LG', '55UH5N-E', '55 inch commercial display, 500 nit', 1, 1180, 1595],
+      ['equipment', 'Samsung', 'MX-55', '55 inch commercial display, 500 nit', 1, 1180, 1595],
       ['equipment', 'Chief', 'PF12000B', 'Confidence monitor floor stand, lockable', 1, 410, 555],
       ['equipment', 'Extron', '60-1331-52', 'DTP HDMI 4K 230 transmitter and receiver kit', 1, 690, 930],
       ['labor', 'Install tech', 'Pull and terminate tie line, mount and dress display', 6],
@@ -383,4 +384,25 @@ export function seedChangeOrders(db: DemoDatabase, todayStart: string) {
     if (!before.outbox.has(x.id)) x.id = `ob-co-${++m}`
   })
   db.outbox.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+/**
+ * Second pass, once RFIs and the D365 Items Required list exist: signed COs
+ * that are in D365 put their equipment on the IR (linking the CO lines the IR
+ * seed already carries), and the Grace Fellowship lobby display CO points at
+ * the RFI it came from.
+ */
+export function linkSeedChangeOrders(db: DemoDatabase) {
+  db.changeOrders
+    .filter((co) => co.d365)
+    .forEach((co) => {
+      const ir = db.itemRequirements.filter((l) => l.projectId === co.projectId)
+      if (!ir.length) return
+      const stamp = ir[0]
+      for (const line of pushChangeOrderToIr(db, co, stamp.modifiedBy)) line.modifiedAt = co.d365!.syncedAt
+    })
+  const grace = db.projects.find((p) => p.code === 'P-1042')
+  const lobby = grace ? db.changeOrders.find((c) => c.projectId === grace.id && c.number === 'CO-005') : undefined
+  const rfi = grace ? db.rfis.find((r) => r.projectId === grace.id && r.subject.toLowerCase().includes('lobby display')) : undefined
+  if (lobby && rfi) lobby.source = { kind: 'rfi', rfiId: rfi.id, ref: rfiNumber(rfi.seq) }
 }

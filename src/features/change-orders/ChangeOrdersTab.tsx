@@ -54,13 +54,14 @@ export function ChangeOrdersTab() {
   const { projectId } = useParams()
   const { data: log, isLoading } = useChangeOrderLog(projectId)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('open')
-  // ?new=1&issue=<id> opens the form, started from an issue
+  // ?new=1&issue=<id> or ?new=1&rfi=<id> opens the form, started from an issue or RFI
   const [params, setParams] = useSearchParams()
   const [creating, setCreatingState] = useState(params.get('new') === '1')
   const fromIssue = params.get('issue')
+  const fromRfi = params.get('rfi')
   const setCreating = (open: boolean) => {
     setCreatingState(open)
-    if (!open && (params.has('new') || params.has('issue'))) setParams({}, { replace: true })
+    if (!open && (params.has('new') || params.has('issue') || params.has('rfi'))) setParams({}, { replace: true })
   }
 
   if (isLoading || !log)
@@ -174,7 +175,7 @@ export function ChangeOrdersTab() {
           </span>
         </div>
       </Card>
-      {projectId && <NewChangeOrderDialog projectId={projectId} issueId={fromIssue} open={creating} onOpenChange={setCreating} />}
+      {projectId && <NewChangeOrderDialog projectId={projectId} issueId={fromIssue} rfiId={fromRfi} open={creating} onOpenChange={setCreating} />}
     </div>
   )
 }

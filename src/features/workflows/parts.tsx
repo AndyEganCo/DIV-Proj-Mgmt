@@ -313,6 +313,7 @@ export function HistoryList({ entries }: { entries: { id: string; action: string
   const shown = entries.filter((e) => !(e.action === 'updated' && e.field === 'status'))
   const text = (e: (typeof entries)[number]) => {
     if (e.action === 'returned') return `logged the review: ${e.newValue}`
+    if (e.field === 'changeOrder') return `requested change order ${e.newValue}`
     if (e.action === 'updated' && e.field) return `changed ${FIELD[e.field] ?? e.field}${e.oldValue ? ` from ${e.oldValue}` : ''} to ${e.newValue ?? 'blank'}`
     return VERB[e.action] ?? e.action
   }

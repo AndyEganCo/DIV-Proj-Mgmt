@@ -6,6 +6,8 @@ import {
   decidePortalChangeOrder,
   getChangeOrder,
   getPortalChangeOrder,
+  irTagFor,
+  listChangeOrdersForRfi,
   listChangeOrders,
   listPortalChangeOrders,
   normalizeLine,
@@ -119,7 +121,29 @@ describe('change order workflow', () => {
 
     await signInAs(MARCUS)
     const num = `${read().projects.find((p) => p.id === P)!.number}-CO-009`
+    const maxLine = Math.max(
+      ...read()
+        .itemRequirements.filter((l) => l.projectId === P)
+        .map((l) => l.lineNumber),
+    )
     expect(await syncChangeOrderToD365(created.id)).toBe(num)
+
+    // The mic lands on D365 Items Required under the CO task; labor stays off the IR
+    const synced = find()
+    const mic = synced.lines.find((l) => l.kind === 'equipment')!
+    const ir = read().itemRequirements.find((l) => l.id === mic.irLineId)!
+    expect(ir).toMatchObject({
+      projectId: P,
+      lineNumber: maxLine + 1,
+      partNumber: 'MX418',
+      qty: 1,
+      crmSystem: 'CO-09',
+      task: 'CO-09 Add lectern mic',
+      lineStatus: 'Open order',
+    })
+    expect(ir.extPrice).toBe(mic.unitPrice)
+    expect(synced.lines.find((l) => l.kind === 'labor')!.irLineId ?? null).toBeNull()
+    expect((await getChangeOrder(created.id))!.irLines[mic.id]).toBe(maxLine + 1)
     const history = (await getChangeOrder(created.id))!.history.map((h) => h.text)
     expect(history).toContain('Client signed')
     expect(history[0]).toBe(`Synced to D365 as ${num}`)
@@ -194,5 +218,64 @@ describe('change orders in the portal', () => {
   it('keeps internal people out', async () => {
     await signInAs(MARCUS)
     await expect(listPortalChangeOrders(P)).rejects.toThrow('The portal is for client accounts')
+  })
+})
+
+describe('change orders on D365 Items Required and RFIs', () => {
+  beforeEach(() => resetDemo())
+
+  it('tags CO lines on the IR the way D365 does', () => {
+    expect(irTagFor('CO-001')).toBe('CO-01')
+    expect(irTagFor('CO-012')).toBe('CO-12')
+  })
+
+  it('links every equipment line of a synced CO to an IR line, reusing the one the IR already has', () => {
+    const db = read()
+    const synced = db.changeOrders.filter((c) => c.d365 && db.itemRequirements.some((l) => l.projectId === c.projectId))
+    expect(synced.length).toBeGreaterThan(0)
+    for (const c of synced) {
+      for (const l of c.lines.filter((x) => x.kind === 'equipment')) {
+        const ir = db.itemRequirements.find((x) => x.id === l.irLineId)
+        expect(ir, `${c.id} ${l.partNumber}`).toBeDefined()
+        expect(ir!.crmSystem).toBe(irTagFor(c.number))
+      }
+    }
+    // CO-001's display is the IR line the D365 seed already carries, not a second copy
+    const first = synced.find((c) => c.number === 'CO-001')!
+    const mx = db.itemRequirements.filter((l) => l.projectId === first.projectId && l.partNumber === 'MX-55' && l.crmSystem === 'CO-01')
+    expect(mx).toHaveLength(1)
+    // Unsynced CO-002 on Grace Fellowship has nothing linked yet
+    expect(co(2).lines.every((l) => !l.irLineId)).toBe(true)
+    // Line numbers stay unique per project
+    const nums = db.itemRequirements.filter((l) => l.projectId === first.projectId).map((l) => l.lineNumber)
+    expect(new Set(nums).size).toBe(nums.length)
+  })
+
+  it('starts a change order from an RFI and lists it on the RFI', async () => {
+    await signInAs(MARCUS)
+    const rfi = read().rfis.find((r) => r.projectId === P && r.costImpact === 'Yes')!
+    const created = await createChangeOrder({
+      projectId: P,
+      title: rfi.subject,
+      reason: 'Unforeseen condition',
+      source: { kind: 'rfi', rfiId: rfi.id },
+    })
+    expect(created.source).toMatchObject({ kind: 'rfi', rfiId: rfi.id, ref: `RFI-${String(rfi.seq).padStart(2, '0')}` })
+    const detail = (await getChangeOrder(created.id))!
+    expect(detail.sourceRfi).toMatchObject({ id: rfi.id, link: `/projects/${P}/rfis/${rfi.id}` })
+    expect(detail.sourceLabel).toBe(`RFI, ${detail.sourceRfi!.number}`)
+    expect((await listChangeOrdersForRfi(rfi.id)).map((c) => c.id)).toContain(created.id)
+    expect(
+      read().activity.some((a) => a.entity === 'rfi' && a.entityId === rfi.id && a.field === 'changeOrder' && a.newValue === created.number),
+    ).toBe(true)
+    await expect(
+      createChangeOrder({ projectId: 'p-p-1057', title: 'x', reason: 'Owner request', source: { kind: 'rfi', rfiId: rfi.id } }),
+    ).rejects.toThrow('not on this project')
+  })
+
+  it('points the seeded lobby display CO at its RFI', () => {
+    const lobby = co(5)
+    const rfi = read().rfis.find((r) => r.id === lobby.source.rfiId)
+    expect(rfi?.subject).toMatch(/lobby display/i)
   })
 })

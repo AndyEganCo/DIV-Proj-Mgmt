@@ -5,8 +5,10 @@ import {
   getPortalChangeOrder,
   listChangeOrders,
   listChangeOrdersForIssue,
+  listChangeOrdersForRfi,
   listIssues,
   listPortalChangeOrders,
+  listRfis,
 } from '@/data/api'
 import type { Id } from '@/data/types'
 
@@ -36,3 +38,9 @@ export function useCoAction<A extends unknown[], R>(fn: (...args: A) => Promise<
 
 export const useIssueChangeOrders = (issueId: Id) =>
   useQuery({ queryKey: ['changeOrders', 'issue', issueId], queryFn: () => listChangeOrdersForIssue(issueId) })
+
+export const useProjectRfis = (projectId: Id | undefined) =>
+  useQuery({ queryKey: ['rfis', projectId], queryFn: () => listRfis(projectId!), enabled: !!projectId })
+
+export const useRfiChangeOrders = (rfiId: Id) =>
+  useQuery({ queryKey: ['changeOrders', 'rfi', rfiId], queryFn: () => listChangeOrdersForRfi(rfiId) })

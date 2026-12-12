@@ -1063,7 +1063,7 @@ export type ChangeOrderSourceKind = 'issue' | 'rfi' | 'field' | 'client'
 export interface ChangeOrderSource {
   kind: ChangeOrderSourceKind
   issueId?: Id | null
-  /** db.rfis row, once the RFI workflow lands */
+  /** db.rfis row the CO came from */
   rfiId?: Id | null
   /** Display reference, e.g. RFI-012 or a field note */
   ref?: string | null
