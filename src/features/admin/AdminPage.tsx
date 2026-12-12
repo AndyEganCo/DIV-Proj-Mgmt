@@ -1,4 +1,4 @@
-import { BellRing, FolderKanban, ListOrdered, PencilRuler, Users } from 'lucide-react'
+import { BellRing, Eye, FolderKanban, ListOrdered, PencilRuler, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -7,8 +7,9 @@ import { ListsTab } from './ListsTab'
 import { PeopleTab } from './PeopleTab'
 import { ProjectsTab } from './ProjectsTab'
 import { RemindersTab } from './RemindersTab'
+import { ViewsTab } from './ViewsTab'
 
-const TABS = ['lists', 'drawings', 'people', 'projects', 'reminders'] as const
+const TABS = ['lists', 'drawings', 'people', 'views', 'projects', 'reminders'] as const
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams()
@@ -18,7 +19,7 @@ export function AdminPage() {
       <PageHeader
         title="Admin settings"
         highlight="Admin"
-        description="Dropdown lists, drawing defaults, people, project teams and reminders, so the app fits how each team works."
+        description="Dropdown lists, drawing defaults, people, who sees what, project teams and reminders, so the app fits how each team works."
       />
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })} className="gap-6">
         <TabsList className="h-10 w-full justify-start overflow-x-auto rounded-full max-sm:[&_svg]:hidden p-1 sm:w-fit">
@@ -30,6 +31,9 @@ export function AdminPage() {
           </TabsTrigger>
           <TabsTrigger value="people" className="rounded-full px-3 sm:px-4">
             <Users /> People
+          </TabsTrigger>
+          <TabsTrigger value="views" className="rounded-full px-3 sm:px-4">
+            <Eye /> Views
           </TabsTrigger>
           <TabsTrigger value="projects" className="rounded-full px-3 sm:px-4">
             <FolderKanban /> Projects
@@ -46,6 +50,9 @@ export function AdminPage() {
         </TabsContent>
         <TabsContent value="people">
           <PeopleTab />
+        </TabsContent>
+        <TabsContent value="views">
+          <ViewsTab />
         </TabsContent>
         <TabsContent value="projects">
           <ProjectsTab />
