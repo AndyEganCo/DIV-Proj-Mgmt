@@ -1,6 +1,7 @@
 import { Send } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { addComment, getCurrentUser } from '@/data/api'
 import type { Contact, IssueComment, User } from '@/data/types'
@@ -27,12 +28,13 @@ function CommentBody({ comment, users }: { comment: IssueComment; users: User[] 
 }
 
 /** Update composer with @mention autocomplete over the project team. */
-function Composer({ issueId, team }: { issueId: string; team: User[] }) {
+function Composer({ issueId, team, clientVisible = false }: { issueId: string; team: User[]; clientVisible?: boolean }) {
   const me = getCurrentUser()!
   const [text, setText] = useState('')
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState(false)
+  const [share, setShare] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const listId = useId()
   const post = useAction(addComment)
@@ -63,10 +65,11 @@ function Composer({ issueId, team }: { issueId: string; team: User[] }) {
   const submit = () => {
     const body = text.trim()
     if (!body) return
-    post.mutate([issueId, body, mentionIdsIn(body, mentionable)], {
+    post.mutate([issueId, body, mentionIdsIn(body, mentionable), { shareWithClient: clientVisible && share }], {
       onSuccess: () => {
         setText('')
         setCaret(0)
+        setShare(false)
       },
     })
   }
@@ -144,7 +147,14 @@ function Composer({ issueId, team }: { issueId: string; team: User[] }) {
         </ul>
       )}
       <div className="flex items-center justify-between gap-2 px-2 pt-1">
-        <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl Enter to post. Mentioned people get a notice.</span>
+        {clientVisible ? (
+          <label className="flex items-center gap-2 text-xs font-medium">
+            <Switch checked={share} onCheckedChange={setShare} aria-label="Share with client" />
+            Share with client
+          </label>
+        ) : (
+          <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl Enter to post. Mentioned people get a notice.</span>
+        )}
         <Button type="submit" variant="solid" size="sm" disabled={!text.trim() || post.isPending} className="ml-auto">
           <Send /> Post update
         </Button>
@@ -153,7 +163,21 @@ function Composer({ issueId, team }: { issueId: string; team: User[] }) {
   )
 }
 
-export function IssueUpdates({ issueId, comments, team, users, contacts }: { issueId: string; comments: IssueComment[]; team: User[]; users: User[]; contacts: Contact[] }) {
+export function IssueUpdates({
+  issueId,
+  comments,
+  team,
+  users,
+  contacts,
+  clientVisible = false,
+}: {
+  issueId: string
+  comments: IssueComment[]
+  team: User[]
+  users: User[]
+  contacts: Contact[]
+  clientVisible?: boolean
+}) {
   return (
     <div className="grid gap-4">
       {comments.length === 0 ? (
@@ -170,6 +194,7 @@ export function IssueUpdates({ issueId, comments, team, users, contacts }: { iss
                   <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
                     <span className="text-sm font-semibold">{author?.name ?? 'Unknown'}</span>
                     <TimeAgo at={c.createdAt} />
+                    {c.clientVisible && <span className="rounded-full bg-div-plum/15 px-2 py-0.5 text-[11px] font-semibold text-div-plum">Shared with client</span>}
                   </div>
                   <CommentBody comment={c} users={users} />
                 </div>
@@ -178,7 +203,7 @@ export function IssueUpdates({ issueId, comments, team, users, contacts }: { iss
           })}
         </ol>
       )}
-      <Composer issueId={issueId} team={team} />
+      <Composer issueId={issueId} team={team} clientVisible={clientVisible} />
     </div>
   )
 }

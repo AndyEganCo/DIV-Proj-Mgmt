@@ -1,8 +1,11 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { getCurrentUser } from '@/data/api'
+import { getCurrentUser, isClientUser } from '@/data/api'
 
 export function RequireAuth() {
   const location = useLocation()
-  if (!getCurrentUser()) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
+  const user = getCurrentUser()
+  if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
+  // Client accounts only ever see the portal
+  if (isClientUser(user) && !location.pathname.startsWith('/portal')) return <Navigate to="/portal" replace />
   return <Outlet />
 }

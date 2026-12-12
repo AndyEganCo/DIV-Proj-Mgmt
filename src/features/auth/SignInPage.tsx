@@ -40,18 +40,20 @@ export function SignInPage() {
             const u = users.find((x) => x.id === p.userId)
             if (!u) return null
             return (
-              <button
-                key={p.userId}
-                onClick={() => go(p.userId)}
-                className="group flex items-center gap-4 rounded-2xl bg-white/5 p-4 text-left ring-1 ring-white/10 transition hover:bg-white/10 hover:ring-div-blue"
-              >
-                <UserAvatar user={u} className="size-10 text-sm" />
-                <div className="flex-1">
-                  <div className="font-semibold">{u.name}</div>
-                  <div className="text-sm text-white/60">{p.blurb}</div>
-                </div>
-                <ArrowRight className="size-4 text-white/40 transition group-hover:translate-x-1 group-hover:text-div-blue" />
-              </button>
+              <div key={p.userId} className="contents">
+                {p.client && <div className="mt-3 text-xs font-semibold tracking-wider text-white/50 uppercase">Client view</div>}
+                <button
+                  onClick={() => go(p.userId)}
+                  className="group flex items-center gap-4 rounded-2xl bg-white/5 p-4 text-left ring-1 ring-white/10 transition hover:bg-white/10 hover:ring-div-blue"
+                >
+                  <UserAvatar user={u} className="size-10 text-sm" />
+                  <div className="flex-1">
+                    <div className="font-semibold">{u.name}</div>
+                    <div className="text-sm text-white/60">{p.blurb}</div>
+                  </div>
+                  <ArrowRight className="size-4 text-white/40 transition group-hover:translate-x-1 group-hover:text-div-blue" />
+                </button>
+              </div>
             )
           })}
         </div>

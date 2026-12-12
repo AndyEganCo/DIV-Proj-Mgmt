@@ -23,6 +23,11 @@ import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
 import { CapacityPage } from '@/features/schedule/capacity/CapacityPage'
 import { RequestsPage } from '@/features/schedule/requests/RequestsPage'
+import { PortalHomePage } from '@/features/portal/PortalHomePage'
+import { PortalItemPage } from '@/features/portal/PortalItemPage'
+import { PortalLayout } from '@/features/portal/PortalLayout'
+import { PortalProjectPage } from '@/features/portal/PortalProjectPage'
+import { RequirePortal } from '@/features/portal/RequirePortal'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
@@ -41,6 +46,22 @@ export const routes: RouteObject[] = [
       // Full screen field and print views, outside the app chrome
       { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
       { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
+      // Client portal: client accounts only, with its own lighter chrome
+      {
+        path: 'portal',
+        element: <RequirePortal />,
+        children: [
+          {
+            element: <PortalLayout />,
+            children: [
+              { index: true, element: <PortalHomePage /> },
+              { path: 'projects/:projectId', element: <PortalProjectPage /> },
+              { path: 'projects/:projectId/items/:itemId', element: <PortalItemPage /> },
+              { path: '*', element: <Navigate to="/portal" replace /> },
+            ],
+          },
+        ],
+      },
       {
         element: <AppLayout />,
         children: [
