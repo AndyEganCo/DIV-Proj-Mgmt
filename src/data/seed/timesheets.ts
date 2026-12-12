@@ -91,6 +91,8 @@ export function seedTimesheets(db: DemoDatabase, today: ISODate) {
     const row = jordan.rows[0]
     const code = db.projects.find((p) => p.id === row.projectId)?.code ?? 'the project'
     jordan.decisionNote = `Thursday has ${row.hours[3]} hours of ${row.category} on ${code}. If part of that was markups for another project, split it out and resubmit.`
+    const nBefore = db.notifications.length
+    const oBefore = db.outbox.length
     notify(db, {
       event: 'timesheet.returned',
       recipientIds: [jordan.userId],
@@ -101,5 +103,8 @@ export function seedTimesheets(db: DemoDatabase, today: ISODate) {
       projectId: null,
       at: jordan.decidedAt,
     })
+    // Fixed ids so the seed is the same on every load
+    db.notifications.slice(0, db.notifications.length - nBefore).forEach((n, i) => (n.id = `n-ts-returned-${i + 1}`))
+    db.outbox.slice(0, db.outbox.length - oBefore).forEach((m, i) => (m.id = `ob-ts-returned-${i + 1}`))
   }
 }
