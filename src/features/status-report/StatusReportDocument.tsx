@@ -132,6 +132,24 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
         </p>
       </section>
 
+      {/* Site activity from the signed daily logs */}
+      {snapshot.siteActivity && (
+        <section className="mt-7 break-inside-avoid" aria-label="Site activity this week">
+          <SectionTitle>Site activity this week</SectionTitle>
+          <dl className="grid grid-cols-1 border border-neutral-300 sm:grid-cols-4 print:grid-cols-4">
+            <Figure label="Days on site" value={String(snapshot.siteActivity.daysLogged)} />
+            <Figure label="Crew hours" value={String(snapshot.siteActivity.crewHours)} />
+            <Figure label="Hours lost to delays" value={String(snapshot.siteActivity.delayHours)} />
+            <Figure label="Deliveries received" value={String(snapshot.siteActivity.deliveries)} />
+          </dl>
+          {snapshot.siteActivity.topDelayCause && (
+            <p className="mt-2 text-xs text-neutral-600">
+              Most time lost to: <span className="font-semibold text-neutral-900">{snapshot.siteActivity.topDelayCause}</span>
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Schedule */}
       <section className="mt-7" aria-label="Project schedule">
         <SectionTitle>Project schedule</SectionTitle>

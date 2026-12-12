@@ -5,6 +5,7 @@ import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBad
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getCurrentUser, issueNumber, listIssues, listProjects } from '@/data/api'
 import { daysPast } from '@/lib/dates'
+import { TodayLogsCard } from '@/features/site-logs/TodayLogsCard'
 
 export function HomePage() {
   const me = getCurrentUser()!
@@ -16,6 +17,7 @@ export function HomePage() {
   return (
     <div className="space-y-6">
       <PageHeader title="My work" eyebrow={me.name} description={`${issues.length} open items assigned to you, ${pastDue} past due.`} />
+      <TodayLogsCard />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
