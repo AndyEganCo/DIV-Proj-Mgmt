@@ -31,9 +31,10 @@ import { seedChecklists } from './checklists'
 import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
+import { seedDemoStory } from './story'
 import { createRandom } from './random'
 
-export const DB_VERSION = 10
+export const DB_VERSION = 11
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -678,6 +679,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Commissioning checklists (fixed values, no random calls) ----------
   seedChecklists(db, iso)
+
+  // ---------- The demo script's three moments (fixed values, no random calls) ----------
+  seedDemoStory(db)
 
   // ---------- Notifications and outbox, replayed through notify() ----------
   // This week's Monday "your sprint" emails, then everything else replayed

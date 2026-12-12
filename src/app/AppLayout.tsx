@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarPlus, Download, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { DivMark } from '@/components/DivMark'
@@ -17,13 +17,14 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
-import { canViewPortfolio, getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { canViewPortfolio, getCurrentUser, getCurrentUserId, isAdmin, listMyNotifications, resetDemo, signOut, subscribeSession } from '@/data/api'
 import { useDailyJobsOnLoad } from '@/features/notifications/hooks'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { DarkModeSuggestion } from '@/features/pwa/DarkModeSuggestion'
 import { promptInstall, useCanInstall } from '@/features/pwa/install'
 import { MobileTabBar } from '@/features/pwa/MobileTabBar'
 import { GlobalSearch } from '@/features/search/GlobalSearch'
+import { DemoTour } from '@/features/tour/DemoTour'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV } from './nav'
@@ -70,7 +71,9 @@ function Brand() {
 }
 
 export function AppLayout() {
-  const user = getCurrentUser()!
+  // Re-render the chrome when the person changes, for example during the guided tour
+  useSyncExternalStore(subscribeSession, getCurrentUserId)
+  const user = getCurrentUser()
   const navigate = useNavigate()
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
@@ -90,6 +93,8 @@ export function AppLayout() {
       },
       { replace: !next },
     )
+  // Signed out mid render (Switch person): RequireAuth sends them to sign in next
+  if (!user) return null
 
   return (
     <div className="flex min-h-dvh">
@@ -173,6 +178,7 @@ export function AppLayout() {
           <DarkModeSuggestion />
           <Outlet />
         </main>
+        <DemoTour />
       </div>
 
       <MobileTabBar onNew={() => setNewIssueOpen(true)} onMore={() => setOpen(true)} />
