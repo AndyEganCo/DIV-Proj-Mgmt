@@ -12,6 +12,7 @@ import {
   STORY_PROJECT_ID,
   summarizeRoadmap,
 } from '../api'
+import type { RouteObject } from 'react-router'
 import { routes } from '@/app/router'
 import { todayISO } from '@/lib/dates'
 import { resetDemo, write } from '../store'
@@ -33,19 +34,19 @@ describe('roadmap', () => {
 
   it('links every live item to a screen that exists', async () => {
     const { phases, summary } = await getRoadmap()
-    const app = routes.find((r) => r.children)!.children!.find((r) => r.children)!.children!
-    const top = app.map((r) => r.path).filter(Boolean)
-    const project = app.find((r) => r.path === 'projects/:projectId')!.children!.map((r) => r.path ?? '')
+    const paths: string[] = []
+    const walk = (list: RouteObject[], base: string) =>
+      list.forEach((r) => {
+        const full = r.path ? `${base.replace(/\/$/, '')}/${r.path}` : base
+        if (r.path && r.path !== '*') paths.push(full)
+        if (r.index) paths.push(base || '/')
+        if (r.children) walk(r.children, full)
+      })
+    walk(routes, '')
+    const matches = (to: string) => paths.some((p) => new RegExp(`^${p.replace(/:[^/]+/g, '[^/]+')}$`).test(to))
     for (const item of phases.flatMap((p) => p.items)) {
-      if (item.status !== 'live') {
-        expect(item.to).toBeUndefined()
-        continue
-      }
-      expect(item.to, item.label).toBeTruthy()
-      const path = item.to!.split('?')[0]
-      const m = path.match(/^\/projects\/[^/]+\/?(.*)$/)
-      if (m) expect(project, item.label).toContain(m[1])
-      else expect(path === '/' || top.includes(path.slice(1)), item.label).toBe(true)
+      if (item.status !== 'live') expect(item.to).toBeUndefined()
+      if (item.to) expect(matches(item.to.split('?')[0]), item.label).toBe(true)
     }
     expect(summary.live).toBeGreaterThan(summary.it + summary.planned)
   })

@@ -11,8 +11,14 @@ import { useTourNavigation } from './useTour'
 function Highlight({ selector }: { selector: string }) {
   const [box, setBox] = useState<DOMRect | null>(null)
   useEffect(() => {
+    let scrolled = false
     const measure = () => {
       const el = document.querySelector(selector)
+      // Bring the target into view once, the first time it shows up
+      if (el && !scrolled) {
+        scrolled = true
+        el.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      }
       setBox(el ? el.getBoundingClientRect() : null)
     }
     measure()

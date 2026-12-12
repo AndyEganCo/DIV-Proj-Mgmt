@@ -13,7 +13,7 @@ import { shipmentLateness } from './shipping'
 
 // ---------- Roadmap ----------
 
-/** live: clickable in this demo. it: built, waits on IT approval for real data. planned: later phase. */
+/** live: clickable in this demo (to, when set, is where). it: built, waits on IT approval for real data. planned: later phase. */
 export type RoadmapStatus = 'live' | 'it' | 'planned'
 
 export interface RoadmapItem {
@@ -47,7 +47,8 @@ export const ROADMAP: RoadmapPhase[] = [
       { label: 'Issue detail with updates, @mentions and full history', status: 'live', to: '/issues' },
       { label: 'Teams and email alerts on create, assign, update and close', status: 'live', to: '/outbox' },
       { label: 'Meeting agenda view, export to PDF and Excel', status: 'live', to: '/projects/p-p-1042/meeting' },
-      { label: 'Import an existing Excel tracker', status: 'live', to: '/admin' },
+      { label: 'Import an existing Excel tracker', status: 'live', to: '/projects/p-p-1042/issues' },
+      { label: 'Search everything with Ctrl K', status: 'live' },
       { label: 'Daily reminders, past due escalation and a weekly digest', status: 'live', to: '/notifications' },
       { label: 'Sign in with your Diversified Microsoft account', status: 'it' },
     ],
@@ -58,11 +59,12 @@ export const ROADMAP: RoadmapPhase[] = [
     summary: 'A live people board that replaces the engineering Smartsheet, then checklists and punch in the field.',
     items: [
       { label: 'People board by week with sprints, PTO and holidays', status: 'live', to: '/schedule' },
-      { label: 'Drag to book, capacity heat map and find who is free', status: 'live', to: '/schedule' },
-      { label: 'Booking requests from PMs, approved by the director', status: 'live', to: '/schedule' },
+      { label: 'Drag to book, capacity heat map and find who is free', status: 'live', to: '/schedule/capacity' },
+      { label: 'Booking requests from PMs, approved by the director', status: 'live', to: '/schedule/requests' },
       { label: 'Punch walk mode and punch report', status: 'live', to: '/projects/p-p-1042/punch' },
-      { label: 'DPC commissioning checklists per room, a fail opens an issue', status: 'live', to: '/projects/p-p-1057' },
-      { label: 'Works offline in the field', status: 'planned' },
+      { label: 'DPC commissioning checklists per room, a fail opens an issue', status: 'live', to: '/projects/p-p-1057/checklists' },
+      { label: 'Install on a phone home screen, dark mode for the field', status: 'live' },
+      { label: 'Log issues with no signal, sync when back online', status: 'planned' },
     ],
   },
   {
@@ -83,7 +85,7 @@ export const ROADMAP: RoadmapPhase[] = [
     summary: 'Sales handoff to closeout, D365 data, leadership dashboards and a client login.',
     items: [
       { label: 'Leadership dashboard across all projects', status: 'live', to: '/dashboard' },
-      { label: 'Client portal preview', status: 'live', to: '/projects/p-p-1042' },
+      { label: 'Client portal: owners see shared items and sign off', status: 'live' },
       { label: 'Live D365 projects, POs and change orders', status: 'it' },
       { label: 'Sales handoff and closeout packages', status: 'planned' },
     ],
@@ -214,7 +216,7 @@ export function buildDemoStory(db: DemoDatabase, today: ISODate = todayISO()): S
       detail: busiest
         ? `${busiest.user.name} is booked at ${busiest.load.loadPct}% in sprint ${over.sprint!.number}.`
         : 'Nobody is over booked next sprint.',
-      to: busiest ? `/schedule?person=${busiest.user.id}` : '/schedule',
+      to: '/schedule/capacity',
       active: !!busiest,
     },
     {

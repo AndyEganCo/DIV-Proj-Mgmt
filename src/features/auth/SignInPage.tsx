@@ -40,7 +40,7 @@ export function SignInPage() {
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <StartTourButton />
-          <span className="text-sm text-white/60">Seven steps, about ten minutes. Or pick a person below and explore.</span>
+          <span className="text-sm text-white/60">Ten steps, about ten minutes. Or pick a person below and explore.</span>
         </div>
         <div className="mt-6 grid gap-3">
           {DEMO_PERSONAS.map((p) => {

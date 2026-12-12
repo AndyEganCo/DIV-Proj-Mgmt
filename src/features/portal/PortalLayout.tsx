@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { getCurrentUser, resetDemo, signOut } from '@/data/api'
 import { useTheme } from '@/lib/theme'
+import { DemoTour } from '@/features/tour/DemoTour'
 
 /** Lighter chrome for clients: no side nav, no internal tools, one column. */
 export function PortalLayout() {
@@ -74,6 +75,7 @@ export function PortalLayout() {
       <footer className="mx-auto w-full max-w-5xl px-4 pb-8 text-xs text-muted-foreground md:px-6">
         You see the items, messages and documents your Diversified team shares with you. Questions go to your project manager.
       </footer>
+      <DemoTour />
     </div>
   )
 }

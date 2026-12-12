@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { getCurrentUserId } from '@/data/api'
+import { getCurrentUserId, listUsers } from '@/data/api'
 import { renderApp } from '@/test/render'
 import { getTourStep } from '../state'
 import { TOUR_STEPS } from '../steps'
@@ -17,10 +17,13 @@ describe('guided tour', () => {
 
     for (let i = 1; i < TOUR_STEPS.length; i++) {
       await user.click(within(screen.getByRole('region', { name: 'Guided tour' })).getByRole('button', { name: /Next/ }))
-      expect(await screen.findByText(`Guided tour, step ${i + 1} of ${TOUR_STEPS.length}`)).toBeInTheDocument()
+      // The tour card can remount while the layout follows a persona switch, so wait for it to settle
+      await waitFor(() => expect(screen.getByText(`Guided tour, step ${i + 1} of ${TOUR_STEPS.length}`)).toBeInTheDocument())
       expect(getCurrentUserId()).toBe(TOUR_STEPS[i].userId)
-      const who = (await screen.findAllByText(/Signed in as/)).at(-1)!
-      expect(who).toHaveTextContent(screen.getByRole('button', { name: 'Account' }).textContent!.replace(/^[A-Z]{2}/, ''))
+      const name = (await listUsers()).find((u) => u.id === TOUR_STEPS[i].userId)!.name
+      // The app header follows the persona switch
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Account' })).toHaveTextContent(name))
+      await waitFor(() => expect(within(screen.getByRole('region', { name: 'Guided tour' })).getByText(`Signed in as ${name}`)).toBeInTheDocument())
     }
     expect(await screen.findByText('Phase 1. Issue tracker')).toBeInTheDocument()
 
