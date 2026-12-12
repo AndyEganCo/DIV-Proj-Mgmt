@@ -4,7 +4,7 @@ import type { Assignment, DemoDatabase, ISODate, Project, ProjectRole, Team, Use
 import { createRandom } from './random'
 
 /**
- * The engineering schedule, modeled on the FP Engineering Schedule Smartsheet:
+ * The team schedule, modeled on the FP Engineering Schedule Smartsheet:
  * two week sprints, people grouped by team, and one row per task named
  * "Project - work type" with a duration, dates, an assignee and percent complete.
  * Everyone here is fictional except Andy Egan.

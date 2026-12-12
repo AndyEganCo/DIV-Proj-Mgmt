@@ -16,6 +16,34 @@ describe('capacity page', () => {
     expect(screen.getByRole('link', { name: 'Capacity' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('shows what is in a sprint on hover and opens that sprint for just that person', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/capacity', 'u-dana-whitfield')
+    const map = await screen.findByRole('region', { name: 'Capacity heat map' })
+    const cell = within(map)
+      .getAllByTestId('heat-cell')
+      .find((c) => c.dataset.tone === 'over')!
+    const href = cell.getAttribute('href')!
+    const q = new URLSearchParams(href.split('?')[1])
+    const db = read()
+    const person = db.users.find((u) => u.id === q.get('person'))!
+    const sprint = db.sprints.find((s) => s.start === q.get('sprint'))!
+    const task = db.assignments.find((a) => a.userId === person.id && a.start <= sprint.end && sprint.start <= a.end)!
+
+    await user.hover(cell)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent(`${person.name}, Sprint ${sprint.number}`)
+    expect(tip).toHaveTextContent(task.title)
+
+    await user.click(cell)
+    const timeline = await screen.findByRole('region', { name: 'Team schedule timeline' })
+    expect(within(timeline).getAllByTestId('schedule-row')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: `Showing only ${person.name}. Show everyone` })).toBeInTheDocument()
+    expect(screen.getAllByText(`Sprint ${sprint.number}`).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: `Showing only ${person.name}. Show everyone` }))
+    await waitFor(() => expect(within(timeline).getAllByTestId('schedule-row').length).toBeGreaterThan(1))
+  })
+
   it('filters the heat map by region', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/capacity')

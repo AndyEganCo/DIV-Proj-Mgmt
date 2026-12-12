@@ -59,7 +59,7 @@ function announce(title: string, r: AssignmentResult, action?: { label: string; 
 }
 
 /**
- * Every edit the people board makes, with toasts, undo, and an optimistic
+ * Every edit the team schedule makes, with toasts, undo, and an optimistic
  * update for drags so the bar stays where it was dropped.
  */
 export function useBoardEdits() {

@@ -24,7 +24,7 @@ import { clampDayPx, dayOffset, headerMode, LANE_GAP, LANE_PX, nearestScale, pac
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
- * hatched blocks for time off. The engineering schedule and the Teams view
+ * hatched blocks for time off. The team schedule and the Teams view
  * both draw with it. Every sprint line in the header zooms it like a column
  * edge, and so does the divider beside the Sprint header: drag it
  * right for wider days, left for tighter. Ctrl or Cmd with the wheel, or a

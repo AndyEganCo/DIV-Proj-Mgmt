@@ -99,8 +99,11 @@ export function SchedulePage() {
     0,
     sprints.findIndex((s, i) => s.start <= today && today < (sprints[i + 1]?.start ?? '9999')),
   )
+  // The capacity heat map links here as /schedule?sprint=<start>&person=<id>
+  const linkedSprint = params.get('sprint')
+  const linkedIdx = linkedSprint ? sprints.findIndex((s) => s.start === linkedSprint) : -1
   const [focusIdx, setFocusIdx] = useState<number | null>(null)
-  const fi = focusIdx ?? currentIdx
+  const fi = focusIdx ?? (linkedIdx >= 0 ? linkedIdx : currentIdx)
   const focus: Sprint | undefined = sprints[fi]
   const nextSprint: Sprint | undefined = sprints[fi + 1]
 
@@ -133,30 +136,48 @@ export function SchedulePage() {
     return { people: null as Set<string> | null, projects }
   }, [board, me, people])
 
+  const personId = params.get('person')
+  const onlyPerson = personId ? people.find((p) => p.id === personId) : undefined
+  const showEveryone = useCallback(
+    () =>
+      setParams(
+        (p) => {
+          const q = new URLSearchParams(p)
+          q.delete('person')
+          return q
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+
+  // A person link from the heat map wins over My schedule, so they always show
+  const mineOn = mine && !onlyPerson
   const visibleTasks = useMemo(() => {
     if (!board) return []
     return board.assignments.filter(
       (a) =>
         (!projectId || a.projectId === projectId) &&
         (!workType || a.workType === workType) &&
-        (!mine || !myIds?.projects || (a.projectId && myIds.projects.has(a.projectId))),
+        (!mineOn || !myIds?.projects || (a.projectId && myIds.projects.has(a.projectId))),
     )
-  }, [board, projectId, workType, mine, myIds])
+  }, [board, projectId, workType, mineOn, myIds])
 
   const visiblePeople = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const taskFilter = !!(projectId || workType || (mine && myIds?.projects))
+    const taskFilter = !!(projectId || workType || (mineOn && myIds?.projects))
     const withTasks = new Set(visibleTasks.map((a) => a.userId))
     const flagged = new Set(conflicts.map((c) => c.userId))
     return people.filter(
       (p) =>
+        (!onlyPerson || p.id === onlyPerson.id) &&
         (!teamId || (teamId === OTHER ? !p.teamId : p.teamId === teamId)) &&
         (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)) &&
-        (!mine || !myIds?.people || myIds.people.has(p.id)) &&
+        (!mineOn || !myIds?.people || myIds.people.has(p.id)) &&
         (!taskFilter || withTasks.has(p.id)) &&
         (!conflictsOnly || flagged.has(p.id)),
     )
-  }, [people, search, teamId, mine, myIds, projectId, workType, visibleTasks, conflictsOnly, conflicts])
+  }, [people, onlyPerson, search, teamId, mineOn, myIds, projectId, workType, visibleTasks, conflictsOnly, conflicts])
 
   const teamGroups = useMemo(() => {
     if (!board) return []
@@ -341,12 +362,12 @@ export function SchedulePage() {
       : WORK_TYPES.filter((w) => visibleTasks.some((a) => a.workType === w)).map((w) => ({ key: w, label: w, title: WORK_TYPE_GROUP[w], color: WORK_TYPE_COLOR[w] }))
 
   const scale = nearestScale(dayPx)
-  const filtersOn = !!(search || teamId || projectId || workType || mine || conflictsOnly)
+  const filtersOn = !!(search || teamId || projectId || workType || mine || conflictsOnly || onlyPerson)
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Engineering schedule"
+        title="Team schedule"
         description="Who is working on what, sprint by sprint. Drag a bar to move it, drag an edge to change dates, click an open day to add work. Utilization and conflicts update as you go."
         actions={
           <Button variant="outline" asChild>
@@ -445,6 +466,11 @@ export function SchedulePage() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        {onlyPerson && (
+          <Button variant="secondary" onClick={showEveryone} aria-label={`Showing only ${onlyPerson.name}. Show everyone`}>
+            <UserRound /> Only {onlyPerson.name} <X />
+          </Button>
+        )}
         <Button variant={mine ? 'secondary' : 'outline'} aria-pressed={mine} onClick={() => setMine(!mine)} disabled={!me}>
           <UserRound /> My schedule
         </Button>
@@ -461,6 +487,7 @@ export function SchedulePage() {
               setWorkType('')
               setMine(false)
               setConflictsOnly(false)
+              showEveryone()
             }}
           >
             <X /> Clear
@@ -552,7 +579,7 @@ export function SchedulePage() {
           edit={edit}
           scrollerRef={scrollerRef}
           nameLabel={focus ? `Engineer · Sprint ${focus.number}` : 'Engineer'}
-          ariaLabel="Engineering schedule timeline"
+          ariaLabel="Team schedule timeline"
         />
       ) : (
         focus && (

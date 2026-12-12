@@ -326,7 +326,7 @@ export function buildSeed(): DemoDatabase {
     })
   })
 
-  // ---------- Teams, sprints, PTO and the engineering schedule ----------
+  // ---------- Teams, sprints, PTO and the team schedule ----------
   const year = now().getFullYear()
   ;[year - 1, year, year + 1].forEach((y) => {
     ;([

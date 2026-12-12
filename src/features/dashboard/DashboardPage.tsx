@@ -76,7 +76,7 @@ export function DashboardPage() {
             <ChartCard
               title="Engineering utilization"
               description={`Design engineers, programmers and CAD${region ? ` based in ${region}` : ''}, by sprint.`}
-              action={<Link to="/schedule" className="text-sm font-medium text-link hover:underline">Engineering schedule</Link>}
+              action={<Link to="/schedule" className="text-sm font-medium text-link hover:underline">Team schedule</Link>}
             >
               <UtilizationChart data={data.utilization} />
             </ChartCard>

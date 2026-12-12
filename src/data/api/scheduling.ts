@@ -201,7 +201,7 @@ export async function getPersonLoad(userId: Id, week: ISODate): Promise<WeekLoad
 }
 
 /**
- * Everything the people board needs in one call. Defaults to the full sprint
+ * Everything the team schedule needs in one call. Defaults to the full sprint
  * calendar so the board can scroll back and forward without refetching.
  */
 export async function getScheduleBoard(range?: DateRange): Promise<ScheduleBoard> {

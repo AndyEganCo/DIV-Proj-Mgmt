@@ -77,6 +77,16 @@ describe('capacity api', () => {
     expect(map.currentSprintId).toBe(map.sprints[1].id)
     const p = map.people[0]
     expect(Object.keys(map.cells[p.id])).toEqual(map.sprints.map((s) => s.id))
+    // Each cell lists the work and time off in that sprint, by start date
+    for (const u of map.people) {
+      for (const s of map.sprints) {
+        const items = map.items[u.id][s.id]
+        expect(items.every((i) => i.start <= s.end && s.start <= i.end)).toBe(true)
+        expect(items.map((i) => i.start)).toEqual([...items.map((i) => i.start)].sort())
+        const work = read().assignments.filter((a) => a.userId === u.id && a.start <= s.end && s.start <= a.end)
+        expect(items.filter((i) => i.kind === 'work').map((i) => i.id).sort()).toEqual(work.map((a) => a.id).sort())
+      }
+    }
     const gcc = await getCapacityHeatMap({ region: 'GCC India', workType: 'Redlines' })
     expect(gcc.people.every((u) => u.region === 'GCC India' && u.skills.includes('Redlines'))).toBe(true)
   })

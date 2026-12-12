@@ -6,10 +6,10 @@ import { formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { DAY_PX, dayOffset } from '../layout'
 import { renderApp } from '@/test/render'
 
-const TIMELINE = 'Engineering schedule timeline'
+const TIMELINE = 'Team schedule timeline'
 const currentSprint = () => [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).find((s, i, all) => s.start <= todayISO() && todayISO() < (all[i + 1]?.start ?? '9999'))!
 
-describe('engineering schedule', () => {
+describe('team schedule', () => {
   it('shows every engineer grouped by team, with utilization', async () => {
     await renderApp('/schedule')
     expect(await screen.findByRole('region', { name: TIMELINE })).toBeInTheDocument()

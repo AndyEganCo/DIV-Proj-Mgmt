@@ -9,7 +9,7 @@ export function actionLabel(link: string, digest = false) {
   if (/\/issues\/[^/]+$/.test(link)) return 'Open issue'
   if (link.includes('/documents')) return 'Open document'
   if (link.includes('/shipping')) return 'Open shipping'
-  if (link.startsWith('/schedule')) return 'Open engineering schedule'
+  if (link.startsWith('/schedule')) return 'Open team schedule'
   if (/\/status\/[^/]+$/.test(link)) return 'Open status report'
   return 'Open in Project Hub'
 }

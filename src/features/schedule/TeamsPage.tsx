@@ -25,7 +25,7 @@ import { useStoredState } from './useStoredState'
 /**
  * Teams by role: which projects each PM, DE, programmer, onsite lead and
  * installer is on, with their expected first and last day, on the same
- * timeline as the engineering schedule.
+ * timeline as the team schedule.
  */
 
 const FIELD_ROLES: ProjectRole[] = ['lead', 'installer']

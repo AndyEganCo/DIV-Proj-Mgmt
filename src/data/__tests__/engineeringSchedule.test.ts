@@ -105,7 +105,7 @@ describe('conflicts', () => {
   })
 })
 
-describe('seeded engineering schedule', () => {
+describe('seeded team schedule', () => {
   const db = buildSeed()
 
   it('groups people into the Smartsheet teams', () => {

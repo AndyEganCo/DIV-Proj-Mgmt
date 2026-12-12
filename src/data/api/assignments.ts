@@ -8,7 +8,7 @@ import { computeWeekLoad, weeksBetween, type DateRange, type WeekLoad } from './
 import { requireCurrentUser } from './session'
 
 /**
- * Editing the people board: book, move, resize and remove assignments.
+ * Editing the team schedule: book, move, resize and remove assignments.
  * Every change is audited and the booked person hears about it.
  */
 

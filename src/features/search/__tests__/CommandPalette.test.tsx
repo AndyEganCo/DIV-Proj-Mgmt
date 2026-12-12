@@ -25,7 +25,7 @@ describe('global search', () => {
     const dialog = await openPalette()
     expect(within(dialog).getByText('New issue')).toBeInTheDocument()
     expect(within(dialog).getByText('Start punch walk')).toBeInTheDocument()
-    expect(within(dialog).getByText('Go to engineering schedule')).toBeInTheDocument()
+    expect(within(dialog).getByText('Go to team schedule')).toBeInTheDocument()
   })
 
   it('finds an issue by number and opens it with the keyboard only', async () => {

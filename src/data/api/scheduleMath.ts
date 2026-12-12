@@ -3,7 +3,7 @@ import { isoDate, shiftISO } from '@/lib/dates'
 import type { Assignment, ISODate, Project, ProjectMember, ProjectRole, TimeOff, User, WorkType } from '../types'
 
 /**
- * Pure math for the engineering schedule: sprint cadence, working days,
+ * Pure math for the team schedule: sprint cadence, working days,
  * utilization and conflicts. No store access, so the seed, the api and the
  * screens can all share it and the board can recalculate on every drag.
  */
