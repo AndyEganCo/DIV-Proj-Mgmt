@@ -26,6 +26,7 @@ import { formatDate, now } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AssistantCard } from '../assistant/AssistantCard'
 import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
+import { DrawingProgressCard } from '../drawings/DrawingProgressCard'
 import { D365ProjectCard } from '../equipment/D365ProjectCard'
 import { ClientActionItemsCard, FinancialsCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
 import { useProjectOverview } from './hooks'
@@ -66,6 +67,7 @@ export function ProjectOverviewPage() {
           <SlotCards data={data} base={base} />
         </div>
         <div className="min-w-0 space-y-6">
+          <DrawingProgressCard projectId={data.project.id} />
           <AssistantCard projectId={data.project.id} />
           <D365ProjectCard projectId={data.project.id} />
           <ChecklistProgressCard projectId={data.project.id} />

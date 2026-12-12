@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -270,6 +270,7 @@ export type NotificationEvent =
   | 'timesheet.approved'
   | 'timesheet.returned'
   | 'timesheet.reminder'
+  | 'drawings.phase'
   | 'changeOrder.submitted'
   | 'changeOrder.approved'
   | 'changeOrder.rejected'
@@ -1585,6 +1586,10 @@ export interface DemoDatabase {
   minutes: MeetingMinutes[]
   racks: Rack[]
   timesheets: Timesheet[]
+  designCategories: DesignCategory[]
+  designDefaults: DesignDefault[]
+  drawingItems: DrawingItem[]
+  drawingStatus: DrawingStatus[]
   changeOrders: ChangeOrder[]
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
@@ -1706,6 +1711,74 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Drawings (DE design and drawing QC) ----------
+
+/** Where the drawing set is, from the DE receiving the handoff to As Built. */
+export const DRAWING_PHASES = ['received', 'in_progress', 'cad_review', 'review', 'ifc', 'as_built'] as const
+export type DrawingPhase = (typeof DRAWING_PHASES)[number]
+
+/** 'check' is the drawing QC checklist, 'prompt' is "Did you think about?" */
+export type DesignListKind = 'check' | 'prompt'
+/** Checklist lines use yes (done) and na. Prompts use all three. */
+export type DesignAnswer = 'yes' | 'no' | 'na'
+
+/** Admin managed category for one of the two lists */
+export interface DesignCategory {
+  id: Id
+  kind: DesignListKind
+  name: string
+  order: number
+}
+
+/** Company default line, managed on the Admin page. Projects copy these. */
+export interface DesignDefault {
+  id: Id
+  kind: DesignListKind
+  categoryId: Id
+  /** Checklist lines belong to a phase. Prompts have none. */
+  phase: DrawingPhase | null
+  text: string
+  /** Short how to or why, shown under the line */
+  hint: string
+  order: number
+  /** Hidden defaults are not copied to new projects */
+  hidden: boolean
+}
+
+/** One line on a project's drawing checklist or "Did you think about?" list */
+export interface DrawingItem {
+  id: Id
+  projectId: Id
+  kind: DesignListKind
+  /** The company default it came from, null when added on this project */
+  defaultId: Id | null
+  categoryId: Id
+  phase: DrawingPhase | null
+  text: string
+  hint: string
+  order: number
+  /** Removed on this project. Kept so the default is not offered again. */
+  removed: boolean
+  answer: DesignAnswer | null
+  note: string
+  /** Drawing set revision that was current when the line was checked */
+  revisionId: Id | null
+  /** Issue raised from a "no" */
+  issueId: Id | null
+  /** RFI raised from a "no" (draft in the RFI log until sent) */
+  rfiId?: Id | null
+  answeredById: Id | null
+  answeredAt: ISODateTime | null
+}
+
+/** Per project drawing phase */
+export interface DrawingStatus {
+  projectId: Id
+  phase: DrawingPhase
+  updatedAt: ISODateTime
+  updatedById: Id
 }
 
 // ---------- Project budgets ----------

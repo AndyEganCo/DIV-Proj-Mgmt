@@ -12,6 +12,7 @@ import { SiteLogsTab } from '@/features/site-logs/SiteLogsTab'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
+import { DrawingsTab } from '@/features/drawings/DrawingsTab'
 import { DocEditorPage } from '@/features/docgen/DocEditorPage'
 import { DocPrintPage } from '@/features/docgen/DocPrintPage'
 import { GeneratePage } from '@/features/docgen/GeneratePage'
@@ -117,6 +118,7 @@ export const routes: RouteObject[] = [
               { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <IssueDetailPage /> },
               { path: 'punch', element: <PunchListPage /> },
+              { path: 'drawings', element: <DrawingsTab /> },
               { path: 'checklists', element: <ChecklistsTab /> },
               { path: 'logs', element: <SiteLogsTab /> },
               { path: 'logs/:logId', element: <SiteLogPage /> },

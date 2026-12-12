@@ -27,6 +27,7 @@ import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
 import { seedChangeOrders } from './changeOrders'
 import { seedChecklists } from './checklists'
+import { seedDrawings } from './drawings'
 import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
@@ -50,7 +51,7 @@ import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 27
+export const DB_VERSION = 28
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -165,6 +166,10 @@ export function buildSeed(): DemoDatabase {
     projectTemplates: [],
     issuePins: [],
     timesheets: [],
+    designCategories: [],
+    designDefaults: [],
+    drawingItems: [],
+    drawingStatus: [],
     changeOrders: [],
     projectBudgets: [],
   }
@@ -509,13 +514,14 @@ export function buildSeed(): DemoDatabase {
     db.documents.push({ id: bomId, projectId: project.id, type: 'BOM', number: `${project.code}-BOM`, title: 'Bill of Materials', sharePointItemId: `sp-${bomId}`, currentRevisionId: `${bomId}-c` })
     db.revisions.push(...bomRevs)
 
-    // Drawing set
+    // Drawing set. Projects still in handoff or engineering only have progress sets: no DI or IFC yet.
+    const early = project.stage === 'handoff' || project.stage === 'engineering'
     const dwgId = `d-${pc}-dwg`
     db.documents.push({ id: dwgId, projectId: project.id, type: 'Drawing Set', number: `${project.code}-AV`, title: 'AV Drawing Set', sharePointItemId: `sp-${dwgId}`, currentRevisionId: `${dwgId}-2` })
     db.revisions.push(
-      { id: `${dwgId}-0`, documentId: dwgId, label: 'DI', purpose: 'For Review', status: 'superseded', issuedById: de, issuedAt: ts(-80), changeSummary: 'Design intent set', sharePointVersionId: '1.0' },
-      { id: `${dwgId}-1`, documentId: dwgId, label: 'IFC Rev 1', purpose: 'IFC', status: 'superseded', issuedById: de, issuedAt: ts(-45), changeSummary: 'Issued for construction', sharePointVersionId: '2.0' },
-      { id: `${dwgId}-2`, documentId: dwgId, label: 'IFC Rev 2', purpose: 'IFC', status: 'current', issuedById: de, issuedAt: ts(-9), changeSummary: 'Camera 3 relocated, added stage pockets SP-14 and SP-15', sharePointVersionId: '3.0' },
+      { id: `${dwgId}-0`, documentId: dwgId, label: early ? 'Progress set 1' : 'DI', purpose: early ? 'Draft' : 'For Review', status: 'superseded', issuedById: de, issuedAt: ts(-80), changeSummary: early ? 'First pass for internal review' : 'Design intent set', sharePointVersionId: '1.0' },
+      { id: `${dwgId}-1`, documentId: dwgId, label: early ? 'Progress set 2' : 'IFC Rev 1', purpose: early ? 'Draft' : 'IFC', status: 'superseded', issuedById: de, issuedAt: ts(-45), changeSummary: early ? 'Rack elevations and block diagrams added' : 'Issued for construction', sharePointVersionId: '2.0' },
+      { id: `${dwgId}-2`, documentId: dwgId, label: early ? 'Progress set 3' : 'IFC Rev 2', purpose: early ? 'Draft' : 'IFC', status: 'current', issuedById: de, issuedAt: ts(-9), changeSummary: 'Camera 3 relocated, added stage pockets SP-14 and SP-15', sharePointVersionId: '3.0' },
     )
 
     // Change orders
@@ -540,8 +546,8 @@ export function buildSeed(): DemoDatabase {
     )
 
     db.transmittals.push(
-      { id: `t-${dwgId}-1`, documentId: dwgId, revisionId: `${dwgId}-1`, sentTo: ['GC project manager', 'Electrical contractor'], sentById: project.pmId, sentAt: fixedTs(-45, 15), note: 'IFC Rev 1 for rough in' },
-      { id: `t-${dwgId}-2`, documentId: dwgId, revisionId: `${dwgId}-2`, sentTo: ['GC project manager', 'Owner rep'], sentById: project.pmId, sentAt: ts(-9, 14), note: 'IFC Rev 2 for coordination' },
+      { id: `t-${dwgId}-1`, documentId: dwgId, revisionId: `${dwgId}-1`, sentTo: ['GC project manager', 'Electrical contractor'], sentById: project.pmId, sentAt: fixedTs(-45, 15), note: early ? 'Progress set for coordination' : 'IFC Rev 1 for rough in' },
+      { id: `t-${dwgId}-2`, documentId: dwgId, revisionId: `${dwgId}-2`, sentTo: ['GC project manager', 'Owner rep'], sentById: project.pmId, sentAt: ts(-9, 14), note: early ? 'Progress set for coordination' : 'IFC Rev 2 for coordination' },
       { id: `t-${bomId}-c`, documentId: bomId, revisionId: `${bomId}-c`, sentTo: ['Procurement', 'Install lead'], sentById: de, sentAt: fixedTs(-12, 16), note: 'Rev C released for ordering' },
       { id: `t-${subId}-0`, documentId: subId, revisionId: `${subId}-0`, sentTo: ['Architect', 'Owner rep'], sentById: project.pmId, sentAt: fixedTs(-50, 13), note: 'For review and approval' },
       { id: `t-${subId}-1`, documentId: subId, revisionId: `${subId}-1`, sentTo: ['Architect'], sentById: project.pmId, sentAt: fixedTs(-33, 11), note: 'Resubmittal addressing comments 1 to 4' },
@@ -728,6 +734,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Commissioning checklists (fixed values, no random calls) ----------
   seedChecklists(db, iso)
+
+  // ---------- Drawings: company defaults and each project's DE checklist (fixed values) ----------
+  seedDrawings(db, iso)
 
   // ---------- The demo script's three moments (fixed values, no random calls) ----------
   seedDemoStory(db)

@@ -14,6 +14,7 @@ const TABS = [
   { to: '', label: 'Overview', end: true },
   { to: 'issues', label: 'Issues' },
   { to: 'punch', label: 'Punch list' },
+  { to: 'drawings', label: 'Drawings' },
   { to: 'plans', label: 'Floor plans' },
   { to: 'checklists', label: 'Checklists' },
   { to: 'logs', label: 'Daily logs' },

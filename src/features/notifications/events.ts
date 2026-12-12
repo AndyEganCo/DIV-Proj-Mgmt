@@ -88,6 +88,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'timesheet.approved': { label: 'Timesheet approved', icon: Clock, tone: 'done' },
   'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
   'timesheet.reminder': { label: 'Timesheet reminder', icon: Clock, tone: 'warn' },
+  'drawings.phase': { label: 'Drawings moved phase', icon: FileText, tone: 'info' },
   'changeOrder.submitted': { label: 'Change order to approve', icon: FilePen, tone: 'info' },
   'changeOrder.approved': { label: 'Change order approved', icon: BadgeCheck, tone: 'done' },
   'changeOrder.rejected': { label: 'Change order sent back', icon: Undo2, tone: 'warn' },
