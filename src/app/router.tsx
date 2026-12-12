@@ -3,6 +3,7 @@ import { ComingSoon } from '@/components/ComingSoon'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { SignInPage } from '@/features/auth/SignInPage'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
 import { HomePage } from '@/features/home/HomePage'
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: 'dashboard', element: <DashboardPage /> },
           { path: 'projects', element: <ProjectsPage /> },
           {
             path: 'projects/:projectId',
