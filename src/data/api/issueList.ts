@@ -14,6 +14,10 @@ export interface IssueRow extends Issue {
   projectName: string
   ownerPmName: string
   assigneeName: string
+  /** For the assignee avatar on board cards */
+  assigneeAvatarColor: string | null
+  /** Photos attached to the issue */
+  photoCount: number
   /** Days past due for open issues. null when closed or no due date, same as the tracker sheet. */
   pastDueDays: number | null
 }
@@ -42,6 +46,9 @@ export async function listIssueRows(scope: IssueRowScope = {}): Promise<IssueRow
     : new Set(db.projectMembers.filter((m) => m.userId === me).map((m) => m.projectId))
   const projects = new Map(db.projects.map((p) => [p.id, p]))
   const names = new Map(db.users.map((u) => [u.id, u.name]))
+  const colors = new Map(db.users.map((u) => [u.id, u.avatarColor]))
+  const photos = new Map<Id, number>()
+  db.attachments.forEach((a) => a.kind === 'photo' && photos.set(a.issueId, (photos.get(a.issueId) ?? 0) + 1))
   return db.issues
     .filter((i) => projectIds.has(i.projectId))
     .map((i) => ({
@@ -50,6 +57,8 @@ export async function listIssueRows(scope: IssueRowScope = {}): Promise<IssueRow
       projectName: projects.get(i.projectId)?.name ?? '',
       ownerPmName: names.get(i.ownerPmId) ?? '',
       assigneeName: i.assigneeId ? (names.get(i.assigneeId) ?? '') : '',
+      assigneeAvatarColor: i.assigneeId ? (colors.get(i.assigneeId) ?? null) : null,
+      photoCount: photos.get(i.id) ?? 0,
       pastDueDays: pastDueDays(i, today),
     }))
 }

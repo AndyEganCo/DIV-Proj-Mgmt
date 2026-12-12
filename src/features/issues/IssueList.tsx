@@ -1,17 +1,20 @@
-import { SearchX } from 'lucide-react'
+import { Columns3, List, SearchX } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getCurrentUserId, type IssueRowScope } from '@/data/api'
+import { BOARD_GROUPS, getCurrentUserId, type BoardGroupBy, type IssueRowScope } from '@/data/api'
 import { cn } from '@/lib/utils'
 import { useIssueColumns, useIssueQuery, useIssueRows } from './hooks'
+import { GROUP_LABELS } from './board'
+import { IssueBoard } from './IssueBoard'
 import { IssueFilterBar } from './IssueFilterBar'
 import { IssueTable } from './IssueTable'
-import { facetOptions, hasFilters, matchesState, runIssueQuery, SAVED_VIEWS, viewRows, type SavedViewId } from './query'
+import { facetOptions, hasFilters, matchesState, runIssueQuery, SAVED_VIEWS, viewRows, type IssueLayout, type SavedViewId } from './query'
 
 /**
- * Saved views, filters and the issue table for one project or for every
+ * Saved views, filters and the issue table or board for one project or for every
  * project the signed in person is on. All state is in the URL.
  */
 export function IssueList({ scope }: { scope: IssueRowScope }) {
@@ -30,6 +33,7 @@ export function IssueList({ scope }: { scope: IssueRowScope }) {
   )
   const pastDue = result.filter((r) => (r.pastDueDays ?? 0) > 0).length
   const filtered = hasFilters(query)
+  const board = query.layout === 'board'
 
   const onSort = (key: typeof query.sort) =>
     update(query.sort === key ? { dir: query.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: key === 'pastDue' ? 'desc' : 'asc' })
@@ -74,6 +78,7 @@ export function IssueList({ scope }: { scope: IssueRowScope }) {
         visibleColumns={visible}
         onToggleColumn={toggle}
         onResetColumns={resetColumns}
+        hideColumns={board}
       />
 
       {isLoading ? (
@@ -103,8 +108,8 @@ export function IssueList({ scope }: { scope: IssueRowScope }) {
         </Empty>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span aria-live="polite">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span aria-live="polite" className="mr-auto">
               {result.length} {result.length === 1 ? 'issue' : 'issues'}
               {pastDue > 0 && (
                 <>
@@ -117,10 +122,58 @@ export function IssueList({ scope }: { scope: IssueRowScope }) {
                 Clear filters
               </Button>
             )}
+            {board && <GroupPicker value={query.group} onChange={(group) => update({ group })} />}
+            <LayoutToggle value={query.layout} onChange={(layout) => update({ layout })} />
           </div>
-          <IssueTable rows={result} columns={columns} withProject={allProjects} sort={query.sort} dir={query.dir} onSort={onSort} />
+          {board ? (
+            <IssueBoard rows={result} groupBy={query.group} withProject={allProjects} projectId={scope.projectId} state={query.state} />
+          ) : (
+            <IssueTable rows={result} columns={columns} withProject={allProjects} sort={query.sort} dir={query.dir} onSort={onSort} />
+          )}
         </>
       )}
     </div>
+  )
+}
+
+const LAYOUTS: { value: IssueLayout; label: string; icon: typeof List }[] = [
+  { value: 'list', label: 'List', icon: List },
+  { value: 'board', label: 'Board', icon: Columns3 },
+]
+
+function LayoutToggle({ value, onChange }: { value: IssueLayout; onChange: (v: IssueLayout) => void }) {
+  return (
+    <div role="group" aria-label="Layout" className="inline-flex rounded-full border bg-card p-0.5">
+      {LAYOUTS.map(({ value: v, label, icon: Icon }) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={value === v}
+          onClick={() => onChange(v)}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            value === v ? 'bg-div-navy text-white dark:bg-div-blue dark:text-div-navy' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Icon className="size-3.5" aria-hidden />
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function GroupPicker({ value, onChange }: { value: BoardGroupBy; onChange: (v: BoardGroupBy) => void }) {
+  return (
+    <label className="inline-flex items-center gap-1.5 text-xs font-semibold">
+      Group by
+      <NativeSelect size="sm" value={value} onChange={(e) => onChange(e.target.value as BoardGroupBy)} className="rounded-full bg-card text-xs font-semibold">
+        {BOARD_GROUPS.map((g) => (
+          <NativeSelectOption key={g} value={g}>
+            {GROUP_LABELS[g]}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </label>
   )
 }

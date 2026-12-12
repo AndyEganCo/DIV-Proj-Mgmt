@@ -35,6 +35,8 @@ function row(over: Partial<IssueRow> = {}): IssueRow {
     projectName: 'Grace Fellowship',
     ownerPmName: 'Marcus Bell',
     assigneeName: 'Me Person',
+    assigneeAvatarColor: null,
+    photoCount: 0,
     pastDueDays: null,
     ...over,
   }
