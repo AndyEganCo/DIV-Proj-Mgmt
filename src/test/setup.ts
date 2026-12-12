@@ -15,3 +15,21 @@ if (!('ResizeObserver' in globalThis)) {
     disconnect() {}
   } as unknown as typeof ResizeObserver
 }
+
+// pdf.js needs a real canvas and a worker, which jsdom lacks. Screens get a fake
+// document with the page count; the PDFs themselves are tested in data/__tests__.
+vi.mock('@/components/document-preview/pdf', async () => {
+  const { useMemo } = await import('react')
+  const fakePage = {
+    getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale }),
+    render: () => ({ promise: Promise.resolve(), cancel() {} }),
+  }
+  const fakePdf = { numPages: 3, getPage: async () => fakePage }
+  return {
+    loadPdfJs: async () => ({}),
+    openPdf: async () => ({ pdf: fakePdf, close() {} }),
+    usePdfDocument: (source: unknown) => useMemo(() => ({ pdf: source ? fakePdf : null, error: false, loading: false }), [source]),
+  }
+})
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext
+HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,'

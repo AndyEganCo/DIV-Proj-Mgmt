@@ -1,14 +1,16 @@
 import { ArrowLeft, CalendarCheck, FileText, Mail, MapPin, Wrench } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { DocumentPreviewSheet, DocumentThumbnail } from '@/components/document-preview'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { isClosed, type PortalItem, type PortalProject } from '@/data/api'
+import { isClosed, type PortalDocument, type PortalItem, type PortalProject } from '@/data/api'
 import { formatDate } from '@/lib/dates'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { ApprovalBadge, ItemRow, PersonChip, StageTrack } from './components'
-import { usePortalDocuments, usePortalItems, usePortalProject, usePortalProjects } from './hooks'
+import { usePortalDocumentFile, usePortalDocuments, usePortalItems, usePortalProject, usePortalProjects } from './hooks'
 
 export function PortalNotFound({ what, backTo }: { what: string; backTo: string }) {
   return (
@@ -151,6 +153,29 @@ function ItemsCard({ items }: { items: PortalItem[] }) {
   )
 }
 
+function PortalDocumentRow({ doc: d }: { doc: PortalDocument }) {
+  const file = usePortalDocumentFile(d.id)
+  const [open, setOpen] = useState(false)
+  return (
+    <li className="flex items-start gap-3 rounded-2xl bg-muted/60 p-3">
+      {file.data?.previewable ? (
+        <DocumentThumbnail file={file.data} onOpen={() => setOpen(true)} label={`Preview ${d.title}`} className="h-12 w-9" />
+      ) : (
+        <FileText className="mt-0.5 size-4 shrink-0 text-div-blue-deep dark:text-div-blue" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{d.title}</div>
+        <div className="text-xs text-muted-foreground">
+          {d.number} · {d.revisionLabel}
+          {d.purpose ? `, ${d.purpose}` : ''}
+          {d.issuedAt ? ` · ${formatDate(d.issuedAt.slice(0, 10), 'MMM d')}` : ''}
+        </div>
+      </div>
+      <DocumentPreviewSheet file={file.data} open={open} onOpenChange={setOpen} title={d.title} description={`${d.number} · ${d.revisionLabel}`} />
+    </li>
+  )
+}
+
 function DocumentsCard({ projectId }: { projectId: string }) {
   const { data: docs = [] } = usePortalDocuments(projectId)
   return (
@@ -164,17 +189,7 @@ function DocumentsCard({ projectId }: { projectId: string }) {
         ) : (
           <ul className="grid gap-2">
             {docs.map((d) => (
-              <li key={d.id} className="flex items-start gap-3 rounded-2xl bg-muted/60 p-3">
-                <FileText className="mt-0.5 size-4 shrink-0 text-div-blue-deep dark:text-div-blue" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">{d.title}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {d.number} · {d.revisionLabel}
-                    {d.purpose ? `, ${d.purpose}` : ''}
-                    {d.issuedAt ? ` · ${formatDate(d.issuedAt.slice(0, 10), 'MMM d')}` : ''}
-                  </div>
-                </div>
-              </li>
+              <PortalDocumentRow key={d.id} doc={d} />
             ))}
           </ul>
         )}
