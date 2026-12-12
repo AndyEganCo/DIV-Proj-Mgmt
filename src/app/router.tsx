@@ -53,6 +53,9 @@ import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
 import { ApprovalsPage } from '@/features/timesheets/ApprovalsPage'
 import { TimesheetPage } from '@/features/timesheets/TimesheetPage'
 import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
+import { ChangeOrderPage } from '@/features/change-orders/ChangeOrderPage'
+import { ChangeOrdersTab } from '@/features/change-orders/ChangeOrdersTab'
+import { PortalChangeOrderPage } from '@/features/change-orders/PortalChangeOrderPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -82,6 +85,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <PortalHomePage /> },
               { path: 'projects/:projectId', element: <PortalProjectPage /> },
               { path: 'projects/:projectId/items/:itemId', element: <PortalItemPage /> },
+              { path: 'projects/:projectId/change-orders/:changeOrderId', element: <PortalChangeOrderPage /> },
               { path: '*', element: <Navigate to="/portal" replace /> },
             ],
           },
@@ -116,6 +120,8 @@ export const routes: RouteObject[] = [
               { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
+              { path: 'change-orders', element: <ChangeOrdersTab /> },
+              { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'risks', element: <RisksTab /> },
