@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { getCurrentUserId } from '@/data/api'
-import { read } from '@/data/store'
+import { getCurrentUserId, newCloseout } from '@/data/api'
+import { read, write } from '@/data/store'
 import { renderApp } from '@/test/render'
 
 globalThis.ResizeObserver ??= class {
@@ -60,6 +60,25 @@ describe('client portal hub screens', () => {
     expect(sections().queryByRole('button', { name: /Decisions/ })).not.toBeInTheDocument()
     expect(sections().queryByRole('button', { name: 'Service' })).not.toBeInTheDocument()
     expect(screen.getByText('Contractor portal')).toBeInTheDocument()
+  })
+})
+
+describe('closeout in the portal', () => {
+  it('shows a final acceptance request as waiting, and the owner signs it', async () => {
+    const user = userEvent.setup()
+    await renderApp(`/portal/projects/${P}`, CLIENT)
+    expect(await screen.findByRole('heading', { name: /Waiting on you/ })).toBeInTheDocument()
+    // The PM asks for final acceptance (the store write refreshes every query)
+    write((db) => {
+      if (!db.closeouts.some((c) => c.projectId === P)) db.closeouts.push(newCloseout(P))
+      Object.assign(db.closeouts.find((c) => c.projectId === P)!.finalAcceptance, { requestedFromId: CLIENT, requestedById: 'u-marcus-bell', requestedAt: new Date().toISOString() })
+    })
+    await user.click(sections().getByRole('button', { name: /Decisions/ }))
+    expect(await screen.findByText('Final acceptance of the systems')).toBeInTheDocument()
+    await user.click(sections().getByRole('button', { name: 'Closeout' }))
+    await user.type(await screen.findByLabelText('Accept the installed systems'), 'Renee Ellison')
+    await user.click(screen.getByRole('button', { name: 'Sign' }))
+    await waitFor(() => expect(read().closeouts.find((c) => c.projectId === P)!.finalAcceptance.signedName).toBe('Renee Ellison'))
   })
 })
 

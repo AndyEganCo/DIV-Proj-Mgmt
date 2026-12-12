@@ -15,6 +15,7 @@ const KIND_LABEL: Record<WaitingItem['kind'], string> = {
   changeOrder: 'Change order',
   rfi: 'Question for you',
   invite: 'Access request',
+  closeout: 'Closeout signature',
 }
 
 export function WaitingList({ items, limit }: { items: WaitingItem[]; limit?: number }) {
@@ -48,7 +49,7 @@ export function WaitingList({ items, limit }: { items: WaitingItem[]; limit?: nu
               <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{w.ask}</p>
             </div>
             <Button asChild size="sm" variant={n === 0 ? 'default' : 'outline'} className="shrink-0">
-              <Link to={w.link}>{w.kind === 'rfi' ? 'Answer' : 'Review'}</Link>
+              <Link to={w.link}>{w.kind === 'rfi' ? 'Answer' : w.kind === 'closeout' ? 'Sign' : 'Review'}</Link>
             </Button>
           </li>
         )
