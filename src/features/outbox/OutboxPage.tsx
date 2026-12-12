@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { NotificationEvent, OutboxMessage } from '@/data/types'
 import { EVENT_META, timeAgo } from '@/features/notifications/events'
+import { digestLabel } from './linkLabel'
 import { useOutbox, useSendDailyDigest } from '@/features/notifications/hooks'
 import { useProjects } from '@/features/projects/hooks'
 import { cn } from '@/lib/utils'
@@ -114,7 +115,7 @@ export function OutboxPage() {
                         <span className="block truncate text-sm font-semibold">{m.subject}</span>
                         <span className="block truncate text-xs text-muted-foreground">To {m.to.join(', ')}</span>
                         <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>{m.digestItems ? 'Daily digest' : EVENT_META[m.event].label}</span>
+                          <span>{digestLabel(m)}</span>
                           <span aria-hidden>·</span>
                           <time dateTime={m.createdAt}>{timeAgo(m.createdAt)}</time>
                         </span>

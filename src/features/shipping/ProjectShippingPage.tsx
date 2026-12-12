@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { LateBadge, ReceivedMeter, ShipmentStatusBadge, StatTile, TrackingCell } from './components'
 import { usePurchaseOrders, useRoomReceipts } from './hooks'
+import { ReceiveButton } from './ReceiveDialog'
 
 export function ProjectShippingPage() {
   const { projectId = '' } = useParams()
@@ -87,6 +88,7 @@ export function PoCard({ po }: { po: PurchaseOrderView }) {
               <span className={cn('ml-auto text-xs tabular-nums', s.lateness.late ? 'font-semibold text-div-red' : 'text-muted-foreground')}>
                 {s.deliveredDate ? `Delivered ${formatDate(s.deliveredDate)}` : s.eta ? `ETA ${formatDate(s.eta)}` : 'No ETA'}
               </span>
+              {s.status !== 'Ordered' && s.status !== 'Received' && <ReceiveButton shipmentId={s.id} />}
             </div>
           ))}
         </div>
