@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoon } from '@/components/ComingSoon'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { HomePage } from '@/features/home/HomePage'
+import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { AppLayout } from './AppLayout'
@@ -27,7 +28,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <ComingSoon title="Project overview">Status, key dates, open issues, team and contacts.</ComingSoon> },
               { path: 'issues', element: <ComingSoon title="Project issues">List and board views of this project's issues.</ComingSoon> },
-              { path: 'issues/:issueId', element: <ComingSoon title="Issue detail">Fields, people, updates, photos and history.</ComingSoon> },
+              { path: 'issues/:issueId', element: <IssueDetailPage /> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
               { path: 'documents', element: <ComingSoon title="Documents">Revision register for BOMs, drawings and change orders.</ComingSoon> },
               { path: 'documents/:documentId', element: <ComingSoon title="Document revisions" /> },
