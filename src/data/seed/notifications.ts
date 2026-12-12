@@ -170,16 +170,36 @@ export function seedNotifications(db: DemoDatabase) {
       projectId: forDana.projectId,
       at: `${yesterday}T21:55:00.000Z`,
     })
-  notify(db, {
-    event: 'assignment.changed',
-    recipientIds: ['u-dana-whitfield'],
-    actorId: 'u-leah-novak',
-    title: 'Leah Novak requested a DE for P-1085',
-    body: 'DI review, two weeks at 50%. Waiting on your approval on the people board.',
-    link: '/schedule',
-    projectId: 'p-p-1085',
-    at: `${yesterday}T21:05:00.000Z`,
-  })
+  // Booking requests waiting on Dana, and decisions sent back to PMs
+  for (const r of db.assignmentRequests) {
+    const p = project(r.projectId)
+    const span = `${formatDate(r.start, 'MMM d')} to ${formatDate(r.end, 'MMM d')}`
+    if (inWindow(r.createdAt))
+      notify(db, {
+        event: 'request.created',
+        recipientIds: ['u-dana-whitfield'],
+        actorId: r.requestedById,
+        title: `${name(r.requestedById)} requested ${r.workType} for ${p.code}`,
+        body: `${r.allocation}% from ${span}. ${r.notes}`,
+        link: '/schedule/requests',
+        projectId: r.projectId,
+        at: r.createdAt,
+      })
+    if (r.decidedAt && inWindow(r.decidedAt))
+      notify(db, {
+        event: r.status === 'Approved' ? 'request.approved' : 'request.declined',
+        recipientIds: [r.requestedById],
+        actorId: r.decidedById ?? 'u-dana-whitfield',
+        title:
+          r.status === 'Approved'
+            ? `${name(r.assignedUserId ?? '')} booked for ${p.code} ${r.workType}`
+            : `${name(r.decidedById ?? '')} declined ${r.workType} for ${p.code}`,
+        body: r.status === 'Approved' ? `${name(r.decidedById ?? '')} approved your request. ${r.allocation}% from ${span}.` : (r.decisionNote ?? ''),
+        link: '/schedule/requests',
+        projectId: r.projectId,
+        at: r.decidedAt,
+      })
+  }
 
   // Stable ids and order, and older notices mostly read
   db.notifications.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.userId.localeCompare(b.userId) || a.title.localeCompare(b.title))

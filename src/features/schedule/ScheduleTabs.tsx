@@ -1,0 +1,46 @@
+import { NavLink } from 'react-router'
+import { canApproveRequests, getCurrentUser } from '@/data/api'
+import { cn } from '@/lib/utils'
+import { usePendingCount } from './capacity/hooks'
+
+const TABS = [
+  { to: '/schedule', label: 'Board', end: true },
+  { to: '/schedule/capacity', label: 'Capacity', end: false },
+  { to: '/schedule/requests', label: 'Requests', end: false },
+] as const
+
+/** Board, capacity and requests share /schedule. Directors see how many requests wait on them. */
+export function ScheduleTabs() {
+  const { data: pending = 0 } = usePendingCount()
+  const approver = canApproveRequests(getCurrentUser())
+  return (
+    <nav aria-label="Schedule views" className="flex w-fit max-w-full overflow-x-auto rounded-full bg-muted p-1">
+      {TABS.map((t) => (
+        <NavLink
+          key={t.to}
+          to={t.to}
+          end={t.end}
+          className={({ isActive }) =>
+            cn(
+              'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition hover:text-foreground',
+              isActive && 'bg-background text-foreground shadow-sm',
+            )
+          }
+        >
+          {t.label}
+          {t.to === '/schedule/requests' && pending > 0 && (
+            <span
+              className={cn(
+                'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-5 font-bold tabular-nums',
+                approver ? 'bg-div-orange text-white' : 'bg-foreground/10 text-foreground',
+              )}
+              aria-label={`${pending} pending`}
+            >
+              {pending}
+            </span>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
