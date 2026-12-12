@@ -150,3 +150,22 @@
 @utility bg-div-hero {
   background-image: linear-gradient(180deg, #001e62 0%, #080e2b 100%);
 }
+
+/* Print: documents such as the punch report print on white paper in any theme */
+@media print {
+  @page {
+    size: letter;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: white !important;
+  }
+  .punch-report {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .punch-report thead {
+    display: table-header-group;
+  }
+}
