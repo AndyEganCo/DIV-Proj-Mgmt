@@ -1,4 +1,5 @@
-import { ArrowLeft, ExternalLink, Send, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ExternalLink, FilePlus2, FileText, Send, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { StatusBadge } from '@/components/StatusBadge'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -13,7 +14,8 @@ import { cn } from '@/lib/utils'
 import { D365Badge, formatUsd, PurposeBadge, RevisionPill, SupersededBadge } from './badges'
 import { BomCompare } from './BomCompare'
 import { DOCUMENT_ICON } from './DocumentsTab'
-import { useDocument, useUserMap } from './hooks'
+import { useDocument, useRevisionDraftContext, useUserMap } from './hooks'
+import { IssueRevisionDialog } from './IssueRevisionDialog'
 
 const dateTime = (iso: string) => formatDate(iso, 'MMM d, yyyy h:mm a')
 
@@ -54,6 +56,14 @@ function RevisionDetail({ revision, users, sharePointUrl }: { revision: Document
           </Field>
           {revision.value !== undefined && <Field label="Value">{formatUsd(revision.value)}</Field>}
           {revision.bomLines && <Field label="Lines">{revision.bomLines.length}</Field>}
+          {revision.fileName && (
+            <Field label="File">
+              <span className="inline-flex max-w-full items-center gap-1.5">
+                <FileText className="size-3.5 shrink-0 text-div-blue" />
+                <span className="truncate">{revision.fileName}</span>
+              </span>
+            </Field>
+          )}
         </dl>
         {revision.bomLines && (
           <Table>
@@ -172,6 +182,7 @@ function LinkedIssues({ detail }: { detail: DocumentDetail }) {
           <Link key={issue.id} to={`/projects/${issue.projectId}/issues/${issue.id}`} className="-mx-2 flex flex-wrap items-center gap-2 rounded-lg px-2 py-2.5 hover:bg-muted/60">
             <span className="font-mono text-xs text-muted-foreground">{issueNumber(issue.seq)}</span>
             <span className="min-w-0 flex-1 basis-40 truncate text-sm font-medium">{issue.title}</span>
+            {revisionStatus !== 'current' && issue.status !== 'Complete' && issue.status !== 'Cancelled' && <span className="text-xs text-[#a35a00] dark:text-div-orange">Found on superseded rev</span>}
             <RevisionPill revision={{ label: revisionLabel, status: revisionStatus }} />
             <StatusBadge status={issue.status} />
           </Link>
@@ -213,6 +224,8 @@ export function DocumentPage() {
   const { documentId } = useParams()
   const [params, setParams] = useSearchParams()
   const { data: detail, isLoading } = useDocument(documentId)
+  const { data: draft } = useRevisionDraftContext(documentId)
+  const [issuing, setIssuing] = useState(false)
   const users = useUserMap()
 
   if (isLoading) return <Skeleton className="h-64 rounded-2xl" />
@@ -268,13 +281,19 @@ export function DocumentPage() {
               <a href="#bom-compare">Compare revisions</a>
             </Button>
           )}
-          <Button asChild>
+          <Button variant={draft?.canIssue ? 'outline' : 'default'} asChild>
             <a href={doc.sharePointUrl} target="_blank" rel="noreferrer">
               Open in SharePoint <ExternalLink />
             </a>
           </Button>
+          {draft?.canIssue && (
+            <Button onClick={() => setIssuing(true)}>
+              <FilePlus2 /> Issue new revision
+            </Button>
+          )}
         </div>
       </div>
+      <IssueRevisionDialog doc={doc} open={issuing} onOpenChange={setIssuing} onIssued={() => setParams({}, { replace: true })} />
 
       {selected && selected.status !== 'current' && current && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-div-red/40 bg-div-red/10 px-4 py-3 text-div-red">
@@ -294,7 +313,7 @@ export function DocumentPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {selected && <RevisionDetail revision={selected} users={users} sharePointUrl={doc.sharePointUrl} />}
-          {isBom && <BomCompare revisions={revisions} currentId={current?.id} />}
+          {isBom && <BomCompare key={current?.id} revisions={revisions} currentId={current?.id} />}
           <LinkedIssues detail={detail} />
         </div>
         <div className="min-w-0 space-y-6">
