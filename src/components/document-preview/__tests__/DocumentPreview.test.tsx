@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react'
+import { read, resetDemo } from '@/data/store'
 import { renderApp } from '@/test/render'
 
 describe('document previews', () => {
@@ -33,5 +34,17 @@ describe('document previews', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/CO-002/, { selector: 'h2' })).toBeInTheDocument()
     expect(await within(dialog).findByText('Page 1 of 3')).toBeInTheDocument()
+  })
+
+  it('shows the drawing an RFI asks about and the package a submittal sent', async () => {
+    resetDemo()
+    const rfi = read().rfis.find((r) => r.projectId === 'p-p-1042' && r.documentId)!
+    const sub = read().submittals.find((s) => s.projectId === 'p-p-1042' && s.documentId)!
+    const view = await renderApp(`/projects/p-p-1042/rfis/${rfi.id}`)
+    expect(await screen.findByText(rfi.drawingRef ? `Drawing, ${rfi.drawingRef}` : 'Drawing')).toBeInTheDocument()
+    expect(await screen.findByText(/^Page 1 of/)).toBeInTheDocument()
+    view.unmount()
+    await renderApp(`/projects/p-p-1042/submittals/${sub.id}`)
+    expect(await screen.findByText(`Package, Rev ${sub.revision}`)).toBeInTheDocument()
   })
 })
