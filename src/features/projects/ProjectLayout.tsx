@@ -23,6 +23,7 @@ const TABS = [
   { to: 'risks', label: 'Risks' },
   { to: 'labels', label: 'QR labels' },
   { to: 'service', label: 'Warranty and service' },
+  { to: 'lessons', label: 'Lessons' },
   { to: 'team', label: 'Team and schedule' },
 ]
 

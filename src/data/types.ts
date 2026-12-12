@@ -1008,6 +1008,8 @@ export interface DemoDatabase {
   warranties: Warranty[]
   serviceHandoffs: ServiceHandoff[]
   serviceTickets: ServiceTicket[]
+  lessons: Lesson[]
+  projectTemplates: ProjectTemplate[]
 }
 
 // ---------- Risk register ----------
@@ -1216,4 +1218,43 @@ export interface ServiceTicket {
   openedAt: ISODateTime
   scheduledFor: ISODate | null
   resolvedAt: ISODateTime | null
+}
+
+// ---------- Lessons learned and project templates ----------
+
+export const LESSON_PHASES = ['Sales handoff', 'Design', 'Procurement', 'Install', 'Commissioning', 'Closeout'] as const
+export type LessonPhase = (typeof LESSON_PHASES)[number]
+
+export interface Lesson {
+  id: Id
+  /** The job it came from, or null for a general lesson */
+  projectId: Id | null
+  title: string
+  body: string
+  phase: LessonPhase
+  kind: 'Repeat' | 'Avoid'
+  systems: string[]
+  authorId: Id
+  createdAt: ISODateTime
+  /** People who found it useful */
+  helpfulIds: Id[]
+}
+
+export const VENUE_TYPES = ['House of worship', 'Performing arts', 'Broadcast', 'Education and esports', 'Corporate'] as const
+export type VenueType = (typeof VENUE_TYPES)[number]
+
+/** A project setup saved from a past job, applied to start the next one */
+export interface ProjectTemplate {
+  id: Id
+  name: string
+  description: string
+  venueType: VenueType
+  sourceProjectId: Id | null
+  checklistTemplateIds: Id[]
+  /** Day offsets from the project start date */
+  milestones: { name: string; startDay: number; endDay: number }[]
+  risks: { title: string; category: RiskCategory; likelihood: number; impact: number; mitigation: string }[]
+  lessonIds: Id[]
+  createdById: Id
+  createdAt: ISODateTime
 }
