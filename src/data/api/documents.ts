@@ -67,6 +67,12 @@ export function syncChangeOrderFromD365(db: DemoDatabase, doc: ProjectDocument):
   if (doc.type !== 'Change Order') return null
   const project = db.projects.find((p) => p.id === doc.projectId)
   const current = db.revisions.find((r) => r.id === doc.currentRevisionId)
+  // Change orders run through the CO workflow: D365 has the ones synced after signing, and the ones out for signature
+  const co = db.changeOrders?.find((c) => c.documentId === doc.id)
+  if (co) {
+    if (co.d365) return { d365Number: co.d365.number, status: 'Approved', syncedAt: co.d365.syncedAt }
+    if (co.status !== 'sent') return null
+  }
   return {
     d365Number: `${project?.number ?? 'PRJ'}-${doc.number}`,
     status: current?.purpose === 'Signed' ? 'Approved' : 'Pending approval',

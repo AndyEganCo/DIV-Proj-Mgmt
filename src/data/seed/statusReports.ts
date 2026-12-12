@@ -179,7 +179,8 @@ function buildBillingLines(db: DemoDatabase, project: Project): BillingLine[] {
     line(3, '5% final completion', 5, 'Not issued', false, false),
   ]
   db.documents
-    .filter((d) => d.projectId === project.id && d.type === 'Change Order')
+    // Declined or voided COs are off the log
+    .filter((d) => d.projectId === project.id && d.type === 'Change Order' && db.revisions.find((r) => r.id === d.currentRevisionId)?.status !== 'void')
     .sort((a, b) => a.number.localeCompare(b.number))
     .forEach((d, i) => {
       const rev = db.revisions.find((r) => r.id === d.currentRevisionId)
