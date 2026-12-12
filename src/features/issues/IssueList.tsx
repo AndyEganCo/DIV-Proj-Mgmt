@@ -1,5 +1,5 @@
 import { Columns3, List, SearchX } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -17,7 +17,7 @@ import { facetOptions, hasFilters, matchesState, runIssueQuery, SAVED_VIEWS, vie
  * Saved views, filters and the issue table or board for one project or for every
  * project the signed in person is on. All state is in the URL.
  */
-export function IssueList({ scope }: { scope: IssueRowScope }) {
+export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: ReactNode }) {
   const allProjects = !scope.projectId
   const me = getCurrentUserId()
   const { data: rows, isLoading } = useIssueRows(scope)
@@ -40,7 +40,8 @@ export function IssueList({ scope }: { scope: IssueRowScope }) {
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Saved views" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="flex items-start gap-2">
+      <div role="group" aria-label="Saved views" className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 pb-1">
         {SAVED_VIEWS.map((v) => {
           const selected = query.view === v.id
           return (
@@ -68,6 +69,8 @@ export function IssueList({ scope }: { scope: IssueRowScope }) {
             </button>
           )
         })}
+      </div>
+      {actions && <div className="shrink-0">{actions}</div>}
       </div>
 
       <IssueFilterBar

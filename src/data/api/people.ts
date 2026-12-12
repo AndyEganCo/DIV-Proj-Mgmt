@@ -62,7 +62,7 @@ export async function updateUser(id: Id, patch: UserPatch): Promise<User> {
   })
 }
 
-export type ContactInput = Omit<Contact, 'id'>
+export type ContactInput = Omit<Contact, 'id' | 'needsReview'>
 
 function cleanContact(input: ContactInput): ContactInput {
   const c = {
@@ -97,6 +97,8 @@ export async function updateContact(id: Id, input: ContactInput): Promise<Contac
     if (!contact) throw new Error('Contact not found')
     if (db.contacts.some((x) => x.id !== id && x.email === c.email)) throw new Error(`${c.email} is already a contact`)
     Object.assign(contact, c)
+    // An admin saving the contact counts as reviewing it
+    delete contact.needsReview
     return contact
   })
 }
