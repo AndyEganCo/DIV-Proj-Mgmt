@@ -394,8 +394,9 @@ export interface AssignmentRequest {
   projectId: Id
   requestedById: Id
   workType: WorkType
-  start: ISODate
-  end: ISODate
+  /** null while the request is unscheduled: the approver puts dates on it */
+  start: ISODate | null
+  end: ISODate | null
   allocation: number
   notes: string
   status: AssignmentRequestStatus
@@ -408,6 +409,8 @@ export interface AssignmentRequest {
   assignmentId?: Id | null
   /** Reason given on decline, or a note on approval */
   decisionNote?: string
+  /** What the approver changed before approving, in plain words */
+  changes?: string[]
 }
 
 /**

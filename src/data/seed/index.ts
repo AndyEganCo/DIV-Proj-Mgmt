@@ -406,6 +406,19 @@ export function buildSeed(): DemoDatabase {
       decisionNote: `No programmer has room in Sprint ${db.sprints[7].number}. Resubmit for Sprint ${db.sprints[8].number} or split it at 50%.`,
     },
   )
+  // An unscheduled request: the PM knows the work is coming but not when
+  db.assignmentRequests.push({
+    id: 'ar-6',
+    projectId: 'p-p-1057',
+    requestedById: 'u-marcus-bell',
+    workType: 'Change Order',
+    start: null,
+    end: null,
+    allocation: 50,
+    notes: 'Owner is adding two IMAG cameras. CO package once the scope letter comes in, likely after the holidays.',
+    status: 'Pending',
+    createdAt: `${iso(-1)}T19:20:00.000Z`,
+  })
   // One approved request, tied to a booking that already exists
   const approvedBooking = db.assignments.find((a) => a.projectId === 'p-p-1042' && a.start > today)
   if (approvedBooking)
