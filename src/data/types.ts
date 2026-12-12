@@ -1265,6 +1265,7 @@ export interface DemoDatabase {
   changeOrders: ChangeOrder[]
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
+  projectBudgets: ProjectBudget[]
 }
 
 // ---------- Risk register ----------
@@ -1375,6 +1376,36 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Project budgets ----------
+
+/** Labor hours a signed change order adds to the budget, by work type */
+export interface BudgetChangeOrderLabor {
+  /** The CO document */
+  documentId: Id
+  hours: Partial<Record<TimeCategory, number>>
+}
+
+/**
+ * The sold budget for a project, as estimating handed it over. Revenue comes
+ * from the contract value and signed COs, equipment actuals from the D365
+ * Items Required, and labor actuals from timesheets.
+ */
+export interface ProjectBudget {
+  projectId: Id
+  /** Blended cost per labor hour, USD */
+  laborCostRate: number
+  /** Sold labor hours by work type, before change orders */
+  laborHours: Partial<Record<TimeCategory, number>>
+  /** Sold equipment and material cost, before change orders */
+  equipmentCost: number
+  /** Freight, travel expenses, subcontractors */
+  otherCost: number
+  /** Hours booked in D365 before timesheets moved to the hub */
+  priorHours: Partial<Record<TimeCategory, number>>
+  priorHoursAsOf: ISODate | null
+  changeOrderLabor: BudgetChangeOrderLabor[]
 }
 
 // ---------- Travel and expenses ----------
