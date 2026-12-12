@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, CalendarMinus, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarMinus, ChevronDown, SlidersHorizontal, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   defaultBookingRange,
@@ -28,7 +29,7 @@ import { AssignmentSheet, type SheetState } from './AssignmentSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useScheduleBoard } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
 import { dayOffset, DAY_PX, nearestScale, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
-import { Segmented, UtilBar, UtilPill } from './parts'
+import { Segmented, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
 import { Timeline, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
@@ -39,19 +40,7 @@ type ColorBy = 'project' | 'workType'
 
 const OTHER = 'other'
 
-function Stat({ label, value, tone, children }: { label: string; value: string | number; tone?: string; children?: React.ReactNode }) {
-  return (
-    <Card className="gap-0 rounded-xl py-0">
-      <CardContent className="px-4 py-2.5 sm:py-3">
-        <div className="flex items-center gap-2">
-          <span className={cn('font-display text-xl font-bold tabular-nums sm:text-2xl', tone)}>{value}</span>
-          {children}
-        </div>
-        <div className="text-xs text-muted-foreground">{label}</div>
-      </CardContent>
-    </Card>
-  )
-}
+const fieldLabel = 'grid gap-1.5 text-sm font-medium'
 
 export function SchedulePage() {
   const { data: board, isLoading } = useScheduleBoard()
@@ -94,6 +83,8 @@ export function SchedulePage() {
   const [creating, setCreating] = useState<AssignmentDraft | null>(null)
   const [editing, setEditing] = useState(false)
   const [timeOff, setTimeOff] = useState<TimeOffDraft | null>(null)
+  const [controlsOpen, setControlsOpen] = useState(false)
+  const [showConflicts, setShowConflicts] = useState(false)
   const edits = useBoardEdits()
   // Managers book and move work. Everyone else adds their own time off and asks to move their bookings.
   const { data: rights } = useMyBookingRights()
@@ -384,222 +375,271 @@ export function SchedulePage() {
 
   const scale = nearestScale(dayPx)
   const filtersOn = !!(search || teamId || projectId || workType || conflictsOnly || onlyPerson)
+  const activeFilters = [teamId, projectId, workType, conflictsOnly].filter(Boolean).length
+  const clearFilters = () => {
+    setSearch('')
+    setTeamId('')
+    setProjectId('')
+    setWorkType('')
+    setConflictsOnly(false)
+    showEveryone()
+  }
+  const myUtil = me ? util.get(me.id) : undefined
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Team schedule"
-        description={
-          manager
-            ? 'Who is working on what, sprint by sprint. Drag a bar to move it (press and hold on a phone), drag an edge to change dates, click an open day to add work. Utilization and conflicts update as you go.'
-            : 'Who is working on what, sprint by sprint. Managers book and move work. Add your time off here, and open one of your bookings to ask for a move.'
-        }
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link to="/settings/calendars" aria-label="Add to my calendar" title="Add to my calendar">
+                <CalendarPlus /> <span className="hidden sm:inline">Add to my calendar</span>
+              </Link>
+            </Button>
             {manager && (
               <Button variant="outline" onClick={() => me && setTimeOff({ userId: me.id, start: today })}>
+                <CalendarMinus /> <span className="hidden sm:inline">Add time off</span>
+                <span className="sr-only sm:hidden">Add time off</span>
+              </Button>
+            )}
+            {manager ? (
+              <Button onClick={() => create(undefined, focus && focus.start > today ? focus.start : today)} disabled={!board}>
+                <Plus /> New task
+              </Button>
+            ) : (
+              <Button onClick={() => me && setTimeOff({ userId: me.id, start: focus && focus.start > today ? focus.start : today })} disabled={!me}>
                 <CalendarMinus /> Add time off
               </Button>
             )}
-            <Button variant="outline" asChild>
-              <Link to="/settings/calendars">
-                <CalendarPlus /> Add to my calendar
-              </Link>
-            </Button>
           </>
         }
       />
       <ScheduleTabs />
 
-      {/* Sprint in focus and its rollup */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
-        <Card className="gap-0 rounded-xl py-0 lg:w-80">
-          <CardContent className="flex items-center gap-2 px-3 py-2.5">
-            <Button size="icon" variant="ghost" aria-label="Previous sprint" disabled={fi <= 0} onClick={() => goSprint(fi - 1)}>
-              <ChevronLeft />
-            </Button>
-            <div className="min-w-0 flex-1 text-center">
-              <div className="font-display text-lg font-bold" aria-live="polite">
-                {focus ? `Sprint ${focus.number}` : 'No sprint'}
-                {fi === currentIdx && <span className="ml-2 align-middle text-xs font-semibold text-div-blue-deep dark:text-div-blue">Now</span>}
-              </div>
-              <div className="text-xs text-muted-foreground tabular-nums">{focus && `${formatDate(focus.start, 'MMM d')} to ${formatDate(focus.end, 'MMM d, yyyy')}`}</div>
-            </div>
-            <Button size="icon" variant="ghost" aria-label="Next sprint" disabled={fi >= sprints.length - 1} onClick={() => goSprint(fi + 1)}>
-              <ChevronRight />
-            </Button>
-          </CardContent>
-        </Card>
-        <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Utilization this sprint" value={`${stats.all.pct}%`} tone={stats.all.pct > 100 ? 'text-div-red' : undefined}>
-            <UtilBar pct={stats.all.pct} />
-          </Stat>
-          <Stat label="Open days to book" value={stats.all.openDays} tone="text-div-blue-deep dark:text-div-blue" />
-          <Stat label="Conflicts this sprint" value={focusConflicts.length} tone={focusConflicts.length ? 'text-div-red' : undefined} />
-          <Stat label="People out at least a day" value={stats.out} />
-        </div>
-      </div>
-
-      {focusConflicts.length > 0 && (
-        <Card className="gap-0 rounded-xl border-div-red/30 py-0">
-          <CardContent className="px-4 py-3">
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
-              <AlertTriangle className="size-4 text-div-red" />
-              {focusConflicts.length === 1 ? '1 conflict needs a look' : `${focusConflicts.length} conflicts need a look`} in Sprint {focus?.number}
-            </div>
-            <ul className="flex flex-wrap gap-2">
-              {focusConflicts.map((c) => {
-                const p = people.find((x) => x.id === c.userId)
-                return (
-                  <li key={`${c.userId}-${c.kind}-${c.start}`}>
-                    <button
-                      type="button"
-                      onClick={() => setSheet({ kind: 'view', id: c.assignmentIds[0] })}
-                      className="rounded-md border border-div-red/30 bg-div-red/5 px-2.5 py-1 text-xs hover:bg-div-red/10"
-                    >
-                      <span className="font-semibold">{p?.name}</span> <span className="text-muted-foreground">{c.message}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Filters and view controls */}
-      <div className="flex flex-wrap items-center gap-2 [&>[data-slot=native-select-wrapper]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=native-select-wrapper]]:w-fit">
-        <div className="relative w-full sm:w-52">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
-        </div>
-        <NativeSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-          <NativeSelectOption value="">All teams</NativeSelectOption>
-          {board?.teams.map((t) => (
-            <NativeSelectOption key={t.id} value={t.id}>
-              {t.name}
-            </NativeSelectOption>
-          ))}
-          <NativeSelectOption value={OTHER}>Not on a team</NativeSelectOption>
-        </NativeSelect>
-        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
-          <NativeSelectOption value="">All projects</NativeSelectOption>
-          {board?.projects.map((p) => (
-            <NativeSelectOption key={p.id} value={p.id}>
-              {p.code} {p.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Work type" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')}>
-          <NativeSelectOption value="">All work types</NativeSelectOption>
-          {WORK_TYPES.map((w) => (
-            <NativeSelectOption key={w} value={w}>
-              {w}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {onlyPerson && (
-          <Button variant="secondary" onClick={showEveryone} aria-label={`Showing only ${onlyPerson.name}. Show everyone`}>
-            <UserRound /> Only {onlyPerson.name} <X />
-          </Button>
-        )}
-        {myScope && !onlyPerson && myScope.choices.length > 1 && (
-          <NativeSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setScopePick(e.target.value as ViewScope)}>
-            {myScope.choices.map((c) => (
-              <NativeSelectOption key={c} value={c}>
-                {VIEW_SCOPE_MINE[c]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-        <Button variant={conflictsOnly ? 'secondary' : 'outline'} aria-pressed={conflictsOnly} onClick={() => setConflictsOnly(!conflictsOnly)}>
-          <AlertTriangle /> Conflicts
-        </Button>
-        {filtersOn && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setSearch('')
-              setTeamId('')
-              setProjectId('')
-              setWorkType('')
-              setConflictsOnly(false)
-              showEveryone()
-            }}
-          >
-            <X /> Clear
-          </Button>
-        )}
-      </div>
-
+      {/* One compact toolbar: sprint, search, filters, view. Everything else lives in the Filters sheet. */}
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex h-9 items-center justify-between rounded-lg border bg-card max-sm:flex-1">
+          <Button size="icon" variant="ghost" className="size-8" aria-label="Previous sprint" disabled={fi <= 0} onClick={() => goSprint(fi - 1)}>
+            <ChevronLeft />
+          </Button>
+          <div className="min-w-0 px-1 text-center leading-tight" aria-live="polite">
+            <span className="font-display text-sm font-bold">{focus ? `Sprint ${focus.number}` : 'No sprint'}</span>
+            {fi === currentIdx && <span className="ml-1.5 text-xs font-semibold text-div-blue-deep dark:text-div-blue">Now</span>}
+            <span className="ml-1.5 text-xs text-muted-foreground tabular-nums max-sm:hidden">{focus && `${formatDate(focus.start, 'MMM d')} to ${formatDate(focus.end, 'MMM d')}`}</span>
+          </div>
+          <Button size="icon" variant="ghost" className="size-8" aria-label="Next sprint" disabled={fi >= sprints.length - 1} onClick={() => goSprint(fi + 1)}>
+            <ChevronRight />
+          </Button>
+        </div>
+        {fi !== currentIdx && (
+          <Button variant="outline" size="sm" onClick={() => goSprint(currentIdx)}>
+            <CalendarClock /> This sprint
+          </Button>
+        )}
         <Segmented
           label="View"
           value={view}
           onChange={setView}
           options={[
-            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> Timeline</>) },
-            { value: 'grid', label: (<><Table2 className="size-3.5" /> Grid</>) },
+            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> <span className="max-sm:sr-only">Timeline</span></>) },
+            { value: 'grid', label: (<><Table2 className="size-3.5" /> <span className="max-sm:sr-only">Grid</span></>) },
           ]}
         />
-        {view === 'timeline' && (
-          <>
-            <Segmented
-              label="Zoom"
-              value={scale.key}
-              onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
-              options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
-            />
-            <Segmented
-              label="Color bars by"
-              value={colorBy}
-              onChange={setColorBy}
-              options={[
-                { value: 'project', label: 'By project' },
-                { value: 'workType', label: 'By work type' },
-              ]}
-            />
-          </>
-        )}
-        <div className="ml-auto flex flex-wrap gap-2">
-          {selected.size > 0 && nextSprint && (
-            <Button variant="outline" onClick={() => copyForward([...selected])} disabled={edits.copying}>
-              <CopyPlus /> Copy {selected.size} to Sprint {nextSprint.number}
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => goSprint(currentIdx)}>
-            <CalendarClock /> This sprint
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
+          </div>
+          <Button variant={activeFilters ? 'secondary' : 'outline'} onClick={() => setControlsOpen(true)} aria-label={activeFilters ? `Filters, ${activeFilters} on` : 'Filters'}>
+            <SlidersHorizontal /> <span className="max-sm:sr-only">Filters</span>
+            {activeFilters > 0 && (
+              <span aria-hidden className="inline-flex min-w-4 items-center justify-center rounded-full bg-div-blue px-1 text-[10px] leading-4 font-bold text-white">
+                {activeFilters}
+              </span>
+            )}
           </Button>
-          {manager ? (
-            <Button onClick={() => create(undefined, focus && focus.start > today ? focus.start : today)} disabled={!board}>
-              <Plus /> New task
-            </Button>
-          ) : (
-            <Button onClick={() => me && setTimeOff({ userId: me.id, start: focus && focus.start > today ? focus.start : today })} disabled={!me}>
-              <CalendarMinus /> Add time off
-            </Button>
-          )}
         </div>
       </div>
 
-      {view === 'timeline' && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label="Legend">
-          {legend.map((l) => (
-            <span key={l.key} className="inline-flex items-center gap-1.5" title={l.title}>
-              <span className="size-2.5 rounded-full" style={{ backgroundColor: l.color }} />
-              {l.label}
-            </span>
-          ))}
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO or holiday
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict
-          </span>
-          <span className="hidden text-muted-foreground md:inline">Drag any sprint line left or right to zoom, or hold Ctrl and scroll.</span>
-          {manager && <span className="text-muted-foreground md:hidden">Press and hold a bar to move it.</span>}
+      {(onlyPerson || selected.size > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {onlyPerson && (
+            <Button variant="secondary" size="sm" onClick={showEveryone} aria-label={`Showing only ${onlyPerson.name}. Show everyone`}>
+              <UserRound /> Only {onlyPerson.name} <X />
+            </Button>
+          )}
+          {selected.size > 0 && nextSprint && (
+            <Button variant="outline" size="sm" onClick={() => copyForward([...selected])} disabled={edits.copying}>
+              <CopyPlus /> Copy {selected.size} to Sprint {nextSprint.number}
+            </Button>
+          )}
         </div>
       )}
+
+      {/* Sprint numbers: managers see the team rollup and conflicts, everyone else sees their own load */}
+      {manager ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Sprint summary">
+          <span className="inline-flex items-center gap-1.5">
+            <span className={cn('font-semibold text-foreground tabular-nums', stats.all.pct > 100 && 'text-div-red')}>{stats.all.pct}%</span> utilized
+          </span>
+          <span>
+            <span className="font-semibold text-foreground tabular-nums">{stats.all.openDays}</span> open days
+          </span>
+          <span>
+            <span className="font-semibold text-foreground tabular-nums">{stats.out}</span> out at least a day
+          </span>
+          {focusConflicts.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={showConflicts}
+              onClick={() => setShowConflicts(!showConflicts)}
+              className="inline-flex items-center gap-1 rounded-md border border-div-red/30 bg-div-red/5 px-2 py-0.5 font-semibold text-foreground hover:bg-div-red/10"
+            >
+              <AlertTriangle className="size-3.5 text-div-red" />
+              {focusConflicts.length === 1 ? '1 conflict' : `${focusConflicts.length} conflicts`}
+              <ChevronDown className={cn('size-3.5 transition-transform', showConflicts && 'rotate-180')} />
+            </button>
+          )}
+        </div>
+      ) : (
+        myUtil && (
+          <p className="text-xs text-muted-foreground">
+            You are <span className={cn('font-semibold text-foreground tabular-nums', myUtil.pct > 100 && 'text-div-red')}>{myUtil.pct}%</span> booked in Sprint{' '}
+            {focus?.number}
+            {myUtil.daysOff > 0 && `, ${myUtil.daysOff} ${myUtil.daysOff === 1 ? 'day' : 'days'} off`}. Open one of your bookings to ask for a move.
+          </p>
+        )
+      )}
+
+      {manager && showConflicts && focusConflicts.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label={`Conflicts in Sprint ${focus?.number}`}>
+          {focusConflicts.map((c) => {
+            const p = people.find((x) => x.id === c.userId)
+            return (
+              <li key={`${c.userId}-${c.kind}-${c.start}`}>
+                <button
+                  type="button"
+                  onClick={() => setSheet({ kind: 'view', id: c.assignmentIds[0] })}
+                  className="rounded-md border border-div-red/30 bg-div-red/5 px-2.5 py-1 text-xs hover:bg-div-red/10"
+                >
+                  <span className="font-semibold">{p?.name}</span> <span className="text-muted-foreground">{c.message}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <Sheet open={controlsOpen} onOpenChange={setControlsOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-sm">
+          <SheetHeader>
+            <SheetTitle className="font-display">Filters and view</SheetTitle>
+            <SheetDescription className="sr-only">Narrow who shows on the schedule and how it looks.</SheetDescription>
+          </SheetHeader>
+          <div className="grid gap-5 px-4 pb-6">
+            <section className="grid gap-2.5" aria-label="Filters">
+              {myScope && myScope.choices.length > 1 && (
+                <label className={fieldLabel}>
+                  Show
+                  <NativeSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setScopePick(e.target.value as ViewScope)} className="w-full">
+                    {myScope.choices.map((c) => (
+                      <NativeSelectOption key={c} value={c}>
+                        {VIEW_SCOPE_MINE[c]}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </label>
+              )}
+              <label className={fieldLabel}>
+                Team
+                <NativeSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="w-full">
+                  <NativeSelectOption value="">All teams</NativeSelectOption>
+                  {board?.teams.map((t) => (
+                    <NativeSelectOption key={t.id} value={t.id}>
+                      {t.name}
+                    </NativeSelectOption>
+                  ))}
+                  <NativeSelectOption value={OTHER}>Not on a team</NativeSelectOption>
+                </NativeSelect>
+              </label>
+              <label className={fieldLabel}>
+                Project
+                <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="w-full">
+                  <NativeSelectOption value="">All projects</NativeSelectOption>
+                  {board?.projects.map((p) => (
+                    <NativeSelectOption key={p.id} value={p.id}>
+                      {p.code} {p.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className={fieldLabel}>
+                Work type
+                <NativeSelect aria-label="Work type" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="w-full">
+                  <NativeSelectOption value="">All work types</NativeSelectOption>
+                  {WORK_TYPES.map((w) => (
+                    <NativeSelectOption key={w} value={w}>
+                      {w}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button variant={conflictsOnly ? 'secondary' : 'outline'} size="sm" aria-pressed={conflictsOnly} onClick={() => setConflictsOnly(!conflictsOnly)}>
+                  <AlertTriangle /> Conflicts only
+                </Button>
+                {filtersOn && (
+                  <Button variant="ghost" size="sm" onClick={clearFilters}>
+                    <X /> Clear
+                  </Button>
+                )}
+              </div>
+            </section>
+
+            {view === 'timeline' && (
+              <section className="grid gap-2.5" aria-label="Timeline view">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Timeline</h3>
+                <Segmented
+                  label="Zoom"
+                  value={scale.key}
+                  onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
+                  options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
+                />
+                <Segmented
+                  label="Color bars by"
+                  value={colorBy}
+                  onChange={setColorBy}
+                  options={[
+                    { value: 'project', label: 'By project' },
+                    { value: 'workType', label: 'By work type' },
+                  ]}
+                />
+                <div className="grid grid-cols-1 gap-1.5 text-xs" aria-label="Legend">
+                  {legend.map((l) => (
+                    <span key={l.key} className="inline-flex min-w-0 items-center gap-1.5" title={l.title}>
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+                      <span className="shrink-0">{l.label}</span>
+                      {l.title !== l.label && <span className="truncate text-muted-foreground">{l.title}</span>}
+                    </span>
+                  ))}
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO or holiday
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Drag any sprint line left or right to zoom, or hold Ctrl and scroll.
+                  {manager && ' Drag a bar to move it, or press and hold it on a phone. Drag an edge to change dates. Click an open day to add work.'}
+                  {!manager && ' Tap an open day on your row to add time off.'}
+                </p>
+              </section>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {isLoading || !board ? (
         <Skeleton className="h-[28rem] rounded-xl" />
