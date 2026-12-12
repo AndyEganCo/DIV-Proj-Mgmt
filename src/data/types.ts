@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'scheduleTask'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'siteLog' | 'scheduleTask'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -252,6 +252,7 @@ export type NotificationEvent =
   | 'project.roleAssigned'
   | 'statusReport.published'
   | 'schedule.slipped'
+  | 'siteLog.submitted'
   | 'rfi.sent'
   | 'rfi.answered'
   | 'rfi.closed'
@@ -831,6 +832,8 @@ export interface StatusReportSnapshot {
     lines: { label: string; value: number; contractStatus: BillingContractStatus; invoiced: number; paid: number; payment: PaymentStatus }[]
     totals: { contract: number; invoiced: number; paid: number; remaining: number }
   }
+  /** Site activity for the report week, from the signed daily logs. Missing on reports published before daily logs. */
+  siteActivity?: { daysLogged: number; crewHours: number; delayHours: number; topDelayCause: string | null; deliveries: number }
 }
 
 export interface StatusReport {
@@ -1246,6 +1249,97 @@ export interface ItemRequirement {
   modifiedAt: ISODateTime
 }
 
+// ---------- Daily site logs ----------
+
+export const SITE_WEATHER = ['Clear', 'Cloudy', 'Rain', 'Snow', 'Hot', 'Cold', 'Windy', 'Indoors only'] as const
+export type SiteWeather = (typeof SITE_WEATHER)[number]
+
+export const DELAY_CAUSES = [
+  'Waiting on GC',
+  'Other trades in the way',
+  'Material not on site',
+  'Site access',
+  'Power or network not ready',
+  'Owner change',
+  'Design question or RFI',
+  'Weather',
+  'Crew short',
+] as const
+export type DelayCause = (typeof DELAY_CAUSES)[number]
+
+/** One person on site. Div staff link a user; subs are typed in with their company. */
+export interface SiteLogCrew {
+  id: Id
+  userId: Id | null
+  name: string
+  company: string
+  hours: number
+}
+
+/** Work done in one room or on one system */
+export interface SiteLogWork {
+  id: Id
+  /** Room or system name as the crew calls it */
+  area: string
+  locationId: Id | null
+  description: string
+}
+
+export interface SiteLogDelay {
+  id: Id
+  cause: DelayCause
+  /** Crew hours lost */
+  hoursLost: number
+  description: string
+}
+
+export type DeliveryCondition = 'Good' | 'Damaged' | 'Short'
+
+/** Gear that showed up on site, tied to the PO and shipment where we have one */
+export interface SiteLogDelivery {
+  id: Id
+  shipmentId: Id | null
+  poNumber: string
+  description: string
+  condition: DeliveryCondition
+  note: string
+}
+
+export interface SiteLogPhoto {
+  id: Id
+  name: string
+  /** data: URL or public path in the demo */
+  url: string
+  caption: string
+}
+
+export interface SiteLogSafety {
+  toolboxTalk: string
+  incidents: number
+  notes: string
+}
+
+/** The install lead's report for one project on one day. Signed logs are locked. */
+export interface SiteLog {
+  id: Id
+  projectId: Id
+  date: ISODate
+  status: 'draft' | 'signed'
+  weather: SiteWeather | ''
+  crew: SiteLogCrew[]
+  work: SiteLogWork[]
+  delays: SiteLogDelay[]
+  deliveries: SiteLogDelivery[]
+  safety: SiteLogSafety
+  photos: SiteLogPhoto[]
+  notes: string
+  authorId: Id
+  signedById: Id | null
+  signedAt: ISODateTime | null
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
 // ---------- The whole demo database ----------
 
 // ---------- Sales handoff: projects converted in D365 ----------
@@ -1337,6 +1431,7 @@ export interface DemoDatabase {
   changeOrders: ChangeOrder[]
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
+  siteLogs: SiteLog[]
   projectBudgets: ProjectBudget[]
 }
 
