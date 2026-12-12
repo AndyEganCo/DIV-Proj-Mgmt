@@ -186,8 +186,11 @@ export const FIELD_LABELS: Record<string, string> = {
   clientVisible: 'Client visible',
   tags: 'Tags',
   documentRevisionId: 'Found on drawing',
+  clientApproval: 'Client sign off',
   ...PERSON_ROLE_LABELS,
 }
+
+const CLIENT_APPROVAL_LABELS: Record<string, string> = { requested: 'Waiting on client', approved: 'Signed off', rejected: 'Sent back' }
 
 export interface HistoryEntry {
   id: Id
@@ -225,6 +228,8 @@ export function readableValue(db: DemoDatabase, field: string | undefined, value
     }
     case 'documentRevisionId':
       return revisionLabel(db, value)
+    case 'clientApproval':
+      return CLIENT_APPROVAL_LABELS[value] ?? value
     default:
       return value
   }

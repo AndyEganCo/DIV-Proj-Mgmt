@@ -29,10 +29,11 @@ import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
 import { seedChecklists } from './checklists'
 import { seedNotifications } from './notifications'
+import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { createRandom } from './random'
 
-export const DB_VERSION = 8
+export const DB_VERSION = 9
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -80,6 +81,7 @@ export function buildSeed(): DemoDatabase {
     checklistTemplates: [],
     checklists: [],
     jobRuns: [],
+    clientApprovals: [],
   }
 
   // ---------- Users ----------
@@ -685,6 +687,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Punch list (after notifications: a walk is quiet until it is assigned) ----------
   seedPunch(db)
+
+  // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
+  seedPortal(db)
 
   return db
 }

@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   AtSign,
+  BadgeCheck,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
@@ -13,10 +14,13 @@ import {
   CirclePlus,
   FileStack,
   MessageSquare,
+  MessagesSquare,
   PackageCheck,
   PackageX,
   PenLine,
+  Stamp,
   TriangleAlert,
+  Undo2,
   UserCheck,
   type LucideIcon,
 } from 'lucide-react'
@@ -47,6 +51,10 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'schedule.summary': { label: 'Sprint summary', icon: CalendarRange, tone: 'info' },
   'checklist.failed': { label: 'Checklist line failed', icon: ClipboardX, tone: 'danger' },
   'checklist.signedOff': { label: 'Checklist signed off', icon: ClipboardCheck, tone: 'done' },
+  'client.approvalRequested': { label: 'Sign off requested', icon: Stamp, tone: 'info' },
+  'client.approved': { label: 'Client signed off', icon: BadgeCheck, tone: 'done' },
+  'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
+  'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

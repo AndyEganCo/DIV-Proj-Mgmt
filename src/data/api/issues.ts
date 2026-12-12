@@ -178,14 +178,30 @@ export async function updateIssue(id: Id, patch: IssuePatch, opts: { note?: stri
   })
 }
 
-export async function addComment(issueId: Id, body: string, mentionIds: Id[] = []): Promise<IssueComment> {
+/** Post an update. With shareWithClient on a client visible issue, the client sees it in the portal and gets a notice. */
+export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [], opts: { shareWithClient?: boolean } = {}): Promise<IssueComment> {
   await latency()
   const me = requireCurrentUser()
   return write((db) => {
     const issue = db.issues.find((i) => i.id === issueId)
     if (!issue) throw new Error('Issue not found')
+    const shared = !!opts.shareWithClient
+    if (shared && !issue.clientVisible) throw new Error('Make the issue client visible before sharing an update')
     const comment: IssueComment = { id: newId('cm'), issueId, authorId: me.id, body, mentionIds, createdAt: new Date().toISOString() }
+    if (shared) comment.clientVisible = true
     db.comments.push(comment)
+    if (shared) {
+      const clients = db.projectMembers.filter((m) => m.projectId === issue.projectId && m.role === 'client').map((m) => m.userId)
+      notify(db, {
+        event: 'issue.commented',
+        recipientIds: clients,
+        actorId: me.id,
+        title: `New update on ${issueNumber(issue.seq)}: ${issue.title}`,
+        body: `${me.name}: ${body}`,
+        link: `/portal/projects/${issue.projectId}/items/${issue.id}`,
+        projectId: issue.projectId,
+      })
+    }
     issue.updatedAt = comment.createdAt
     const name = label(db, issue)
     if (mentionIds.length)
