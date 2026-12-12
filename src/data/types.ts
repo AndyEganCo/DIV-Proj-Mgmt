@@ -32,6 +32,8 @@ export interface User {
   holidaySet: 'US' | 'IN'
   skills: WorkType[]
   avatarColor: string
+  /** Engineering team on the schedule. Unset for people who are not on one (PMs, installers). */
+  teamId?: Id | null
   /** Work phone, shown on status reports and contact cards */
   phone?: string
 }
@@ -53,6 +55,9 @@ export interface ProjectMember {
   projectId: Id
   userId: Id
   role: ProjectRole
+  /** Expected first and last day on the job. Unset means the role's default span from the project dates. */
+  start?: ISODate
+  end?: ISODate
 }
 
 // ---------- Projects ----------
@@ -187,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'rfi' | 'submittal'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'rfi' | 'submittal' | 'timesheet'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -244,6 +249,10 @@ export type NotificationEvent =
   | 'rfi.closed'
   | 'submittal.submitted'
   | 'submittal.returned'
+  | 'timesheet.submitted'
+  | 'timesheet.approved'
+  | 'timesheet.returned'
+  | 'timesheet.reminder'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -303,18 +312,63 @@ export interface NotificationPref {
 
 // ---------- People scheduling (Phase 2) ----------
 
+/**
+ * Engineering work types, as the FP Engineering Schedule names them. A task
+ * reads "Project - work type", for example "Harbor Point - CD DI".
+ * CD is the control and signal design set, FP the floor plan and power set.
+ */
 export const WORK_TYPES = [
-  'DI',
-  'IFC',
-  'Commissioning',
-  'On Site',
-  'Site Visit',
+  'CD DI',
+  'FP DI',
+  'CD IFC',
+  'FP IFC',
   'BOM Review',
-  'Training',
+  'Change Order',
+  'Redlines',
+  'As Built',
+  'ETC Updates',
+  'Site Visit',
+  'On Site',
+  'Commissioning',
+  'Punch List',
   'Programming',
-  'CAD',
+  'Training',
+  'Support',
+  'Sales Support',
 ] as const
 export type WorkType = (typeof WORK_TYPES)[number]
+
+/** How the schedule groups work types for color and rollups. */
+export type WorkTypeGroup = 'Design' | 'Documentation' | 'Field' | 'Internal'
+export const WORK_TYPE_GROUP: Record<WorkType, WorkTypeGroup> = {
+  'CD DI': 'Design',
+  'FP DI': 'Design',
+  'CD IFC': 'Design',
+  'FP IFC': 'Design',
+  'BOM Review': 'Design',
+  'Change Order': 'Design',
+  Redlines: 'Documentation',
+  'As Built': 'Documentation',
+  'ETC Updates': 'Documentation',
+  'Site Visit': 'Field',
+  'On Site': 'Field',
+  Commissioning: 'Field',
+  'Punch List': 'Field',
+  Programming: 'Field',
+  Training: 'Internal',
+  Support: 'Internal',
+  'Sales Support': 'Internal',
+}
+
+/** Engineering teams, the way the schedule groups people inside a sprint. */
+export interface Team {
+  id: Id
+  name: string
+  /** One line on what the team does */
+  focus: string
+  leadId: Id | null
+  sortOrder: number
+}
 
 export interface Sprint {
   id: Id
@@ -327,7 +381,8 @@ export type AssignmentStatus = 'Planned' | 'In Progress' | 'Complete'
 export interface Assignment {
   id: Id
   userId: Id
-  projectId: Id
+  /** null for internal work: training, bid support, sales support */
+  projectId: Id | null
   title: string
   workType: WorkType
   start: ISODate
@@ -875,6 +930,7 @@ export interface DemoDatabase {
   outbox: OutboxMessage[]
   notificationPrefs: NotificationPref[]
   sprints: Sprint[]
+  teams: Team[]
   assignments: Assignment[]
   assignmentRequests: AssignmentRequest[]
   timeOff: TimeOff[]
@@ -897,4 +953,40 @@ export interface DemoDatabase {
   rfis: Rfi[]
   submittals: Submittal[]
   workflowMessages: WorkflowMessage[]
+  timesheets: Timesheet[]
+}
+
+// ---------- Time entry (Phase 2) ----------
+
+/** What an hour was spent on: the board's work types plus PM, travel and internal time. */
+export const TIME_CATEGORIES = [...WORK_TYPES, 'Project management', 'Travel', 'Internal'] as const
+export type TimeCategory = (typeof TIME_CATEGORIES)[number]
+
+export type TimesheetStatus = 'Draft' | 'Submitted' | 'Approved' | 'Returned'
+
+export interface TimesheetRow {
+  id: Id
+  /** null for internal time (training, meetings, PTO paperwork) */
+  projectId: Id | null
+  category: TimeCategory
+  /** Seven values, Monday to Sunday */
+  hours: number[]
+  note: string
+  /** The booking this row was prefilled from, if any */
+  assignmentId?: Id | null
+}
+
+export interface Timesheet {
+  id: Id
+  userId: Id
+  /** Monday of the week */
+  weekStart: ISODate
+  status: TimesheetStatus
+  rows: TimesheetRow[]
+  updatedAt: ISODateTime
+  submittedAt: ISODateTime | null
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  /** Why it was returned, or an approver's comment */
+  decisionNote: string
 }

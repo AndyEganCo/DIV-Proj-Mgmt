@@ -1,10 +1,11 @@
 import { Link } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
-import { loadTone, type CapacityHeatMap, type HeatCell, type LoadTone } from '@/data/api'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { loadTone, type CapacityHeatMap, type HeatCell, type HeatCellItem, type LoadTone } from '@/data/api'
 import type { Sprint, User } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { REGION_ORDER } from '../layout'
+import { REGION_ORDER, WORK_TYPE_COLOR } from '../layout'
 
 /** Status colors carry meaning only: orange over 80, red over 100. Everything under that is brand blue. */
 export const TONE_CELL: Record<LoadTone, string> = {
@@ -33,21 +34,82 @@ function cellTitle(person: User, sprint: Sprint, c: HeatCell) {
   return parts.join(', ')
 }
 
-function Cell({ person, sprint, cell }: { person: User; sprint: Sprint; cell: HeatCell }) {
+/** Where a cell goes: that sprint on the team schedule, with just that person */
+export function cellLink(person: Pick<User, 'id'>, sprint: Pick<Sprint, 'start'>) {
+  return `/schedule?sprint=${sprint.start}&person=${person.id}`
+}
+
+function itemDates(i: HeatCellItem) {
+  return i.start === i.end ? formatDate(i.start, 'MMM d') : `${formatDate(i.start, 'MMM d')} to ${formatDate(i.end, 'MMM d')}`
+}
+
+const MAX_ITEMS = 8
+
+function CellDetail({ person, sprint, cell, items }: { person: User; sprint: Sprint; cell: HeatCell; items: HeatCellItem[] }) {
+  const shown = items.slice(0, MAX_ITEMS)
+  return (
+    <div className="w-72 space-y-2 py-1 text-left">
+      <div>
+        <div className="font-semibold">
+          {person.name}, Sprint {sprint.number}
+        </div>
+        <div className="opacity-80">
+          {sprintSpan(sprint)}
+          {cell.availableDays ? `, ${cell.loadPct}% booked, ${cell.bookedDays} of ${cell.availableDays} days` : ', out the whole sprint'}
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <div className="opacity-80">Nothing booked. Click to add work.</div>
+      ) : (
+        <ul className="space-y-1">
+          {shown.map((i) => (
+            <li key={i.id} className="flex items-start gap-2">
+              <span
+                className={cn('mt-1 size-2 shrink-0 rounded-full', i.kind === 'off' && 'bg-current opacity-50')}
+                style={i.workType ? { backgroundColor: WORK_TYPE_COLOR[i.workType] } : undefined}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{i.title}</span>
+                <span className="block opacity-80">
+                  {itemDates(i)}
+                  {i.allocation !== null && i.allocation !== 100 ? `, ${i.allocation}%` : ''}
+                  {i.kind === 'off' ? ', out' : ''}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > MAX_ITEMS && <div className="opacity-80">and {items.length - MAX_ITEMS} more</div>}
+      <div className="border-t border-current/20 pt-1.5 opacity-80">Click to open this sprint</div>
+    </div>
+  )
+}
+
+function Cell({ person, sprint, cell, items }: { person: User; sprint: Sprint; cell: HeatCell; items: HeatCellItem[] }) {
   const tone = loadTone(cell)
   return (
-    <div
-      data-testid="heat-cell"
-      data-tone={tone}
-      title={cellTitle(person, sprint, cell)}
-      className={cn('relative flex h-9 items-center justify-center rounded-lg text-xs font-semibold tabular-nums', TONE_CELL[tone])}
-      style={tone === 'light' ? lightFill(cell.loadPct) : undefined}
-    >
-      {tone === 'out' ? 'Out' : `${cell.loadPct}%`}
-      {tone !== 'out' && cell.daysOff > 0 && (
-        <span className="absolute top-1 right-1 size-1.5 rounded-full bg-muted-foreground/70" aria-label={`${cell.daysOff} days off`} />
-      )}
-    </div>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          to={cellLink(person, sprint)}
+          data-testid="heat-cell"
+          data-tone={tone}
+          aria-label={`${cellTitle(person, sprint, cell)}. Open Sprint ${sprint.number} for ${person.name}`}
+          className={cn(
+            'relative flex h-9 items-center justify-center rounded-lg text-xs font-semibold tabular-nums outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+            TONE_CELL[tone],
+          )}
+          style={tone === 'light' ? lightFill(cell.loadPct) : undefined}
+        >
+          {tone === 'out' ? 'Out' : `${cell.loadPct}%`}
+          {tone !== 'out' && cell.daysOff > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-muted-foreground/70" aria-hidden />}
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-none">
+        <CellDetail person={person} sprint={sprint} cell={cell} items={items} />
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -55,7 +117,7 @@ export function HeatMap({ data }: { data: CapacityHeatMap }) {
   const groups = REGION_ORDER.map((region) => ({ region, people: data.people.filter((p) => p.region === region) })).filter((g) => g.people.length)
   const cols = data.sprints.length
   return (
-    <div className="overflow-x-auto rounded-3xl border bg-card" role="region" aria-label="Capacity heat map">
+    <div className="overflow-x-auto rounded-xl border bg-card" role="region" aria-label="Capacity heat map">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
@@ -100,7 +162,7 @@ export function HeatMap({ data }: { data: CapacityHeatMap }) {
                 </th>
                 {data.sprints.map((s) => (
                   <td key={s.id} className={cn('px-1 py-1', s.id === data.currentSprintId && 'bg-div-blue/5')}>
-                    <Cell person={p} sprint={s} cell={data.cells[p.id][s.id]} />
+                    <Cell person={p} sprint={s} cell={data.cells[p.id][s.id]} items={data.items[p.id]?.[s.id] ?? []} />
                   </td>
                 ))}
               </tr>

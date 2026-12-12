@@ -69,7 +69,7 @@ export const CHECKLIST_TEMPLATES: ChecklistTemplate[] = [
         'Ready to commission',
         [
           'Check with the PM that QSYS programming is complete',
-          ['Confirm needed licenses are in the DPC site', 'DPC folder 3700-Licenses, for example QSYS and Dante'],
+          ['Confirm needed licenses are in the DPC site', 'DPC folder 3700-LICENSES, for example QSYS and Dante'],
           'Work with the PM to create the commissioning and training schedule',
         ],
       ],
@@ -241,7 +241,7 @@ export const CHECKLIST_TEMPLATES: ChecklistTemplate[] = [
     category: 'Control',
     system: 'Control System',
     activityArea: 'Control Systems',
-    dpcFolder: '3000-FE_PROG',
+    dpcFolder: '3300-CONTROL',
     description: 'Load the program, address devices, then test control of everything in scope.',
     sections: [
       [

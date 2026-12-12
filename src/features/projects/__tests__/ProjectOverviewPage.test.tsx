@@ -20,6 +20,6 @@ describe('project overview page', () => {
     await renderApp('/projects/p-p-1085')
     expect(await screen.findByText('Synced from D365')).toBeInTheDocument()
     expect(screen.getByText(/No POs yet/)).toBeInTheDocument()
-    expect(screen.getByText('Empty until install starts')).toBeInTheDocument()
+    expect(screen.getAllByText('Empty for now').length).toBeGreaterThan(0)
   })
 })
