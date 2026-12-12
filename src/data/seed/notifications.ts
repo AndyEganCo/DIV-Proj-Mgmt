@@ -149,7 +149,7 @@ export function seedNotifications(db: DemoDatabase) {
   // Booking requests waiting on Dana, and decisions sent back to PMs
   for (const r of db.assignmentRequests) {
     const p = project(r.projectId)
-    const span = `${formatDate(r.start, 'MMM d')} to ${formatDate(r.end, 'MMM d')}`
+    const span = r.start && r.end ? `${formatDate(r.start, 'MMM d')} to ${formatDate(r.end, 'MMM d')}` : 'no dates yet'
     if (inWindow(r.createdAt))
       notify(db, {
         event: 'request.created',
