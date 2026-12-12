@@ -184,7 +184,12 @@ function ContactsCard() {
             {contacts.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="pl-6 sm:pl-2">
-                  <div className="font-medium">{c.name}</div>
+                  <div className="flex flex-wrap items-center gap-2 font-medium">
+                    {c.name}
+                    {c.needsReview && (
+                      <span className="rounded-full bg-div-orange/15 px-2 py-0.5 text-xs font-semibold text-div-orange">Needs review</span>
+                    )}
+                  </div>
                   <div className="text-xs text-muted-foreground md:hidden">{c.company}</div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{c.company}</TableCell>

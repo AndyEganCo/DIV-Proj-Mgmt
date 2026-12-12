@@ -41,6 +41,8 @@ export interface Contact {
   email: string
   company: string
   role: string
+  /** Created from a name an import could not match. Someone should confirm who this is. */
+  needsReview?: boolean
 }
 
 export type ProjectRole = 'pm' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client'
@@ -433,6 +435,25 @@ export interface InboundEmail {
   reviewStatus: InboundReviewStatus
 }
 
+// ---------- Imports ----------
+
+/** One Excel tracker import. Undo removes exactly what it created. */
+export interface ImportBatch {
+  id: Id
+  projectId: Id
+  fileName: string
+  sheetName: string
+  importedById: Id
+  importedAt: ISODateTime
+  issueIds: Id[]
+  /** Outside contacts this import created for names it could not match */
+  contactIds: Id[]
+  /** Rows left out: blank, the template example, or rows with errors */
+  skippedRows: number
+  undoneAt: ISODateTime | null
+  undoneById: Id | null
+}
+
 // ---------- The whole demo database ----------
 
 export interface DemoDatabase {
@@ -463,4 +484,5 @@ export interface DemoDatabase {
   poLines: PoLine[]
   shipments: Shipment[]
   inboundEmails: InboundEmail[]
+  imports: ImportBatch[]
 }

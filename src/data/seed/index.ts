@@ -75,6 +75,7 @@ export function buildSeed(): DemoDatabase {
     poLines: [],
     shipments: [],
     inboundEmails: [],
+    imports: [],
   }
 
   // ---------- Users ----------
