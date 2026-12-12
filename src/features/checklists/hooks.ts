@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
+  addChecklistLine,
   applyChecklistTemplate,
+  listChecklistAssignees,
+  removeChecklistLine,
   getChecklist,
   getProjectChecklistSummary,
   listChecklists,
@@ -62,3 +65,11 @@ export const useLogIssue = (checklistId: Id) =>
 
 export const useSignOff = (checklistId: Id) =>
   useMutation({ mutationFn: (role: ChecklistSignoffRole) => signOffChecklist(checklistId, role), onError: fail })
+
+export const useAssignees = (projectId: string) =>
+  useQuery({ queryKey: ['checklistAssignees', projectId], queryFn: () => listChecklistAssignees(projectId), enabled: !!projectId })
+
+export const useAddLine = (checklistId: Id) =>
+  useMutation({ mutationFn: ({ text, sectionId }: { text: string; sectionId?: Id }) => addChecklistLine(checklistId, text, sectionId), onError: fail })
+
+export const useRemoveLine = (checklistId: Id) => useMutation({ mutationFn: (itemId: Id) => removeChecklistLine(checklistId, itemId), onError: fail })

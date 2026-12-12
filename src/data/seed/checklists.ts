@@ -1,171 +1,299 @@
-import type { Checklist, ChecklistItem, ChecklistResult, ChecklistTemplate, DemoDatabase, Issue } from '../types'
+import type { Checklist, ChecklistAssignee, ChecklistItem, ChecklistResult, ChecklistTemplate, DemoDatabase, Issue } from '../types'
 
-type SectionFixture = [title: string, lines: (string | [text: string, hint: string])[]]
+type LineFixture = string | [text: string, hint: string]
+type SectionFixture = [title: string, lines: LineFixture[]]
 
-function template(
-  id: string,
-  name: string,
-  category: ChecklistTemplate['category'],
-  system: string,
-  activityArea: string,
-  description: string,
-  sections: SectionFixture[],
-): ChecklistTemplate {
+interface TemplateFixture {
+  id: string
+  name: string
+  category: ChecklistTemplate['category']
+  system: string
+  activityArea: string
+  dpcFolder: string
+  description: string
+  sections: SectionFixture[]
+}
+
+function template(t: TemplateFixture): ChecklistTemplate {
   return {
-    id,
-    name,
-    category,
-    description,
-    system,
-    activityArea,
-    sharePointPath: `DPC/Templates/Checklists/${name}.xlsx`,
-    sections: sections.map(([title, lines], si) => ({
-      id: `${id}-s${si + 1}`,
+    id: t.id,
+    name: t.name,
+    category: t.category,
+    description: t.description,
+    system: t.system,
+    activityArea: t.activityArea,
+    dpcFolder: t.dpcFolder,
+    sharePointPath: 'DPC/Templates/Commissioning Checklist.xlsx',
+    sections: t.sections.map(([title, lines], si) => ({
+      id: `${t.id}-s${si + 1}`,
       title,
       lines: lines.map((l, li) => {
         const [text, hint] = typeof l === 'string' ? [l, undefined] : l
-        return { id: `${id}-s${si + 1}-${li + 1}`, text, ...(hint ? { hint } : {}) }
+        return { id: `${t.id}-s${si + 1}-${li + 1}`, text, ...(hint ? { hint } : {}) }
       }),
     })),
   }
 }
 
-/** DPC checklist templates. Steps follow the standard Diversified commissioning process. */
+const save = (folder: string): LineFixture => ['Save config files to the local ENG PC and the DPC site', `DPC folder ${folder}`]
+
+/**
+ * Templates from the Div commissioning workbook: one tab per discipline
+ * (Network and KVM, Video, Audio and Intercom, Lighting, Control) plus the
+ * pre-commissioning and computer set up lists from its Getting Started tab.
+ * Wording follows the workbook. Every checklist also has an Other section for
+ * tasks added on site, like the workbook's "insert new row above this line".
+ */
 export const CHECKLIST_TEMPLATES: ChecklistTemplate[] = [
-  template('tpl-rack', 'Rack build', 'Rack build', 'Network', 'Power & Infrastructure', 'Shop or field rack build check before the rack ships or is powered on site.', [
-    [
-      'Mechanical',
+  template({
+    id: 'tpl-precom',
+    name: 'Pre-commissioning',
+    category: 'Pre-commissioning',
+    system: '',
+    activityArea: 'Client / Owner Coordination',
+    dpcFolder: '3000-FE_PROG',
+    description: 'What the lead commissioner pulls together before going to site: narrative, COs, IP schedule, client inputs and the schedule.',
+    sections: [
+      ['Review the job', ['Read through the functional narrative and BOM', 'Read through all COs', 'Review IFC FPs and CDs', 'Check with the PM for any additional information']],
       [
-        ['Rack is level, plumb and bolted to the floor or seismic base', 'Check with a level on two faces'],
-        'Rear rails set to the depth on the rack elevation',
-        'All equipment matches the IFC rack elevation, position and model',
-        'Blank panels and vent panels installed in every open space',
-        'Doors, side panels and locks fitted, keys tagged and handed to the lead',
+        'Documents from the client',
+        [
+          ['Create the IP schedule', 'Coordinate with client IT. Every username and password goes here, set to bold once set.'],
+          ['Have the client complete an intercom panel layout', 'Use the template'],
+          'Build the multiview layout documentation',
+          'Have the client provide an audio input list',
+          ['Create the LX fixture schedule', 'Only if it is not in the drawing set already. Give it to the install team.'],
+        ],
+      ],
+      [
+        'Ready to commission',
+        [
+          'Check with the PM that QSYS programming is complete',
+          ['Confirm needed licenses are in the DPC site', 'DPC folder 3700-Licenses, for example QSYS and Dante'],
+          'Work with the PM to create the commissioning and training schedule',
+        ],
       ],
     ],
-    [
-      'Power and grounding',
+  }),
+  template({
+    id: 'tpl-network',
+    name: 'Network and KVM',
+    category: 'Network',
+    system: 'Network',
+    activityArea: 'Network & IT',
+    dpcFolder: '3400-NETWORK',
+    description: 'Switches, router, VLANs and WAPs, then the KVM manager, transmitters and receivers.',
+    sections: [
       [
-        ['Rack bonded to the technical ground bar with a #6 green conductor', 'Torque the lug and photograph the bond'],
-        'Rack PDU and UPS installed and fed from the dedicated circuit on the panel schedule',
-        'Measured load under 80 percent of the circuit rating',
-        'Sequenced power on order matches the system drawings',
+        'Network',
+        [
+          'Confirm uplink connection to all switches',
+          ['Set time and date to NTP', 'So logs are accurate'],
+          ['Set up the router', 'Including the DHCP server and any inter VLAN routing'],
+          'Confirm WAN connection to the router',
+          'Set static IP address on all switches',
+          ['Document static IPs, usernames and passwords of all network devices', 'In the IP network schedule'],
+          'Firmware update all switches',
+          'Set up all VLANs needed per the IP schedule and drawings',
+          'Set up WAPs',
+          'Power cycle all switches and verify functionality',
+          ['Export config files of all switches to the local ENG PC and the DPC site', 'DPC folder 3400-NETWORK'],
+        ],
+      ],
+      [
+        'KVM',
+        [
+          'Set up the manager and backup manager',
+          ['Set up TX and RX units', 'Name each TX the same as the drawing. Leave DHCP on.'],
+          'Firmware update all components',
+          'Create a few basic groups if applicable',
+          'Test the backup manager',
+          'Power cycle components and verify functionality',
+          save('3400-NETWORK'),
+        ],
       ],
     ],
-    [
-      'Cable management',
+  }),
+  template({
+    id: 'tpl-video',
+    name: 'Video',
+    category: 'Video',
+    system: 'Video Switching',
+    activityArea: 'Video Routing & Switching',
+    dpcFolder: '3200-VIDEO',
+    description: 'Engineering PCs, master clock, terminal gear, router and switcher, cameras and every other video system in scope.',
+    sections: [
+      ['Engineering computers', ['Set up the ENG computers first']],
+      ['Master clock', ['Set static IP and time and date', 'Firmware update', 'Set up basic config', 'Check auto failover if applicable', save('3200-VIDEO')]],
+      ['Terminal equipment (OG, EMB/DMB, UDX, clocks)', ['Set static IPs on openGear frames', 'Firmware update openGear frames', 'Set up and configure cards in frames']],
       [
-        'Power and signal cables separated, crossing at 90 degrees only',
-        'Service loops dressed and secured with hook and loop, no zip ties on data cable',
-        ['Every cable labeled at both ends to the cable schedule', 'Spot check ten labels against the run sheet'],
-        'Bend radius respected on fiber and coax',
+        'Router',
+        [
+          'Set static IP and time and date',
+          'Firmware update',
+          'Build the router database',
+          'Confirm patchbay labeling matches the database',
+          'Build the multiview layout',
+          'Make initial routes',
+          'Create a starting salvo',
+          'Set up RCPs',
+          save('3200-VIDEO'),
+        ],
+      ],
+      ['Switcher', ['Set static IP', ['Firmware update', 'Put the version in the note'], 'Build the initial bus map', save('3200-VIDEO')]],
+      ['Cameras', ['Build rigs', 'Set static IP and time and date', 'White balance', 'Shader control', 'Lens control', 'Set static IPs on camera RCPs', 'Set up bump control on camera RCPs']],
+      [
+        'Other video systems',
+        [
+          'Scope and shading monitor',
+          'GFX computers and other video PCs',
+          'RESI and stream devices',
+          'Tally',
+          'Capture and record devices',
+          'Network storage',
+          'Control room TVs',
+          'Control room audio',
+          'Projectors',
+          'LED walls',
+          'Circulation displays',
+          'Digital signage players',
+        ],
       ],
     ],
-  ]),
-  template('tpl-audio', 'Audio commissioning', 'Audio', 'Audio DSP', 'Audio Systems', 'DSP, amplifiers and loudspeakers from first power on to final tuning.', [
-    [
-      'Signal flow',
+  }),
+  template({
+    id: 'tpl-audio',
+    name: 'Audio and intercom',
+    category: 'Audio',
+    system: 'Audio DSP',
+    activityArea: 'Audio Systems',
+    dpcFolder: '3100-AUDIO',
+    description: 'Intercom frame, party lines and panels, then consoles, wireless, assisted listening and PA tuning.',
+    sections: [
       [
-        ['Every input on the mic and line schedule passes signal to the DSP', 'Use a tone generator, check meters at the DSP input'],
-        'Dante or AES67 subscriptions match the audio flow drawing',
-        'Clock master set and every device locked, no clock slips in Dante Controller',
-        'Wireless mic frequencies coordinated and saved to the receivers',
+        'Intercom',
+        [
+          'Set static IPs on the main frame and stations',
+          'Set up party line groups',
+          ['Program panels per the intercom panel layout from the client', 'From the pre-commissioning list'],
+          'Set up stage announce and MD listen',
+          'Set up program audio',
+          'Intercom to camera CCUs',
+          'Wireless intercoms',
+          'Two way radio interface',
+          'Test call lights',
+        ],
+      ],
+      [
+        'Audio',
+        [
+          'FOH console',
+          'MON console or PMM system',
+          'Broadcast console',
+          'Wireless mics and ears: network control',
+          'Wireless mics and ears: label all devices',
+          'Wireless mics and ears: RF coordination',
+          'Assisted listening',
+          'Translation station if applicable',
+          'Multitrack record and virtual soundcheck if applicable',
+          'Confirm correct wiring on all speaker components before PA tuning',
+          'Oversee manufacturer PA tuning',
+          ['Store tuning files to the local ENG PC and the DPC site', 'DPC folder 3100-AUDIO'],
+          'Load all needed software on the audio ENG computers',
+          save('3100-AUDIO'),
+          'Test fire alarm PA cut',
+          'Tune circulation speakers and set program levels',
+        ],
       ],
     ],
-    [
-      'Amplifiers and loudspeakers',
+  }),
+  template({
+    id: 'tpl-lighting',
+    name: 'Lighting',
+    category: 'Lighting',
+    system: 'Lighting Control',
+    activityArea: 'Lighting & Rigging',
+    dpcFolder: '3500-LIGHTING',
+    description: 'DMX gateways, fixture addressing and patch, positions and color, house lights and the fire alarm override.',
+    sections: [
       [
-        ['Polarity checked on every loudspeaker circuit', 'Polarity tester at the box, log any reversed circuits'],
-        'Amplifier channel limiters set to the loudspeaker manufacturer ratings',
-        'No hum, buzz or RF on any loudspeaker zone at idle',
-        ['Line impedance measured on 70V zones and within 10 percent of design', 'Record the reading in the note'],
+        'LX',
+        [
+          'Set up DMX gateways',
+          ['Set fixture addresses and modes', 'Per the fixture schedule'],
+          'Patch fixtures on the console',
+          ['Set basic positions', 'Manual focus or positions in the console'],
+          'Set basic colors',
+          'Work with the video commissioners so cameras look right',
+          'Program house light control',
+          ['Set up entry stations with presets', 'Typical presets are 100, 75, 50, 25 percent and off'],
+          'Test fire alarm house lighting override',
+          save('3500-LIGHTING'),
+          'Confirm DMX control of the LED wall or media server if applicable',
+          'Confirm timecode if applicable',
+        ],
       ],
     ],
-    [
-      'Tuning and coverage',
+  }),
+  template({
+    id: 'tpl-control',
+    name: 'Control',
+    category: 'Control',
+    system: 'Control System',
+    activityArea: 'Control Systems',
+    dpcFolder: '3000-FE_PROG',
+    description: 'Load the program, address devices, then test control of everything in scope.',
+    sections: [
       [
-        'System EQ and delays set with Smaart or equivalent, files saved to SharePoint',
-        ['Coverage within plus or minus 3 dB across listening area', 'Walk the room with pink noise, note any dead seats'],
-        'Gain before feedback verified on every lectern and lav position',
-        'Presets and scenes recall correctly from the control system',
+        'Control',
+        ['Load the config file', 'Set static IPs and time and date on all required devices', 'Test control of all components in scope', 'Test touch screens and UCI', 'Test fire alarm cut if applicable'],
       ],
     ],
-  ]),
-  template('tpl-video', 'Video commissioning', 'Video', 'Video Switching', 'Video Routing & Switching', 'Sources, switching, displays and projection checked end to end.', [
-    [
-      'Sources and switching',
+  }),
+  template({
+    id: 'tpl-computer',
+    name: 'Computer set up',
+    category: 'Computer setup',
+    system: 'Network',
+    activityArea: 'Network & IT',
+    dpcFolder: '3000-FE_PROG',
+    description: 'One per production computer. Name it, address it, lock down updates and load what the room needs.',
+    sections: [
       [
-        ['Every source routes to every destination on the video flow drawing', 'Run the full matrix, not a sample'],
-        'EDID management set so each source outputs the native display resolution',
-        'HDCP compliant sources show content on every allowed display',
-        'Switch time under 3 seconds on all routes',
+        'Computer set up',
+        [
+          ['Set the computer name', 'Use names like ENG PC 1, GFX 1 or FOH Audio'],
+          ['Set the password', 'Use the Div standard password unless the client asks for another, and record it in the IP schedule'],
+          'Set a static IP',
+          'Run all updates',
+          'Turn off automatic updates',
+          'Turn off notifications and sound effects',
+          'Remove unneeded programs',
+          'Set the desktop wallpaper to black',
+          "Set the client's logo as the profile photo",
+          ['Install all needed programs', 'Including Splashtop on ENG computers'],
+          'Pin needed programs to the taskbar or dock and remove the rest',
+        ],
       ],
     ],
-    [
-      'Displays and projection',
-      [
-        'Displays and projectors mounted per the IFC elevations, level and secure',
-        ['Image geometry, focus and keystone correct with test pattern', 'Use the crosshatch pattern from the signal generator'],
-        'Projector lamp or laser hours logged at handover',
-        'Display power and input control respond from the control system',
-      ],
-    ],
-    [
-      'Cameras and streaming',
-      [
-        'Camera presets stored for every position on the shot list',
-        'Streaming encoder sends a stable stream for 30 minutes with no dropped frames',
-        'Lip sync within one frame at the record and stream outputs',
-      ],
-    ],
-  ]),
-  template('tpl-control', 'Control system', 'Control', 'Control System', 'Control Systems', 'Touch panels, control logic and room scheduling against the approved control description.', [
-    [
-      'Hardware',
-      [
-        'Processor and touch panels on the latest approved firmware',
-        'Touch panels mounted at ADA height and tilt per the IFC elevations',
-        'Control cabling and IR emitters secured and labeled',
-      ],
-    ],
-    [
-      'Functional test',
-      [
-        ['Every button on every page works as written in the control description', 'Use the signed control description as the script'],
-        'System power on and off runs the full sequence with no errors',
-        'Volume and mute controls track the DSP in both directions',
-        'Room scheduling panel shows the right calendar and books a test meeting',
-      ],
-    ],
-    [
-      'Handover',
-      [
-        'Source code and compiled files uploaded to SharePoint',
-        'Admin and tech passwords recorded in the project vault',
-        'Client walkthrough done with the room owner',
-      ],
-    ],
-  ]),
-  template('tpl-network', 'Network', 'Network', 'Network', 'Network & IT', 'AV network switches, VLANs and remote access checked with client IT.', [
-    [
-      'Switches and addressing',
-      [
-        'Switch firmware and config match the approved network design',
-        ['Every AV device has the IP on the IP schedule', 'Export the switch ARP table and compare'],
-        'VLANs for control, Dante and video set and trunked to the core',
-        'QoS and IGMP snooping configured for Dante and AV over IP',
-      ],
-    ],
-    [
-      'Security and access',
-      [
-        'Default passwords changed on every networked device',
-        'Remote monitoring reaches every device from the NOC',
-        'Client IT signed off on the firewall rules',
-      ],
-    ],
-  ]),
+  }),
 ]
+
+/** Section for tasks added on site, like the workbook's Other block. */
+export const OTHER_SECTION = { id: 'other', title: 'Other' } as const
+
+/** The workbook's General Info block, shown on every checklist. Passwords are left out on purpose. */
+export const COMMISSIONING_RULES = [
+  "The lead commissioner uploads all documentation and config files to the project's DPC site (3000-FE_PROG) before commissioners leave site.",
+  'DFRs are not required for commissioners. Check with the PM on what updates they expect.',
+  'If a device needs an RMA, send the PM and PC the make, model, serial number and a short description of the problem.',
+  'Record every username and password in the IP network schedule and set the values to bold once they are set.',
+  'The PM turns over all documentation at closeout.',
+  'Check with the PM before leaving site.',
+]
+
+/** Fictional outside parties that commission alongside Div, like the workbook's Assigned To list. */
+export const COMMISSIONING_PARTNERS = ['Lumen Camera Services', 'Summit Rigging Group']
 
 /** Copy a template's lines into fresh checklist items. */
 export function itemsFromTemplate(tpl: ChecklistTemplate): ChecklistItem[] {
@@ -180,49 +308,100 @@ export function itemsFromTemplate(tpl: ChecklistTemplate): ChecklistItem[] {
       note: '',
       photo: null,
       issueId: null,
+      assignee: null,
       updatedAt: null,
       updatedById: null,
     })),
   )
 }
 
+type Who = 'lead' | 'de' | 'pm' | 'programmer' | 'installer' | 'client' | 'partner0' | 'partner1'
+/** Letters used in the seed's assign strings */
+const ASSIGN: Record<string, Who> = { L: 'lead', D: 'de', P: 'pm', G: 'programmer', I: 'installer', C: 'client', A: 'partner0', R: 'partner1' }
+
 interface SeedChecklist {
   id: string
   projectCode: string
   templateId: string
-  room: string
+  /** Room name, or null for the whole site */
+  room: string | null
   scope: string
-  /** One letter per line: p pass, f fail, n N/A, - open */
+  /** One letter per line: p done, f problem, n N/A, - open */
   results: string
-  /** Notes by line index */
+  /** One letter per line, see ASSIGN. A space means nobody yet. */
+  assign?: string
   notes?: Record<number, string>
-  /** Failed line index that already has a logged issue */
+  /** Problem line that already has a logged issue */
   loggedFail?: { index: number; title: string; priority: Issue['priority'] }
+  /** Tasks added on site, in the Other section */
+  extra?: { text: string; result: string; assign: string; note?: string }[]
   signedBy?: ('lead' | 'de' | 'pm')[]
   daysAgo: number
 }
 
 /** Fixed demo state, no random calls, so adding checklists does not shift the rest of the seed. */
-const SEED_CHECKLISTS: SeedChecklist[] = [
-  // Riverside is in commissioning: most rooms well along
-  { id: 'cl-1057-1', projectCode: 'P-1057', templateId: 'tpl-rack', room: 'Amp Room', scope: 'Racks 1 to 3', results: 'ppppppppppppp', signedBy: ['lead', 'de', 'pm'], daysAgo: 20 },
-  { id: 'cl-1057-2', projectCode: 'P-1057', templateId: 'tpl-audio', room: 'Proscenium Theater', scope: 'Main PA and fills', results: 'ppppppfppppn', notes: { 6: 'Under balcony fill zone 3 hums at idle. Suspect ground loop at amp 4.' }, loggedFail: { index: 6, title: 'Hum on under balcony fill zone 3', priority: 'High' }, daysAgo: 6 },
-  { id: 'cl-1057-3', projectCode: 'P-1057', templateId: 'tpl-video', room: 'Control Booth', scope: '', results: 'pppnpppppf-', notes: { 9: 'Stream dropped frames at minute 18. Encoder on old firmware.' }, daysAgo: 2 },
-  { id: 'cl-1057-4', projectCode: 'P-1057', templateId: 'tpl-control', room: 'Control Booth', scope: 'Stage manager panel', results: 'ppppppp---', daysAgo: 1 },
-  { id: 'cl-1057-5', projectCode: 'P-1057', templateId: 'tpl-network', room: 'Amp Room', scope: 'AV core switch', results: 'ppppppp', signedBy: ['lead', 'de'], daysAgo: 4 },
-  { id: 'cl-1057-6', projectCode: 'P-1057', templateId: 'tpl-audio', room: 'Studio Theater', scope: '', results: 'pppp--------', daysAgo: 1 },
-  // Grace Fellowship is in install: rack builds and early audio
-  { id: 'cl-1042-1', projectCode: 'P-1042', templateId: 'tpl-rack', room: 'Broadcast Control', scope: 'Rack 2', results: 'pppppppfppppp', notes: { 7: 'Measured 86 percent on circuit 14. Needs a second circuit or load moved.' }, loggedFail: { index: 7, title: 'Rack 2 load over 80 percent of circuit 14', priority: 'Critical' }, signedBy: ['lead'], daysAgo: 3 },
-  { id: 'cl-1042-2', projectCode: 'P-1042', templateId: 'tpl-rack', room: 'FOH Booth', scope: 'FOH rack', results: 'ppppp-ppp----', daysAgo: 1 },
-  { id: 'cl-1042-3', projectCode: 'P-1042', templateId: 'tpl-audio', room: 'Main Auditorium', scope: 'Main PA', results: 'ppf---------', notes: { 2: 'Clock slips every few minutes on the stage box. Two clock masters on the network.' }, daysAgo: 0 },
-  { id: 'cl-1042-4', projectCode: 'P-1042', templateId: 'tpl-network', room: 'Broadcast Control', scope: 'AV core switch', results: '-------', daysAgo: 0 },
+export const SEED_CHECKLISTS: SeedChecklist[] = [
+  // Riverside is in commissioning: one checklist per discipline for the whole site, like the workbook
+  { id: 'cl-1057-1', projectCode: 'P-1057', templateId: 'tpl-precom', room: null, scope: '', results: 'pppppppppppp', assign: 'DDDPDCDCDGDP', signedBy: ['lead', 'de', 'pm'], daysAgo: 24 },
+  { id: 'cl-1057-2', projectCode: 'P-1057', templateId: 'tpl-network', room: null, scope: 'AV network and KVM', results: 'ppppppppppppppnpp-', assign: 'GGGGIGIGIIGGGGGGGG', daysAgo: 6 },
+  {
+    id: 'cl-1057-3',
+    projectCode: 'P-1057',
+    templateId: 'tpl-video',
+    room: null,
+    scope: '',
+    results: 'p' + 'pppp-' + 'ppp' + 'pppfpppp-' + 'ppp-' + 'ppppppp' + 'pppfp-pnpp--',
+    assign: 'D' + 'DDDDD' + 'III' + 'DDDDDDDDD' + 'GGGG' + 'AAAAGGG' + 'DGGDDDDDDDDD',
+    notes: {
+      12: 'Patchbay rows 3 and 4 do not match the router database. Labels were printed from rev B.',
+      19: 'Firmware 9.2.2 loaded.',
+      32: 'Cam 2 not getting red tally. Temp fix in place, the TX side DB25 needs to be re-terminated.',
+    },
+    loggedFail: { index: 12, title: 'Video patchbay labels do not match the router database', priority: 'High' },
+    extra: [
+      { text: 'Media server actor setup', result: 'p', assign: 'C' },
+      { text: 'Media server director setup', result: '-', assign: 'C', note: 'Client team is doing this one.' },
+    ],
+    daysAgo: 2,
+  },
+  {
+    id: 'cl-1057-4',
+    projectCode: 'P-1057',
+    templateId: 'tpl-audio',
+    room: null,
+    scope: '',
+    results: 'ppppppp-p' + 'ppppppp' + 'nnf' + '------',
+    assign: 'GGGGGGGGG' + 'DDDDDDDDDLDDDDDD',
+    notes: { 18: 'Two under balcony fills wired out of polarity on amp 4. Found before tuning.' },
+    loggedFail: { index: 18, title: 'Under balcony fills wired out of polarity on amp 4', priority: 'High' },
+    daysAgo: 1,
+  },
+  { id: 'cl-1057-5', projectCode: 'P-1057', templateId: 'tpl-control', room: null, scope: '', results: 'ppppn', assign: 'GGGGG', notes: { 4: 'No fire alarm tie in on this job per the narrative.' }, signedBy: ['lead', 'de'], daysAgo: 4 },
+  { id: 'cl-1057-6', projectCode: 'P-1057', templateId: 'tpl-lighting', room: null, scope: '', results: 'pppp--------', assign: 'RRRRRRDDLRDD', daysAgo: 1 },
+  { id: 'cl-1057-7', projectCode: 'P-1057', templateId: 'tpl-computer', room: 'Control Booth', scope: 'ENG PC 1', results: 'ppppppppppp', assign: 'GGGGGGGGGGG', signedBy: ['lead'], daysAgo: 8 },
+  // Grace Fellowship is in install: prep under way and early network and audio work
+  { id: 'cl-1042-1', projectCode: 'P-1042', templateId: 'tpl-precom', room: null, scope: '', results: 'pppppp-p-p--', assign: 'DDDPDCDCDGDP', daysAgo: 3 },
+  { id: 'cl-1042-2', projectCode: 'P-1042', templateId: 'tpl-network', room: null, scope: 'AV network', results: 'ppp-pp', assign: 'IIIGIG', daysAgo: 0 },
+  {
+    id: 'cl-1042-3',
+    projectCode: 'P-1042',
+    templateId: 'tpl-audio',
+    room: null,
+    scope: '',
+    results: 'ppppp----' + 'pppppf',
+    assign: 'GGGGGGGGG' + 'DDDDDD',
+    notes: { 14: 'Two IEM channels collide with a local TV station. Need a new frequency plan.' },
+    daysAgo: 0,
+  },
+  { id: 'cl-1042-4', projectCode: 'P-1042', templateId: 'tpl-video', room: null, scope: '', results: '', daysAgo: 0 },
 ]
 
 const RESULT: Record<string, ChecklistResult | null> = { p: 'pass', f: 'fail', n: 'na', '-': null }
 
 /**
- * Seeds applied checklists. Runs after issues so failed lines can link to an
- * issue. Takes the project team from projectMembers so sign offs use real roles.
+ * Seeds applied checklists. Runs after issues so problem lines can link to an
+ * issue. Takes the project team from projectMembers so assignees and sign offs
+ * use real roles.
  */
 export function seedChecklists(db: DemoDatabase, iso: (offset: number) => string) {
   db.checklistTemplates = CHECKLIST_TEMPLATES.map((t) => structuredClone(t))
@@ -232,14 +411,49 @@ export function seedChecklists(db: DemoDatabase, iso: (offset: number) => string
     const tpl = db.checklistTemplates.find((t) => t.id === s.templateId)
     if (!project || !tpl) continue
     const members = db.projectMembers.filter((m) => m.projectId === project.id)
-    const who = (role: 'lead' | 'de' | 'pm' | 'installer') => members.find((m) => m.role === role)?.userId ?? project.pmId
-    const location = db.locations.find((l) => l.projectId === project.id && l.room === s.room)
+    const memberOf = (role: 'lead' | 'de' | 'pm' | 'installer' | 'programmer') =>
+      role === 'pm' ? project.pmId : (members.find((m) => m.role === role)?.userId ?? project.pmId)
+    const client = db.organizations.find((o) => o.id === project.clientOrgId)
+    const assigneeFor = (letter: string | undefined): ChecklistAssignee | null => {
+      const who = letter ? ASSIGN[letter] : undefined
+      if (!who) return null
+      if (who === 'client') return { userId: null, name: `Client (${client?.name ?? 'owner'})` }
+      if (who === 'partner0' || who === 'partner1') return { userId: null, name: COMMISSIONING_PARTNERS[who === 'partner0' ? 0 : 1] }
+      const id = memberOf(who)
+      return { userId: id, name: db.users.find((u) => u.id === id)?.name ?? '' }
+    }
+    const location = s.room ? db.locations.find((l) => l.projectId === project.id && l.room === s.room) : undefined
     const at = (offsetDays: number, hour: number) => `${iso(-s.daysAgo + offsetDays)}T${String(hour).padStart(2, '0')}:15:00.000Z`
 
-    const items = itemsFromTemplate(tpl).map((item, i) => {
-      const result = RESULT[s.results[i] ?? '-'] ?? null
-      if (!result) return item
-      return { ...item, result, note: s.notes?.[i] ?? '', updatedAt: at(0, 14 + (i % 4)), updatedById: i % 3 === 0 ? who('installer') : who('lead') }
+    const fromTemplate = itemsFromTemplate(tpl)
+    const extras: ChecklistItem[] = (s.extra ?? []).map((e, i) => ({
+      id: `${s.id}-x${i + 1}`,
+      sectionId: OTHER_SECTION.id,
+      sectionTitle: OTHER_SECTION.title,
+      text: e.text,
+      result: null,
+      note: e.note ?? '',
+      photo: null,
+      issueId: null,
+      assignee: null,
+      custom: true,
+      updatedAt: null,
+      updatedById: null,
+    }))
+    const results = s.results + (s.extra ?? []).map((e) => e.result).join('')
+    const assign = (s.assign ?? '').padEnd(fromTemplate.length, ' ') + (s.extra ?? []).map((e) => e.assign).join('')
+    const all = [...fromTemplate, ...extras]
+
+    const items = all.map((item, i) => {
+      const assignee = assigneeFor(assign[i])
+      const result = RESULT[results[i] ?? '-'] ?? null
+      const base = { ...item, assignee }
+      if (!result) return base
+      // Whoever it is assigned to checked it off, when that is a Div person
+      const by = assignee?.userId ?? memberOf('lead')
+      // Spread the work over the days before, the way a commissioning week runs
+      const daysBefore = Math.floor((all.length - 1 - i) / 8)
+      return { ...base, result, note: s.notes?.[i] ?? item.note, updatedAt: at(-daysBefore, 13 + (i % 5)), updatedById: by }
     })
 
     const checklist: Checklist = {
@@ -251,9 +465,9 @@ export function seedChecklists(db: DemoDatabase, iso: (offset: number) => string
       locationId: location?.id ?? null,
       scope: s.scope,
       items,
-      signoffs: (s.signedBy ?? []).map((role, i) => ({ role, userId: who(role), at: at(0, 18 + i) })),
-      createdAt: at(-1, 13),
-      createdById: who('lead'),
+      signoffs: (s.signedBy ?? []).map((role, i) => ({ role, userId: memberOf(role), at: at(0, 18 + i) })),
+      createdAt: at(-6, 12),
+      createdById: memberOf('lead'),
       updatedAt: at(0, 18),
     }
 
@@ -261,14 +475,15 @@ export function seedChecklists(db: DemoDatabase, iso: (offset: number) => string
       const item = items[s.loggedFail.index]
       const seq = Math.max(0, ...db.issues.filter((x) => x.projectId === project.id).map((x) => x.seq)) + 1
       const issueId = `i-${project.code.toLowerCase()}-${seq}`
-      const where = location ? `${location.room}${s.scope ? `, ${s.scope}` : ''}` : s.scope
+      const where = [location?.room, s.scope].filter(Boolean).join(', ') || 'whole site'
       const createdAt = item.updatedAt ?? checklist.updatedAt
+      const owner = item.assignee?.userId ?? memberOf('lead')
       db.issues.push({
         id: issueId,
         projectId: project.id,
         seq,
         title: s.loggedFail.title,
-        description: `Failed on the ${tpl.name} checklist, ${where}.\n\nStep: ${item.text}\n\n${item.note}`,
+        description: `Problem on the ${tpl.name} commissioning checklist, ${where}.\n\n${item.sectionTitle}: ${item.text}\n\n${item.note}`,
         activityArea: tpl.activityArea,
         system: tpl.system,
         reason: 'Risk',
@@ -278,21 +493,21 @@ export function seedChecklists(db: DemoDatabase, iso: (offset: number) => string
         startDate: createdAt.slice(0, 10),
         dueDate: iso(-s.daysAgo + 5),
         closedDate: null,
-        nextStep: 'Fix and retest, then mark the checklist line passed',
+        nextStep: 'Fix and retest, then mark the checklist task done',
         ownerPmId: project.pmId,
-        assigneeId: who('lead'),
+        assigneeId: owner,
         meetingAgenda: true,
         clientVisible: false,
-        tags: ['checklist', 'blocking commissioning'],
+        tags: ['checklist', 'punch', 'blocking commissioning'],
         documentRevisionId: null,
         blockedByIssueIds: [],
         checklistSource: { checklistId: checklist.id, itemId: item.id },
         createdAt,
-        createdById: item.updatedById ?? who('lead'),
+        createdById: item.updatedById ?? owner,
         updatedAt: createdAt,
-        updatedById: item.updatedById ?? who('lead'),
+        updatedById: item.updatedById ?? owner,
       })
-      db.activity.push({ id: `a-${issueId}-c`, entity: 'issue', entityId: issueId, projectId: project.id, actorId: item.updatedById ?? who('lead'), action: 'created', at: createdAt })
+      db.activity.push({ id: `a-${issueId}-c`, entity: 'issue', entityId: issueId, projectId: project.id, actorId: item.updatedById ?? owner, action: 'created', at: createdAt })
       item.issueId = issueId
     }
 

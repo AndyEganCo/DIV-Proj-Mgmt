@@ -72,7 +72,7 @@ function ChecklistRow({ s }: { s: ChecklistSummary }) {
           <span className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className={cn(progress.failsWithoutIssue > 0 && 'font-semibold text-div-red')}>
               {progressNote(progress)}
-              {progress.failsWithoutIssue > 0 && `, ${progress.failsWithoutIssue} need an issue`}
+              {progress.failsWithoutIssue > 0 && `, ${progress.failsWithoutIssue} not on the punch list`}
             </span>
             <SignoffDots summary={s} />
           </span>
@@ -110,9 +110,9 @@ export function ChecklistsTab() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted-foreground">DPC checklists for each room. Pass, fail or N/A each line in the field, log failed lines as issues, then sign off as lead, DE and PM.</p>
+        <p className="max-w-xl text-sm text-muted-foreground">One checklist per discipline, like the DPC commissioning workbook. Mark each task done, problem or N/A, assign it, and send problems to the punch list. Then sign off as lead, DE and PM.</p>
         <Button onClick={() => setApplyTo('')}>
-          <Plus /> Apply template
+          <Plus /> Start a checklist
         </Button>
       </div>
 
@@ -120,12 +120,12 @@ export function ChecklistsTab() {
         <Card className="items-center gap-3 rounded-3xl px-6 py-12 text-center">
           <ClipboardCheck className="size-10 text-div-blue" aria-hidden />
           <div className="font-display text-lg font-bold">No checklists yet</div>
-          <p className="max-w-sm text-sm text-muted-foreground">Apply a rack build, audio, video, control or network template to a room to start commissioning.</p>
+          <p className="max-w-sm text-sm text-muted-foreground">Start with pre-commissioning, then add network, video, audio, lighting and control as the systems come up.</p>
         </Card>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <Stat label="Complete" value={`${summary.progress.percent}%`} note={`${summary.progress.checked} of ${summary.progress.total} lines checked`} tone={summary.progress.percent === 100 ? 'capri' : undefined} />
+            <Stat label="Complete" value={`${summary.progress.percent}%`} note={`${summary.progress.checked} of ${summary.progress.total} tasks checked`} tone={summary.progress.percent === 100 ? 'capri' : undefined} />
             <Stat
               label="Signed off"
               value={`${summary.signedOff} of ${summary.checklists}`}
@@ -133,37 +133,35 @@ export function ChecklistsTab() {
               tone={summary.signedOff === summary.checklists ? 'capri' : undefined}
             />
             <Stat
-              label="Failed lines"
+              label="Problems"
               value={String(summary.progress.failed)}
-              note={failsNeedingIssue ? `${failsNeedingIssue} still need an issue` : summary.progress.failed ? 'All logged as issues' : 'Nothing failed'}
+              note={failsNeedingIssue ? `${failsNeedingIssue} not on the punch list yet` : summary.progress.failed ? 'All on the punch list' : 'No problems found'}
               tone={summary.progress.failed ? 'red' : undefined}
             />
-            <Stat label="Open lines" value={String(summary.progress.open)} note={`Across ${summary.rooms.length} ${summary.rooms.length === 1 ? 'room' : 'rooms'}`} />
+            <Stat label="Open tasks" value={String(summary.progress.open)} note={`Across ${summary.checklists} ${summary.checklists === 1 ? 'checklist' : 'checklists'}`} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             {rooms.map(({ room, lists }) => (
-              <Card key={room.key} className="gap-3 rounded-3xl px-5 py-5" aria-label={room.room}>
+              <Card key={room.key} className={cn('gap-3 rounded-3xl px-5 py-5', !room.locationId && 'lg:col-span-2')} aria-label={room.room}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-muted-foreground">{room.building || 'Project wide'}</div>
+                    <div className="text-xs font-medium text-muted-foreground">{room.building || 'By discipline'}</div>
                     <h3 className="truncate font-display text-base font-bold">{room.room}</h3>
                   </div>
                   <div className="text-right">
                     <div className="font-display text-2xl font-bold tabular-nums text-div-navy dark:text-white">{room.progress.percent}%</div>
-                    <div className="text-xs text-muted-foreground">room complete</div>
+                    <div className="text-xs text-muted-foreground">complete</div>
                   </div>
                 </div>
-                <ul className="divide-y">
+                <ul className={cn('divide-y', !room.locationId && 'lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0 lg:[&>li]:border-b')}>
                   {lists.map((s) => (
                     <ChecklistRow key={s.checklist.id} s={s} />
                   ))}
                 </ul>
-                {room.locationId && (
-                  <Button variant="ghost" size="sm" className="self-start" onClick={() => setApplyTo(room.locationId)}>
-                    <Plus /> Add a checklist to {room.room}
-                  </Button>
-                )}
+                <Button variant="ghost" size="sm" className="self-start" onClick={() => setApplyTo(room.locationId ?? '')}>
+                  <Plus /> {room.locationId ? `Add a checklist for ${room.room}` : 'Add a discipline'}
+                </Button>
               </Card>
             ))}
           </div>
