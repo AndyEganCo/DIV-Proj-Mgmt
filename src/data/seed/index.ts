@@ -26,6 +26,7 @@ import {
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
 import { seedChecklists } from './checklists'
+import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
@@ -36,11 +37,13 @@ import { seedD365Records } from './d365Record'
 import { seedRisks } from './risks'
 import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
+import { seedExpenses } from './expenses'
+import { seedClientUpdates } from './clientUpdates'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 19
+export const DB_VERSION = 20
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -130,6 +133,7 @@ export function buildSeed(): DemoDatabase {
     jobRuns: [],
     clientApprovals: [],
     calendarFeeds: [],
+    conversions: [],
     milestones: [],
     billingLines: [],
     statusReports: [],
@@ -141,6 +145,8 @@ export function buildSeed(): DemoDatabase {
     risks: [],
     minutes: [],
     racks: [],
+    expenses: [],
+    clientUpdates: [],
     timesheets: [],
   }
 
@@ -707,6 +713,9 @@ export function buildSeed(): DemoDatabase {
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
 
+  // ---------- Sales handoff: recently converted projects from D365 (fixed values, before status reports) ----------
+  seedConversions(db)
+
   // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
   // ---------- RFIs and submittals (before status reports so published reports carry the RFI log) ----------
   seedRfisAndSubmittals(db, today)
@@ -726,6 +735,12 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Timesheets: six weeks from bookings (fixed values) ----------
   seedTimesheets(db, today)
+
+  // ---------- Travel and expenses (fixed values) ----------
+  seedExpenses(db, today)
+
+  // ---------- Weekly client update history (fixed values) ----------
+  seedClientUpdates(db, today)
 
   return db
 }

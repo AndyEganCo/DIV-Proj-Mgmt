@@ -1,4 +1,6 @@
 import {
+  Send,
+  Receipt,
   NotebookPen,
   ShieldAlert,
   AlarmClock,
@@ -20,6 +22,7 @@ import {
   FileQuestion,
   FileStack,
   FileText,
+  Handshake,
   MessageSquare,
   MessageSquareReply,
   MessagesSquare,
@@ -71,10 +74,16 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'submittal.returned': { label: 'Submittal returned', icon: FileCheck2, tone: 'info' },
   'risk.assigned': { label: 'Risk', icon: ShieldAlert, tone: 'warn' },
   'minutes.published': { label: 'Minutes', icon: NotebookPen, tone: 'info' },
+  'expense.submitted': { label: 'Expenses submitted', icon: Receipt, tone: 'info' },
+  'expense.approved': { label: 'Expense approved', icon: Receipt, tone: 'done' },
+  'expense.rejected': { label: 'Expense sent back', icon: Receipt, tone: 'warn' },
+  'client.weeklyUpdate': { label: 'Client update', icon: Send, tone: 'info' },
   'timesheet.submitted': { label: 'Timesheet submitted', icon: Clock, tone: 'info' },
   'timesheet.approved': { label: 'Timesheet approved', icon: Clock, tone: 'done' },
   'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
   'timesheet.reminder': { label: 'Timesheet reminder', icon: Clock, tone: 'warn' },
+  'project.converted': { label: 'New project', icon: Handshake, tone: 'info' },
+  'project.roleAssigned': { label: 'Added to a team', icon: UserCheck, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

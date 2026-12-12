@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -243,6 +243,8 @@ export type NotificationEvent =
   | 'client.approved'
   | 'client.rejected'
   | 'client.commented'
+  | 'project.converted'
+  | 'project.roleAssigned'
   | 'statusReport.published'
   | 'rfi.sent'
   | 'rfi.answered'
@@ -251,6 +253,10 @@ export type NotificationEvent =
   | 'submittal.returned'
   | 'risk.assigned'
   | 'minutes.published'
+  | 'expense.submitted'
+  | 'expense.approved'
+  | 'expense.rejected'
+  | 'client.weeklyUpdate'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -1072,6 +1078,42 @@ export interface ItemRequirement {
 
 // ---------- The whole demo database ----------
 
+// ---------- Sales handoff: projects converted in D365 ----------
+
+/** Handoff steps a new project works through before engineering starts. 'team' is derived from the PM, DE and lead. */
+export const HANDOFF_STEPS = ['kickoff', 'team', 'bom', 'toldVsSold'] as const
+export type HandoffStep = (typeof HANDOFF_STEPS)[number]
+/** The roles every new project needs filled before it leaves handoff. */
+export const HANDOFF_ROLES = ['pm', 'de', 'lead'] as const
+export type HandoffRole = (typeof HANDOFF_ROLES)[number]
+
+export interface HandoffCheck {
+  doneAt: ISODateTime
+  doneById: Id
+}
+
+/**
+ * A won opportunity that D365 converted to a project. Synced by syncConversionsFromD365()
+ * (a mock of the D365 integration). One per project.
+ */
+export interface ProjectConversion {
+  id: Id
+  projectId: Id
+  /** D365 opportunity id, e.g. OPP-25-0418 */
+  opportunityNumber: string
+  /** D365 quote the contract was sold from */
+  quoteNumber: string
+  convertedAt: ISODateTime
+  /** Contract value in USD */
+  contractValue: number
+  /** Sales has no login, so the rep is a name and email from D365 */
+  salesRep: { name: string; email: string }
+  syncedAt: ISODateTime
+  kickoffDate: ISODate | null
+  /** Manual handoff checks. Team is derived from project members. */
+  checks: { kickoff: HandoffCheck | null; bom: HandoffCheck | null; toldVsSold: HandoffCheck | null }
+}
+
 export interface DemoDatabase {
   version: number
   organizations: Organization[]
@@ -1107,6 +1149,7 @@ export interface DemoDatabase {
   jobRuns: JobRun[]
   clientApprovals: ClientApproval[]
   calendarFeeds: CalendarFeedSetting[]
+  conversions: ProjectConversion[]
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
@@ -1119,6 +1162,8 @@ export interface DemoDatabase {
   minutes: MeetingMinutes[]
   racks: Rack[]
   timesheets: Timesheet[]
+  expenses: Expense[]
+  clientUpdates: ClientUpdate[]
 }
 
 // ---------- Risk register ----------
@@ -1229,4 +1274,48 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Travel and expenses ----------
+
+export const EXPENSE_CATEGORIES = ['Airfare', 'Hotel', 'Rental car', 'Mileage', 'Meals', 'Per diem', 'Parking and tolls', 'Materials', 'Other'] as const
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+export type ExpenseStatus = 'Draft' | 'Submitted' | 'Approved' | 'Rejected'
+
+export interface Expense {
+  id: Id
+  userId: Id
+  /** null for overhead, e.g. a training trip */
+  projectId: Id | null
+  date: ISODate
+  category: ExpenseCategory
+  vendor: string
+  /** US dollars. Mileage is miles times the rate. */
+  amount: number
+  miles: number | null
+  note: string
+  /** Receipt photo as a data URL, or null */
+  receiptUrl: string | null
+  /** Fields the receipt reader filled, for the "read from receipt" hint */
+  readFromReceipt: boolean
+  status: ExpenseStatus
+  submittedAt: ISODateTime | null
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  decisionNote: string
+  createdAt: ISODateTime
+}
+
+// ---------- Weekly client update email ----------
+
+/** A weekly update email sent to the client, built from a published status report */
+export interface ClientUpdate {
+  id: Id
+  projectId: Id
+  statusReportId: Id | null
+  subject: string
+  body: string
+  toContactIds: Id[]
+  sentById: Id
+  sentAt: ISODateTime
 }

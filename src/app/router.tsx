@@ -14,6 +14,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { MeetingPage } from '@/features/meeting/MeetingPage'
+import { NewProjectsPage } from '@/features/new-projects/NewProjectsPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
@@ -27,6 +28,7 @@ import { MinutesListPage } from '@/features/minutes/MinutesListPage'
 import { MinutesPage } from '@/features/minutes/MinutesPage'
 import { LabelsTab } from '@/features/labels/LabelsTab'
 import { ScanPage } from '@/features/labels/ScanPage'
+import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -117,6 +119,7 @@ export const routes: RouteObject[] = [
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
+          { path: 'new-projects', element: <NewProjectsPage /> },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
           { path: 'schedule/teams', element: <TeamsPage /> },
@@ -124,6 +127,7 @@ export const routes: RouteObject[] = [
           { path: 'schedule/requests', element: <RequestsPage /> },
           { path: 'schedule/utilization', element: <UtilizationPage /> },
           { path: 'timesheets', element: <TimesheetPage /> },
+          { path: 'expenses', element: <ExpensesPage /> },
           { path: 'timesheets/approvals', element: <ApprovalsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
