@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { isArrived, type PurchaseOrderView, type RoomReceipt } from '@/data/api'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { D365SyncButton, FromD365 } from '@/features/equipment/components'
+import { useD365Header } from '@/features/equipment/hooks'
 import { LateBadge, ReceivedMeter, ShipmentStatusBadge, StatTile, TrackingCell } from './components'
 import { usePurchaseOrders, useRoomReceipts } from './hooks'
 import { ReceiveButton } from './ReceiveDialog'
@@ -16,6 +18,7 @@ export function ProjectShippingPage() {
   const { projectId = '' } = useParams()
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
   const { data: rooms = [] } = useRoomReceipts(projectId)
+  const { data: header } = useD365Header(projectId)
   const { hash } = useLocation()
   // Equipment links here as #PO-4501: bring that PO into view once it renders
   useEffect(() => {
@@ -28,7 +31,7 @@ export function ProjectShippingPage() {
       <Empty className="rounded-3xl border border-dashed">
         <EmptyHeader>
           <EmptyTitle>No purchase orders yet</EmptyTitle>
-          <EmptyDescription>POs show up here once procurement releases them in D365.</EmptyDescription>
+          <EmptyDescription>POs show up here once procurement places them in D365 and they land on the Items Required.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -41,6 +44,13 @@ export function ProjectShippingPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <FromD365 />
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          POs are built from the D365 Items Required. Tracking from forwarded emails and receiving on site are kept.
+        </p>
+        <D365SyncButton projectId={projectId} lastSyncedAt={header?.lastSyncedAt ?? null} />
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Purchase orders" value={pos.length} />
         <StatTile label="Late or delayed" value={late} tone="red" hint={late ? 'Will miss needed by' : 'All on track'} />
@@ -106,6 +116,7 @@ export function PoCard({ po }: { po: PurchaseOrderView }) {
             <TableRow>
               <TableHead>Part</TableHead>
               <TableHead className="hidden sm:table-cell">Description</TableHead>
+              <TableHead className="hidden md:table-cell">IR line</TableHead>
               <TableHead>Room</TableHead>
               <TableHead className="text-right">Received</TableHead>
             </TableRow>
@@ -115,6 +126,15 @@ export function PoCard({ po }: { po: PurchaseOrderView }) {
               <TableRow key={l.id}>
                 <TableCell className="font-mono text-xs">{l.partNumber}</TableCell>
                 <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground sm:table-cell">{l.description}</TableCell>
+                <TableCell className="hidden text-xs tabular-nums md:table-cell">
+                  {l.irLineNumber ? (
+                    <span className="text-muted-foreground">{l.irLineNumber}</span>
+                  ) : po.fromIr ? (
+                    <span className="rounded-md bg-div-orange/15 px-1.5 py-0.5 font-semibold text-[#a35a00] dark:text-div-orange" title="On the hub PO but not on the D365 Items Required">
+                      Not on IR
+                    </span>
+                  ) : null}
+                </TableCell>
                 <TableCell className="max-w-28 truncate text-xs">{l.room}</TableCell>
                 <TableCell className="text-right text-xs tabular-nums">
                   <span className={cn(l.receivedQty === l.qty && 'font-semibold text-[#00776f] dark:text-div-capri')}>{l.receivedQty}</span>

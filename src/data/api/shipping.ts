@@ -115,10 +115,15 @@ export interface ShipmentView extends Shipment {
   trackingUrl: string | null
 }
 
+export interface PurchaseOrderLineView extends PoLine {
+  /** Line number on the D365 Items Required, null when the line is not on the IR */
+  irLineNumber: number | null
+}
+
 export interface PurchaseOrderView extends PurchaseOrder {
   projectCode: string
   projectName: string
-  lines: PoLine[]
+  lines: PurchaseOrderLineView[]
   shipments: ShipmentView[]
   orderedQty: number
   receivedQty: number
@@ -145,7 +150,9 @@ function worst(ls: Lateness[]): Lateness {
 
 function viewPo(db: DemoDatabase, po: PurchaseOrder, today: string): PurchaseOrderView {
   const project = db.projects.find((p) => p.id === po.projectId)
-  const lines = db.poLines.filter((l) => l.poId === po.id)
+  const lines = db.poLines
+    .filter((l) => l.poId === po.id)
+    .map((l) => ({ ...l, irLineNumber: (l.irLineId && db.itemRequirements.find((x) => x.id === l.irLineId)?.lineNumber) || null }))
   const shipments = db.shipments.filter((s) => s.poId === po.id).map((s) => viewShipment(s, po, today))
   return {
     ...po,

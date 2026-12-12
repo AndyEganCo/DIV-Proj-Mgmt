@@ -1,5 +1,6 @@
-import { now, shiftISO } from '@/lib/dates'
+import { now, shiftISO, todayISO } from '@/lib/dates'
 import { formatProjectId, parseProjectId } from '../api/d365'
+import { syncPurchaseOrdersFromIr } from '../api/irPurchasing'
 import type {
   D365ProjectHeader,
   D365ProjectStatus,
@@ -233,6 +234,42 @@ export function seedD365Records(db: DemoDatabase) {
     alignBomWithPurchaseOrders(db, project)
     db.d365Projects.push(buildHeader(db, project, f))
     db.itemRequirements.push(...buildItems(db, project))
+  })
+  orderedInD365Only(db)
+  // Shipping reads its POs from the IR, as it will from the real sync
+  db.projects.forEach((p) => syncPurchaseOrdersFromIr(db, p.id, { actorId: null }))
+}
+
+/**
+ * Two POs procurement placed in D365 that the hub has not seen yet. The IR sync
+ * builds them in Shipping: one already on a truck, one waiting on the vendor.
+ */
+function orderedInD365Only(db: DemoDatabase) {
+  const today = todayISO()
+  const orders: [string, string, string, string | null, number, number][] = [
+    // project, PO, vendor as D365 stores it, tracking, ship requested, eta (days from today)
+    ['P-1042', 'PO-4710', 'NORTHLINE AV SUPPLY', 'UPS 1Z8V41E70392214475', -2, 3],
+    ['P-1078', 'PO-4711', 'CRESTVIEW DISTRIBUTION', null, 6, 12],
+  ]
+  orders.forEach(([code, poNumber, vendor, tracking, requested, eta]) => {
+    const project = db.projects.find((p) => p.code === code)
+    if (!project) return
+    const line = db.itemRequirements.find(
+      (l) => l.projectId === project.id && !l.poNumber && l.releasedToOrder && !l.ofe && !isTbd(l) && l.category === 'Equipment',
+    )
+    if (!line) return
+    Object.assign(line, {
+      poNumber,
+      vendorQuote: 'Diversified Pricing Portal',
+      requestedShipDate: shiftISO(today, requested),
+      eta: shiftISO(today, eta),
+      poConfirmedDeliveryDate: shiftISO(today, eta),
+      poTrackingNumber: tracking,
+      poLineStatus: 'Open order',
+      poVendorName: vendor,
+      poVendorAccount: vendorAccount(vendor),
+      modifiedAt: `${shiftISO(today, -3)}T15:40:00.000Z`,
+    } satisfies Partial<ItemRequirement>)
   })
 }
 
