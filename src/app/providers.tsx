@@ -28,7 +28,7 @@ export function Providers({ children, client: given }: { children: ReactNode; cl
         <TooltipProvider delayDuration={200}>
           <StoreSync client={client} />
           {children}
-          <Toaster position="bottom-right" />
+          <Toaster position="bottom-right" mobileOffset={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))' }} />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

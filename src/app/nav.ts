@@ -1,4 +1,4 @@
-import { Bell, CalendarRange, FolderKanban, Gauge, Home, ListChecks, Mail, Settings, Truck } from 'lucide-react'
+import { Bell, CalendarRange, FolderKanban, Gauge, Home, ListChecks, Mail, Menu, Plus, Settings, Truck } from 'lucide-react'
 
 /** Main navigation. Add new top level screens here. */
 export const NAV = [
@@ -11,4 +11,16 @@ export const NAV = [
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/outbox', label: 'Email and Teams', icon: Mail },
   { to: '/admin', label: 'Admin', icon: Settings, adminOnly: true },
+] as const
+
+/**
+ * Bottom tab bar on phones. 'new' opens the new issue form and 'more' opens the full nav.
+ * Everything else in NAV stays one tap away under More.
+ */
+export const MOBILE_TABS = [
+  { key: 'home', to: '/', label: 'My work', icon: Home, end: true },
+  { key: 'issues', to: '/issues', label: 'Issues', icon: ListChecks },
+  { key: 'new', label: 'New', icon: Plus },
+  { key: 'schedule', to: '/schedule', label: 'Schedule', icon: CalendarRange },
+  { key: 'more', label: 'More', icon: Menu },
 ] as const
