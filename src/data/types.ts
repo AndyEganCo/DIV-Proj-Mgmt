@@ -170,6 +170,8 @@ export interface IssueComment {
   body: string
   mentionIds: Id[]
   createdAt: ISODateTime
+  /** Shown in the client portal. Internal notes leave this unset. */
+  clientVisible?: boolean
 }
 
 export interface ActivityEntry {
@@ -221,6 +223,10 @@ export type NotificationEvent =
   | 'schedule.summary'
   | 'checklist.failed'
   | 'checklist.signedOff'
+  | 'client.approvalRequested'
+  | 'client.approved'
+  | 'client.rejected'
+  | 'client.commented'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -365,6 +371,8 @@ export interface ProjectDocument {
   /** Mock SharePoint item id */
   sharePointItemId: string
   currentRevisionId: Id | null
+  /** Shared with the client in the portal. Costs never show there. */
+  clientVisible?: boolean
 }
 
 export type RevisionPurpose = 'For Review' | 'IFC' | 'As Built' | 'Draft' | 'Signed'
@@ -570,6 +578,25 @@ export interface Checklist {
   updatedAt: ISODateTime
 }
 
+// ---------- Client portal ----------
+
+export type ClientApprovalStatus = 'requested' | 'approved' | 'rejected'
+
+/** A request for the client to sign off on an item. The newest row per issue is current. */
+export interface ClientApproval {
+  id: Id
+  issueId: Id
+  projectId: Id
+  status: ClientApprovalStatus
+  requestedById: Id
+  requestedAt: ISODateTime
+  /** What the PM asked the client to sign off on */
+  requestNote: string
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  decisionNote: string
+}
+
 // ---------- The whole demo database ----------
 
 export interface DemoDatabase {
@@ -604,4 +631,5 @@ export interface DemoDatabase {
   checklistTemplates: ChecklistTemplate[]
   checklists: Checklist[]
   jobRuns: JobRun[]
+  clientApprovals: ClientApproval[]
 }

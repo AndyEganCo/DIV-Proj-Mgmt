@@ -42,10 +42,11 @@ export async function signOut() {
 }
 
 /** Personas offered on the demo sign in screen, in order. */
-export const DEMO_PERSONAS: { userId: Id; blurb: string }[] = [
+export const DEMO_PERSONAS: { userId: Id; blurb: string; client?: boolean }[] = [
   { userId: 'u-marcus-bell', blurb: 'Project Manager. Owns issues, runs meetings.' },
   { userId: 'u-jordan-pike', blurb: 'Lead Design Engineer. Answers design issues, revises drawings.' },
   { userId: 'u-wes-harlan', blurb: 'Install Lead. Logs issues from the field, receives gear.' },
   { userId: 'u-dana-whitfield', blurb: 'Director of Engineering. Books engineers, sees everything.' },
   { userId: 'u-andy-egan', blurb: 'Admin. Lists, users and settings.' },
+  { userId: 'u-renee-ellison', blurb: 'Owner rep at Grace Fellowship. Sees only what the team shares, and signs off.', client: true },
 ]
