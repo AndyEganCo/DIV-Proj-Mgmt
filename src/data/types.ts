@@ -187,7 +187,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'risk'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -239,6 +239,7 @@ export type NotificationEvent =
   | 'client.rejected'
   | 'client.commented'
   | 'statusReport.published'
+  | 'risk.assigned'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -775,4 +776,34 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  risks: Risk[]
+}
+
+// ---------- Risk register ----------
+
+export type RiskStatus = 'Open' | 'Mitigating' | 'Closed'
+export const RISK_STATUSES: RiskStatus[] = ['Open', 'Mitigating', 'Closed']
+export type RiskCategory = 'Schedule' | 'Cost' | 'Technical' | 'Site' | 'Client' | 'Supply chain'
+export const RISK_CATEGORIES: RiskCategory[] = ['Schedule', 'Cost', 'Technical', 'Site', 'Client', 'Supply chain']
+
+export interface Risk {
+  id: Id
+  projectId: Id
+  /** Per project number, shown as R-01 */
+  seq: number
+  title: string
+  description: string
+  category: RiskCategory
+  /** 1 (rare) to 5 (almost certain) */
+  likelihood: number
+  /** 1 (minor) to 5 (severe) */
+  impact: number
+  ownerId: Id
+  mitigation: string
+  status: RiskStatus
+  /** Date the mitigation should be in place */
+  dueDate: ISODate | null
+  createdAt: ISODateTime
+  createdById: Id
+  updatedAt: ISODateTime
 }

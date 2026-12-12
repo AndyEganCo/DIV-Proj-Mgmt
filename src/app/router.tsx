@@ -21,6 +21,7 @@ import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
+import { RisksTab } from '@/features/risks/RisksTab'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -89,6 +90,7 @@ export const routes: RouteObject[] = [
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
+              { path: 'risks', element: <RisksTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
