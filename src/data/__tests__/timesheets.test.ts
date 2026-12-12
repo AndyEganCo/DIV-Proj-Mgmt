@@ -49,15 +49,15 @@ describe('timesheet math', () => {
     const monday = '2026-11-23' // Thanksgiving week: Thursday 26th is a holiday
     const db = tinyDb({
       assignments: [
-        { id: 'a1', userId: 'u1', projectId: 'p1', workType: 'IFC', start: '2026-11-16', end: '2026-11-25', allocation: 100 },
-        { id: 'a2', userId: 'u1', projectId: 'p2', workType: 'DI', start: '2026-11-25', end: '2026-12-04', allocation: 50 },
-      ] as DemoDatabase['assignments'],
+        { id: 'a1', userId: 'u1', projectId: 'p1', workType: 'FP IFC', start: '2026-11-16', end: '2026-11-25', allocation: 100 },
+        { id: 'a2', userId: 'u1', projectId: 'p2', workType: 'FP DI', start: '2026-11-25', end: '2026-12-04', allocation: 50 },
+      ] as unknown as DemoDatabase['assignments'],
       timeOff: [{ id: 'h', userId: null, holidaySet: 'US', type: 'Holiday', label: 'Thanksgiving', start: '2026-11-26', end: '2026-11-26' }],
     })
     const rows = prefillRows(db, 'u1', monday)
     expect(rows.map((r) => [r.projectId, r.category, r.hours])).toEqual([
-      ['p1', 'IFC', [8, 8, 5.25, 0, 0, 0, 0]],
-      ['p2', 'DI', [0, 0, 2.75, 0, 4, 0, 0]],
+      ['p1', 'FP IFC', [8, 8, 5.25, 0, 0, 0, 0]],
+      ['p2', 'FP DI', [0, 0, 2.75, 0, 4, 0, 0]],
     ])
     expect(sheetTotal(rows)).toBe(28)
     expect(dayTotals(rows)).toEqual([8, 8, 8, 0, 4, 0, 0])
@@ -78,19 +78,19 @@ describe('timesheet math', () => {
 
   it('flags rows that cannot be submitted', () => {
     expect(validateRows([])).toContain('Add some hours before you submit.')
-    expect(validateRows([{ projectId: null, category: 'IFC', hours: [8, 0, 0, 0, 0, 0, 0] }])[0]).toMatch(/Pick a project/)
-    expect(validateRows([{ projectId: 'p1', category: 'IFC', hours: [25, 0, 0, 0, 0, 0, 0] }])[0]).toMatch(/between 0 and 24/)
+    expect(validateRows([{ projectId: null, category: 'FP IFC', hours: [8, 0, 0, 0, 0, 0, 0] }])[0]).toMatch(/Pick a project/)
+    expect(validateRows([{ projectId: 'p1', category: 'FP IFC', hours: [25, 0, 0, 0, 0, 0, 0] }])[0]).toMatch(/between 0 and 24/)
     expect(validateRows([{ projectId: null, category: 'Internal', hours: [2, 0, 0, 0, 0, 0, 0] }])).toEqual([])
   })
 
   it('counts only submitted and approved hours as actuals', () => {
     const sheets = [
-      { userId: 'u1', weekStart: 'w1', status: 'Approved', rows: [{ projectId: 'p1', category: 'IFC', hours: [8, 8, 0, 0, 0, 0, 0] }, { projectId: null, category: 'Internal', hours: [2, 0, 0, 0, 0, 0, 0] }] },
-      { userId: 'u1', weekStart: 'w2', status: 'Submitted', rows: [{ projectId: 'p1', category: 'DI', hours: [4, 0, 0, 0, 0, 0, 0] }] },
-      { userId: 'u1', weekStart: 'w3', status: 'Draft', rows: [{ projectId: 'p1', category: 'DI', hours: [8, 0, 0, 0, 0, 0, 0] }] },
+      { userId: 'u1', weekStart: 'w1', status: 'Approved', rows: [{ projectId: 'p1', category: 'FP IFC', hours: [8, 8, 0, 0, 0, 0, 0] }, { projectId: null, category: 'Internal', hours: [2, 0, 0, 0, 0, 0, 0] }] },
+      { userId: 'u1', weekStart: 'w2', status: 'Submitted', rows: [{ projectId: 'p1', category: 'FP DI', hours: [4, 0, 0, 0, 0, 0, 0] }] },
+      { userId: 'u1', weekStart: 'w3', status: 'Draft', rows: [{ projectId: 'p1', category: 'FP DI', hours: [8, 0, 0, 0, 0, 0, 0] }] },
     ] as unknown as Timesheet[]
     expect(actualHoursByUserWeek(sheets).u1).toEqual({ w1: { total: 18, project: 16, status: 'Approved' }, w2: { total: 4, project: 4, status: 'Submitted' } })
-    expect(projectActuals(sheets, 'p1')).toEqual({ byCategory: { IFC: 16, DI: 4 }, approved: 16, pending: 4, total: 20 })
+    expect(projectActuals(sheets, 'p1')).toEqual({ byCategory: { 'FP IFC': 16, 'FP DI': 4 }, approved: 16, pending: 4, total: 20 })
   })
 })
 
@@ -183,9 +183,9 @@ describe('seeded timesheets', () => {
 
   it('uses capacity after time off as the utilization base', () => {
     const db = tinyDb({
-      assignments: [{ id: 'a1', userId: 'u1', projectId: 'p1', workType: 'IFC', start: '2026-11-23', end: '2026-11-27', allocation: 100 }] as DemoDatabase['assignments'],
+      assignments: [{ id: 'a1', userId: 'u1', projectId: 'p1', workType: 'FP IFC', start: '2026-11-23', end: '2026-11-27', allocation: 100 }] as unknown as DemoDatabase['assignments'],
       timeOff: [{ id: 'h', userId: null, holidaySet: 'US', type: 'Holiday', label: 'Thanksgiving', start: '2026-11-26', end: '2026-11-26' }],
-      timesheets: [{ id: 't', userId: 'u1', weekStart: '2026-11-23', status: 'Approved', rows: [{ projectId: 'p1', category: 'IFC', hours: [8, 8, 8, 0, 8, 0, 0] }] }] as unknown as Timesheet[],
+      timesheets: [{ id: 't', userId: 'u1', weekStart: '2026-11-23', status: 'Approved', rows: [{ projectId: 'p1', category: 'FP IFC', hours: [8, 8, 8, 0, 8, 0, 0] }] }] as unknown as Timesheet[],
     })
     const report = buildUtilization(db, { start: '2026-11-23', end: '2026-11-27' })
     expect(report.rows[0].cells[0]).toMatchObject({ capacityHours: 32, bookedHours: 32, actualProjectHours: 32, utilizationPct: 100 })

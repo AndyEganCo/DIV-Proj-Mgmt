@@ -80,7 +80,7 @@ function TimesheetEditor({ sheet }: { sheet: TimesheetView }) {
   const setHour = (key: string, i: number, value: string) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, hours: r.hours.map((h, j) => (j === i ? (value === '' ? 0 : Number(value)) : h)) } : r)))
   const addRow = () =>
-    setRows((rs) => [...rs, { key: `new-${++keySeq}`, projectId: sheet.projects[0]?.id ?? null, category: 'IFC', hours: [0, 0, 0, 0, 0, 0, 0], note: '' }])
+    setRows((rs) => [...rs, { key: `new-${++keySeq}`, projectId: sheet.projects[0]?.id ?? null, category: 'FP IFC' as TimeCategory, hours: [0, 0, 0, 0, 0, 0, 0], note: '' }])
 
   const payload = rows.map(({ key: _k, ...r }) => r)
   const onSave = () => save.mutate({ weekStart: sheet.weekStart, rows: payload }, { onSuccess: () => toast.success('Draft saved') })

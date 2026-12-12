@@ -16,10 +16,13 @@ import { getCurrentUserId, requireCurrentUser } from './session'
 export const HOURS_PER_DAY = 8
 export const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
+/** Categories that can be logged without a project */
+export const NON_PROJECT: TimeCategory[] = ['Internal', 'Training', 'Travel', 'Support', 'Sales Support']
+
 /** Hours that count as actuals. Drafts are still being written. */
 export const COUNTED_STATUSES: TimesheetStatus[] = ['Submitted', 'Approved']
 
-export type ProjectRef = Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color'>
+export type TimesheetProjectRef = Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color'>
 
 export interface TimesheetView {
   /** null until the person saves or submits the week */
@@ -38,7 +41,7 @@ export interface TimesheetView {
   /** Weekdays lost to holidays and PTO, by day index 0 to 6 */
   daysOff: { index: number; label: string }[]
   /** Projects this person can log time to: their team projects first */
-  projects: ProjectRef[]
+  projects: TimesheetProjectRef[]
   editable: boolean
 }
 
@@ -84,8 +87,7 @@ export function validateRows(rows: Pick<TimesheetRow, 'hours' | 'projectId' | 'c
   const days = dayTotals(rows)
   const heavy = days.findIndex((h) => h > 24)
   if (heavy >= 0) errors.push(`${DAY_LABELS[heavy]} adds up to more than 24 hours.`)
-  if (rows.some((r) => !r.projectId && r.category !== 'Internal' && r.category !== 'Training' && r.category !== 'Travel'))
-    errors.push('Pick a project for every row except internal, training and travel time.')
+  if (rows.some((r) => !r.projectId && !NON_PROJECT.includes(r.category))) errors.push('Pick a project for every row except internal, training, support and travel time.')
   if (sheetTotal(rows) === 0) errors.push('Add some hours before you submit.')
   return errors
 }
@@ -186,11 +188,11 @@ function approverIds(db: DemoDatabase) {
   return db.users.filter((u) => /director/i.test(u.title)).map((u) => u.id)
 }
 
-function projectRef(p: Project): ProjectRef {
+function projectRef(p: Project): TimesheetProjectRef {
   return { id: p.id, code: p.code, name: p.name, number: p.number, color: p.color }
 }
 
-function projectsFor(db: DemoDatabase, userId: Id): ProjectRef[] {
+function projectsFor(db: DemoDatabase, userId: Id): TimesheetProjectRef[] {
   const mine = new Set([
     ...db.projectMembers.filter((m) => m.userId === userId && m.role !== 'viewer').map((m) => m.projectId),
     ...db.assignments.filter((a) => a.userId === userId).map((a) => a.projectId),
@@ -344,7 +346,7 @@ export interface ApprovalRow {
   projectHours: number
   /** Booked hours from the people board for the same week */
   bookedHours: number
-  byProject: { project: ProjectRef | null; category: TimeCategory; hours: number }[]
+  byProject: { project: TimesheetProjectRef | null; category: TimeCategory; hours: number }[]
   overtime: boolean
 }
 
