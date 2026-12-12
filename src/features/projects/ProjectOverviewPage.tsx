@@ -24,6 +24,7 @@ import { PERSON_ROLE_LABEL, type ActivityItem, type KeyDate, type ProjectOvervie
 import type { IssueStatus } from '@/data/types'
 import { formatDate, now } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { AssistantCard } from '../assistant/AssistantCard'
 import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { D365ProjectCard } from '../equipment/D365ProjectCard'
 import { ClientActionItemsCard, FinancialsCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
@@ -65,6 +66,7 @@ export function ProjectOverviewPage() {
           <SlotCards data={data} base={base} />
         </div>
         <div className="min-w-0 space-y-6">
+          <AssistantCard projectId={data.project.id} />
           <D365ProjectCard projectId={data.project.id} />
           <ChecklistProgressCard projectId={data.project.id} />
           <People data={data} base={base} />

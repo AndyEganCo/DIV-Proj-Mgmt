@@ -14,6 +14,7 @@ const TABS = [
   { to: '', label: 'Overview', end: true },
   { to: 'issues', label: 'Issues' },
   { to: 'punch', label: 'Punch list' },
+  { to: 'plans', label: 'Floor plans' },
   { to: 'checklists', label: 'Checklists' },
   { to: 'logs', label: 'Daily logs' },
   { to: 'meeting', label: 'Meeting' },
@@ -29,6 +30,8 @@ const TABS = [
   { to: 'status', label: 'Status report' },
   { to: 'risks', label: 'Risks' },
   { to: 'labels', label: 'QR labels' },
+  { to: 'service', label: 'Warranty and service' },
+  { to: 'lessons', label: 'Lessons' },
   { to: 'team', label: 'Team and schedule' },
 ]
 

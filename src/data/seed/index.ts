@@ -42,13 +42,15 @@ import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
 import { seedExpenses } from './expenses'
 import { seedClientUpdates } from './clientUpdates'
+import { seedClosedOutProject, seedService } from './service'
+import { seedLessons } from './lessons'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 25
+export const DB_VERSION = 26
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -156,6 +158,12 @@ export function buildSeed(): DemoDatabase {
     racks: [],
     expenses: [],
     clientUpdates: [],
+    warranties: [],
+    serviceHandoffs: [],
+    serviceTickets: [],
+    lessons: [],
+    projectTemplates: [],
+    issuePins: [],
     timesheets: [],
     changeOrders: [],
     projectBudgets: [],
@@ -746,6 +754,7 @@ export function buildSeed(): DemoDatabase {
   // ---------- RFIs and submittals (before status reports so published reports carry the RFI log) ----------
   seedRfisAndSubmittals(db, today)
 
+  seedClosedOutProject(db, today)
   seedProjectStatus(db, today)
 
   // ---------- Daily site logs on projects with crews on site (fixed values) ----------
@@ -775,6 +784,12 @@ export function buildSeed(): DemoDatabase {
   seedClientUpdates(db, today)
   // ---------- Project budgets: sold labor, equipment and other costs (fixed values, after D365 and timesheets) ----------
   seedBudgets(db, today)
+
+  // ---------- Warranty, service handoff and hypercare (fixed values, adds closed out P-1019) ----------
+  seedService(db, today)
+
+  // ---------- Lessons learned and project templates (fixed values) ----------
+  seedLessons(db, today)
 
   // Last: people see only the D365 number. Keep the P- key internal.
   return showD365Numbers(db)

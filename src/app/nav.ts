@@ -1,9 +1,10 @@
-import { Bell, CalendarRange, Clock, FolderKanban, Gauge, Handshake, Home, ListChecks, Mail, Map, Menu, Plus, Receipt, Settings, Truck } from 'lucide-react'
+import { Bell, CalendarRange, Clock, FolderKanban, Gauge, Handshake, Home, Lightbulb, ListChecks, Mail, Map, Menu, Plus, Receipt, Settings, TrendingUp, Truck } from 'lucide-react'
 
 /** Main navigation. Add new top level screens here. */
 export const NAV = [
   { to: '/', label: 'My work', icon: Home, end: true },
   { to: '/dashboard', label: 'Dashboard', icon: Gauge, leadershipOnly: true },
+  { to: '/forecast', label: 'Forecast', icon: TrendingUp, leadershipOnly: true },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/new-projects', label: 'New projects', icon: Handshake },
   { to: '/issues', label: 'Issues', icon: ListChecks },
@@ -13,6 +14,7 @@ export const NAV = [
   { to: '/shipping', label: 'Shipping', icon: Truck },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/outbox', label: 'Email and Teams', icon: Mail },
+  { to: '/lessons', label: 'Lessons', icon: Lightbulb },
   { to: '/about', label: 'Roadmap', icon: Map },
   { to: '/admin', label: 'Admin', icon: Settings, adminOnly: true },
 ] as const

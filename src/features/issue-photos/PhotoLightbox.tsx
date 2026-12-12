@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, PenLine, Trash2 } from 'lucide-react'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -14,6 +14,7 @@ export function PhotoLightbox({
   onClose,
   onRemove,
   canRemove = () => true,
+  onMarkup,
 }: {
   photos: Attachment[]
   index: number | null
@@ -21,6 +22,8 @@ export function PhotoLightbox({
   onClose: () => void
   onRemove?: (photo: Attachment) => void
   canRemove?: (photo: Attachment) => boolean
+  /** Opens the markup tool for this photo */
+  onMarkup?: (photo: Attachment) => void
 }) {
   const open = index !== null && index >= 0 && index < photos.length
   const photo = open ? photos[index] : null
@@ -76,6 +79,11 @@ export function PhotoLightbox({
                   {count > 1 && ` · ${index! + 1} of ${count}`}
                 </DialogDescription>
               </div>
+              {onMarkup && (
+                <Button type="button" variant="ghost" size="sm" className="text-white/80 hover:bg-white/10 hover:text-white" onClick={() => onMarkup(photo)}>
+                  <PenLine /> Mark up
+                </Button>
+              )}
               {onRemove && canRemove(photo) && (
                 <Button type="button" variant="ghost" size="sm" className="text-white/80 hover:bg-white/10 hover:text-white" onClick={() => onRemove(photo)}>
                   <Trash2 /> Remove

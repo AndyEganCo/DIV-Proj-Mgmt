@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { describeRequestChanges, requestSpan, validateRequest, workingDaysIn, type RequestChanges, type RequestView } from '@/data/api'
 import { WORK_TYPES, type ISODate, type WorkType } from '@/data/types'
 import { cn } from '@/lib/utils'
+import { BookingSuggestion } from '@/features/assistant/BookingSuggestion'
 import { ALLOCATIONS, LoadBar, loadSummary } from '../capacity/FindFree'
 import { useApproveRequest, useCandidates, useCreateRequest, useDeclineRequest, useRequestProjects } from '../capacity/hooks'
 
@@ -248,6 +249,14 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
         )}
       </fieldset>
       {!start || !end ? <p className="text-xs text-muted-foreground">No dates yet, so load shows the next two weeks.</p> : null}
+      <BookingSuggestion
+        requestId={r.id}
+        selectedId={userId}
+        onUse={(id) => {
+          setUserId(id)
+          setShowAll(true)
+        }}
+      />
       {isLoading ? (
         <Skeleton className="h-48 rounded-lg" />
       ) : (
