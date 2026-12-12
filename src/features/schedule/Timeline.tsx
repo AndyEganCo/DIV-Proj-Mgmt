@@ -25,7 +25,8 @@ import { clampDayPx, dayOffset, headerMode, LANE_GAP, LANE_PX, nearestScale, pac
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
  * hatched blocks for time off. The engineering schedule and the Teams view
- * both draw with it. The divider beside the Sprint header zooms it: drag it
+ * both draw with it. Every sprint line in the header zooms it like a column
+ * edge, and so does the divider beside the Sprint header: drag it
  * right for wider days, left for tighter. Ctrl or Cmd with the wheel, or a
  * trackpad pinch, zooms around the pointer.
  */
@@ -277,7 +278,7 @@ const Row = memo(function Row({
                 aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
                 title={item.flag ? `${item.label}\n${item.flag}` : item.label}
                 className={cn(
-                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left text-[11px] font-semibold whitespace-nowrap text-white shadow-sm ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left text-[11px] font-semibold whitespace-nowrap text-white ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
                   roomy ? 'px-2' : 'px-0.5',
                   edit && 'cursor-grab touch-none select-none',
                   item.faded && !isDragging && 'opacity-55',
@@ -330,6 +331,7 @@ function Header({
   focus,
   nameLabel,
   onZoomDrag,
+  onLineDrag,
   onZoomKey,
   zoomLabel,
   dragging,
@@ -339,6 +341,7 @@ function Header({
   focus?: { start: ISODate; end: ISODate } | null
   nameLabel: string
   onZoomDrag: (e: ReactPointerEvent<HTMLDivElement>) => void
+  onLineDrag: (e: ReactPointerEvent<HTMLDivElement>, anchorLeft: number, spanDays: number) => void
   onZoomKey: (e: ReactKeyboardEvent<HTMLDivElement>) => void
   zoomLabel: string
   dragging: boolean
@@ -412,6 +415,23 @@ function Header({
           <span className="hidden sm:inline">{mode.top === 'months' ? 'Month' : 'Sprint'}</span>
         </div>
         <div className="relative shrink-0" style={{ width }}>
+          {/* Every sprint line is a zoom handle: drag it like a column edge. The sprint to its left stretches or squeezes and the rest follow. */}
+          {sprintCells.slice(1).map((s, i) => {
+            const prev = sprintCells[i]
+            return (
+              <div
+                key={`line-${s.id}`}
+                aria-hidden
+                title="Drag to zoom"
+                data-testid="sprint-line"
+                onPointerDown={(e) => onLineDrag(e, prev.left, dayOffset(prev.start, s.start))}
+                className="group/line absolute top-0 z-20 flex h-[3.75rem] w-3 -translate-x-1/2 cursor-col-resize touch-none justify-center"
+                style={{ left: s.left }}
+              >
+                <span className="h-full w-0.5 transition-colors group-hover/line:bg-div-blue" />
+              </div>
+            )
+          })}
           {mode.top === 'sprints'
             ? sprintCells.map((s) => (
                 <div
@@ -602,6 +622,34 @@ export function Timeline({
     target.addEventListener('pointercancel', up)
   }
 
+  // Sprint line drag: the line follows the pointer, like resizing a column.
+  // The start of the sprint to its left stays put on screen.
+  const onLineDrag = (e: ReactPointerEvent<HTMLDivElement>, anchorLeft: number, spanDays: number) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const el = scrollerRef.current
+    const target = e.currentTarget
+    try {
+      target.setPointerCapture(e.pointerId)
+    } catch {
+      // test DOMs
+    }
+    const originX = e.clientX
+    const from = pxRef.current
+    const anchorX = anchorLeft - (el?.scrollLeft ?? 0)
+    setZooming(true)
+    const move = (ev: PointerEvent) => zoomAround(from + (ev.clientX - originX) / spanDays, anchorX)
+    const up = () => {
+      setZooming(false)
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', up)
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', up)
+  }
+
   const onZoomKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') zoomAround(pxRef.current * 1.25)
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') zoomAround(pxRef.current / 1.25)
@@ -646,7 +694,7 @@ export function Timeline({
       }}
     >
       <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
-        <Header geo={geo} sprints={sprints} focus={focus} nameLabel={nameLabel} onZoomDrag={onZoomDrag} onZoomKey={onZoomKey} zoomLabel={zoomLabel} dragging={zooming} />
+        <Header geo={geo} sprints={sprints} focus={focus} nameLabel={nameLabel} onZoomDrag={onZoomDrag} onLineDrag={onLineDrag} onZoomKey={onZoomKey} zoomLabel={zoomLabel} dragging={zooming} />
         <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
 
         <div className="relative">

@@ -94,7 +94,7 @@ export function AboutPage() {
           <Card key={p.number} className="rounded-3xl">
             <CardHeader>
               <div className="flex items-center gap-3">
-                <span className="bg-div-gradient font-display flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">
+                <span className="font-display flex size-8 shrink-0 items-center justify-center rounded-md bg-div-navy text-sm font-bold text-white dark:bg-div-blue/15 dark:text-div-blue">
                   {p.number}
                 </span>
                 <div className="min-w-0">

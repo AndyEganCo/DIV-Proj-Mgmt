@@ -139,7 +139,7 @@ export function TeamsPage() {
             user: u,
             subtitle: u.title,
             meta: (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold tabular-nums" title="Projects active today">
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums" title="Projects active today">
                 {active} active
               </span>
             ),
@@ -185,7 +185,6 @@ export function TeamsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Project teams"
-        highlight="teams"
         description="Who is on which project, by role, with the dates they are expected on it. Drag the divider by the timeline header to zoom."
       />
       <ScheduleTabs />
@@ -197,7 +196,7 @@ export function TeamsPage() {
           { label: 'Installers on a job', value: totals.installer },
           { label: 'Field people on two jobs', value: totals.overlaps, tone: totals.overlaps ? 'text-div-red' : undefined },
         ].map((s) => (
-          <Card key={s.label} className="gap-0 rounded-2xl py-0">
+          <Card key={s.label} className="gap-0 rounded-xl py-0">
             <CardContent className="px-4 py-2.5 sm:py-3">
               <div className={cn('font-display text-xl font-bold tabular-nums sm:text-2xl', s.tone)}>{s.value}</div>
               <div className="text-xs text-muted-foreground">{s.label}</div>
@@ -209,9 +208,9 @@ export function TeamsPage() {
       <div className="flex flex-wrap items-center gap-2 [&>[data-slot=native-select-wrapper]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=native-select-wrapper]]:w-fit">
         <div className="relative w-full sm:w-52">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="rounded-full pl-9" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
         </div>
-        <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole | '')} className="rounded-full">
+        <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole | '')}>
           <NativeSelectOption value="">All roles</NativeSelectOption>
           {data?.roles.map((r) => (
             <NativeSelectOption key={r.role} value={r.role}>
@@ -219,7 +218,7 @@ export function TeamsPage() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="rounded-full sm:max-w-56">
+        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
           <NativeSelectOption value="">All projects</NativeSelectOption>
           {data?.projects.map((p) => (
             <NativeSelectOption key={p.id} value={p.id}>
@@ -257,9 +256,9 @@ export function TeamsPage() {
       </div>
 
       {isLoading || !data || !range ? (
-        <Skeleton className="h-[28rem] rounded-3xl" />
+        <Skeleton className="h-[28rem] rounded-xl" />
       ) : groups.length === 0 ? (
-        <Card className="rounded-3xl border-dashed">
+        <Card className="rounded-xl border-dashed">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">No one matches these filters.</CardContent>
         </Card>
       ) : view === 'timeline' ? (
@@ -279,7 +278,7 @@ export function TeamsPage() {
           ariaLabel="Project teams timeline"
         />
       ) : (
-        <div className="overflow-x-auto rounded-3xl border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-[860px] border-collapse text-sm" aria-label="Project teams">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
@@ -354,7 +353,7 @@ export function TeamsPage() {
                             </td>
                             <td className="px-2 tabular-nums">{weeksBetween(b.start, b.end)}</td>
                             <td className="px-2">
-                              <span className={cn('inline-flex rounded-full px-2 py-0.5 text-xs font-semibold', PHASE_STYLE[phase])}>{phase}</span>
+                              <span className={cn('inline-flex rounded-md px-1.5 py-0.5 text-xs font-medium', PHASE_STYLE[phase])}>{phase}</span>
                               {b.custom && <span className="ml-1.5 text-[11px] text-muted-foreground" title="Dates set by hand">set</span>}
                             </td>
                           </tr>

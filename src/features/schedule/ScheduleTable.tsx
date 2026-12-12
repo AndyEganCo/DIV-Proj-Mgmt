@@ -77,7 +77,7 @@ export function ScheduleTable({
   const td = 'px-1 py-1 align-middle'
 
   return (
-    <div className="overflow-x-auto rounded-3xl border bg-card">
+    <div className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full min-w-[980px] border-collapse text-sm" aria-label={`Sprint ${sprint.number} tasks`}>
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="border-b">

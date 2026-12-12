@@ -34,6 +34,8 @@ export interface User {
   avatarColor: string
   /** Engineering team on the schedule. Unset for people who are not on one (PMs, installers). */
   teamId?: Id | null
+  /** Work phone, shown on status reports and contact cards */
+  phone?: string
 }
 
 /** Outside people with no login yet: owner rep, GC PM, facilities. */
@@ -86,6 +88,15 @@ export interface Project {
   /** Mock SharePoint folder URL */
   sharePointUrl: string
   color: string
+  /** Key people named on the status report. Set from D365 later. */
+  accountExecId?: Id | null
+  coordinatorId?: Id | null
+  /** Business unit leadership, e.g. the region VP */
+  leadershipId?: Id | null
+  techOpsId?: Id | null
+  /** Original signed contract value in USD, before change orders (D365) */
+  contractValue?: number
+  contractExecutedDate?: ISODate | null
 }
 
 export interface Location {
@@ -181,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -232,6 +243,7 @@ export type NotificationEvent =
   | 'client.approved'
   | 'client.rejected'
   | 'client.commented'
+  | 'statusReport.published'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -577,12 +589,19 @@ export interface ImportBatch {
 
 // ---------- Checklists (Phase 2) ----------
 
-export const CHECKLIST_CATEGORIES = ['Rack build', 'Audio', 'Video', 'Control', 'Network'] as const
+export const CHECKLIST_CATEGORIES = ['Pre-commissioning', 'Network', 'Video', 'Audio', 'Lighting', 'Control', 'Computer setup'] as const
 export type ChecklistCategory = (typeof CHECKLIST_CATEGORIES)[number]
 
+/** Stored as pass, fail, na. Shown as Done, Problem, N/A to match the Div sheet's Complete column. */
 export type ChecklistResult = 'pass' | 'fail' | 'na'
 /** Who signs a checklist, in order: install lead, then DE, then PM */
 export type ChecklistSignoffRole = 'lead' | 'de' | 'pm'
+
+/** Who a line is assigned to: a Div person, or an outside party such as the client or a subcontractor. */
+export interface ChecklistAssignee {
+  userId: Id | null
+  name: string
+}
 
 export interface ChecklistTemplateLine {
   id: Id
@@ -608,6 +627,8 @@ export interface ChecklistTemplate {
   activityArea: string
   /** Mock SharePoint path of the source template */
   sharePointPath: string
+  /** DPC site folder where config files from this work are saved, e.g. 3200-VIDEO */
+  dpcFolder: string
   sections: ChecklistTemplateSection[]
 }
 
@@ -622,6 +643,9 @@ export interface ChecklistItem {
   note: string
   photo: { name: string; url: string } | null
   issueId: Id | null
+  assignee: ChecklistAssignee | null
+  /** Added on site, not from the template. Can be removed. */
+  custom?: boolean
   updatedAt: ISODateTime | null
   updatedById: Id | null
 }
@@ -639,8 +663,9 @@ export interface Checklist {
   templateId: Id
   name: string
   category: ChecklistCategory
+  /** null means the whole site, which is how most discipline checklists run */
   locationId: Id | null
-  /** Optional system or rack name, e.g. Rack 2 or FOH DSP */
+  /** Optional system or equipment name, e.g. Main campus or ENG PC 1 */
   scope: string
   items: ChecklistItem[]
   signoffs: ChecklistSignoff[]
@@ -666,6 +691,100 @@ export interface ClientApproval {
   decidedById: Id | null
   decidedAt: ISODateTime | null
   decisionNote: string
+}
+
+// ---------- Project status reports ----------
+
+/** Schedule milestones shown on the project page and the status report. MS Project or D365 later. */
+export interface Milestone {
+  id: Id
+  projectId: Id
+  name: string
+  start: ISODate
+  target: ISODate
+  /** 0 to 100 */
+  percentComplete: number
+  sortOrder: number
+}
+
+export type BillingContractStatus = 'Executed' | 'Pending' | 'Not issued'
+
+/**
+ * One line of the project financial log: a billing milestone (deposit,
+ * progress, completion) or a change order. Change order lines link the CO
+ * document, which supplies the value and the contract status.
+ */
+export interface BillingLine {
+  id: Id
+  projectId: Id
+  kind: 'milestone' | 'changeOrder'
+  label: string
+  /** Share of the original contract, for milestone lines */
+  percentOfContract: number | null
+  documentId: Id | null
+  /** For milestone lines. Change order lines take it from the CO document. */
+  contractStatus: BillingContractStatus
+  invoiced: number
+  paid: number
+  sortOrder: number
+}
+
+export const HEALTH_STATUSES = ['On track', 'Needs attention', 'At risk'] as const
+export type HealthStatus = (typeof HEALTH_STATUSES)[number]
+
+export interface StatusHealth {
+  overall: HealthStatus
+  schedule: HealthStatus
+  budget: HealthStatus
+}
+
+/** The parts of a status report the PM writes. Lists hold one item per line. */
+export interface StatusNarrative {
+  summary: string
+  completed: string[]
+  lookingAhead: string[]
+  risks: string[]
+  needFromClient: string[]
+}
+
+export type KeyRole = 'leadership' | 'techOps' | 'accountExec' | 'pm' | 'coordinator' | 'designEngineer' | 'siteLead'
+export type MilestoneState = 'Complete' | 'In progress' | 'Behind' | 'Not started'
+export type PaymentStatus = 'Paid' | 'Invoiced' | 'Partly paid' | 'Not invoiced'
+
+/** The generated sections of a status report, frozen when it is published. */
+export interface StatusReportSnapshot {
+  asOf: ISODate
+  project: { name: string; number: string; code: string; client: string; siteAddress: string }
+  team: { role: KeyRole; userId: Id; name: string; title: string; email: string; phone: string }[]
+  /** Client facing phase, 0 to 4 */
+  phaseIndex: number
+  phaseEstCompletion: ISODate | null
+  milestones: { name: string; start: ISODate; target: ISODate; percentComplete: number; state: MilestoneState }[]
+  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean }[]
+  financials: {
+    originalContract: number
+    executedDate: ISODate | null
+    lines: { label: string; value: number; contractStatus: BillingContractStatus; invoiced: number; paid: number; payment: PaymentStatus }[]
+    totals: { contract: number; invoiced: number; paid: number; remaining: number }
+  }
+}
+
+export interface StatusReport {
+  id: Id
+  projectId: Id
+  /** Monday of the reporting week */
+  weekOf: ISODate
+  status: 'draft' | 'published'
+  health: StatusHealth
+  estCompletion: ISODate
+  narrative: StatusNarrative
+  /** Set on publish. A draft always shows live project data. */
+  snapshot: StatusReportSnapshot | null
+  createdById: Id
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+  publishedById: Id | null
+  publishedAt: ISODateTime | null
 }
 
 // ---------- The whole demo database ----------
@@ -705,4 +824,7 @@ export interface DemoDatabase {
   jobRuns: JobRun[]
   clientApprovals: ClientApproval[]
   calendarFeeds: CalendarFeedSetting[]
+  milestones: Milestone[]
+  billingLines: BillingLine[]
+  statusReports: StatusReport[]
 }

@@ -107,7 +107,7 @@ function headline(d: PortfolioStats): string {
 function RegionFilter({ regions, value, onChange }: { regions: Region[]; value: Region | null; onChange: (r: Region | null) => void }) {
   const options: { label: string; value: Region | null }[] = [{ label: 'All regions', value: null }, ...regions.map((r) => ({ label: r, value: r }))]
   return (
-    <div role="group" aria-label="Region" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Region" className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border bg-card p-0.5">
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -117,8 +117,8 @@ function RegionFilter({ regions, value, onChange }: { regions: Region[]; value: 
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              active ? 'border-transparent bg-div-navy text-white dark:bg-div-blue dark:text-div-navy' : 'bg-card text-muted-foreground hover:text-foreground',
+              'rounded-md px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              active ? 'bg-div-navy text-white dark:bg-accent' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >
             {o.label}
@@ -276,7 +276,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
             <TableBody>
               {projects.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="max-w-72">
+                  <TableCell className="max-w-72 whitespace-normal">
                     <Link to={`/projects/${p.id}`} className="font-semibold text-link hover:underline">
                       {p.code}
                     </Link>{' '}

@@ -79,7 +79,7 @@ export const PROJECTS: ProjectFixture[] = [
     installOffset: -21,
     completionOffset: 45,
     pm: 'Marcus Bell',
-    color: '#00ABFA',
+    color: '#0762C8',
     buildings: [
       { building: 'Worship Center', rooms: ['Main Auditorium', 'FOH Booth', 'Broadcast Control', 'Green Room', 'Stage'] },
       { building: 'Student Building', rooms: ['Youth Room', 'Cafe', 'Classroom 204'] },
@@ -97,7 +97,7 @@ export const PROJECTS: ProjectFixture[] = [
     installOffset: -75,
     completionOffset: 14,
     pm: 'Erin Castillo',
-    color: '#00BFB2',
+    color: '#141A55',
     buildings: [
       { building: 'Main Hall', rooms: ['Proscenium Theater', 'Orchestra Pit', 'Control Booth', 'Amp Room'] },
       { building: 'Black Box', rooms: ['Studio Theater', 'Rehearsal Room A'] },
@@ -115,7 +115,7 @@ export const PROJECTS: ProjectFixture[] = [
     installOffset: 70,
     completionOffset: 150,
     pm: 'Priya Raman',
-    color: '#A5119E',
+    color: '#5B4BD6',
     buildings: [
       { building: 'Arena', rooms: ['Production Control Room', 'Replay Room', 'Center Hung Display', 'Ribbon Boards', 'TOC'] },
     ],
@@ -132,7 +132,7 @@ export const PROJECTS: ProjectFixture[] = [
     installOffset: 28,
     completionOffset: 95,
     pm: 'Marcus Bell',
-    color: '#FC9630',
+    color: '#3F7C99',
     buildings: [
       { building: 'Sanctuary', rooms: ['Sanctuary', 'FOH', 'Video Control', 'Lobby'] },
       { building: 'Children\'s Wing', rooms: ['Kids Theater', 'Check In'] },
@@ -150,7 +150,7 @@ export const PROJECTS: ProjectFixture[] = [
     installOffset: -7,
     completionOffset: 60,
     pm: 'Tom Okafor',
-    color: '#0762C8',
+    color: '#00ABFA',
     buildings: [
       { building: 'Student Union', rooms: ['Esports Arena', 'Shoutcast Booth', 'Media Lab 1', 'Media Lab 2', 'Server Room'] },
     ],
@@ -167,7 +167,7 @@ export const PROJECTS: ProjectFixture[] = [
     installOffset: 120,
     completionOffset: 210,
     pm: 'Leah Novak',
-    color: '#E4002B',
+    color: '#0046D0',
     buildings: [{ building: 'Broadcast Center', rooms: ['Control Room A', 'Studio 1', 'Edit Bay 3', 'Master Control'] }],
   },
 ]

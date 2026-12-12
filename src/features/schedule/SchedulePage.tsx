@@ -39,7 +39,7 @@ const OTHER = 'other'
 
 function Stat({ label, value, tone, children }: { label: string; value: string | number; tone?: string; children?: React.ReactNode }) {
   return (
-    <Card className="gap-0 rounded-2xl py-0">
+    <Card className="gap-0 rounded-xl py-0">
       <CardContent className="px-4 py-2.5 sm:py-3">
         <div className="flex items-center gap-2">
           <span className={cn('font-display text-xl font-bold tabular-nums sm:text-2xl', tone)}>{value}</span>
@@ -347,7 +347,6 @@ export function SchedulePage() {
     <div className="space-y-4">
       <PageHeader
         title="Engineering schedule"
-        highlight="Engineering"
         description="Who is working on what, sprint by sprint. Drag a bar to move it, drag an edge to change dates, click an open day to add work. Utilization and conflicts update as you go."
         actions={
           <Button variant="outline" asChild>
@@ -361,7 +360,7 @@ export function SchedulePage() {
 
       {/* Sprint in focus and its rollup */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
-        <Card className="gap-0 rounded-2xl py-0 lg:w-80">
+        <Card className="gap-0 rounded-xl py-0 lg:w-80">
           <CardContent className="flex items-center gap-2 px-3 py-2.5">
             <Button size="icon" variant="ghost" aria-label="Previous sprint" disabled={fi <= 0} onClick={() => goSprint(fi - 1)}>
               <ChevronLeft />
@@ -389,7 +388,7 @@ export function SchedulePage() {
       </div>
 
       {focusConflicts.length > 0 && (
-        <Card className="gap-0 rounded-2xl border-div-red/30 py-0">
+        <Card className="gap-0 rounded-xl border-div-red/30 py-0">
           <CardContent className="px-4 py-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <AlertTriangle className="size-4 text-div-red" />
@@ -403,7 +402,7 @@ export function SchedulePage() {
                     <button
                       type="button"
                       onClick={() => setSheet({ kind: 'view', id: c.assignmentIds[0] })}
-                      className="rounded-full border border-div-red/30 bg-div-red/5 px-3 py-1 text-xs hover:bg-div-red/10"
+                      className="rounded-md border border-div-red/30 bg-div-red/5 px-2.5 py-1 text-xs hover:bg-div-red/10"
                     >
                       <span className="font-semibold">{p?.name}</span> <span className="text-muted-foreground">{c.message}</span>
                     </button>
@@ -419,9 +418,9 @@ export function SchedulePage() {
       <div className="flex flex-wrap items-center gap-2 [&>[data-slot=native-select-wrapper]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=native-select-wrapper]]:w-fit">
         <div className="relative w-full sm:w-52">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="rounded-full pl-9" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
         </div>
-        <NativeSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="rounded-full">
+        <NativeSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
           <NativeSelectOption value="">All teams</NativeSelectOption>
           {board?.teams.map((t) => (
             <NativeSelectOption key={t.id} value={t.id}>
@@ -430,7 +429,7 @@ export function SchedulePage() {
           ))}
           <NativeSelectOption value={OTHER}>Not on a team</NativeSelectOption>
         </NativeSelect>
-        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="rounded-full sm:max-w-56">
+        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
           <NativeSelectOption value="">All projects</NativeSelectOption>
           {board?.projects.map((p) => (
             <NativeSelectOption key={p.id} value={p.id}>
@@ -438,7 +437,7 @@ export function SchedulePage() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Work type" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
+        <NativeSelect aria-label="Work type" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')}>
           <NativeSelectOption value="">All work types</NativeSelectOption>
           {WORK_TYPES.map((w) => (
             <NativeSelectOption key={w} value={w}>
@@ -527,14 +526,14 @@ export function SchedulePage() {
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict
           </span>
-          <span className="hidden text-muted-foreground md:inline">Drag the divider by Sprint, or hold Ctrl and scroll, to zoom.</span>
+          <span className="hidden text-muted-foreground md:inline">Drag any sprint line left or right to zoom, or hold Ctrl and scroll.</span>
         </div>
       )}
 
       {isLoading || !board ? (
-        <Skeleton className="h-[28rem] rounded-3xl" />
+        <Skeleton className="h-[28rem] rounded-xl" />
       ) : teamGroups.length === 0 ? (
-        <Card className="rounded-3xl border-dashed">
+        <Card className="rounded-xl border-dashed">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">No one matches these filters.</CardContent>
         </Card>
       ) : view === 'timeline' ? (

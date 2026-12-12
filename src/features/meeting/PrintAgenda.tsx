@@ -29,7 +29,6 @@ export function PrintAgenda({ agenda }: { agenda: MeetingAgenda }) {
           {project.pmName && <div className="text-[8.5pt] text-white/70">PM {project.pmName}</div>}
         </div>
       </header>
-      <div className="print-exact bg-div-gradient -mt-3 mb-4 h-1 rounded-full" />
 
       <p className="mb-3 text-[9.5pt]">
         <strong>{stats.total}</strong> items to cover. <strong className="text-div-red">{stats.pastDue} past due</strong>, {stats.dueThisWeek} due in

@@ -17,7 +17,7 @@ export function UtilPill({ util, className, showOpen }: { util: Utilization | un
     tone = 'bg-div-blue/15 text-div-blue-deep dark:text-div-blue'
   } else if (util.pct < 60) tone = 'bg-div-blue/10 text-div-blue-deep dark:text-div-blue'
   return (
-    <span title={title} aria-label={`Utilization ${label}. ${title}`} className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums', tone, className)}>
+    <span title={title} aria-label={`Utilization ${label}. ${title}`} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', tone, className)}>
       {label}
       {showOpen && util.openDays > 0 && util.availableDays > 0 && <span className="font-medium opacity-80">· {util.openDays}d open</span>}
     </span>
@@ -108,7 +108,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div className="inline-flex w-fit rounded-full bg-muted p-0.5" role="group" aria-label={label}>
+    <div className="inline-flex w-fit rounded-lg border p-0.5" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -116,8 +116,8 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition',
-            value === o.value && 'bg-background text-foreground shadow-sm',
+            'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground transition hover:text-foreground',
+            value === o.value && 'bg-secondary text-foreground',
           )}
         >
           {o.label}

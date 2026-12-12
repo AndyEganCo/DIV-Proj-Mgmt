@@ -1,4 +1,5 @@
 import {
+  addChecklistLine,
   applyChecklistTemplate,
   canSignOff,
   checklistProgress,
@@ -6,35 +7,37 @@ import {
   getChecklist,
   getProjectChecklistSummary,
   issueTitleForLine,
+  listChecklistAssignees,
   listChecklists,
   logIssueFromChecklistLine,
+  removeChecklistLine,
   signInAs,
   signOffChecklist,
   summarizeProjectChecklists,
   updateChecklistLine,
 } from '../api'
-import { CHECKLIST_TEMPLATES } from '../seed/checklists'
+import { CHECKLIST_TEMPLATES, SEED_CHECKLISTS } from '../seed/checklists'
 import { read, resetDemo } from '../store'
 import type { ChecklistItem, ChecklistResult } from '../types'
 
 const PROJECT = 'p-p-1042' // Marcus Bell PM, Wes Harlan install lead
-const PHOTO = { name: 'Rack 2 PDU.jpg', url: 'data:image/jpeg;base64,AAAA' }
+const PHOTO = { name: 'Router patchbay.jpg', url: 'data:image/jpeg;base64,AAAA' }
 
 const lines = (...results: (ChecklistResult | null)[]) => results.map((result, i) => ({ result, issueId: result === 'fail' && i % 2 ? 'i-x' : null }))
 
 describe('checklistProgress', () => {
-  it('counts pass and N/A as complete, fail as checked but not complete', () => {
+  it('counts done and N/A as complete, a problem as checked but not complete', () => {
     const p = checklistProgress(lines('pass', 'na', 'fail', null))
     expect(p).toMatchObject({ total: 4, passed: 1, na: 1, failed: 1, open: 1, checked: 3, percent: 50 })
   })
 
-  it('rounds down so a room with work left never reads 100', () => {
+  it('rounds down so a checklist with work left never reads 100', () => {
     const items = [...Array(199).fill({ result: 'pass', issueId: null }), { result: null, issueId: null }]
     expect(checklistProgress(items).percent).toBe(99)
     expect(checklistProgress(lines('pass', 'pass', null)).percent).toBe(66)
   })
 
-  it('reads 100 only when every line passed or is N/A', () => {
+  it('reads 100 only when every task is done or N/A', () => {
     expect(checklistProgress(lines('pass', 'na', 'pass')).percent).toBe(100)
     expect(checklistProgress(lines('pass', 'fail')).percent).toBe(50)
   })
@@ -43,7 +46,7 @@ describe('checklistProgress', () => {
     expect(checklistProgress([]).percent).toBe(0)
   })
 
-  it('counts failed lines that still need an issue', () => {
+  it('counts problems that are not on the punch list yet', () => {
     const items = [
       { result: 'fail' as const, issueId: null },
       { result: 'fail' as const, issueId: 'i-1' },
@@ -52,31 +55,41 @@ describe('checklistProgress', () => {
   })
 })
 
-describe('room roll up', () => {
-  it('pools every line in a room, so a big checklist weighs more than a small one', () => {
-    const mk = (id: string, locationId: string | null, results: (ChecklistResult | null)[]) => ({
-      id,
-      projectId: 'p',
-      templateId: 't',
-      name: 'x',
-      category: 'Audio' as const,
-      locationId,
-      scope: '',
-      items: results.map((result, i) => ({ id: `${id}-${i}`, result, issueId: null }) as ChecklistItem),
-      signoffs: [],
-      createdAt: '',
-      createdById: '',
-      updatedAt: '',
-    })
-    const locs = [{ id: 'l1', projectId: 'p', building: 'Main', floor: '1', room: 'FOH Booth' }]
+describe('project roll up', () => {
+  const mk = (id: string, locationId: string | null, results: (ChecklistResult | null)[], category: 'Video' | 'Pre-commissioning' = 'Video') => ({
+    id,
+    projectId: 'p',
+    templateId: 't',
+    name: category,
+    category,
+    locationId,
+    scope: '',
+    items: results.map((result, i) => ({ id: `${id}-${i}`, result, issueId: null }) as ChecklistItem),
+    signoffs: [],
+    createdAt: '',
+    createdById: '',
+    updatedAt: '',
+  })
+  const locs = [{ id: 'l1', projectId: 'p', building: 'Main', floor: '1', room: 'FOH Booth' }]
+
+  it('pools every task in a group, so a big checklist weighs more than a small one', () => {
     const summary = summarizeProjectChecklists(
       [mk('a', 'l1', ['pass', 'pass', 'pass', 'pass', 'pass', 'pass']), mk('b', 'l1', [null, null]), mk('c', null, ['pass'])],
       locs,
     )
     expect(summary.rooms.find((r) => r.room === 'FOH Booth')?.progress.percent).toBe(75)
-    expect(summary.rooms.find((r) => r.room === 'No room')?.progress.percent).toBe(100)
+    expect(summary.rooms.find((r) => r.room === 'Whole site')?.progress.percent).toBe(100)
     expect(summary.progress.percent).toBe(77)
     expect(summary.checklists).toBe(3)
+  })
+
+  it('lists whole site first and checklists in workbook order', () => {
+    const summary = summarizeProjectChecklists([mk('a', 'l1', ['pass']), mk('b', null, ['pass'], 'Pre-commissioning')], locs)
+    expect(summary.rooms.map((r) => r.room)).toEqual(['Whole site', 'FOH Booth'])
+    expect(summary.byChecklist.map((c) => [c.name, c.where])).toEqual([
+      ['Pre-commissioning', 'Whole site'],
+      ['Video', 'FOH Booth'],
+    ])
   })
 })
 
@@ -92,18 +105,18 @@ describe('checklistStatus and canSignOff', () => {
   it('moves from not started to signed off', () => {
     expect(checklistStatus({ items: lines(null, null), signoffs: [] })).toBe('Not started')
     expect(checklistStatus({ items: lines('pass', null), signoffs: [] })).toBe('In progress')
-    expect(checklistStatus({ items: [{ result: 'fail', issueId: null }], signoffs: [] })).toBe('Needs fixes')
+    expect(checklistStatus({ items: [{ result: 'fail', issueId: null }], signoffs: [] })).toBe('Needs issues')
     expect(checklistStatus(done)).toBe('Ready for sign off')
     expect(checklistStatus({ ...done, signoffs: [{ role: 'lead', userId: 'lead', at: '' }] })).toBe('Signing')
     const all = (['lead', 'de', 'pm'] as const).map((role) => ({ role, userId: role, at: '' }))
     expect(checklistStatus({ ...done, signoffs: all })).toBe('Signed off')
   })
 
-  it('needs every line answered and every fail logged', () => {
-    expect(canSignOff(user('lead'), 'lead', { items: lines('pass', null), signoffs: [] }, members, project)).toEqual({ ok: false, reason: '1 line needs a result first' })
+  it('needs every task checked and every problem on the punch list', () => {
+    expect(canSignOff(user('lead'), 'lead', { items: lines('pass', null), signoffs: [] }, members, project)).toEqual({ ok: false, reason: '1 task is still open' })
     expect(canSignOff(user('lead'), 'lead', { items: [{ result: 'fail', issueId: null }], signoffs: [] }, members, project)).toEqual({
       ok: false,
-      reason: 'Log an issue for the failed line first',
+      reason: 'Log an issue for the problem first',
     })
     expect(canSignOff(user('lead'), 'lead', { items: [{ result: 'fail', issueId: 'i-1' }], signoffs: [] }, members, project).ok).toBe(true)
   })
@@ -122,12 +135,34 @@ describe('checklistStatus and canSignOff', () => {
 
 describe('issueTitleForLine', () => {
   it('uses the first sentence of the note, with the room', () => {
-    expect(issueTitleForLine({ name: 'Audio commissioning' }, { text: 'No hum', note: 'Zone 3 hums at idle. Check amp 4.' }, 'Main Auditorium')).toBe(
+    expect(issueTitleForLine({ name: 'Audio and intercom' }, { text: 'FOH console', note: 'Zone 3 hums at idle. Check amp 4.' }, 'Main Auditorium')).toBe(
       'Main Auditorium: Zone 3 hums at idle',
     )
   })
-  it('falls back to the step when there is no note', () => {
-    expect(issueTitleForLine({ name: 'Rack build' }, { text: 'Blank panels installed', note: '' })).toBe('Rack build failed: Blank panels installed')
+  it('falls back to the task when there is no note', () => {
+    expect(issueTitleForLine({ name: 'Video' }, { text: 'Tally', note: '' })).toBe('Video: Tally')
+  })
+})
+
+describe('templates and seed', () => {
+  it('follows the Div workbook: one template per discipline plus prep and computer set up', () => {
+    expect(CHECKLIST_TEMPLATES.map((t) => t.name)).toEqual(['Pre-commissioning', 'Network and KVM', 'Video', 'Audio and intercom', 'Lighting', 'Control', 'Computer set up'])
+    const video = CHECKLIST_TEMPLATES.find((t) => t.id === 'tpl-video')!
+    expect(video.dpcFolder).toBe('3200-VIDEO')
+    expect(video.sections.map((s) => s.title)).toContain('Router')
+    // No dashes in task copy
+    const text = CHECKLIST_TEMPLATES.flatMap((t) => t.sections.flatMap((s) => s.lines.flatMap((l) => [l.text, l.hint ?? ''])))
+    expect(text.filter((t) => / [-–—] /.test(t))).toEqual([])
+  })
+
+  it('has seed result and assignee strings that fit their templates', () => {
+    for (const s of SEED_CHECKLISTS) {
+      const n = CHECKLIST_TEMPLATES.find((t) => t.id === s.templateId)!.sections.reduce((a, x) => a + x.lines.length, 0)
+      expect(s.results.length, s.id).toBeLessThanOrEqual(n)
+      if (s.assign) expect(s.assign.length, s.id).toBeLessThanOrEqual(n)
+      if (s.loggedFail) expect(s.results[s.loggedFail.index], s.id).toBe('f')
+      for (const i of Object.keys(s.notes ?? {})) expect(Number(i), s.id).toBeLessThan(n)
+    }
   })
 })
 
@@ -136,79 +171,114 @@ describe('checklist api', () => {
 
   async function fresh() {
     await signInAs('u-wes-harlan')
-    const loc = read().locations.find((l) => l.projectId === PROJECT && l.room === 'FOH Booth')!
-    return applyChecklistTemplate({ projectId: PROJECT, templateId: 'tpl-rack', locationId: loc.id, scope: 'Rack 3' })
+    return applyChecklistTemplate({ projectId: PROJECT, templateId: 'tpl-video', locationId: null, scope: 'Worship center' })
   }
 
-  it('seeds five DPC templates and checklists on the install and commissioning projects', async () => {
-    expect(read().checklistTemplates.map((t) => t.name)).toEqual(['Rack build', 'Audio commissioning', 'Video commissioning', 'Control system', 'Network'])
+  it('seeds the commissioning project by discipline with real assignees', async () => {
     await signInAs('u-marcus-bell')
     const list = await listChecklists('p-p-1057')
-    expect(list.length).toBeGreaterThan(3)
+    expect(list.map((c) => c.checklist.name)).toEqual(['Pre-commissioning', 'Network and KVM', 'Video', 'Audio and intercom', 'Control', 'Lighting', 'Computer set up'])
     expect(list.some((c) => c.status === 'Signed off')).toBe(true)
-    // Seeded linked issues point back at their line
+    const video = list.find((c) => c.checklist.id === 'cl-1057-3')!.checklist
+    const names = new Set(video.items.map((i) => i.assignee?.name).filter(Boolean))
+    expect(names.has('Lumen Camera Services')).toBe(true)
+    expect([...names].some((n) => n!.startsWith('Client ('))).toBe(true)
+    expect(video.items.filter((i) => i.custom).map((i) => i.sectionTitle)).toEqual(['Other', 'Other'])
+    // Seeded problems with an issue point back at their task and sit on the punch list
     const linked = read().issues.filter((i) => i.checklistSource)
     expect(linked.length).toBe(2)
     for (const i of linked) {
+      expect(i.tags).toContain('punch')
       const c = read().checklists.find((x) => x.id === i.checklistSource!.checklistId)!
       expect(c.items.find((x) => x.id === i.checklistSource!.itemId)?.issueId).toBe(i.id)
     }
   })
 
-  it('applies a template as a copy of its lines, with no results', async () => {
+  it('starts a whole site checklist as a copy of the template, with nothing checked', async () => {
     const c = await fresh()
-    const tpl = CHECKLIST_TEMPLATES.find((t) => t.id === 'tpl-rack')!
+    const tpl = CHECKLIST_TEMPLATES.find((t) => t.id === 'tpl-video')!
     expect(c.items).toHaveLength(tpl.sections.flatMap((s) => s.lines).length)
-    expect(c.items.every((i) => i.result === null)).toBe(true)
-    expect(c.scope).toBe('Rack 3')
+    expect(c.items.every((i) => i.result === null && i.assignee === null)).toBe(true)
+    expect(c.locationId).toBeNull()
     expect(read().activity.some((a) => a.entity === 'checklist' && a.entityId === c.id && a.action === 'created')).toBe(true)
   })
 
-  it('records results, notes and photos with an audit trail, and tells the PM about a fail', async () => {
+  it('records results, notes, photos and assignees with an audit trail, and tells the PM about a problem', async () => {
     const c = await fresh()
     const line = c.items[0]
-    await updateChecklistLine(c.id, line.id, { result: 'pass' })
-    await updateChecklistLine(c.id, line.id, { result: 'fail', note: 'Rack is not bolted down', photo: PHOTO })
+    await updateChecklistLine(c.id, line.id, { result: 'pass', assignee: { userId: null, name: 'Lumen Camera Services' } })
+    await updateChecklistLine(c.id, line.id, { result: 'fail', note: 'ENG PC 2 will not take a static IP', photo: PHOTO })
     const saved = read().checklists.find((x) => x.id === c.id)!.items[0]
-    expect(saved).toMatchObject({ result: 'fail', note: 'Rack is not bolted down', photo: PHOTO, updatedById: 'u-wes-harlan' })
+    expect(saved).toMatchObject({ result: 'fail', note: 'ENG PC 2 will not take a static IP', photo: PHOTO, updatedById: 'u-wes-harlan', assignee: { name: 'Lumen Camera Services' } })
     const trail = read().activity.filter((a) => a.entityId === c.id && a.field === `line:${line.text}`)
     expect(trail.map((a) => [a.oldValue, a.newValue])).toEqual([
-      [null, 'Pass'],
-      ['Pass', 'Fail'],
+      [null, 'Done'],
+      ['Done', 'Problem'],
     ])
+    expect(read().activity.some((a) => a.entityId === c.id && a.field === `assignee:${line.text}` && a.newValue === 'Lumen Camera Services')).toBe(true)
     const n = read().notifications.find((x) => x.event === 'checklist.failed' && x.link.endsWith(c.id))
     expect(n?.userId).toBe('u-marcus-bell')
   })
 
-  it('turns a failed line into a linked, prefilled issue in one call', async () => {
+  it('sends a problem to the punch list as a linked, prefilled issue in one call', async () => {
     const c = await fresh()
-    const line = c.items[7]
-    await updateChecklistLine(c.id, line.id, { result: 'fail', note: 'Measured 86 percent on circuit 14. Needs a second circuit.', photo: PHOTO })
+    const line = c.items[12] // Router: confirm patchbay labeling matches the database
+    await updateChecklistLine(c.id, line.id, {
+      result: 'fail',
+      note: 'Patchbay rows 3 and 4 do not match the database. Reprint from rev C.',
+      photo: PHOTO,
+      assignee: { userId: 'u-jordan-pike', name: 'Jordan Pike' },
+    })
     const issue = await logIssueFromChecklistLine(c.id, line.id)
 
     expect(issue).toMatchObject({
       projectId: PROJECT,
-      title: 'FOH Booth: Measured 86 percent on circuit 14',
-      system: 'Network',
-      activityArea: 'Power & Infrastructure',
-      locationId: c.locationId,
+      title: 'Patchbay rows 3 and 4 do not match the database',
+      system: 'Video Switching',
+      activityArea: 'Video Routing & Switching',
+      locationId: null,
       priority: 'High',
-      assigneeId: 'u-wes-harlan',
+      assigneeId: 'u-jordan-pike',
       meetingAgenda: true,
       checklistSource: { checklistId: c.id, itemId: line.id },
     })
-    expect(issue.description).toContain(line.text)
-    expect(issue.description).toContain('Rack 3')
-    expect(read().checklists.find((x) => x.id === c.id)!.items[7].issueId).toBe(issue.id)
-    expect(read().attachments.filter((a) => a.issueId === issue.id).map((a) => a.name)).toEqual(['Rack 2 PDU.jpg'])
+    expect(issue.tags).toEqual(['checklist', 'punch'])
+    expect(issue.description).toContain('Router: Confirm patchbay labeling matches the database')
+    expect(issue.description).toContain('Worship center')
+    expect(read().checklists.find((x) => x.id === c.id)!.items[12].issueId).toBe(issue.id)
+    expect(read().attachments.filter((a) => a.issueId === issue.id).map((a) => a.name)).toEqual(['Router patchbay.jpg'])
 
     const detail = await getChecklist(c.id)
     expect(detail?.issues[issue.id]?.number).toMatch(/^T-\d{4}$/)
     await expect(logIssueFromChecklistLine(c.id, line.id)).rejects.toThrow('already logged')
-    await expect(logIssueFromChecklistLine(c.id, c.items[0].id)).rejects.toThrow('Only a failed line')
+    await expect(logIssueFromChecklistLine(c.id, c.items[0].id)).rejects.toThrow('marked Problem')
   })
 
-  it('signs off in order and clears sign offs when a result changes', async () => {
+  it('assigns a problem from an outside party to the install lead and says who had it', async () => {
+    const c = await fresh()
+    const line = c.items[22] // Cameras: build rigs
+    await updateChecklistLine(c.id, line.id, { result: 'fail', assignee: { userId: null, name: 'Lumen Camera Services' } })
+    const issue = await logIssueFromChecklistLine(c.id, line.id)
+    expect(issue.assigneeId).toBe('u-wes-harlan')
+    expect(issue.description).toContain('Assigned on the checklist to Lumen Camera Services.')
+  })
+
+  it('adds tasks on site in a section or Other, and only those can be removed', async () => {
+    const c = await fresh()
+    const routerSection = c.items[9].sectionId
+    const added = await addChecklistLine(c.id, 'Label router frame rear', routerSection)
+    const other = await addChecklistLine(c.id, 'Media server director setup')
+    const items = read().checklists.find((x) => x.id === c.id)!.items
+    const lastRouter = items.map((i) => i.sectionId).lastIndexOf(routerSection)
+    expect(items[lastRouter].id).toBe(added.id)
+    expect(items.at(-1)).toMatchObject({ id: other.id, sectionTitle: 'Other', custom: true })
+    await expect(removeChecklistLine(c.id, c.items[0].id)).rejects.toThrow('Mark it N/A')
+    await removeChecklistLine(c.id, other.id)
+    expect(read().checklists.find((x) => x.id === c.id)!.items.some((i) => i.id === other.id)).toBe(false)
+    await expect(addChecklistLine(c.id, '   ')).rejects.toThrow('Type the task')
+  })
+
+  it('signs off in order and clears sign offs when a result changes or a task is added', async () => {
     const c = await fresh()
     for (const item of c.items) await updateChecklistLine(c.id, item.id, { result: 'pass' })
 
@@ -231,23 +301,39 @@ describe('checklist api', () => {
 
     await updateChecklistLine(c.id, c.items[0].id, { result: 'fail' })
     expect(read().checklists.find((x) => x.id === c.id)!.signoffs).toEqual([])
-    expect(read().activity.some((a) => a.entityId === c.id && a.action === 'signoffs cleared')).toBe(true)
+
+    await updateChecklistLine(c.id, c.items[0].id, { result: 'pass' })
+    await signInAs('u-wes-harlan')
+    await signOffChecklist(c.id, 'lead')
+    await addChecklistLine(c.id, 'One more thing')
+    expect(read().checklists.find((x) => x.id === c.id)!.signoffs).toEqual([])
   })
 
-  it('a note alone does not clear sign offs', async () => {
+  it('a note or assignee alone does not clear sign offs', async () => {
     const c = await fresh()
     for (const item of c.items) await updateChecklistLine(c.id, item.id, { result: 'pass' })
     await signOffChecklist(c.id, 'lead')
-    await updateChecklistLine(c.id, c.items[0].id, { note: 'Torqued to spec' })
+    await updateChecklistLine(c.id, c.items[0].id, { note: 'Firmware 9.2.2', assignee: { userId: 'u-wes-harlan', name: 'Wes Harlan' } })
     expect(read().checklists.find((x) => x.id === c.id)!.signoffs).toHaveLength(1)
   })
 
-  it('rolls progress up per room for the project overview', async () => {
+  it('offers the project team, the client and partners as assignees', async () => {
+    await signInAs('u-marcus-bell')
+    const list = await listChecklistAssignees(PROJECT)
+    expect(list.find((a) => a.userId === 'u-marcus-bell')?.detail).toBe('PM')
+    expect(list.find((a) => a.userId === 'u-wes-harlan')?.detail).toBe('Install lead')
+    expect(list.filter((a) => !a.userId).map((a) => a.name)).toEqual(['Client (Grace Fellowship Church)', 'Lumen Camera Services', 'Summit Rigging Group'])
+    // Viewers like Andy and Dana are not offered
+    expect(list.some((a) => a.userId === 'u-andy-egan')).toBe(false)
+  })
+
+  it('rolls progress up by discipline for the project overview', async () => {
     await signInAs('u-marcus-bell')
     const s = await getProjectChecklistSummary('p-p-1057')
-    expect(s.checklists).toBe(6)
-    expect(s.rooms.map((r) => r.room)).toContain('Amp Room')
-    expect(s.rooms.find((r) => r.room === 'Amp Room')?.progress.percent).toBe(100)
+    expect(s.checklists).toBe(7)
+    expect(s.rooms.map((r) => r.room)).toEqual(['Whole site', 'Control Booth'])
+    expect(s.byChecklist[0]).toMatchObject({ name: 'Pre-commissioning', where: 'Whole site', progress: { percent: 100 } })
+    expect(s.byChecklist.find((c) => c.name === 'Computer set up')?.where).toBe('Control Booth, ENG PC 1')
     expect(s.progress.percent).toBeGreaterThan(0)
     expect(s.progress.percent).toBeLessThan(100)
   })

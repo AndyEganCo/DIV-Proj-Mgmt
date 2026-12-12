@@ -138,7 +138,7 @@ export function IssueBoard({ rows, groupBy, withProject, projectId, state }: Pro
           ))}
         </div>
         <DragOverlay dropAnimation={null}>
-          {active && <CardBody row={active} withProject={withProject} className="rotate-1 shadow-xl ring-2 ring-div-blue" />}
+          {active && <CardBody row={active} withProject={withProject} className="rotate-1 shadow-lg ring-2 ring-div-blue" />}
         </DragOverlay>
       </DndContext>
       <CloseIssueDialog

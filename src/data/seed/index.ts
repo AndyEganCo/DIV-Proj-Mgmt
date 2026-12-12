@@ -30,12 +30,14 @@ import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
+import { seedProjectStatus } from './statusReports'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 
-export const DB_VERSION = 12
+export const DB_VERSION = 15
 
-const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
+// Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
+const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
 
 /**
  * Draws the same random numbers the old people board seed drew, in the same
@@ -122,6 +124,9 @@ export function buildSeed(): DemoDatabase {
     jobRuns: [],
     clientApprovals: [],
     calendarFeeds: [],
+    milestones: [],
+    billingLines: [],
+    statusReports: [],
   }
 
   // ---------- Users ----------
@@ -685,6 +690,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
+
+  // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
+  seedProjectStatus(db, today)
 
   return db
 }

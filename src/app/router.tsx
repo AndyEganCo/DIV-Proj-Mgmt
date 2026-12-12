@@ -19,6 +19,8 @@ import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
+import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -49,6 +51,7 @@ export const routes: RouteObject[] = [
       // Full screen field and print views, outside the app chrome
       { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
       { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
+      { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> },
       // Client portal: client accounts only, with its own lighter chrome
       {
         path: 'portal',
@@ -85,6 +88,8 @@ export const routes: RouteObject[] = [
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
+              { path: 'status', element: <StatusReportsTab /> },
+              { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },

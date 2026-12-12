@@ -49,7 +49,7 @@ export function MeetingPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <h2 className="font-display text-xl font-bold text-div-navy dark:text-white">
-              Weekly <span className="text-div-blue">meeting</span> agenda
+              Weekly meeting agenda
             </h2>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
               <CalendarDays className="size-4" /> Prepared {formatDate(agenda.date, 'EEEE, MMM d')}. Past due comes first, then flagged items by
@@ -124,7 +124,7 @@ function Stats({ agenda }: { agenda: MeetingAgenda }) {
           <div className="text-xs font-semibold text-muted-foreground sm:text-sm">{t.label}</div>
           <div
             className={cn(
-              'font-display text-3xl font-bold tabular-nums text-div-navy sm:text-4xl dark:text-white',
+              'font-display text-3xl font-bold tabular-nums text-div-navy sm:text-3xl dark:text-white',
               t.tone === 'red' && 'text-div-red dark:text-div-red',
               t.tone === 'orange' && 'text-[#a35a00] dark:text-div-orange',
             )}

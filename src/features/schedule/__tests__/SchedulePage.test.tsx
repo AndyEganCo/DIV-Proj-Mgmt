@@ -98,6 +98,13 @@ describe('zoom', () => {
     fireEvent.pointerUp(divider, { clientX: 60, pointerId: 8 })
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX / 2))
 
+    // Drag a sprint line like a column edge: 14px right on a 14 day sprint adds a pixel a day
+    const line = screen.getAllByTestId('sprint-line')[0]
+    fireEvent.pointerDown(line, { clientX: 500, button: 0, pointerId: 9 })
+    fireEvent.pointerMove(line, { clientX: 640, pointerId: 9 })
+    fireEvent.pointerUp(line, { clientX: 640, pointerId: 9 })
+    expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX / 2 + 10))
+
     await user.click(screen.getByRole('button', { name: 'Month' }))
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuetext', 'Month view')
     screen.getByRole('slider', { name: /Zoom the timeline/ }).focus()
