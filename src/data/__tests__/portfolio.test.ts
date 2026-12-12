@@ -159,7 +159,7 @@ describe('portfolio api', () => {
     expect(fp.projects.every((p) => p.region === 'Faith & Performance')).toBe(true)
     expect(fp.projects.length).toBeLessThan(all.projects.length)
     expect(fp.totals.openIssues).toBeLessThanOrEqual(all.totals.openIssues)
-    expect(all.regions).toEqual(['Faith & Performance', 'Media & Entertainment'])
+    expect(all.regions).toEqual(['Corporate', 'Faith & Performance', 'Media & Entertainment'])
     expect(fp.region).toBe('Faith & Performance')
   })
 

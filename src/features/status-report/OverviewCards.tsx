@@ -233,14 +233,14 @@ export function ClientActionItemsCard({ projectId }: { projectId: string }) {
   if (!data) return null
   const items = data.snapshot.actionItems
   return (
-    <Section title="Client action items and RFIs" action={<ViewLink to={`/projects/${projectId}/issues`}>Issues</ViewLink>}>
+    <Section title="Client action items and RFIs" action={<ViewLink to={`/projects/${projectId}/rfis`}>RFI log</ViewLink>}>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No open client visible items.</p>
       ) : (
         <ul className="-my-2 divide-y">
           {items.slice(0, 6).map((a) => (
             <li key={a.issueId}>
-              <Link to={`/projects/${projectId}/issues/${a.issueId}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-2 hover:bg-muted/60">
+              <Link to={a.link ?? `/projects/${projectId}/issues/${a.issueId}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-2 hover:bg-muted/60">
                 <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{a.number}</span>
                 <span className="min-w-0 flex-1 basis-40 truncate text-sm">{a.title}</span>
                 <span className="text-xs text-muted-foreground">{a.assignedTo}</span>
