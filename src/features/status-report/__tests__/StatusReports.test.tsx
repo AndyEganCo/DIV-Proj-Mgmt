@@ -22,7 +22,7 @@ describe('status reports', () => {
     const doc = await screen.findByRole('article', { name: 'Project status report' })
     expect(within(doc).getByText('Project status report')).toBeInTheDocument()
     expect(within(doc).getByText('Project financial log')).toBeInTheDocument()
-    expect(within(doc).getAllByText('HOWATLAN-24017').length).toBeGreaterThan(0)
+    expect(within(doc).getAllByText('HOWATLAN-0021142').length).toBeGreaterThan(0)
     expect(within(doc).getByText('Total contract value')).toBeInTheDocument()
   })
 

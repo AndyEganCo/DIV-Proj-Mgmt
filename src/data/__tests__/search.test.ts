@@ -70,7 +70,7 @@ describe('searchEverything', () => {
 
   it('finds a project by code, D365 number, name or client', () => {
     expect(first('P-1057')).toMatchObject({ kind: 'project', id: 'p-p-1057', link: '/projects/p-p-1057' })
-    expect(first('HOWATLAN-24017')).toMatchObject({ kind: 'project', id: 'p-p-1042' })
+    expect(first('HOWATLAN-0021142')).toMatchObject({ kind: 'project', id: 'p-p-1042' })
     expect(first('riverside performing')).toMatchObject({ kind: 'project', id: 'p-p-1057' })
   })
 

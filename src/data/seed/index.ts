@@ -33,9 +33,10 @@ import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
 import { seedProjectStatus } from './statusReports'
+import { seedD365Records } from './d365Record'
 import { createRandom } from './random'
 
-export const DB_VERSION = 14
+export const DB_VERSION = 15
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -89,6 +90,8 @@ export function buildSeed(): DemoDatabase {
     milestones: [],
     billingLines: [],
     statusReports: [],
+    d365Projects: [],
+    itemRequirements: [],
   }
 
   // ---------- Users ----------
@@ -703,6 +706,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
   seedProjectStatus(db, today)
+
+  // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
+  seedD365Records(db)
 
   return db
 }
