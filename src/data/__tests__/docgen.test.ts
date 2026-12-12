@@ -20,7 +20,7 @@ import {
   updateGeneratedDocument,
 } from '../api'
 import { read, resetDemo } from '../store'
-import type { ChangeOrderForm, CoFormLine } from '../types'
+import type { ChangeOrderForm, CoFormLine, RfiForm } from '../types'
 
 const MARCUS = 'u-marcus-bell'
 const GRACE = 'p-p-1042'
@@ -179,7 +179,7 @@ describe('file names and folders follow the DPC standard', () => {
 })
 
 describe('generated documents api', () => {
-  it('creates, edits with audit, files to SharePoint and adds the CO to the register', async () => {
+  it('creates, edits with audit, files to SharePoint and keeps the CO log entry in step', async () => {
     const doc = await createGeneratedDocument(GRACE, 'changeOrder')
     expect(doc.status).toBe('draft')
     const form = doc.form as ChangeOrderForm
@@ -192,11 +192,28 @@ describe('generated documents api', () => {
     expect(filed.folderPath).toBe(`1000-PROJECT_MANAGE/1600-CHANGE_ORDERS/${form.number} - Add lobby display`)
     expect(filed.fileNames.map((n) => n.split('.').pop())).toEqual(['xlsx', 'pdf'])
     expect(filed.sharePointUrl).toContain('1600-CHANGE_ORDERS')
-    const reg = read().documents.find((d) => d.projectId === GRACE && d.number === form.number)!
-    expect(read().revisions.find((r) => r.id === reg.currentRevisionId)?.value).toBe(1000)
+    // The blank draft went into the CO log as CO-009 and follows the form while it is priced
+    expect(form.number).toBe('CO-009')
+    expect(doc.source?.kind).toBe('changeOrder')
+    const co = read().changeOrders.find((x) => x.id === doc.source!.id)!
+    expect(co).toMatchObject({ number: 'CO-009', title: 'Add lobby display', status: 'requested' })
+    expect(changeOrderTotals(co).price).toBe(1000)
+    // The CO workflow owns the register document, so filing adds none
+    expect(read().documents.some((d) => d.projectId === GRACE && d.number === form.number)).toBe(false)
     expect((await fileGeneratedDocument(doc.id)).version).toBe(2)
-    expect(read().documents.filter((d) => d.number === form.number && d.projectId === GRACE)).toHaveLength(1)
     await expect(deleteGeneratedDocument(doc.id)).rejects.toThrow(/stay on record/)
+  })
+
+  it('puts a blank RFI in the RFI log as a draft and removes it if the draft is deleted unused', async () => {
+    const doc = await createGeneratedDocument(GRACE, 'rfi')
+    const form = doc.form as RfiForm
+    expect(form.number).toBe('RFI-08')
+    const rfi = () => read().rfis.find((r) => r.id === doc.source?.id)
+    expect(rfi()).toMatchObject({ seq: 8, status: 'Draft', subject: 'Untitled RFI' })
+    await updateGeneratedDocument(doc.id, { ...form, title: 'Stage pocket depth', items: [{ question: 'Is the pocket 4 inches deep?', proposal: 'Use 4 inch pockets', reference: 'AV-501' }] })
+    expect(rfi()).toMatchObject({ subject: 'Stage pocket depth', question: 'Is the pocket 4 inches deep?', proposal: 'Use 4 inch pockets', drawingRef: 'AV-501' })
+    await deleteGeneratedDocument(doc.id)
+    expect(rfi()).toBeUndefined()
   })
 
   it('seeds a filed RFI and transmittal and a CO draft on P-1042', () => {
