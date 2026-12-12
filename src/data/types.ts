@@ -1,0 +1,450 @@
+/**
+ * Domain model. Mirrors the plan's data model sketch so the Supabase schema
+ * (supabase/migrations) and the demo store share one shape.
+ * Ids are strings. Dates are ISO strings (date only: YYYY-MM-DD, timestamps: full ISO).
+ */
+
+export type Id = string
+export type ISODate = string
+export type ISODateTime = string
+
+// ---------- People and orgs ----------
+
+export type OrgKind = 'diversified' | 'client' | 'subcontractor'
+export interface Organization {
+  id: Id
+  name: string
+  kind: OrgKind
+}
+
+export type Region = 'Faith & Performance' | 'Media & Entertainment' | 'Corporate' | 'GCC India'
+export type AppRole = 'admin' | 'member'
+
+export interface User {
+  id: Id
+  name: string
+  email: string
+  title: string
+  region: Region
+  orgId: Id
+  appRole: AppRole
+  /** Home holiday calendar for scheduling */
+  holidaySet: 'US' | 'IN'
+  skills: WorkType[]
+  avatarColor: string
+}
+
+/** Outside people with no login yet: owner rep, GC PM, facilities. */
+export interface Contact {
+  id: Id
+  name: string
+  email: string
+  company: string
+  role: string
+}
+
+export type ProjectRole = 'pm' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client'
+
+export interface ProjectMember {
+  projectId: Id
+  userId: Id
+  role: ProjectRole
+}
+
+// ---------- Projects ----------
+
+export type ProjectStage =
+  | 'handoff'
+  | 'engineering'
+  | 'procurement'
+  | 'install'
+  | 'commissioning'
+  | 'closeout'
+
+export interface Project {
+  id: Id
+  /** D365 project number, e.g. HOWATLAN-24017 */
+  number: string
+  /** Short code used in issue numbers, e.g. P-1042 */
+  code: string
+  name: string
+  clientOrgId: Id
+  siteAddress: string
+  region: Region
+  stage: ProjectStage
+  startDate: ISODate
+  installDate: ISODate
+  substantialCompletion: ISODate
+  pmId: Id
+  /** Mock SharePoint folder URL */
+  sharePointUrl: string
+  color: string
+}
+
+export interface Location {
+  id: Id
+  projectId: Id
+  building: string
+  floor: string
+  room: string
+}
+
+// ---------- Lookups ----------
+
+export type LookupListName = 'activityArea' | 'system' | 'reason'
+export interface LookupValue {
+  id: Id
+  list: LookupListName
+  value: string
+  sortOrder: number
+  /** null means company wide */
+  projectId: Id | null
+}
+
+// ---------- Issues (Phase 1) ----------
+
+export const ISSUE_STATUSES = [
+  'Not Started',
+  'In Progress',
+  'Waiting on Info',
+  'On Hold',
+  'Complete',
+  'Cancelled',
+] as const
+export type IssueStatus = (typeof ISSUE_STATUSES)[number]
+
+export const ISSUE_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'] as const
+export type IssuePriority = (typeof ISSUE_PRIORITIES)[number]
+
+export interface Issue {
+  id: Id
+  projectId: Id
+  /** Permanent per project sequence. Display as T-0001 */
+  seq: number
+  title: string
+  description: string
+  activityArea: string
+  system: string
+  reason: string
+  locationId: Id | null
+  priority: IssuePriority
+  status: IssueStatus
+  startDate: ISODate | null
+  dueDate: ISODate | null
+  /** Set automatically when status moves to Complete or Cancelled */
+  closedDate: ISODate | null
+  nextStep: string
+  ownerPmId: Id
+  assigneeId: Id | null
+  meetingAgenda: boolean
+  clientVisible: boolean
+  tags: string[]
+  /** Linked document revision the issue was found on, if any */
+  documentRevisionId: Id | null
+  blockedByIssueIds: Id[]
+  createdAt: ISODateTime
+  createdById: Id
+  updatedAt: ISODateTime
+  updatedById: Id
+}
+
+export type IssuePersonRole = 'responsible' | 'consulted' | 'informComplete' | 'watcher'
+export interface IssuePerson {
+  issueId: Id
+  /** A user id or a contact id */
+  personId: Id
+  personKind: 'user' | 'contact'
+  role: IssuePersonRole
+}
+
+export interface IssueComment {
+  id: Id
+  issueId: Id
+  authorId: Id
+  body: string
+  mentionIds: Id[]
+  createdAt: ISODateTime
+}
+
+export interface ActivityEntry {
+  id: Id
+  entity: 'issue' | 'assignment' | 'document' | 'shipment'
+  entityId: Id
+  projectId: Id | null
+  actorId: Id
+  /** 'created' | 'updated' | 'commented' | 'closed' etc. */
+  action: string
+  field?: string
+  oldValue?: string | null
+  newValue?: string | null
+  at: ISODateTime
+}
+
+export interface Attachment {
+  id: Id
+  issueId: Id
+  name: string
+  kind: 'photo' | 'file'
+  /** data: URL or public path in the demo */
+  url: string
+  uploadedById: Id
+  uploadedAt: ISODateTime
+}
+
+// ---------- Notifications ----------
+
+export type NotificationEvent =
+  | 'issue.created'
+  | 'issue.assigned'
+  | 'issue.changed'
+  | 'issue.commented'
+  | 'issue.mentioned'
+  | 'issue.closed'
+  | 'issue.dueSoon'
+  | 'issue.pastDue'
+  | 'assignment.booked'
+  | 'assignment.changed'
+  | 'assignment.removed'
+  | 'document.revised'
+  | 'shipment.late'
+  | 'shipment.delivered'
+
+export type NotificationChannel = 'inApp' | 'email' | 'teams'
+export type NotificationFrequency = 'instant' | 'daily' | 'off'
+
+export interface Notification {
+  id: Id
+  userId: Id
+  event: NotificationEvent
+  title: string
+  body: string
+  /** In app route, e.g. /projects/p1/issues/i9 */
+  link: string
+  projectId: Id | null
+  read: boolean
+  createdAt: ISODateTime
+}
+
+/** Mock outbound email and Teams posts. The demo shows these in an Outbox page. */
+export interface OutboxMessage {
+  id: Id
+  channel: 'email' | 'teams'
+  to: string[]
+  subject: string
+  body: string
+  link: string
+  event: NotificationEvent
+  createdAt: ISODateTime
+}
+
+export interface NotificationPref {
+  userId: Id
+  channel: NotificationChannel
+  frequency: NotificationFrequency
+}
+
+// ---------- People scheduling (Phase 2) ----------
+
+export const WORK_TYPES = [
+  'DI',
+  'IFC',
+  'Commissioning',
+  'On Site',
+  'Site Visit',
+  'BOM Review',
+  'Training',
+  'Programming',
+  'CAD',
+] as const
+export type WorkType = (typeof WORK_TYPES)[number]
+
+export interface Sprint {
+  id: Id
+  number: number
+  start: ISODate
+  end: ISODate
+}
+
+export type AssignmentStatus = 'Planned' | 'In Progress' | 'Complete'
+export interface Assignment {
+  id: Id
+  userId: Id
+  projectId: Id
+  title: string
+  workType: WorkType
+  start: ISODate
+  end: ISODate
+  /** 0 to 100 */
+  allocation: number
+  onSite: boolean
+  status: AssignmentStatus
+  percentComplete: number
+  notes: string
+  requestedById: Id | null
+  approvedById: Id | null
+}
+
+export type AssignmentRequestStatus = 'Pending' | 'Approved' | 'Declined'
+export interface AssignmentRequest {
+  id: Id
+  projectId: Id
+  requestedById: Id
+  workType: WorkType
+  start: ISODate
+  end: ISODate
+  allocation: number
+  notes: string
+  status: AssignmentRequestStatus
+  createdAt: ISODateTime
+}
+
+export type TimeOffType = 'PTO' | 'Holiday' | 'Comp'
+export interface TimeOff {
+  id: Id
+  /** null for a holiday that applies to a whole holiday set */
+  userId: Id | null
+  holidaySet: 'US' | 'IN' | null
+  type: TimeOffType
+  label: string
+  start: ISODate
+  end: ISODate
+}
+
+// ---------- Documents (Phase 3) ----------
+
+export type DocumentType = 'BOM' | 'Change Order' | 'Drawing Set' | 'Submittal'
+export interface ProjectDocument {
+  id: Id
+  projectId: Id
+  type: DocumentType
+  number: string
+  title: string
+  /** Mock SharePoint item id */
+  sharePointItemId: string
+  currentRevisionId: Id | null
+}
+
+export type RevisionPurpose = 'For Review' | 'IFC' | 'As Built' | 'Draft' | 'Signed'
+export type RevisionStatus = 'current' | 'superseded' | 'void'
+export interface DocumentRevision {
+  id: Id
+  documentId: Id
+  label: string
+  purpose: RevisionPurpose
+  status: RevisionStatus
+  issuedById: Id
+  issuedAt: ISODateTime
+  changeSummary: string
+  /** Mock SharePoint version id */
+  sharePointVersionId: string
+  /** BOM lines, for BOM documents only */
+  bomLines?: BomLine[]
+  /** Change order value in USD, for change orders only */
+  value?: number
+}
+
+export interface BomLine {
+  partNumber: string
+  manufacturer: string
+  description: string
+  qty: number
+  room: string
+}
+
+export interface Transmittal {
+  id: Id
+  documentId: Id
+  revisionId: Id
+  sentTo: string[]
+  sentById: Id
+  sentAt: ISODateTime
+  note: string
+}
+
+// ---------- Shipping (Phase 3) ----------
+
+export interface PurchaseOrder {
+  id: Id
+  projectId: Id
+  /** D365 PO number */
+  number: string
+  vendor: string
+  orderedAt: ISODate
+  neededBy: ISODate
+}
+
+export interface PoLine {
+  id: Id
+  poId: Id
+  partNumber: string
+  description: string
+  qty: number
+  receivedQty: number
+  room: string
+}
+
+export type ShipmentStatus = 'Ordered' | 'Shipped' | 'In Transit' | 'Delayed' | 'Delivered' | 'Received'
+export interface Shipment {
+  id: Id
+  poId: Id
+  carrier: string
+  trackingNumber: string
+  shipDate: ISODate | null
+  eta: ISODate | null
+  deliveredDate: ISODate | null
+  status: ShipmentStatus
+  lineIds: Id[]
+  receivedById: Id | null
+  sourceEmailId: Id | null
+}
+
+export type InboundReviewStatus = 'matched' | 'needs review' | 'ignored'
+export interface InboundEmail {
+  id: Id
+  from: string
+  subject: string
+  body: string
+  receivedAt: ISODateTime
+  extracted: {
+    poNumber?: string
+    vendor?: string
+    carrier?: string
+    trackingNumber?: string
+    shipDate?: string
+    eta?: string
+  }
+  matchedPoId: Id | null
+  reviewStatus: InboundReviewStatus
+}
+
+// ---------- The whole demo database ----------
+
+export interface DemoDatabase {
+  version: number
+  organizations: Organization[]
+  users: User[]
+  contacts: Contact[]
+  projects: Project[]
+  projectMembers: ProjectMember[]
+  locations: Location[]
+  lookups: LookupValue[]
+  issues: Issue[]
+  issuePeople: IssuePerson[]
+  comments: IssueComment[]
+  activity: ActivityEntry[]
+  attachments: Attachment[]
+  notifications: Notification[]
+  outbox: OutboxMessage[]
+  notificationPrefs: NotificationPref[]
+  sprints: Sprint[]
+  assignments: Assignment[]
+  assignmentRequests: AssignmentRequest[]
+  timeOff: TimeOff[]
+  documents: ProjectDocument[]
+  revisions: DocumentRevision[]
+  transmittals: Transmittal[]
+  purchaseOrders: PurchaseOrder[]
+  poLines: PoLine[]
+  shipments: Shipment[]
+  inboundEmails: InboundEmail[]
+}

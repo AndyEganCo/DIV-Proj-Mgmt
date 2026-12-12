@@ -1,0 +1,40 @@
+import { read } from '../store'
+import type { Id, User } from '../types'
+
+/**
+ * Demo sign in. Real Microsoft sign in (Supabase Azure provider) replaces this
+ * later; keep the same functions.
+ */
+const KEY = 'dph.session'
+
+export function getCurrentUserId(): Id | null {
+  return localStorage.getItem(KEY)
+}
+
+export function getCurrentUser(): User | null {
+  const id = getCurrentUserId()
+  return id ? (read().users.find((u) => u.id === id) ?? null) : null
+}
+
+export function requireCurrentUser(): User {
+  const u = getCurrentUser()
+  if (!u) throw new Error('Not signed in')
+  return u
+}
+
+export async function signInAs(userId: Id) {
+  localStorage.setItem(KEY, userId)
+}
+
+export async function signOut() {
+  localStorage.removeItem(KEY)
+}
+
+/** Personas offered on the demo sign in screen, in order. */
+export const DEMO_PERSONAS: { userId: Id; blurb: string }[] = [
+  { userId: 'u-marcus-bell', blurb: 'Project Manager. Owns issues, runs meetings.' },
+  { userId: 'u-jordan-pike', blurb: 'Lead Design Engineer. Answers design issues, revises drawings.' },
+  { userId: 'u-wes-harlan', blurb: 'Install Lead. Logs issues from the field, receives gear.' },
+  { userId: 'u-dana-whitfield', blurb: 'Director of Engineering. Books engineers, sees everything.' },
+  { userId: 'u-andy-egan', blurb: 'Admin. Lists, users and settings.' },
+]

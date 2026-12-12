@@ -1,0 +1,571 @@
+import { addDays, startOfWeek } from 'date-fns'
+import { isoDate, now, shiftISO, todayISO } from '@/lib/dates'
+import type {
+  Assignment,
+  BomLine,
+  DemoDatabase,
+  DocumentRevision,
+  Issue,
+  IssueStatus,
+  PoLine,
+  ProjectRole,
+  Shipment,
+  User,
+} from '../types'
+import { WORK_TYPES } from '../types'
+import {
+  ACTIVITY_AREAS,
+  CARRIERS,
+  CONTACTS,
+  GEAR,
+  ISSUE_TEMPLATES,
+  PEOPLE,
+  PROJECTS,
+  REASONS,
+  SYSTEMS,
+  VENDORS,
+} from './fixtures'
+import { createRandom } from './random'
+
+export const DB_VERSION = 1
+
+const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+
+/**
+ * Builds the full demo database. Dates are relative to today so the demo always
+ * looks current. Deterministic: the same day always produces the same data.
+ */
+export function buildSeed(): DemoDatabase {
+  const r = createRandom()
+  const today = todayISO()
+  const iso = (offset: number) => shiftISO(today, offset)
+  const ts = (offset: number, hour = 10) => `${iso(offset)}T${String(hour).padStart(2, '0')}:${String(r.int(0, 59)).padStart(2, '0')}:00.000Z`
+
+  const db: DemoDatabase = {
+    version: DB_VERSION,
+    organizations: [{ id: 'org-div', name: 'Diversified', kind: 'diversified' }],
+    users: [],
+    contacts: [],
+    projects: [],
+    projectMembers: [],
+    locations: [],
+    lookups: [],
+    issues: [],
+    issuePeople: [],
+    comments: [],
+    activity: [],
+    attachments: [],
+    notifications: [],
+    outbox: [],
+    notificationPrefs: [],
+    sprints: [],
+    assignments: [],
+    assignmentRequests: [],
+    timeOff: [],
+    documents: [],
+    revisions: [],
+    transmittals: [],
+    purchaseOrders: [],
+    poLines: [],
+    shipments: [],
+    inboundEmails: [],
+  }
+
+  // ---------- Users ----------
+  PEOPLE.forEach((p, i) => {
+    const [first, last] = p.name.toLowerCase().split(' ')
+    db.users.push({
+      id: `u-${slug(p.name)}`,
+      name: p.name,
+      email: `${first}.${last}@onediversified.example`,
+      title: p.title,
+      region: p.region,
+      orgId: 'org-div',
+      appRole: p.admin ? 'admin' : 'member',
+      holidaySet: p.region === 'GCC India' ? 'IN' : 'US',
+      skills: p.skills,
+      avatarColor: AVATAR_COLORS[i % AVATAR_COLORS.length],
+    })
+  })
+  const userByName = (name: string) => db.users.find((u) => u.name === name)!
+  const byRole = (role: (typeof PEOPLE)[number]['role']) =>
+    PEOPLE.filter((p) => p.role === role).map((p) => userByName(p.name))
+  const des = byRole('de')
+  const programmers = byRole('programmer')
+  const leads = byRole('lead')
+  const installers = byRole('installer')
+  const cad = byRole('cad')
+  const engineers = [...des, ...programmers, ...cad]
+
+  CONTACTS.forEach((c) => db.contacts.push({ id: `c-${slug(c.name)}`, ...c }))
+
+  // ---------- Lookups ----------
+  const addLookups = (list: 'activityArea' | 'system' | 'reason', values: string[]) =>
+    values.forEach((value, i) => db.lookups.push({ id: `lk-${list}-${i}`, list, value, sortOrder: i, projectId: null }))
+  addLookups('activityArea', ACTIVITY_AREAS)
+  addLookups('system', SYSTEMS)
+  addLookups('reason', REASONS)
+
+  // ---------- Projects ----------
+  PROJECTS.forEach((pf, pi) => {
+    let clientOrg = db.organizations.find((o) => o.name === pf.client)
+    if (!clientOrg) {
+      clientOrg = { id: `org-${slug(pf.client)}`, name: pf.client, kind: 'client' }
+      db.organizations.push(clientOrg)
+    }
+    const pm = userByName(pf.pm)
+    const projectId = `p-${pf.code.toLowerCase()}`
+    db.projects.push({
+      id: projectId,
+      number: pf.number,
+      code: pf.code,
+      name: pf.name,
+      clientOrgId: clientOrg.id,
+      siteAddress: pf.site,
+      region: pf.region,
+      stage: pf.stage,
+      startDate: iso(pf.startOffset),
+      installDate: iso(pf.installOffset),
+      substantialCompletion: iso(pf.completionOffset),
+      pmId: pm.id,
+      sharePointUrl: `https://diversified.sharepoint.example/sites/DPC/Projects/${pf.number}`,
+      color: pf.color,
+    })
+
+    // Team
+    const regionDes = des.filter((d) => d.region === pf.region || d.region === 'GCC India')
+    const team: [User, ProjectRole][] = [
+      [pm, 'pm'],
+      ...r.sample(regionDes, 3).map((u) => [u, 'de'] as [User, ProjectRole]),
+      [r.pick(programmers), 'programmer'],
+      [leads[pi % leads.length], 'lead'],
+      [installers[pi % installers.length], 'installer'],
+      [userByName('Andy Egan'), 'viewer'],
+      [userByName('Dana Whitfield'), 'viewer'],
+    ]
+    team.forEach(([u, role]) => {
+      if (!db.projectMembers.some((m) => m.projectId === projectId && m.userId === u.id))
+        db.projectMembers.push({ projectId, userId: u.id, role })
+    })
+
+    // Locations
+    pf.buildings.forEach((b) =>
+      b.rooms.forEach((room, ri) =>
+        db.locations.push({ id: `loc-${pf.code.toLowerCase()}-${slug(b.building)}-${ri}`, projectId, building: b.building, floor: ri < 2 ? '1' : '2', room }),
+      ),
+    )
+  })
+
+  // ---------- Issues ----------
+  const statusWeights: [IssueStatus, number][] = [
+    ['Not Started', 0.2],
+    ['In Progress', 0.3],
+    ['Waiting on Info', 0.12],
+    ['On Hold', 0.05],
+    ['Complete', 0.28],
+    ['Cancelled', 0.05],
+  ]
+  const pickStatus = () => {
+    let x = r.next()
+    for (const [s, w] of statusWeights) {
+      if ((x -= w) <= 0) return s
+    }
+    return 'In Progress' as IssueStatus
+  }
+
+  db.projects.forEach((project, pi) => {
+    const members = db.projectMembers.filter((m) => m.projectId === project.id)
+    const workers = members.filter((m) => m.role !== 'viewer').map((m) => m.userId)
+    const locs = db.locations.filter((l) => l.projectId === project.id)
+    const count = project.stage === 'handoff' ? 6 : r.int(16, 24)
+    const templates = r.sample(ISSUE_TEMPLATES, count)
+    const contactPool = db.contacts.filter((c) => {
+      const org = db.organizations.find((o) => o.id === project.clientOrgId)
+      return c.company === org?.name || c.company === 'BrightBuild Construction'
+    })
+
+    templates.forEach(([title, aa, sys, reason, nextStep], i) => {
+      const seq = i + 1
+      const createdOffset = -r.int(2, Math.min(90, Math.abs(PROJECTS[pi].startOffset)))
+      const status = pickStatus()
+      const closed = status === 'Complete' || status === 'Cancelled'
+      const dueOffset = createdOffset + r.int(5, 30)
+      const priority = r.pick(['Critical', 'High', 'High', 'Medium', 'Medium', 'Medium', 'Low'] as const)
+      const assignee = r.pick(workers)
+      const creator = r.pick(workers)
+      const id = `i-${project.code.toLowerCase()}-${seq}`
+      const issue: Issue = {
+        id,
+        projectId: project.id,
+        seq,
+        title,
+        description: `${title}. Found during ${project.stage} on ${project.name}. See photos and notes below.`,
+        activityArea: ACTIVITY_AREAS[aa],
+        system: SYSTEMS[sys],
+        reason: REASONS[reason],
+        locationId: locs.length ? r.pick(locs).id : null,
+        priority,
+        status,
+        startDate: iso(createdOffset),
+        dueDate: iso(dueOffset),
+        closedDate: closed ? iso(Math.min(-1, dueOffset + r.int(-4, 6))) : null,
+        nextStep: closed ? '' : nextStep,
+        ownerPmId: project.pmId,
+        assigneeId: assignee,
+        meetingAgenda: !closed && r.chance(0.4),
+        clientVisible: r.chance(0.3),
+        tags: r.chance(0.3) ? ['blocking commissioning'] : [],
+        documentRevisionId: null,
+        blockedByIssueIds: [],
+        createdAt: ts(createdOffset, 9),
+        createdById: creator,
+        updatedAt: ts(Math.min(0, createdOffset + r.int(1, 20)), 15),
+        updatedById: assignee,
+      }
+      db.issues.push(issue)
+
+      db.issuePeople.push({ issueId: id, personId: project.pmId, personKind: 'user', role: 'informComplete' })
+      if (r.chance(0.6)) db.issuePeople.push({ issueId: id, personId: r.pick(workers), personKind: 'user', role: 'responsible' })
+      if (contactPool.length && r.chance(0.4))
+        db.issuePeople.push({ issueId: id, personId: r.pick(contactPool).id, personKind: 'contact', role: 'consulted' })
+      if (r.chance(0.3)) db.issuePeople.push({ issueId: id, personId: 'u-andy-egan', personKind: 'user', role: 'watcher' })
+
+      db.activity.push({ id: `a-${id}-c`, entity: 'issue', entityId: id, projectId: project.id, actorId: creator, action: 'created', at: issue.createdAt })
+
+      const commentCount = r.int(0, 3)
+      for (let c = 0; c < commentCount; c++) {
+        const author = r.pick(workers)
+        db.comments.push({
+          id: `cm-${id}-${c}`,
+          issueId: id,
+          authorId: author,
+          body: r.pick([
+            'Checked on site this morning. Still open, photos attached.',
+            'Talked to the GC, they can get to it Thursday.',
+            'Vendor confirmed replacement ships tomorrow.',
+            'Updated the drawing set, see rev C.',
+            'Owner rep approved the approach on today\'s call.',
+            'Waiting on IT for the VLAN info before I can test.',
+            'Tested after the fix, looks good from FOH.',
+          ]),
+          mentionIds: [],
+          createdAt: ts(createdOffset + c + 1, 11 + c),
+        })
+      }
+      if (closed) {
+        db.activity.push({
+          id: `a-${id}-s`,
+          entity: 'issue',
+          entityId: id,
+          projectId: project.id,
+          actorId: assignee,
+          action: 'updated',
+          field: 'status',
+          oldValue: 'In Progress',
+          newValue: status,
+          at: `${issue.closedDate}T16:00:00.000Z`,
+        })
+      }
+    })
+  })
+
+  // ---------- Sprints ----------
+  const sprintStart = startOfWeek(addDays(now(), -84), { weekStartsOn: 1 })
+  for (let s = 0; s < 26; s++) {
+    const start = addDays(sprintStart, s * 14)
+    db.sprints.push({ id: `s-${s + 1}`, number: s + 1, start: isoDate(start), end: isoDate(addDays(start, 11)) })
+  }
+
+  // ---------- Holidays and PTO ----------
+  const year = now().getFullYear()
+  ;[year - 1, year, year + 1].forEach((y) => {
+    ;([
+      ['US', `${y}-01-01`, 'New Year\'s Day'],
+      ['US', `${y}-05-25`, 'Memorial Day'],
+      ['US', `${y}-07-04`, 'Independence Day'],
+      ['US', `${y}-09-07`, 'Labor Day'],
+      ['US', `${y}-11-26`, 'Thanksgiving'],
+      ['US', `${y}-12-25`, 'Christmas Day'],
+      ['IN', `${y}-01-26`, 'Republic Day'],
+      ['IN', `${y}-03-04`, 'Holi'],
+      ['IN', `${y}-08-15`, 'Independence Day'],
+      ['IN', `${y}-10-02`, 'Gandhi Jayanti'],
+      ['IN', `${y}-11-08`, 'Diwali'],
+    ] as const).forEach(([set, date, label], i) =>
+      db.timeOff.push({ id: `h-${set}-${y}-${i}`, userId: null, holidaySet: set, type: 'Holiday', label, start: date, end: date }),
+    )
+  })
+  engineers.forEach((u, i) => {
+    if (r.chance(0.5)) {
+      const start = iso(r.int(-30, 90))
+      db.timeOff.push({ id: `pto-${u.id}-${i}`, userId: u.id, holidaySet: null, type: 'PTO', label: 'PTO', start, end: shiftISO(start, r.int(0, 4)) })
+    }
+  })
+
+  // ---------- Assignments ----------
+  const activeProjects = db.projects
+  let aIdx = 0
+  engineers.forEach((u) => {
+    let cursor = 0
+    while (cursor < db.sprints.length) {
+      if (r.chance(0.12)) {
+        cursor += 1 // free sprint
+        continue
+      }
+      const len = r.int(1, 3)
+      const sprintA = db.sprints[cursor]
+      const sprintB = db.sprints[Math.min(db.sprints.length - 1, cursor + len - 1)]
+      const project = r.pick(activeProjects)
+      const workType = u.skills.length ? r.pick(u.skills) : r.pick(WORK_TYPES)
+      const end = sprintB.end
+      const a: Assignment = {
+        id: `as-${++aIdx}`,
+        userId: u.id,
+        projectId: project.id,
+        title: `${project.code} ${workType}`,
+        workType,
+        start: sprintA.start,
+        end,
+        allocation: r.chance(0.8) ? 100 : 50,
+        onSite: workType === 'On Site' || workType === 'Site Visit' || workType === 'Commissioning',
+        status: end < today ? 'Complete' : sprintA.start <= today ? 'In Progress' : 'Planned',
+        percentComplete: end < today ? 100 : sprintA.start <= today ? r.int(10, 80) : 0,
+        notes: r.chance(0.2) ? project.number : '',
+        requestedById: project.pmId,
+        approvedById: 'u-dana-whitfield',
+      }
+      db.assignments.push(a)
+      // Over booking: occasionally stack a second assignment on top
+      if (r.chance(0.1)) {
+        const other = r.pick(activeProjects)
+        db.assignments.push({ ...a, id: `as-${++aIdx}`, projectId: other.id, title: `${other.code} ${workType}`, allocation: 50 })
+      }
+      cursor += len
+    }
+  })
+  db.assignmentRequests.push(
+    {
+      id: 'ar-1',
+      projectId: 'p-p-1085',
+      requestedById: 'u-leah-novak',
+      workType: 'DI',
+      start: db.sprints[7].start,
+      end: db.sprints[8].end,
+      allocation: 100,
+      notes: 'Need a DE for control room DI package after handoff meeting',
+      status: 'Pending',
+      createdAt: ts(-2),
+    },
+    {
+      id: 'ar-2',
+      projectId: 'p-p-1063',
+      requestedById: 'u-priya-raman',
+      workType: 'BOM Review',
+      start: db.sprints[7].start,
+      end: db.sprints[7].end,
+      allocation: 50,
+      notes: 'Second set of eyes on the replay system BOM',
+      status: 'Pending',
+      createdAt: ts(-1),
+    },
+  )
+
+  // ---------- Documents and revisions ----------
+  db.projects.forEach((project) => {
+    const pc = project.code.toLowerCase()
+    const team = db.projectMembers.filter((m) => m.projectId === project.id)
+    const de = team.find((m) => m.role === 'de')?.userId ?? project.pmId
+    const rooms = db.locations.filter((l) => l.projectId === project.id).map((l) => l.room)
+
+    // BOM with three revisions
+    const baseLines: BomLine[] = r.sample(GEAR, 9).map((g) => ({
+      partNumber: g.part,
+      manufacturer: g.manufacturer,
+      description: g.description,
+      qty: r.int(1, 12),
+      room: r.pick(rooms),
+    }))
+    const spare = GEAR.find((g) => !baseLines.some((l) => l.partNumber === g.part)) ?? GEAR[0]
+    const revBFixed: BomLine[] = baseLines
+      .map((l, i) => (i === 2 ? { ...l, qty: l.qty + 2 } : l))
+      .filter((_, i) => i !== 5)
+      .concat({ partNumber: spare.part, manufacturer: spare.manufacturer, description: spare.description, qty: 4, room: r.pick(rooms) })
+    const revC = revBFixed.map((l, i) => (i === 0 ? { ...l, qty: Math.max(1, l.qty - 1) } : l))
+    const bomId = `d-${pc}-bom`
+    const bomRevs: DocumentRevision[] = [
+      { id: `${bomId}-a`, documentId: bomId, label: 'Rev A', purpose: 'For Review', status: 'superseded', issuedById: de, issuedAt: ts(-70), changeSummary: 'Initial BOM from sales handoff', sharePointVersionId: '1.0', bomLines: baseLines },
+      { id: `${bomId}-b`, documentId: bomId, label: 'Rev B', purpose: 'For Review', status: 'superseded', issuedById: de, issuedAt: ts(-40), changeSummary: 'Value engineering: removed one line, added spares', sharePointVersionId: '2.0', bomLines: revBFixed },
+      { id: `${bomId}-c`, documentId: bomId, label: 'Rev C', purpose: 'IFC', status: 'current', issuedById: de, issuedAt: ts(-12), changeSummary: 'Quantities matched to IFC drawings', sharePointVersionId: '3.0', bomLines: revC },
+    ]
+    db.documents.push({ id: bomId, projectId: project.id, type: 'BOM', number: `${project.code}-BOM`, title: 'Bill of Materials', sharePointItemId: `sp-${bomId}`, currentRevisionId: `${bomId}-c` })
+    db.revisions.push(...bomRevs)
+
+    // Drawing set
+    const dwgId = `d-${pc}-dwg`
+    db.documents.push({ id: dwgId, projectId: project.id, type: 'Drawing Set', number: `${project.code}-AV`, title: 'AV Drawing Set', sharePointItemId: `sp-${dwgId}`, currentRevisionId: `${dwgId}-2` })
+    db.revisions.push(
+      { id: `${dwgId}-0`, documentId: dwgId, label: 'DI', purpose: 'For Review', status: 'superseded', issuedById: de, issuedAt: ts(-80), changeSummary: 'Design intent set', sharePointVersionId: '1.0' },
+      { id: `${dwgId}-1`, documentId: dwgId, label: 'IFC Rev 1', purpose: 'IFC', status: 'superseded', issuedById: de, issuedAt: ts(-45), changeSummary: 'Issued for construction', sharePointVersionId: '2.0' },
+      { id: `${dwgId}-2`, documentId: dwgId, label: 'IFC Rev 2', purpose: 'IFC', status: 'current', issuedById: de, issuedAt: ts(-9), changeSummary: 'Camera 3 relocated, added stage pockets SP-14 and SP-15', sharePointVersionId: '3.0' },
+    )
+
+    // Change orders
+    ;[1, 2, 3].forEach((n) => {
+      const coId = `d-${pc}-co${n}`
+      const signed = n < 3
+      db.documents.push({ id: coId, projectId: project.id, type: 'Change Order', number: `CO-00${n}`, title: ['Add confidence monitor', 'Owner furnished equipment integration', 'Second IFB for talent'][n - 1], sharePointItemId: `sp-${coId}`, currentRevisionId: `${coId}-${signed ? 's' : 'd'}` })
+      const value = r.int(2, 40) * 500
+      db.revisions.push({ id: `${coId}-d`, documentId: coId, label: 'Draft', purpose: 'Draft', status: signed ? 'superseded' : 'current', issuedById: project.pmId, issuedAt: ts(-30 + n * 6), changeSummary: 'Draft for owner review', sharePointVersionId: '1.0', value })
+      if (signed)
+        db.revisions.push({ id: `${coId}-s`, documentId: coId, label: 'Signed', purpose: 'Signed', status: 'current', issuedById: project.pmId, issuedAt: ts(-24 + n * 6), changeSummary: 'Signed by owner', sharePointVersionId: '2.0', value })
+    })
+
+    db.transmittals.push({ id: `t-${dwgId}-2`, documentId: dwgId, revisionId: `${dwgId}-2`, sentTo: ['GC project manager', 'Owner rep'], sentById: project.pmId, sentAt: ts(-9, 14), note: 'IFC Rev 2 for coordination' })
+  })
+
+  // Tie a few issues to the drawing revision they were found on
+  db.issues.filter((_, i) => i % 7 === 0).forEach((i) => {
+    i.documentRevisionId = `d-${db.projects.find((p) => p.id === i.projectId)!.code.toLowerCase()}-dwg-2`
+  })
+
+  // ---------- Purchase orders and shipments ----------
+  let poSeq = 4500
+  let shipSeq = 0
+  db.projects.forEach((project) => {
+    if (project.stage === 'handoff') return
+    const rooms = db.locations.filter((l) => l.projectId === project.id).map((l) => l.room)
+    const poCount = r.int(3, 5)
+    for (let n = 0; n < poCount; n++) {
+      const poId = `po-${++poSeq}`
+      const orderedOffset = -r.int(20, 70)
+      db.purchaseOrders.push({
+        id: poId,
+        projectId: project.id,
+        number: `PO-${poSeq}`,
+        vendor: r.pick(VENDORS),
+        orderedAt: iso(orderedOffset),
+        neededBy: shiftISO(project.installDate, -r.int(3, 10)),
+      })
+      const lines: PoLine[] = r.sample(GEAR, r.int(2, 4)).map((g, li) => ({
+        id: `${poId}-l${li}`,
+        poId,
+        partNumber: g.part,
+        description: g.description,
+        qty: r.int(1, 10),
+        receivedQty: 0,
+        room: r.pick(rooms),
+      }))
+      db.poLines.push(...lines)
+
+      const roll = r.next()
+      const carrier = r.pick(CARRIERS)
+      const tracking = carrier === 'UPS' ? `1Z${r.int(100000, 999999)}${r.int(1000000000, 9999999999)}` : String(r.int(100000000000, 999999999999))
+      const shipOffset = orderedOffset + r.int(5, 20)
+      let status: Shipment['status']
+      let eta: string | null = iso(shipOffset + r.int(3, 9))
+      let deliveredDate: string | null = null
+      if (roll < 0.15) {
+        status = 'Ordered'
+        eta = null
+      } else if (roll < 0.45) {
+        status = 'Received'
+        deliveredDate = iso(Math.min(-1, shipOffset + 5))
+        lines.forEach((l) => (l.receivedQty = l.qty))
+      } else if (roll < 0.6) {
+        status = 'Delivered'
+        deliveredDate = iso(Math.min(-1, shipOffset + 5))
+      } else if (roll < 0.8) {
+        status = 'In Transit'
+        eta = iso(r.int(1, 12))
+      } else {
+        status = 'Delayed'
+        eta = shiftISO(project.installDate, r.int(2, 14))
+      }
+      db.shipments.push({
+        id: `sh-${++shipSeq}`,
+        poId,
+        carrier,
+        trackingNumber: status === 'Ordered' ? '' : tracking,
+        shipDate: status === 'Ordered' ? null : iso(shipOffset),
+        eta,
+        deliveredDate,
+        status,
+        lineIds: lines.map((l) => l.id),
+        receivedById: status === 'Received' ? db.projectMembers.find((m) => m.projectId === project.id && m.role === 'lead')?.userId ?? null : null,
+        sourceEmailId: null,
+      })
+    }
+  })
+
+  // Inbound emails: most matched, two need review
+  db.shipments.slice(0, 6).forEach((s, i) => {
+    const po = db.purchaseOrders.find((p) => p.id === s.poId)!
+    if (!s.trackingNumber) return
+    const id = `em-${i + 1}`
+    s.sourceEmailId = id
+    db.inboundEmails.push({
+      id,
+      from: `orders@${slug(po.vendor)}.example`,
+      subject: `Shipment notification for ${po.number}`,
+      body: `Your order ${po.number} has shipped via ${s.carrier}. Tracking ${s.trackingNumber}. Estimated delivery ${s.eta ?? 'TBD'}.`,
+      receivedAt: `${s.shipDate}T13:05:00.000Z`,
+      extracted: { poNumber: po.number, vendor: po.vendor, carrier: s.carrier, trackingNumber: s.trackingNumber, shipDate: s.shipDate ?? undefined, eta: s.eta ?? undefined },
+      matchedPoId: po.id,
+      reviewStatus: 'matched',
+    })
+  })
+  db.inboundEmails.push(
+    {
+      id: 'em-90',
+      from: 'noreply@freightquote.example',
+      subject: 'BOL 778120 pickup confirmed',
+      body: 'Pickup confirmed for 3 pallets. Reference: Grace Fellowship LED wall. Carrier Estes Freight, PRO 0412235567.',
+      receivedAt: ts(-1, 16),
+      extracted: { carrier: 'Estes Freight', trackingNumber: '0412235567' },
+      matchedPoId: null,
+      reviewStatus: 'needs review',
+    },
+    {
+      id: 'em-91',
+      from: 'support@summitproaudio.example',
+      subject: 'Backorder notice',
+      body: 'Item LA12X is on backorder. New ship date in 3 weeks. Customer PO not referenced.',
+      receivedAt: ts(0, 8),
+      extracted: { vendor: 'Summit Pro Audio' },
+      matchedPoId: null,
+      reviewStatus: 'needs review',
+    },
+  )
+
+  // ---------- Notifications for the demo users ----------
+  const andyIssues = db.issues.filter((i) => db.issuePeople.some((p) => p.issueId === i.id && p.personId === 'u-andy-egan')).slice(0, 4)
+  andyIssues.forEach((i, n) => {
+    const project = db.projects.find((p) => p.id === i.projectId)!
+    db.notifications.push({
+      id: `n-seed-${n}`,
+      userId: 'u-andy-egan',
+      event: n === 0 ? 'issue.closed' : 'issue.changed',
+      title: `${project.code} T-${String(i.seq).padStart(4, '0')} ${n === 0 ? 'closed' : 'updated'}`,
+      body: i.title,
+      link: `/projects/${project.id}/issues/${i.id}`,
+      projectId: project.id,
+      read: n > 1,
+      createdAt: ts(-n, 9 + n),
+    })
+  })
+
+  db.users.forEach((u) =>
+    (['inApp', 'email', 'teams'] as const).forEach((channel) =>
+      db.notificationPrefs.push({ userId: u.id, channel, frequency: channel === 'teams' && u.region === 'GCC India' ? 'daily' : 'instant' }),
+    ),
+  )
+
+  return db
+}
+
+export function seedSummary(db: DemoDatabase) {
+  return Object.fromEntries(Object.entries(db).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).length]))
+}
+

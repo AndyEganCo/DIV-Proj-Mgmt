@@ -1,0 +1,20 @@
+import { screen } from '@testing-library/react'
+import { renderApp } from '@/test/render'
+
+describe('app shell', () => {
+  it('sends signed out people to the demo sign in', async () => {
+    await renderApp('/', null)
+    expect(await screen.findByText('One place.')).toBeInTheDocument()
+    expect(await screen.findByText('Marcus Bell')).toBeInTheDocument()
+  })
+
+  it('shows my work for a signed in PM', async () => {
+    await renderApp('/')
+    expect(await screen.findByText('My open issues')).toBeInTheDocument()
+  })
+
+  it('lists projects', async () => {
+    await renderApp('/projects')
+    expect(await screen.findByText('Grace Fellowship Worship Center')).toBeInTheDocument()
+  })
+})

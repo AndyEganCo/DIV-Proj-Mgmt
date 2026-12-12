@@ -1,0 +1,209 @@
+import { latency, newId, read, write } from '../store'
+import type { DemoDatabase, Id, Issue, IssueComment, IssuePerson, IssueStatus } from '../types'
+import { notify } from './notify'
+import { requireCurrentUser } from './session'
+
+export const CLOSED_STATUSES: IssueStatus[] = ['Complete', 'Cancelled']
+export const isClosed = (s: IssueStatus) => CLOSED_STATUSES.includes(s)
+
+export function issueNumber(seq: number) {
+  return `T-${String(seq).padStart(4, '0')}`
+}
+
+export interface IssueFilter {
+  projectId?: Id
+  assigneeId?: Id
+  open?: boolean
+  meetingAgenda?: boolean
+  search?: string
+}
+
+export async function listIssues(filter: IssueFilter = {}): Promise<Issue[]> {
+  await latency()
+  const q = filter.search?.toLowerCase().trim()
+  return read()
+    .issues.filter((i) => !filter.projectId || i.projectId === filter.projectId)
+    .filter((i) => !filter.assigneeId || i.assigneeId === filter.assigneeId)
+    .filter((i) => filter.open === undefined || isClosed(i.status) !== filter.open)
+    .filter((i) => !filter.meetingAgenda || i.meetingAgenda)
+    .filter((i) => !q || i.title.toLowerCase().includes(q) || issueNumber(i.seq).toLowerCase().includes(q))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
+export async function getIssue(id: Id) {
+  await latency()
+  const db = read()
+  const issue = db.issues.find((i) => i.id === id)
+  if (!issue) return null
+  return {
+    issue,
+    people: db.issuePeople.filter((p) => p.issueId === id),
+    comments: db.comments.filter((c) => c.issueId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    activity: db.activity.filter((a) => a.entity === 'issue' && a.entityId === id).sort((a, b) => a.at.localeCompare(b.at)),
+    attachments: db.attachments.filter((a) => a.issueId === id),
+  }
+}
+
+function link(issue: Issue) {
+  return `/projects/${issue.projectId}/issues/${issue.id}`
+}
+function label(db: DemoDatabase, issue: Issue) {
+  const code = db.projects.find((p) => p.id === issue.projectId)?.code ?? ''
+  return `${code} ${issueNumber(issue.seq)}`
+}
+function peopleWith(db: DemoDatabase, issueId: Id, ...roles: IssuePerson['role'][]) {
+  return db.issuePeople.filter((p) => p.issueId === issueId && roles.includes(p.role)).map((p) => p.personId)
+}
+
+export type NewIssue = Pick<Issue, 'projectId' | 'title'> &
+  Partial<Omit<Issue, 'id' | 'seq' | 'createdAt' | 'createdById' | 'updatedAt' | 'updatedById' | 'closedDate'>> & {
+    people?: Omit<IssuePerson, 'issueId'>[]
+  }
+
+export async function createIssue(input: NewIssue): Promise<Issue> {
+  await latency()
+  const me = requireCurrentUser()
+  return write((db) => {
+    const project = db.projects.find((p) => p.id === input.projectId)
+    if (!project) throw new Error('Project not found')
+    const seq = Math.max(0, ...db.issues.filter((i) => i.projectId === input.projectId).map((i) => i.seq)) + 1
+    const nowIso = new Date().toISOString()
+    const { people = [], ...fields } = input
+    const issue: Issue = {
+      description: '',
+      activityArea: '',
+      system: '',
+      reason: '',
+      locationId: null,
+      priority: 'Medium',
+      status: 'Not Started',
+      startDate: nowIso.slice(0, 10),
+      dueDate: null,
+      nextStep: '',
+      ownerPmId: project.pmId,
+      assigneeId: null,
+      meetingAgenda: false,
+      clientVisible: false,
+      tags: [],
+      documentRevisionId: null,
+      blockedByIssueIds: [],
+      ...fields,
+      id: newId('i'),
+      seq,
+      closedDate: null,
+      createdAt: nowIso,
+      createdById: me.id,
+      updatedAt: nowIso,
+      updatedById: me.id,
+    }
+    db.issues.push(issue)
+    people.forEach((p) => db.issuePeople.push({ ...p, issueId: issue.id }))
+    db.activity.push({ id: newId('a'), entity: 'issue', entityId: issue.id, projectId: issue.projectId, actorId: me.id, action: 'created', at: nowIso })
+    notify(db, {
+      event: 'issue.created',
+      recipientIds: [issue.assigneeId ?? '', issue.ownerPmId, ...peopleWith(db, issue.id, 'responsible', 'watcher')],
+      actorId: me.id,
+      title: `New issue ${label(db, issue)}: ${issue.title}`,
+      body: `${me.name} logged a ${issue.priority.toLowerCase()} priority issue on ${project.name}.`,
+      link: link(issue),
+      projectId: issue.projectId,
+    })
+    return issue
+  })
+}
+
+export type IssuePatch = Partial<Omit<Issue, 'id' | 'projectId' | 'seq' | 'createdAt' | 'createdById' | 'closedDate'>>
+
+const TRACKED: (keyof Issue)[] = ['status', 'priority', 'dueDate', 'assigneeId', 'title', 'nextStep', 'system', 'activityArea', 'reason', 'locationId', 'meetingAgenda', 'clientVisible']
+
+export async function updateIssue(id: Id, patch: IssuePatch): Promise<Issue> {
+  await latency()
+  const me = requireCurrentUser()
+  return write((db) => {
+    const issue = db.issues.find((i) => i.id === id)
+    if (!issue) throw new Error('Issue not found')
+    const before = { ...issue }
+    const nowIso = new Date().toISOString()
+    Object.assign(issue, patch, { updatedAt: nowIso, updatedById: me.id })
+
+    // Closed date follows status so the two never disagree
+    if (isClosed(issue.status) && !isClosed(before.status)) issue.closedDate = nowIso.slice(0, 10)
+    if (!isClosed(issue.status)) issue.closedDate = null
+
+    const changed = TRACKED.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(issue[k]))
+    changed.forEach((field) =>
+      db.activity.push({
+        id: newId('a'),
+        entity: 'issue',
+        entityId: id,
+        projectId: issue.projectId,
+        actorId: me.id,
+        action: 'updated',
+        field,
+        oldValue: before[field] == null ? null : String(before[field]),
+        newValue: issue[field] == null ? null : String(issue[field]),
+        at: nowIso,
+      }),
+    )
+
+    const name = label(db, issue)
+    if (changed.includes('assigneeId') && issue.assigneeId) {
+      notify(db, { event: 'issue.assigned', recipientIds: [issue.assigneeId], actorId: me.id, title: `${name} assigned to you`, body: issue.title, link: link(issue), projectId: issue.projectId })
+    }
+    if (isClosed(issue.status) && !isClosed(before.status)) {
+      notify(db, {
+        event: 'issue.closed',
+        recipientIds: [issue.ownerPmId, issue.assigneeId ?? '', ...peopleWith(db, id, 'informComplete', 'watcher', 'responsible')],
+        actorId: me.id,
+        title: `${name} ${issue.status === 'Complete' ? 'completed' : 'cancelled'}`,
+        body: issue.title,
+        link: link(issue),
+        projectId: issue.projectId,
+      })
+    } else if (changed.some((k) => k === 'status' || k === 'dueDate' || k === 'priority')) {
+      const what = changed.filter((k) => k === 'status' || k === 'dueDate' || k === 'priority').map((k) => `${k === 'dueDate' ? 'due date' : k} is now ${issue[k] ?? 'blank'}`)
+      notify(db, {
+        event: 'issue.changed',
+        recipientIds: [issue.assigneeId ?? '', ...peopleWith(db, id, 'responsible', 'watcher')],
+        actorId: me.id,
+        title: `${name} updated`,
+        body: `${me.name}: ${what.join(', ')}`,
+        link: link(issue),
+        projectId: issue.projectId,
+      })
+    }
+    return issue
+  })
+}
+
+export async function addComment(issueId: Id, body: string, mentionIds: Id[] = []): Promise<IssueComment> {
+  await latency()
+  const me = requireCurrentUser()
+  return write((db) => {
+    const issue = db.issues.find((i) => i.id === issueId)
+    if (!issue) throw new Error('Issue not found')
+    const comment: IssueComment = { id: newId('cm'), issueId, authorId: me.id, body, mentionIds, createdAt: new Date().toISOString() }
+    db.comments.push(comment)
+    issue.updatedAt = comment.createdAt
+    const name = label(db, issue)
+    if (mentionIds.length)
+      notify(db, { event: 'issue.mentioned', recipientIds: mentionIds, actorId: me.id, title: `${me.name} mentioned you on ${name}`, body, link: link(issue), projectId: issue.projectId })
+    notify(db, {
+      event: 'issue.commented',
+      recipientIds: [issue.assigneeId ?? '', ...peopleWith(db, issueId, 'watcher')].filter((id) => !mentionIds.includes(id)),
+      actorId: me.id,
+      title: `New update on ${name}`,
+      body: `${me.name}: ${body}`,
+      link: link(issue),
+      projectId: issue.projectId,
+    })
+    return comment
+  })
+}
+
+export async function setIssuePeople(issueId: Id, people: Omit<IssuePerson, 'issueId'>[]) {
+  await latency()
+  write((db) => {
+    db.issuePeople = db.issuePeople.filter((p) => p.issueId !== issueId).concat(people.map((p) => ({ ...p, issueId })))
+  })
+}

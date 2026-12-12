@@ -1,0 +1,138 @@
+import { useQuery } from '@tanstack/react-query'
+import { LogOut, Menu, Moon, RotateCcw, Sun } from 'lucide-react'
+import { useState } from 'react'
+import { NavLink, Outlet, useNavigate } from 'react-router'
+import { toast } from 'sonner'
+import { DivMark } from '@/components/DivMark'
+import { UserAvatar } from '@/components/UserAvatar'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { getCurrentUser, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
+import { NAV } from './nav'
+
+function SideNav({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: notifications = [] } = useQuery({ queryKey: ['notifications', 'mine'], queryFn: listMyNotifications })
+  const unread = notifications.filter((n) => !n.read).length
+  return (
+    <nav className="flex flex-1 flex-col gap-1 px-3">
+      {NAV.map(({ to, label, icon: Icon, ...rest }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={'end' in rest}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              'flex items-center gap-3 rounded-full px-4 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-sidebar-accent hover:text-white',
+              isActive && 'bg-sidebar-accent text-white shadow-[inset_3px_0_0_#00ABFA]',
+            )
+          }
+        >
+          <Icon className="size-4" />
+          <span className="flex-1">{label}</span>
+          {to === '/notifications' && unread > 0 && (
+            <span className="rounded-full bg-div-blue px-2 text-xs font-bold text-div-navy">{unread}</span>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+function Brand() {
+  return (
+    <div className="flex items-center gap-2 px-6 py-5 text-white">
+      <DivMark />
+      <div className="leading-tight">
+        <div className="font-display text-sm font-bold tracking-wide">Diversified</div>
+        <div className="text-xs text-white/60">Project Hub</div>
+      </div>
+    </div>
+  )
+}
+
+export function AppLayout() {
+  const user = getCurrentUser()!
+  const navigate = useNavigate()
+  const { resolved, setTheme } = useTheme()
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="flex min-h-dvh">
+      <aside className="bg-div-hero sticky top-0 hidden h-dvh w-64 shrink-0 flex-col md:flex">
+        <Brand />
+        <SideNav />
+        <div className="p-4 text-xs text-white/40">Demo build. Data resets on request.</div>
+      </aside>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="bg-div-hero w-64 border-none p-0">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <Brand />
+          <SideNav onNavigate={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:px-8">
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
+            <Menu />
+          </Button>
+          <div className="flex-1" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Toggle dark mode"
+            onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
+          >
+            {resolved === 'dark' ? <Sun /> : <Moon />}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-muted" aria-label="Account">
+                <UserAvatar user={user} />
+                <span className="hidden text-sm font-medium sm:inline">{user.name}</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <div>{user.name}</div>
+                <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={async () => {
+                  await signOut()
+                  navigate('/sign-in')
+                }}
+              >
+                <LogOut /> Switch person
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  resetDemo()
+                  toast.success('Demo data reset')
+                }}
+              >
+                <RotateCcw /> Reset demo data
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Diversified theme. Colors measured from onediversified.com (Dec 2026).
+  Change brand values here only. Components use the semantic tokens below.
+*/
+:root {
+  --radius: 1rem;
+
+  /* Brand */
+  --div-navy: #001e62;
+  --div-midnight: #080e2b;
+  --div-blue: #00abfa;
+  --div-blue-deep: #0762c8;
+  --div-lavender: #d8def8;
+
+  /* Status accents (status only, never decoration) */
+  --div-crimson: #c10016;
+  --div-red: #e4002b;
+  --div-orange: #fc9630;
+  --div-plum: #a5119e;
+  --div-capri: #00bfb2;
+  --div-tiffany: #71dbd4;
+
+  /* Semantic tokens, light */
+  --background: #f7f8fd;
+  --foreground: #0b1640;
+  --card: #ffffff;
+  --card-foreground: #0b1640;
+  --popover: #ffffff;
+  --popover-foreground: #0b1640;
+  --primary: var(--div-blue-deep);
+  --primary-foreground: #ffffff;
+  --secondary: #eef1fb;
+  --secondary-foreground: var(--div-navy);
+  --muted: #eef1fb;
+  --muted-foreground: #5b6487;
+  --accent: #e3f5fe;
+  --accent-foreground: var(--div-navy);
+  --destructive: var(--div-red);
+  --destructive-foreground: #ffffff;
+  --border: #dde2f3;
+  --input: #d3d9ef;
+  --ring: var(--div-blue);
+  --link: var(--div-blue-deep);
+
+  --sidebar: var(--div-navy);
+  --sidebar-foreground: #ffffff;
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+
+  --chart-1: var(--div-blue);
+  --chart-2: var(--div-blue-deep);
+  --chart-3: var(--div-capri);
+  --chart-4: var(--div-orange);
+  --chart-5: var(--div-plum);
+}
+
+.dark {
+  --background: var(--div-midnight);
+  --foreground: #e8ecfa;
+  --card: #0f1738;
+  --card-foreground: #e8ecfa;
+  --popover: #0f1738;
+  --popover-foreground: #e8ecfa;
+  --primary: var(--div-blue);
+  --primary-foreground: #001433;
+  --secondary: #17214a;
+  --secondary-foreground: #e8ecfa;
+  --muted: #17214a;
+  --muted-foreground: #9aa4cc;
+  --accent: #14295e;
+  --accent-foreground: #e8ecfa;
+  --border: #1f2a55;
+  --input: #26336a;
+  --link: var(--div-blue);
+  --sidebar: #050a1f;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-div-navy: var(--div-navy);
+  --color-div-midnight: var(--div-midnight);
+  --color-div-blue: var(--div-blue);
+  --color-div-blue-deep: var(--div-blue-deep);
+  --color-div-lavender: var(--div-lavender);
+  --color-div-crimson: var(--div-crimson);
+  --color-div-red: var(--div-red);
+  --color-div-orange: var(--div-orange);
+  --color-div-plum: var(--div-plum);
+  --color-div-capri: var(--div-capri);
+
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 8px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+}
+
+@utility bg-div-gradient {
+  background-image: linear-gradient(90deg, #00abfa 0%, #0762c8 100%);
+}
+@utility bg-div-hero {
+  background-image: linear-gradient(180deg, #001e62 0%, #080e2b 100%);
+}
