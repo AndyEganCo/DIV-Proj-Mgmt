@@ -11,6 +11,7 @@ import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -43,7 +44,7 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: 'issues', element: <AllIssuesPage /> },
-          { path: 'schedule', element: <ComingSoon title="People board">Engineers by sprint, capacity heat map and requests.</ComingSoon> },
+          { path: 'schedule', element: <SchedulePage /> },
           { path: 'shipping', element: <ComingSoon title="Shipping">Inbound email queue, late shipments and tracking.</ComingSoon> },
           { path: 'notifications', element: <ComingSoon title="Notifications" /> },
           { path: 'outbox', element: <ComingSoon title="Email and Teams outbox">Every email and Teams post the app would have sent.</ComingSoon> },
