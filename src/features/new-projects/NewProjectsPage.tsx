@@ -66,7 +66,6 @@ export function NewProjectsPage() {
       <PageHeader
         eyebrow="Sales handoff"
         title="New projects"
-        highlight="New"
         description={data ? headline(data, days, newCount) : 'Loading recent conversions.'}
         className="pb-2"
         actions={
@@ -84,14 +83,14 @@ export function NewProjectsPage() {
 
       {isLoading || !data ? (
         <div className="grid gap-4">
-          <Skeleton className="h-24 rounded-3xl" />
-          <Skeleton className="h-64 rounded-3xl" />
+          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
         </div>
       ) : (
         <>
           <Totals data={data} />
           {data.rows.length === 0 ? (
-            <Card className="rounded-3xl">
+            <Card>
               <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
                 <Handshake className="size-8 text-muted-foreground" aria-hidden />
                 <p className="font-display font-semibold">No conversions match these filters</p>
@@ -127,7 +126,7 @@ function headline(d: ConversionList, days: number, newCount: number) {
 function D365Badge({ lastSyncedAt }: { lastSyncedAt: string | null }) {
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground"
+      className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground"
       title="Conversions come from Dynamics 365. The hub reads new ones on each sync."
     >
       <CloudDownload className="size-3.5 text-div-blue-deep dark:text-div-blue" aria-hidden />
@@ -147,19 +146,19 @@ function Filters({
 }) {
   const pill = (active: boolean) =>
     cn(
-      'rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-      active ? 'border-transparent bg-div-navy text-white dark:bg-div-blue dark:text-div-navy' : 'bg-card text-muted-foreground hover:text-foreground',
+      'rounded-md px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+      active ? 'bg-div-navy text-white dark:bg-accent' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
     )
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Converted in" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Converted in" className="inline-flex gap-0.5 rounded-lg border bg-card p-0.5">
         {CONVERSION_WINDOWS.map((d) => (
           <button key={d} type="button" aria-pressed={filter.days === d} className={pill(filter.days === d)} onClick={() => onChange('days', d === 30 ? null : String(d))}>
             Last {d} days
           </button>
         ))}
       </div>
-      <NativeSelect aria-label="Region" size="sm" className="rounded-full" value={filter.region ?? ''} onChange={(e) => onChange('region', e.target.value || null)}>
+      <NativeSelect aria-label="Region" size="sm" className="rounded-lg" value={filter.region ?? ''} onChange={(e) => onChange('region', e.target.value || null)}>
         <NativeSelectOption value="">All regions</NativeSelectOption>
         {regions.map((r) => (
           <NativeSelectOption key={r} value={r}>
@@ -167,7 +166,7 @@ function Filters({
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      <NativeSelect aria-label="Handoff stage" size="sm" className="rounded-full" value={filter.stage ?? ''} onChange={(e) => onChange('stage', e.target.value || null)}>
+      <NativeSelect aria-label="Handoff stage" size="sm" className="rounded-lg" value={filter.stage ?? ''} onChange={(e) => onChange('stage', e.target.value || null)}>
         <NativeSelectOption value="">Any handoff stage</NativeSelectOption>
         {HANDOFF_STAGES.map((s) => (
           <NativeSelectOption key={s} value={s}>
@@ -175,16 +174,18 @@ function Filters({
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      <button type="button" aria-pressed={!!filter.unfilledOnly} className={pill(!!filter.unfilledOnly)} onClick={() => onChange('unfilled', filter.unfilledOnly ? null : '1')}>
-        Roles to fill
-      </button>
+      <div className="inline-flex rounded-lg border bg-card p-0.5">
+        <button type="button" aria-pressed={!!filter.unfilledOnly} className={pill(!!filter.unfilledOnly)} onClick={() => onChange('unfilled', filter.unfilledOnly ? null : '1')}>
+          Roles to fill
+        </button>
+      </div>
     </div>
   )
 }
 
 function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint: string; tone?: 'orange' | 'capri' }) {
   return (
-    <div className="rounded-2xl border bg-card p-4">
+    <div className="rounded-xl border bg-card p-4">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div
         className={cn(
@@ -219,7 +220,7 @@ const STAGE_TONE: Record<HandoffStage, string> = {
   'Handed off': 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',
 }
 
-const pillCls = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
+const pillCls = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap'
 
 type Edits = ReturnType<typeof useHandoffEdits>
 
@@ -231,8 +232,8 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
   }, [focused])
   return (
     <li ref={ref} aria-label={`${project.code} ${project.name}`}>
-      <Card className={cn('gap-0 rounded-3xl py-0', focused && 'ring-2 ring-div-blue')}>
-        <CardContent className="space-y-5 p-5 md:p-6">
+      <Card className={cn('gap-0 py-0', focused && 'ring-2 ring-div-blue')}>
+        <CardContent className="space-y-4 p-4 md:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +241,7 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
                 {isNew && <span className={cn(pillCls, 'bg-div-blue text-div-navy')}>New</span>}
                 <span className={cn(pillCls, STAGE_TONE[row.stage])}>{row.stage}</span>
               </div>
-              <Link to={`/projects/${project.id}`} className="font-display block text-lg font-bold text-div-navy hover:underline dark:text-white">
+              <Link to={`/projects/${project.id}`} className="font-display block text-base font-bold text-div-navy hover:underline dark:text-white">
                 {project.name}
               </Link>
               <div className="text-sm text-muted-foreground">
@@ -248,7 +249,7 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
               </div>
             </div>
             <div className="text-right">
-              <div className="font-display text-2xl font-bold tabular-nums text-div-navy dark:text-white">{formatMoney(c.contractValue)}</div>
+              <div className="font-display text-xl font-bold tabular-nums text-div-navy dark:text-white">{formatMoney(c.contractValue)}</div>
               <div className="text-xs text-muted-foreground">Contract value</div>
             </div>
           </div>
@@ -270,10 +271,10 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
             <Fact label="Install">{formatDate(project.installDate, 'MMM d, yyyy')}</Fact>
           </dl>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <section aria-label="Team" className="space-y-2">
               <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Team so far</h3>
-              <ul className="divide-y rounded-2xl border">
+              <ul className="divide-y rounded-lg border">
                 {HANDOFF_ROLES.map((role) => (
                   <TeamRow key={role} row={row} role={role} edits={edits} />
                 ))}
@@ -286,7 +287,7 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
                   {row.stepsDone} of {row.steps.length} done
                 </span>
               </h3>
-              <ul className="divide-y rounded-2xl border">
+              <ul className="divide-y rounded-lg border">
                 {row.steps.map((step) => (
                   <StepRow key={step.key} row={row} step={step} edits={edits} />
                 ))}
@@ -415,7 +416,7 @@ function StepRow({ row, step, edits }: { row: ConversionRow; step: HandoffStepSt
         <Input
           type="date"
           aria-label="Kickoff date"
-          className="h-8 w-36 rounded-full text-xs"
+          className="h-8 w-36 rounded-lg text-xs"
           value={c.kickoffDate ?? ''}
           onChange={(e) => e.target.value && edits.check.mutate({ conversionId: c.id, step: 'kickoff', done: true, kickoffDate: e.target.value })}
         />
