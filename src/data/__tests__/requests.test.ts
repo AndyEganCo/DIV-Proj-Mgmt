@@ -39,7 +39,7 @@ describe('booking requests', () => {
   })
 
   it('validates the request', () => {
-    const ok = { projectId: 'p-p-1042', workType: 'DI' as const, ...nextWeek, allocation: 50, notes: '' }
+    const ok = { projectId: 'p-p-1042', workType: 'CD DI' as const, ...nextWeek, allocation: 50, notes: '' }
     expect(validateRequest(ok)).toBeNull()
     expect(validateRequest({ ...ok, projectId: '' })).toBe('Pick a project')
     expect(validateRequest({ ...ok, end: shiftISO(ok.start, -1) })).toBe('End date is before the start date')
@@ -50,11 +50,11 @@ describe('booking requests', () => {
   it('a PM request notifies the director, not the PM', async () => {
     await signInAs('u-marcus-bell')
     const before = read().notifications.length
-    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'IFC', ...nextWeek, allocation: 50, notes: ' Rack elevations ' })
+    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'CD IFC', ...nextWeek, allocation: 50, notes: ' Rack elevations ' })
     expect(r).toMatchObject({ status: 'Pending', requestedById: 'u-marcus-bell', notes: 'Rack elevations' })
     const added = read().notifications.slice(0, read().notifications.length - before)
     expect(added.map((n) => n.userId)).toEqual(['u-dana-whitfield'])
-    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested IFC for P-1042' })
+    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested CD IFC for P-1042' })
     expect(read().outbox.slice(0, 2).flatMap((m) => m.to)).toContain('Dana Whitfield')
   })
 
@@ -70,7 +70,7 @@ describe('booking requests', () => {
     expect(assignment).toMatchObject({
       userId: pick.user.id,
       projectId: req.projectId,
-      workType: 'DI',
+      workType: 'CD DI',
       start: req.start,
       end: req.end,
       allocation: req.allocation,

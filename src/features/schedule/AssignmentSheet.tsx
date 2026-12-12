@@ -1,13 +1,13 @@
 import { formatDistanceToNow } from 'date-fns'
-import { ArrowRight, MapPin, Pencil, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { AlertTriangle, ArrowRight, CopyPlus, MapPin, Pencil, Trash2 } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { userName, workingDaysIn, type AssignmentActivity, type ScheduleBoard, type ScheduledAssignment } from '@/data/api'
-import type { AssignmentStatus, Sprint } from '@/data/types'
+import { findConflicts, userName, workingDaysIn, type AssignmentActivity, type ScheduleBoard, type ScheduledAssignment } from '@/data/api'
+import type { AssignmentStatus, ProjectRole, Sprint } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AssignmentForm, type AssignmentDraft } from './AssignmentForm'
@@ -39,6 +39,8 @@ function sprintLabel(a: ScheduledAssignment, sprints: Sprint[]) {
   return hit.length === 1 ? `Sprint ${hit[0]}` : `Sprints ${hit[0]} to ${hit.at(-1)}`
 }
 
+const ROLE_SHORT: Partial<Record<ProjectRole, string>> = { pm: 'PM', de: 'DE', programmer: 'Programmer', lead: 'Onsite lead', installer: 'Installer' }
+
 const ACTION_LABEL: Record<string, string> = {
   created: 'booked',
   moved: 'moved',
@@ -67,6 +69,7 @@ function auditValue(field: string | undefined, v: string | null | undefined, boa
   if (field === 'start' || field === 'end') return formatDate(v, 'MMM d')
   if (field === 'userId') return userName(v) || v
   if (field === 'projectId') return board?.projects.find((p) => p.id === v)?.code ?? v
+  if (field === 'title') return v
   if (field === 'onSite') return v === 'true' ? 'yes' : 'no'
   if (field === 'allocation' || field === 'percentComplete') return `${v}%`
   return v
@@ -141,6 +144,7 @@ export function AssignmentSheet({
   onSave,
   onCreate,
   onDelete,
+  onCopyForward,
 }: {
   state: SheetState
   board: ScheduleBoard | undefined
@@ -149,9 +153,22 @@ export function AssignmentSheet({
   onSave: (id: string, draft: AssignmentDraft) => void
   onCreate: (draft: AssignmentDraft) => void
   onDelete: (id: string) => void
+  onCopyForward?: (id: string) => void
 }) {
   const a = state && state.kind !== 'create' ? board?.assignments.find((x) => x.id === state.id) : undefined
   const person = a ? board?.people.find((p) => p.id === a.userId) : undefined
+  const projectId = a?.projectId
+  const projectTeam = useMemo(() => {
+    if (!projectId || !board) return []
+    return (board.projectTeams[projectId] ?? []).flatMap((m) => {
+      const user = board.people.find((u) => u.id === m.userId) ?? board.everyone.find((u) => u.id === m.userId)
+      return user ? [{ user, role: m.role }] : []
+    })
+  }, [projectId, board])
+  const conflicts = useMemo(() => {
+    if (!a || !board || !person) return []
+    return findConflicts([person], a, board.assignments, board.timeOff).filter((c) => c.assignmentIds.includes(a.id))
+  }, [a, board, person])
   const sprints = board?.sprints ?? []
   const open = !!state && (state.kind === 'create' || !!a)
   const close = () => onStateChange(null)
@@ -163,8 +180,8 @@ export function AssignmentSheet({
           <>
             <div className="h-1.5 w-full shrink-0 bg-div-gradient" />
             <SheetHeader className="pt-2">
-              <SheetTitle className="font-display text-xl">New booking</SheetTitle>
-              <SheetDescription>Book an engineer on a project. They get a notice in the app, by email and in Teams.</SheetDescription>
+              <SheetTitle className="font-display text-xl">New task</SheetTitle>
+              <SheetDescription>Put work on someone's schedule. They get a notice in the app, by email and in Teams.</SheetDescription>
             </SheetHeader>
             <div className="px-4 pb-6">
               <AssignmentForm board={board} initial={state.draft} submitLabel="Book" saving={saving} onSubmit={onCreate} onCancel={close} />
@@ -174,12 +191,12 @@ export function AssignmentSheet({
 
         {state?.kind === 'edit' && a && board && (
           <>
-            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project.color }} />
+            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
               <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project.code} · {a.project.number}
+                {a.project ? `${a.project.code} · ${a.project.number}` : 'Internal work'}
               </div>
-              <SheetTitle className="font-display text-xl">Edit booking</SheetTitle>
+              <SheetTitle className="font-display text-xl">Edit task</SheetTitle>
               <SheetDescription>{a.title}</SheetDescription>
             </SheetHeader>
             <div className="px-4 pb-6">
@@ -199,13 +216,13 @@ export function AssignmentSheet({
 
         {state?.kind === 'view' && a && (
           <>
-            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project.color }} />
+            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
               <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project.code} · {a.project.number}
+                {a.project ? `${a.project.code} · ${a.project.number}` : 'Internal work'}
               </div>
               <SheetTitle className="font-display text-xl">{a.title}</SheetTitle>
-              <SheetDescription>{a.project.name}</SheetDescription>
+              <SheetDescription>{a.project?.name ?? 'Not tied to a project'}</SheetDescription>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <AssignmentStatusBadge status={a.status} />
                 <span
@@ -229,9 +246,19 @@ export function AssignmentSheet({
                   <div className="min-w-0">
                     <div className="font-semibold">{person.name}</div>
                     <div className="truncate text-xs text-muted-foreground">
-                      {person.title} · {person.region}
+                      {person.title} · {board?.teams.find((t) => t.id === person.teamId)?.name ?? person.region}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {conflicts.length > 0 && (
+                <div role="alert" className="space-y-1 rounded-2xl border border-div-red/40 bg-div-red/10 px-3 py-2.5 text-sm">
+                  {conflicts.map((c) => (
+                    <div key={c.kind + c.start} className="flex items-center gap-2 font-semibold text-div-red">
+                      <AlertTriangle className="size-4 shrink-0" /> {c.message}
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -259,15 +286,37 @@ export function AssignmentSheet({
                 )}
               </dl>
 
+              {projectTeam.length > 0 && (
+                <section aria-label="Project team" className="space-y-2">
+                  <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Project team</h3>
+                  <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {projectTeam.map(({ user, role }) => (
+                      <li key={user.id + role} className="flex min-w-0 items-center gap-2 text-sm">
+                        <UserAvatar user={user} className="size-6" />
+                        <span className="truncate">{user.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{ROLE_SHORT[role] ?? role}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => onStateChange({ kind: 'edit', id: a.id })}>
-                  <Pencil /> Edit booking
+                  <Pencil /> Edit task
                 </Button>
-                <Button asChild variant="outline">
-                  <Link to={`/projects/${a.projectId}`}>
-                    Open project <ArrowRight />
-                  </Link>
-                </Button>
+                {a.projectId && (
+                  <Button asChild variant="outline">
+                    <Link to={`/projects/${a.projectId}`}>
+                      Open project <ArrowRight />
+                    </Link>
+                  </Button>
+                )}
+                {onCopyForward && (
+                  <Button variant="outline" onClick={() => onCopyForward(a.id)}>
+                    <CopyPlus /> Copy to next sprint
+                  </Button>
+                )}
                 <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => onDelete(a.id)}>
                   <Trash2 /> Remove
                 </Button>

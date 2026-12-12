@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarPlus, Plus, Search } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -7,22 +7,44 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { defaultBookingRange, overbookedWeeks, overbookingMessage, weekStartOf, type ScheduledAssignment } from '@/data/api'
-import { WORK_TYPES, type ISODate, type Region, type User, type WorkType } from '@/data/types'
-import { todayISO } from '@/lib/dates'
+import {
+  defaultBookingRange,
+  findConflicts,
+  getCurrentUser,
+  overbookedWeeks,
+  overbookingMessage,
+  rollup,
+  utilizationFor,
+  type Conflict,
+  type ScheduledAssignment,
+  type Utilization,
+} from '@/data/api'
+import { WORK_TYPE_GROUP, WORK_TYPES, type ISODate, type Sprint, type User, type WorkType } from '@/data/types'
+import { formatDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
 import { AssignmentSheet, type SheetState } from './AssignmentSheet'
 import { useBoardEdits, useScheduleBoard } from './hooks'
-import { DAY_PX, dayOffset, REGION_ORDER, WEEK_PX, WORK_TYPE_COLOR } from './layout'
+import { dayOffset, DAY_PX, nearestScale, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
+import { Segmented, UtilBar, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
-import { ScheduleGrid, type BoardEditHandlers, type ColorBy, type GroupData } from './ScheduleGrid'
+import { ScheduleTable, type TableGroup } from './ScheduleTable'
+import { Timeline, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
+import { useStoredState } from './useStoredState'
 
-function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
+type View = 'timeline' | 'grid'
+type ColorBy = 'project' | 'workType'
+
+const OTHER = 'other'
+
+function Stat({ label, value, tone, children }: { label: string; value: string | number; tone?: string; children?: React.ReactNode }) {
   return (
     <Card className="gap-0 rounded-2xl py-0">
       <CardContent className="px-4 py-2.5 sm:py-3">
-        <div className={cn('font-display text-xl font-bold sm:text-2xl tabular-nums', tone)}>{value}</div>
+        <div className="flex items-center gap-2">
+          <span className={cn('font-display text-xl font-bold tabular-nums sm:text-2xl', tone)}>{value}</span>
+          {children}
+        </div>
         <div className="text-xs text-muted-foreground">{label}</div>
       </CardContent>
     </Card>
@@ -32,78 +54,213 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 export function SchedulePage() {
   const { data: board, isLoading } = useScheduleBoard()
   const [params, setParams] = useSearchParams()
+  const me = getCurrentUser()
+  const today = todayISO()
+
   // Global search links a person here as /schedule?q=<name>
   const linkedQuery = params.get('q')
   const [search, setSearch] = useState(() => linkedQuery ?? '')
   useEffect(() => {
     if (linkedQuery !== null) setSearch(linkedQuery)
   }, [linkedQuery])
-  const [region, setRegion] = useState<Region | ''>('')
-  const [workType, setWorkType] = useState<WorkType | ''>('')
+  const view: View = params.get('view') === 'grid' ? 'grid' : 'timeline'
+  const setView = (v: View) =>
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p)
+        if (v === 'grid') q.set('view', 'grid')
+        else q.delete('view')
+        return q
+      },
+      { replace: true },
+    )
+  const [teamId, setTeamId] = useState('')
   const [projectId, setProjectId] = useState('')
-  const [colorBy, setColorBy] = useState<ColorBy>('project')
+  const [workType, setWorkType] = useState<WorkType | ''>('')
+  const [mine, setMine] = useStoredState('schedule.mine', false)
+  const [conflictsOnly, setConflictsOnly] = useState(false)
+  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
+  const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
+  const [collapsedList, setCollapsedList] = useStoredState<string[]>('schedule.collapsed', [])
+  const collapsed = useMemo(() => new Set(collapsedList), [collapsedList])
+  const toggleGroup = useCallback(
+    (id: string) => setCollapsedList((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])),
+    [setCollapsedList],
+  )
+  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [creating, setCreating] = useState<AssignmentDraft | null>(null)
   const [editing, setEditing] = useState(false)
   const edits = useBoardEdits()
   const scrollerRef = useRef<HTMLDivElement>(null)
-  const today = todayISO()
-  const thisWeek = weekStartOf(today)
 
-  const groups = useMemo<GroupData[]>(() => {
+  // ---------- The sprint in focus ----------
+  const sprints = useMemo(() => board?.sprints ?? [], [board])
+  const currentIdx = Math.max(
+    0,
+    sprints.findIndex((s, i) => s.start <= today && today < (sprints[i + 1]?.start ?? '9999')),
+  )
+  const [focusIdx, setFocusIdx] = useState<number | null>(null)
+  const fi = focusIdx ?? currentIdx
+  const focus: Sprint | undefined = sprints[fi]
+  const nextSprint: Sprint | undefined = sprints[fi + 1]
+
+  // ---------- Live math: everything below recalculates on every change ----------
+  const people = useMemo(() => board?.people ?? [], [board])
+  const util = useMemo(() => {
+    const m = new Map<string, Utilization>()
+    if (!board || !focus) return m
+    for (const p of people) m.set(p.id, utilizationFor(p, focus, board.assignments, board.timeOff))
+    return m
+  }, [board, focus, people])
+
+  const conflicts = useMemo<Conflict[]>(() => {
     if (!board) return []
+    return findConflicts(people, { start: today, end: board.end }, board.assignments, board.timeOff)
+  }, [board, people, today])
+  const flags = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const c of conflicts) for (const id of c.assignmentIds) if (!m.has(id)) m.set(id, c.message)
+    return m
+  }, [conflicts])
+  const focusConflicts = useMemo(() => (focus ? conflicts.filter((c) => c.start <= focus.end && focus.start <= c.end) : []), [conflicts, focus])
+
+  // ---------- Filters ----------
+  const myIds = useMemo(() => {
+    if (!board || !me) return null
+    if (people.some((p) => p.id === me.id)) return { people: new Set([me.id]), projects: null as Set<string> | null }
+    // PMs are not on an engineering team: show the engineers on their projects
+    const projects = new Set(board.projects.filter((p) => p.pmId === me.id).map((p) => p.id))
+    return { people: null as Set<string> | null, projects }
+  }, [board, me, people])
+
+  const visibleTasks = useMemo(() => {
+    if (!board) return []
+    return board.assignments.filter(
+      (a) =>
+        (!projectId || a.projectId === projectId) &&
+        (!workType || a.workType === workType) &&
+        (!mine || !myIds?.projects || (a.projectId && myIds.projects.has(a.projectId))),
+    )
+  }, [board, projectId, workType, mine, myIds])
+
+  const visiblePeople = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const workFilter = !!(workType || projectId)
-    const rows = board.people
-      .filter((p) => (!region || p.region === region) && (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)))
-      .map((person) => ({
-        person,
-        assignments: board.assignments.filter(
-          (a) => a.userId === person.id && (!workType || a.workType === workType) && (!projectId || a.projectId === projectId),
-        ),
-        timeOff: board.timeOff.filter((t) => t.userId === person.id),
-        loads: board.loads[person.id] ?? {},
-      }))
-      .filter((r) => !workFilter || r.assignments.length > 0)
-    return REGION_ORDER.map((r) => ({
-      region: r,
-      rows: rows.filter((x) => x.person.region === r),
-    })).filter((g) => g.rows.length > 0)
-  }, [board, search, region, workType, projectId])
+    const taskFilter = !!(projectId || workType || (mine && myIds?.projects))
+    const withTasks = new Set(visibleTasks.map((a) => a.userId))
+    const flagged = new Set(conflicts.map((c) => c.userId))
+    return people.filter(
+      (p) =>
+        (!teamId || (teamId === OTHER ? !p.teamId : p.teamId === teamId)) &&
+        (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)) &&
+        (!mine || !myIds?.people || myIds.people.has(p.id)) &&
+        (!taskFilter || withTasks.has(p.id)) &&
+        (!conflictsOnly || flagged.has(p.id)),
+    )
+  }, [people, search, teamId, mine, myIds, projectId, workType, visibleTasks, conflictsOnly, conflicts])
 
+  const teamGroups = useMemo(() => {
+    if (!board) return []
+    const teams = [...board.teams.map((t) => ({ id: t.id, title: t.name, focus: t.focus, leadId: t.leadId })), { id: OTHER, title: 'Not on a team', focus: '', leadId: null }]
+    return teams
+      .map((t) => {
+        const members = visiblePeople
+          .filter((p) => (t.id === OTHER ? !p.teamId : p.teamId === t.id))
+          .sort((a, b) => (a.id === t.leadId ? -1 : b.id === t.leadId ? 1 : a.name.localeCompare(b.name)))
+        return { ...t, members, util: rollup(members.map((m) => util.get(m.id)).filter((u): u is Utilization => !!u)) }
+      })
+      .filter((t) => t.members.length)
+  }, [board, visiblePeople, util])
+
+  // ---------- Timeline ----------
+  const timelineGroups = useMemo<TimelineGroup[]>(() => {
+    if (!board) return []
+    return teamGroups.map((t) => ({
+      id: t.id,
+      title: t.title,
+      subtitle: t.focus || undefined,
+      badge: <UtilPill util={t.util} showOpen className="ml-1" />,
+      rows: t.members.map((p) => ({
+        id: p.id,
+        user: p,
+        subtitle: p.id === t.leadId ? `${p.title}, team lead` : p.title,
+        meta: <UtilPill util={util.get(p.id)} />,
+        highlight: p.id === me?.id,
+        items: visibleTasks
+          .filter((a) => a.userId === p.id)
+          .map((a) => ({
+            id: a.id,
+            start: a.start,
+            end: a.end,
+            label: a.title,
+            color: colorBy === 'project' ? (a.project?.color ?? '#6B7A99') : WORK_TYPE_COLOR[a.workType],
+            progress: a.percentComplete,
+            allocation: a.allocation,
+            onSite: a.onSite,
+            flag: flags.get(a.id) ?? null,
+            faded: a.end < today,
+            ariaLabel: `${a.title} for ${p.name}, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`,
+          })),
+        off: board.timeOff.filter((x) => x.userId === p.id),
+      })),
+    }))
+  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me])
+
+  // ---------- Grid ----------
+  const tableGroups = useMemo<TableGroup[]>(() => {
+    if (!board || !focus) return []
+    const inSprint = (r: { start: ISODate; end: ISODate }) => r.start <= focus.end && focus.start <= r.end
+    return teamGroups.map((t) => {
+      const ids = new Set(t.members.map((m) => m.id))
+      return {
+        id: t.id,
+        title: t.title,
+        people: t.members,
+        util: t.util,
+        tasks: visibleTasks.filter((a) => ids.has(a.userId) && inSprint(a)),
+        timeOff: board.timeOff.filter((x) => ids.has(x.userId) && x.type !== 'Holiday' && inSprint(x)),
+      }
+    })
+  }, [board, focus, teamGroups, visibleTasks])
+  const holidays = useMemo(() => {
+    if (!board || !focus) return []
+    const seen = new Map<string, (typeof board.timeOff)[number]>()
+    for (const t of board.timeOff) if (t.type === 'Holiday' && t.start <= focus.end && focus.start <= t.end) seen.set(t.id.split(':')[0], t)
+    return [...seen.values()].sort((a, b) => a.start.localeCompare(b.start))
+  }, [board, focus])
+
+  // ---------- Rollups for the sprint in focus ----------
   const stats = useMemo(() => {
-    const rows = groups.flatMap((g) => g.rows)
-    const loads = rows.map((r) => r.loads[thisWeek]).filter(Boolean)
-    return {
-      people: rows.length,
-      free: loads.filter((l) => l.availableDays > 0 && l.loadPct < 100).length,
-      over: loads.filter((l) => l.loadPct > 100).length,
-      out: loads.filter((l) => l.daysOff > 0).length,
-    }
-  }, [groups, thisWeek])
+    const all = rollup(visiblePeople.map((p) => util.get(p.id)).filter((u): u is Utilization => !!u))
+    const out = visiblePeople.filter((p) => (util.get(p.id)?.daysOff ?? 0) > 0).length
+    return { all, out }
+  }, [visiblePeople, util])
 
-  const jumpToToday = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
+  // ---------- Scrolling ----------
+  const scrollToDate = useCallback(
+    (date: ISODate, behavior: ScrollBehavior = 'smooth') => {
       const el = scrollerRef.current
       if (!el || !board) return
-      const lead = Math.min(WEEK_PX * 2, el.clientWidth * 0.2)
-      const x = dayOffset(board.start, today) * DAY_PX - lead
-      el.scrollTo?.({ left: Math.max(0, x), behavior })
+      const lead = Math.min(dayPx * 3, el.clientWidth * 0.1)
+      el.scrollTo?.({ left: Math.max(0, dayOffset(board.start, date) * dayPx - lead), behavior })
     },
-    [board, today],
+    [board, dayPx],
   )
-
-  // Open on this week (or on the booking a notification links to), once. Edits refresh the board and must not scroll it.
   const opened = useRef(false)
   useEffect(() => {
-    if (!board || opened.current) return
+    if (!board || opened.current || view !== 'timeline') return
     opened.current = true
     const linked = params.get('assignment') && board.assignments.find((a) => a.id === params.get('assignment'))
-    const el = scrollerRef.current
-    if (linked && el) el.scrollTo?.({ left: Math.max(0, dayOffset(board.start, linked.start) * DAY_PX - WEEK_PX) })
-    else jumpToToday('auto')
-  }, [board, jumpToToday, params])
+    scrollToDate(linked ? linked.start : (focus?.start ?? today), 'auto')
+  }, [board, params, scrollToDate, focus, today, view])
+  const goSprint = (idx: number) => {
+    const s = sprints[idx]
+    if (!s) return
+    setFocusIdx(idx)
+    setSelected(new Set())
+    if (view === 'timeline') scrollToDate(s.start)
+  }
 
-  // The open booking lives in the URL, so notification links open it
+  // ---------- Sheet ----------
   const openId = params.get('assignment')
   const sheet: SheetState = creating ? { kind: 'create', draft: creating } : openId ? { kind: editing ? 'edit' : 'view', id: openId } : null
   const setSheet = useCallback(
@@ -122,55 +279,76 @@ export function SchedulePage() {
     },
     [setParams],
   )
-  const select = useCallback((a: ScheduledAssignment) => setSheet({ kind: 'view', id: a.id }), [setSheet])
 
   const newDraft = useCallback(
     (person: User | undefined, day: ISODate): AssignmentDraft | null => {
-      const who = person ?? board?.people[0]
-      const project = (projectId && board?.projects.find((p) => p.id === projectId)) || board?.projects[0]
-      if (!who || !project) return null
-      return { userId: who.id, projectId: project.id, workType: workType || 'DI', ...defaultBookingRange(day), allocation: 100, onSite: false, title: '', notes: '' }
+      const who = person ?? visiblePeople[0] ?? board?.people[0]
+      if (!who || !board) return null
+      const project = projectId ? board.projects.find((p) => p.id === projectId) : undefined
+      const type: WorkType = workType || (who.skills[0] as WorkType | undefined) || 'CD DI'
+      return {
+        userId: who.id,
+        projectId: project?.id ?? (WORK_TYPE_GROUP[type] === 'Internal' ? null : (board.projects[0]?.id ?? null)),
+        workType: type,
+        ...defaultBookingRange(day),
+        allocation: 100,
+        onSite: false,
+        title: '',
+        notes: '',
+      }
     },
-    [board, projectId, workType],
+    [board, projectId, workType, visiblePeople],
+  )
+  const create = useCallback(
+    (person: User | undefined, day: ISODate) => {
+      const d = newDraft(person, day)
+      if (d) setSheet({ kind: 'create', draft: d })
+    },
+    [newDraft, setSheet],
   )
 
-  const edit = useMemo<BoardEditHandlers | undefined>(() => {
+  const byId = useMemo(() => new Map((board?.assignments ?? []).map((a) => [a.id, a])), [board])
+  const edit = useMemo<TimelineEditHandlers | undefined>(() => {
     if (!board) return undefined
     return {
-      onDrop: edits.drop,
-      onCreate: (person, day) => {
-        const d = newDraft(person, day)
-        if (d) setSheet({ kind: 'create', draft: d })
+      onDrop: (id, mode, days) => {
+        const a = byId.get(id)
+        if (a) edits.drop(a, mode, days)
       },
-      checkRange: (a, range) => {
-        const person = board.people.find((p) => p.id === a.userId)
-        if (!person) return null
+      onCreate: (userId, day) => create(board.people.find((p) => p.id === userId), day),
+      checkRange: (id, range) => {
+        const a = byId.get(id)
+        const person = a && board.people.find((p) => p.id === a.userId)
+        if (!a || !person) return null
         const off = board.timeOff.filter((t) => t.userId === person.id)
+        const pto = off.find((t) => t.type !== 'Holiday' && t.start <= range.end && range.start <= t.end)
+        if (pto) return `Runs into ${person.name.split(' ')[0]}'s ${pto.label}`
         return overbookingMessage(overbookedWeeks(person, { ...a, ...range }, board.assignments, off))
       },
     }
-  }, [board, edits.drop, newDraft, setSheet])
+  }, [board, byId, edits, create])
+
+  const copyForward = (ids: string[]) => {
+    edits.copyForward(ids).then(() => setSelected(new Set()), () => undefined)
+  }
+
   const legend =
     colorBy === 'project'
-      ? (board?.projects ?? []).map((p) => ({
-          key: p.id,
-          label: p.code,
-          title: p.name,
-          color: p.color,
-        }))
-      : WORK_TYPES.map((w) => ({
-          key: w,
-          label: w,
-          title: w,
-          color: WORK_TYPE_COLOR[w],
-        }))
+      ? (board?.projects ?? [])
+          .filter((p) => visibleTasks.some((a) => a.projectId === p.id))
+          .map((p) => ({ key: p.id, label: p.code, title: p.name, color: p.color }))
+          .concat(visibleTasks.some((a) => !a.projectId) ? [{ key: 'internal', label: 'Internal', title: 'Training, bids and support', color: '#6B7A99' }] : [])
+      : WORK_TYPES.filter((w) => visibleTasks.some((a) => a.workType === w)).map((w) => ({ key: w, label: w, title: WORK_TYPE_GROUP[w], color: WORK_TYPE_COLOR[w] }))
+
+  const scale = nearestScale(dayPx)
+  const filtersOn = !!(search || teamId || projectId || workType || mine || conflictsOnly)
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="People board"
-        highlight="People"
-        description="Who is on what, when, and who is free. Drag a bar to move it, drag an edge to change dates, or click an open day to book someone."
+        title="Engineering schedule"
+        highlight="Engineering"
+        description="Who is working on what, sprint by sprint. Drag a bar to move it, drag an edge to change dates, click an open day to add work. Utilization and conflicts update as you go."
         actions={
           <Button variant="outline" asChild>
             <Link to="/settings/calendars">
@@ -181,29 +359,82 @@ export function SchedulePage() {
       />
       <ScheduleTabs />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Engineers shown" value={stats.people} />
-        <Stat label="Have room this week" value={stats.free} tone="text-div-blue-deep dark:text-div-blue" />
-        <Stat label="Over booked this week" value={stats.over} tone={stats.over ? 'text-div-red' : undefined} />
-        <Stat label="Out at least a day" value={stats.out} />
+      {/* Sprint in focus and its rollup */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+        <Card className="gap-0 rounded-2xl py-0 lg:w-80">
+          <CardContent className="flex items-center gap-2 px-3 py-2.5">
+            <Button size="icon" variant="ghost" aria-label="Previous sprint" disabled={fi <= 0} onClick={() => goSprint(fi - 1)}>
+              <ChevronLeft />
+            </Button>
+            <div className="min-w-0 flex-1 text-center">
+              <div className="font-display text-lg font-bold" aria-live="polite">
+                {focus ? `Sprint ${focus.number}` : 'No sprint'}
+                {fi === currentIdx && <span className="ml-2 align-middle text-xs font-semibold text-div-blue-deep dark:text-div-blue">Now</span>}
+              </div>
+              <div className="text-xs text-muted-foreground tabular-nums">{focus && `${formatDate(focus.start, 'MMM d')} to ${formatDate(focus.end, 'MMM d, yyyy')}`}</div>
+            </div>
+            <Button size="icon" variant="ghost" aria-label="Next sprint" disabled={fi >= sprints.length - 1} onClick={() => goSprint(fi + 1)}>
+              <ChevronRight />
+            </Button>
+          </CardContent>
+        </Card>
+        <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Utilization this sprint" value={`${stats.all.pct}%`} tone={stats.all.pct > 100 ? 'text-div-red' : undefined}>
+            <UtilBar pct={stats.all.pct} />
+          </Stat>
+          <Stat label="Open days to book" value={stats.all.openDays} tone="text-div-blue-deep dark:text-div-blue" />
+          <Stat label="Conflicts this sprint" value={focusConflicts.length} tone={focusConflicts.length ? 'text-div-red' : undefined} />
+          <Stat label="People out at least a day" value={stats.out} />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>[data-slot=native-select-wrapper]]:w-full sm:[&>[data-slot=native-select-wrapper]]:w-fit">
-        <div className="relative col-span-2 sm:w-56">
+      {focusConflicts.length > 0 && (
+        <Card className="gap-0 rounded-2xl border-div-red/30 py-0">
+          <CardContent className="px-4 py-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <AlertTriangle className="size-4 text-div-red" />
+              {focusConflicts.length === 1 ? '1 conflict needs a look' : `${focusConflicts.length} conflicts need a look`} in Sprint {focus?.number}
+            </div>
+            <ul className="flex flex-wrap gap-2">
+              {focusConflicts.map((c) => {
+                const p = people.find((x) => x.id === c.userId)
+                return (
+                  <li key={`${c.userId}-${c.kind}-${c.start}`}>
+                    <button
+                      type="button"
+                      onClick={() => setSheet({ kind: 'view', id: c.assignmentIds[0] })}
+                      className="rounded-full border border-div-red/30 bg-div-red/5 px-3 py-1 text-xs hover:bg-div-red/10"
+                    >
+                      <span className="font-semibold">{p?.name}</span> <span className="text-muted-foreground">{c.message}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Filters and view controls */}
+      <div className="flex flex-wrap items-center gap-2 [&>[data-slot=native-select-wrapper]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=native-select-wrapper]]:w-fit">
+        <div className="relative w-full sm:w-52">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search people"
-            aria-label="Search people"
-            className="rounded-full pl-9"
-          />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="rounded-full pl-9" />
         </div>
-        <NativeSelect aria-label="Region" value={region} onChange={(e) => setRegion(e.target.value as Region | '')} className="rounded-full">
-          <NativeSelectOption value="">All regions</NativeSelectOption>
-          {REGION_ORDER.map((r) => (
-            <NativeSelectOption key={r} value={r}>
-              {r}
+        <NativeSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="rounded-full">
+          <NativeSelectOption value="">All teams</NativeSelectOption>
+          {board?.teams.map((t) => (
+            <NativeSelectOption key={t.id} value={t.id}>
+              {t.name}
+            </NativeSelectOption>
+          ))}
+          <NativeSelectOption value={OTHER}>Not on a team</NativeSelectOption>
+        </NativeSelect>
+        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="rounded-full sm:max-w-56">
+          <NativeSelectOption value="">All projects</NativeSelectOption>
+          {board?.projects.map((p) => (
+            <NativeSelectOption key={p.id} value={p.id}>
+              {p.code} {p.name}
             </NativeSelectOption>
           ))}
         </NativeSelect>
@@ -215,80 +446,136 @@ export function SchedulePage() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <div className="col-span-2 sm:col-span-1 [&>div]:w-full sm:[&>div]:w-fit">
-          <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="rounded-full sm:max-w-56">
-            <NativeSelectOption value="">All projects</NativeSelectOption>
-            {board?.projects.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
-                {p.code} {p.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="inline-flex w-fit rounded-full bg-muted p-0.5" role="group" aria-label="Color bars by">
-          {(['project', 'workType'] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={colorBy === c}
-              onClick={() => setColorBy(c)}
-              className={cn(
-                'rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition',
-                colorBy === c && 'bg-background text-foreground shadow-sm',
-              )}
-            >
-              {c === 'project' ? 'By project' : 'By work type'}
-            </button>
-          ))}
-        </div>
-        <div className="col-span-2 flex justify-end gap-2 sm:col-span-1 sm:ml-auto">
-          <Button variant="outline" onClick={() => jumpToToday()}>
-            <CalendarClock /> Today
-          </Button>
+        <Button variant={mine ? 'secondary' : 'outline'} aria-pressed={mine} onClick={() => setMine(!mine)} disabled={!me}>
+          <UserRound /> My schedule
+        </Button>
+        <Button variant={conflictsOnly ? 'secondary' : 'outline'} aria-pressed={conflictsOnly} onClick={() => setConflictsOnly(!conflictsOnly)}>
+          <AlertTriangle /> Conflicts
+        </Button>
+        {filtersOn && (
           <Button
+            variant="ghost"
             onClick={() => {
-              const d = newDraft(undefined, today)
-              if (d) setSheet({ kind: 'create', draft: d })
+              setSearch('')
+              setTeamId('')
+              setProjectId('')
+              setWorkType('')
+              setMine(false)
+              setConflictsOnly(false)
             }}
-            disabled={!board}
           >
-            <Plus /> New booking
+            <X /> Clear
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
+          label="View"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> Timeline</>) },
+            { value: 'grid', label: (<><Table2 className="size-3.5" /> Grid</>) },
+          ]}
+        />
+        {view === 'timeline' && (
+          <>
+            <Segmented
+              label="Zoom"
+              value={scale.key}
+              onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
+              options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
+            />
+            <Segmented
+              label="Color bars by"
+              value={colorBy}
+              onChange={setColorBy}
+              options={[
+                { value: 'project', label: 'By project' },
+                { value: 'workType', label: 'By work type' },
+              ]}
+            />
+          </>
+        )}
+        <div className="ml-auto flex flex-wrap gap-2">
+          {selected.size > 0 && nextSprint && (
+            <Button variant="outline" onClick={() => copyForward([...selected])} disabled={edits.copying}>
+              <CopyPlus /> Copy {selected.size} to Sprint {nextSprint.number}
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => goSprint(currentIdx)}>
+            <CalendarClock /> This sprint
+          </Button>
+          <Button onClick={() => create(undefined, focus && focus.start > today ? focus.start : today)} disabled={!board}>
+            <Plus /> New task
           </Button>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label="Legend">
-        {legend.map((l) => (
-          <span key={l.key} className="inline-flex items-center gap-1.5" title={l.title}>
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: l.color }} />
-            {l.label}
+      {view === 'timeline' && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label="Legend">
+          {legend.map((l) => (
+            <span key={l.key} className="inline-flex items-center gap-1.5" title={l.title}>
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: l.color }} />
+              {l.label}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO or holiday
           </span>
-        ))}
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO or holiday
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span className="h-1 w-4 rounded-full bg-div-red" /> Over booked
-        </span>
-      </div>
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict
+          </span>
+          <span className="hidden text-muted-foreground md:inline">Drag the divider by Sprint, or hold Ctrl and scroll, to zoom.</span>
+        </div>
+      )}
 
       {isLoading || !board ? (
         <Skeleton className="h-[28rem] rounded-3xl" />
-      ) : groups.length === 0 ? (
+      ) : teamGroups.length === 0 ? (
         <Card className="rounded-3xl border-dashed">
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">No engineers match these filters.</CardContent>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">No one matches these filters.</CardContent>
         </Card>
-      ) : (
-        <ScheduleGrid
-          board={board}
-          groups={groups}
-          colorBy={colorBy}
+      ) : view === 'timeline' ? (
+        <Timeline
+          start={board.start}
+          days={board.weeks.length * 7}
+          dayPx={dayPx}
+          onZoom={setDayPx}
           today={today}
-          thisWeek={thisWeek}
-          onSelect={select}
-          scrollerRef={scrollerRef}
+          sprints={board.sprints}
+          focus={focus}
+          groups={timelineGroups}
+          collapsed={collapsed}
+          onToggleGroup={toggleGroup}
+          onSelect={(id) => setSheet({ kind: 'view', id })}
           edit={edit}
+          scrollerRef={scrollerRef}
+          nameLabel={focus ? `Engineer · Sprint ${focus.number}` : 'Engineer'}
+          ariaLabel="Engineering schedule timeline"
         />
+      ) : (
+        focus && (
+          <ScheduleTable
+            sprint={focus}
+            groups={tableGroups}
+            holidays={holidays}
+            collapsed={collapsed}
+            onToggleGroup={toggleGroup}
+            flags={flags}
+            selected={selected}
+            onSelectChange={setSelected}
+            onOpen={(id) => setSheet({ kind: 'view', id })}
+            onPatch={(a: ScheduledAssignment, patch) => edits.patch(a, patch)}
+            onAdd={(groupId) => {
+              const g = teamGroups.find((t) => t.id === groupId)
+              const lead = g?.members[0]
+              create(lead, focus.start > today ? focus.start : today)
+            }}
+            onCopyForward={copyForward}
+          />
+        )
       )}
 
       <AssignmentSheet
@@ -299,6 +586,7 @@ export function SchedulePage() {
         onCreate={(d) => edits.book(d).then((r) => setSheet({ kind: 'view', id: r.assignment.id }), () => undefined)}
         onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
         onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
+        onCopyForward={(id) => copyForward([id])}
       />
     </div>
   )

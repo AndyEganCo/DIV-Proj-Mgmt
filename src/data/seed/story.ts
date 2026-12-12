@@ -1,6 +1,7 @@
 import { shiftISO, todayISO } from '@/lib/dates'
 import { findIssuesOnSupersededDrawings, findLateShipments, findOverbookedNextSprint, nextSprint, STORY_PROJECT_ID } from '../api/demo'
 import { isClosed } from '../api/issues'
+import { taskTitle } from '../api/scheduleMath'
 import { computeWeekLoad, timeOffFor, weeksBetween } from '../api/scheduling'
 import type { DemoDatabase } from '../types'
 
@@ -38,14 +39,17 @@ export function seedDemoStory(db: DemoDatabase, today = todayISO()) {
     const off = timeOffFor(jordan, db.timeOff)
     const peak = Math.max(0, ...weeksBetween(sprint).map((w) => computeWeekLoad(jordan, w, mine, off).loadPct))
     const project = db.projects.find((p) => p.code === 'P-1071') ?? db.projects[0]
+    // Stop the day before any PTO in the sprint, so the beat is an over booking and not a PTO clash
+    const firstOff = off.filter((t) => t.start > sprint.start && t.start <= sprint.end).map((t) => t.start).sort()[0]
+    const end = firstOff ? shiftISO(firstOff, new Date(`${firstOff}T12:00:00`).getDay() === 1 ? -3 : -1) : sprint.end
     db.assignments.push({
       id: 'as-story-1',
       userId: jordan.id,
       projectId: project.id,
-      title: `${project.code} BOM Review`,
+      title: taskTitle(project, 'BOM Review', 'second pass'),
       workType: 'BOM Review',
       start: sprint.start,
-      end: sprint.end,
+      end,
       allocation: Math.max(50, 150 - peak),
       onSite: false,
       status: 'Planned',

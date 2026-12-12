@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 import { usePendingCount } from './capacity/hooks'
 
 const TABS = [
-  { to: '/schedule', label: 'Board', end: true },
+  { to: '/schedule', label: 'Schedule', end: true },
+  { to: '/schedule/teams', label: 'Project teams', end: false },
   { to: '/schedule/capacity', label: 'Capacity', end: false },
   { to: '/schedule/requests', label: 'Requests', end: false },
 ] as const

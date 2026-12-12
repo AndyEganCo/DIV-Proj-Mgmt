@@ -77,8 +77,8 @@ describe('capacity api', () => {
     expect(map.currentSprintId).toBe(map.sprints[1].id)
     const p = map.people[0]
     expect(Object.keys(map.cells[p.id])).toEqual(map.sprints.map((s) => s.id))
-    const gcc = await getCapacityHeatMap({ region: 'GCC India', workType: 'CAD' })
-    expect(gcc.people.every((u) => u.region === 'GCC India' && u.skills.includes('CAD'))).toBe(true)
+    const gcc = await getCapacityHeatMap({ region: 'GCC India', workType: 'Redlines' })
+    expect(gcc.people.every((u) => u.region === 'GCC India' && u.skills.includes('Redlines'))).toBe(true)
   })
 
   it('finds free people with the skill, most room first', async () => {

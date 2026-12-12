@@ -1,7 +1,8 @@
 import { addDays, differenceInCalendarDays, isWeekend, parseISO, startOfWeek } from 'date-fns'
 import { isoDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
-import type { Assignment, DemoDatabase, Id, ISODate, Project, Region, Sprint, TimeOff, User, WorkType } from '../types'
+import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
+import { memberSpan, ROLE_VIEW } from './scheduleMath'
 
 /**
  * People scheduling. Replaces the FP Engineering Smartsheet: who is on what,
@@ -20,8 +21,11 @@ export interface AssignmentFilters {
   region?: Region
 }
 
+export type ProjectRef = Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color' | 'pmId'>
+
 export interface ScheduledAssignment extends Assignment {
-  project: Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color'>
+  /** null for internal work such as training or bid support */
+  project: ProjectRef | null
 }
 
 export interface WeekLoad {
@@ -43,13 +47,19 @@ export interface ScheduleBoard {
   end: ISODate
   weeks: ISODate[]
   sprints: Sprint[]
+  /** Engineering teams in schedule order */
+  teams: Team[]
   people: User[]
+  /** Everyone, for project teams on a booking */
+  everyone: User[]
   assignments: ScheduledAssignment[]
   /** PTO plus holidays expanded per person, so the board can draw them directly */
   timeOff: (TimeOff & { userId: Id })[]
   /** loads[userId][weekStart] */
   loads: Record<Id, Record<ISODate, WeekLoad>>
-  projects: Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color'>[]
+  projects: ProjectRef[]
+  /** Who is on each project and in what role, for the booking sheet */
+  projectTeams: Record<Id, { userId: Id; role: ProjectRole }[]>
 }
 
 // ---------- Pure helpers (exported for tests) ----------
@@ -118,21 +128,16 @@ export function workingDaysIn(range: DateRange): number {
   return count
 }
 
-/** People who show on the board: anyone with scheduled work. */
+/** People who show on the board: everyone on an engineering team, plus anyone else with scheduled work. */
 function schedulablePeople(db: DemoDatabase): User[] {
   const ids = new Set(db.assignments.map((a) => a.userId))
-  return db.users.filter((u) => ids.has(u.id))
+  return db.users.filter((u) => u.teamId || ids.has(u.id))
 }
 
-function projectRef(db: DemoDatabase, id: Id) {
-  const p = db.projects.find((x) => x.id === id)!
-  return {
-    id: p.id,
-    code: p.code,
-    name: p.name,
-    number: p.number,
-    color: p.color,
-  }
+function projectRef(db: DemoDatabase, id: Id | null): ProjectRef | null {
+  const p = id ? db.projects.find((x) => x.id === id) : undefined
+  if (!p) return null
+  return { id: p.id, code: p.code, name: p.name, number: p.number, color: p.color, pmId: p.pmId }
 }
 
 function applyFilters(db: DemoDatabase, list: Assignment[], range?: DateRange, filters: AssignmentFilters = {}) {
@@ -232,10 +237,65 @@ export async function getScheduleBoard(range?: DateRange): Promise<ScheduleBoard
     end,
     weeks,
     sprints: sprints.filter((s) => overlaps(s, span)),
+    teams: [...(db.teams ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
     people,
+    everyone: db.users,
     assignments,
     timeOff,
     loads,
-    projects: db.projects.map((p) => projectRef(db, p.id)),
+    projects: db.projects.map((p) => projectRef(db, p.id)!),
+    projectTeams: Object.fromEntries(
+      db.projects.map((p) => [p.id, db.projectMembers.filter((m) => m.projectId === p.id && m.role !== 'viewer').map((m) => ({ userId: m.userId, role: m.role }))]),
+    ),
+  }
+}
+
+// ---------- Teams by role ----------
+
+export interface RoleBooking {
+  id: string
+  projectId: Id
+  userId: Id
+  role: ProjectRole
+  start: ISODate
+  end: ISODate
+  /** True when the dates were set by hand rather than taken from the project dates */
+  custom: boolean
+}
+
+export interface RoleTimeline {
+  roles: { role: ProjectRole; label: string; plural: string; people: User[] }[]
+  bookings: RoleBooking[]
+  projects: (ProjectRef & Pick<Project, 'stage' | 'startDate' | 'installDate' | 'substantialCompletion'>)[]
+  timeOff: (TimeOff & { userId: Id })[]
+}
+
+/**
+ * Who is on which project, by role, with expected start and end dates:
+ * PMs, DEs, programmers, onsite leads and installers on one timeline.
+ */
+export async function getRoleTimeline(): Promise<RoleTimeline> {
+  await latency()
+  const db = read()
+  const bookings: RoleBooking[] = []
+  for (const m of db.projectMembers) {
+    const p = db.projects.find((x) => x.id === m.projectId)
+    if (!p || !ROLE_VIEW.some((r) => r.role === m.role)) continue
+    const span = memberSpan(p, m)
+    bookings.push({ id: `${m.projectId}:${m.userId}:${m.role}`, projectId: p.id, userId: m.userId, role: m.role, ...span, custom: !!(m.start || m.end) })
+  }
+  const roles = ROLE_VIEW.map((r) => {
+    const ids = new Set(bookings.filter((b) => b.role === r.role).map((b) => b.userId))
+    return { ...r, people: db.users.filter((u) => ids.has(u.id)).sort((a, b) => a.name.localeCompare(b.name)) }
+  }).filter((r) => r.people.length)
+  const everyone = new Set(bookings.map((b) => b.userId))
+  const timeOff = db.users
+    .filter((u) => everyone.has(u.id))
+    .flatMap((u) => timeOffFor(u, db.timeOff).map((t) => ({ ...t, id: `${t.id}:${u.id}`, userId: u.id })))
+  return {
+    roles,
+    bookings,
+    projects: db.projects.map((p) => ({ ...projectRef(db, p.id)!, stage: p.stage, startDate: p.startDate, installDate: p.installDate, substantialCompletion: p.substantialCompletion })),
+    timeOff,
   }
 }

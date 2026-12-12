@@ -203,10 +203,10 @@ export function buildSprintSummaries(db: DemoDatabase, monday: ISODate, at = `${
     if (!mine.length) continue
     const load = computeRangeLoad(user, week, db.assignments, db.timeOff)
     const off = timeOffFor(user, db.timeOff).filter((t) => t.start <= week.end && week.start <= t.end)
-    const project = (id: Id) => db.projects.find((p) => p.id === id)
+    const project = (id: Id | null) => db.projects.find((p) => p.id === id)
     const lines = mine.map((a) => {
       const p = project(a.projectId)
-      return `${p?.code ?? ''} ${a.workType}, ${a.allocation}%${a.onSite ? ', on site' : ''}, through ${formatDate(a.end, 'MMM d')}`
+      return `${p?.code ?? 'Internal'} ${a.workType}, ${a.allocation}%${a.onSite ? ', on site' : ''}, through ${formatDate(a.end, 'MMM d')}`
     })
     const offLine = off.length ? ` Out: ${off.map((t) => `${t.label} ${formatDate(t.start, 'MMM d')}`).join(', ')}.` : ''
     db.outbox.unshift({
@@ -218,7 +218,7 @@ export function buildSprintSummaries(db: DemoDatabase, monday: ISODate, at = `${
       link: '/schedule',
       event: 'schedule.summary',
       createdAt: at,
-      digestItems: mine.map((a) => ({ title: a.title, link: `/projects/${a.projectId}` })),
+      digestItems: mine.map((a) => ({ title: a.title, link: a.projectId ? `/projects/${a.projectId}` : `/schedule?assignment=${a.id}` })),
     })
     sent += 1
   }

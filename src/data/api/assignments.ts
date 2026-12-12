@@ -1,8 +1,9 @@
 import { addDays, isWeekend, parseISO } from 'date-fns'
 import { formatDate, isoDate } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
-import type { ActivityEntry, Assignment, DemoDatabase, Id, ISODate, TimeOff, User, WorkType } from '../types'
+import type { ActivityEntry, Assignment, DemoDatabase, Id, ISODate, ProjectRole, TimeOff, User, WorkType } from '../types'
 import { notify } from './notify'
+import { memberSpan, SPRINT_DAYS, taskTitle } from './scheduleMath'
 import { computeWeekLoad, weeksBetween, type DateRange, type WeekLoad } from './scheduling'
 import { requireCurrentUser } from './session'
 
@@ -13,7 +14,8 @@ import { requireCurrentUser } from './session'
 
 export interface AssignmentInput {
   userId: Id
-  projectId: Id
+  /** null for internal work: training, bid support */
+  projectId: Id | null
   workType: WorkType
   start: ISODate
   end: ISODate
@@ -100,7 +102,8 @@ function findUser(db: DemoDatabase, id: Id) {
   return u
 }
 
-function findProject(db: DemoDatabase, id: Id) {
+function findProject(db: DemoDatabase, id: Id | null) {
+  if (id === null) return null
   const p = db.projects.find((x) => x.id === id)
   if (!p) throw new Error('Unknown project')
   return p
@@ -144,7 +147,7 @@ export async function createAssignment(input: AssignmentInput): Promise<Assignme
       id: newId('as'),
       userId: input.userId,
       projectId: input.projectId,
-      title: input.title?.trim() || `${project.code} ${input.workType}`,
+      title: input.title?.trim() || taskTitle(project, input.workType),
       workType: input.workType,
       start: input.start,
       end: input.end,
@@ -183,7 +186,7 @@ export async function updateAssignment(id: Id, patch: AssignmentPatch): Promise<
     if (patch.allocation !== undefined) next.allocation = Math.round(patch.allocation)
     validateAssignment(next)
     if (patch.userId) findUser(db, patch.userId)
-    if (patch.projectId) findProject(db, patch.projectId)
+    if (patch.projectId !== undefined) findProject(db, patch.projectId)
     Object.assign(a, next)
 
     const changed = TRACKED.filter((k) => before[k] !== a[k])
@@ -287,6 +290,62 @@ export async function restoreAssignment(a: Assignment): Promise<Assignment> {
   })
 }
 
+/** "(2 of 3)" becomes "(3 of 3)"; a finished epic or plain title stays as it is. */
+export function nextEpicTitle(title: string): string {
+  const m = title.match(/\((\d+) of (\d+)\)/)
+  if (!m) return title
+  const n = Number(m[1])
+  const total = Number(m[2])
+  if (n >= total) return title
+  const next = `(${n + 1} of ${total})${n + 1 === total && !/deliverable/i.test(title) ? ' deliverable' : ''}`
+  return title.replace(m[0], next)
+}
+
+/**
+ * Copy work into the next sprint: standing support, epics that run another
+ * two weeks, recurring training. Copies start as Planned at 0 percent, keep
+ * the person, project and allocation, and count epics up: "(2 of 3)" to "(3 of 3)".
+ */
+export async function copyAssignmentsForward(ids: Id[], days = SPRINT_DAYS): Promise<AssignmentResult[]> {
+  await latency()
+  const me = requireCurrentUser()
+  if (!ids.length) throw new Error('Pick at least one task to copy')
+  return write((db) => {
+    const made: Assignment[] = []
+    for (const id of ids) {
+      const src = db.assignments.find((x) => x.id === id)
+      if (!src) throw new Error('Assignment not found')
+      const a: Assignment = {
+        ...src,
+        id: newId('as'),
+        ...shiftRange(src, days),
+        title: nextEpicTitle(src.title),
+        status: 'Planned',
+        percentComplete: 0,
+        requestedById: me.id,
+        approvedById: me.id,
+      }
+      db.assignments.push(a)
+      audit(db, a, me.id, 'created', { newValue: `${a.title}, ${range(a)}, copied forward` })
+      made.push(a)
+    }
+    const byPerson = new Map<Id, Assignment[]>()
+    for (const a of made) byPerson.set(a.userId, [...(byPerson.get(a.userId) ?? []), a])
+    for (const [userId, list] of byPerson) {
+      notify(db, {
+        event: 'assignment.booked',
+        recipientIds: [userId],
+        actorId: me.id,
+        title: list.length === 1 ? `You are booked on ${list[0].title}` : `${list.length} tasks copied into your next sprint`,
+        body: `${me.name} carried your work forward: ${list.map((a) => `${a.title} (${range(a)})`).join('; ')}.`,
+        link: linkTo(list[0]),
+        projectId: list[0].projectId,
+      })
+    }
+    return made.map((a) => ({ assignment: { ...a }, overbooked: warningFor(db, a) }))
+  })
+}
+
 export interface AssignmentActivity extends ActivityEntry {
   actorName: string
 }
@@ -304,4 +363,38 @@ export async function getAssignmentActivity(id: Id): Promise<AssignmentActivity[
 
 function workingSpan(a: Pick<Assignment, 'start' | 'end'>) {
   return Math.round((parseISO(a.end).getTime() - parseISO(a.start).getTime()) / 86_400_000)
+}
+
+/**
+ * Change when someone is expected on a project in a role (the Teams view):
+ * a PM's handoff to closeout, an onsite lead's arrival, an installer's last day.
+ */
+export async function updateMemberDates(projectId: Id, userId: Id, role: ProjectRole, dates: { start: ISODate; end: ISODate }) {
+  await latency()
+  const me = requireCurrentUser()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dates.start) || !/^\d{4}-\d{2}-\d{2}$/.test(dates.end)) throw new Error('Pick a start and end date')
+  if (dates.end < dates.start) throw new Error('End date is before the start date')
+  return write((db) => {
+    const m = db.projectMembers.find((x) => x.projectId === projectId && x.userId === userId && x.role === role)
+    const project = db.projects.find((p) => p.id === projectId)
+    if (!m || !project) throw new Error('That person is not on this project')
+    const before = memberSpan(project, m)
+    m.start = dates.start
+    m.end = dates.end
+    const at = new Date().toISOString()
+    for (const field of ['start', 'end'] as const) {
+      if (before[field] === dates[field]) continue
+      db.activity.push({ id: newId('a'), entity: 'assignment', entityId: `${projectId}:${userId}:${role}`, projectId, actorId: me.id, action: 'updated', field, oldValue: before[field], newValue: dates[field], at })
+    }
+    notify(db, {
+      event: 'assignment.changed',
+      recipientIds: [userId],
+      actorId: me.id,
+      title: `${project.code} dates changed`,
+      body: `${me.name} now expects you on ${project.name} from ${formatDate(dates.start, 'MMM d')} to ${formatDate(dates.end, 'MMM d')}.`,
+      link: `/schedule/teams`,
+      projectId,
+    })
+    return { ...m }
+  })
 }

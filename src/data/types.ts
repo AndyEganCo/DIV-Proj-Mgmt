@@ -32,6 +32,8 @@ export interface User {
   holidaySet: 'US' | 'IN'
   skills: WorkType[]
   avatarColor: string
+  /** Engineering team on the schedule. Unset for people who are not on one (PMs, installers). */
+  teamId?: Id | null
 }
 
 /** Outside people with no login yet: owner rep, GC PM, facilities. */
@@ -51,6 +53,9 @@ export interface ProjectMember {
   projectId: Id
   userId: Id
   role: ProjectRole
+  /** Expected first and last day on the job. Unset means the role's default span from the project dates. */
+  start?: ISODate
+  end?: ISODate
 }
 
 // ---------- Projects ----------
@@ -286,18 +291,63 @@ export interface NotificationPref {
 
 // ---------- People scheduling (Phase 2) ----------
 
+/**
+ * Engineering work types, as the FP Engineering Schedule names them. A task
+ * reads "Project - work type", for example "Harbor Point - CD DI".
+ * CD is the control and signal design set, FP the floor plan and power set.
+ */
 export const WORK_TYPES = [
-  'DI',
-  'IFC',
-  'Commissioning',
-  'On Site',
-  'Site Visit',
+  'CD DI',
+  'FP DI',
+  'CD IFC',
+  'FP IFC',
   'BOM Review',
-  'Training',
+  'Change Order',
+  'Redlines',
+  'As Built',
+  'ETC Updates',
+  'Site Visit',
+  'On Site',
+  'Commissioning',
+  'Punch List',
   'Programming',
-  'CAD',
+  'Training',
+  'Support',
+  'Sales Support',
 ] as const
 export type WorkType = (typeof WORK_TYPES)[number]
+
+/** How the schedule groups work types for color and rollups. */
+export type WorkTypeGroup = 'Design' | 'Documentation' | 'Field' | 'Internal'
+export const WORK_TYPE_GROUP: Record<WorkType, WorkTypeGroup> = {
+  'CD DI': 'Design',
+  'FP DI': 'Design',
+  'CD IFC': 'Design',
+  'FP IFC': 'Design',
+  'BOM Review': 'Design',
+  'Change Order': 'Design',
+  Redlines: 'Documentation',
+  'As Built': 'Documentation',
+  'ETC Updates': 'Documentation',
+  'Site Visit': 'Field',
+  'On Site': 'Field',
+  Commissioning: 'Field',
+  'Punch List': 'Field',
+  Programming: 'Field',
+  Training: 'Internal',
+  Support: 'Internal',
+  'Sales Support': 'Internal',
+}
+
+/** Engineering teams, the way the schedule groups people inside a sprint. */
+export interface Team {
+  id: Id
+  name: string
+  /** One line on what the team does */
+  focus: string
+  leadId: Id | null
+  sortOrder: number
+}
 
 export interface Sprint {
   id: Id
@@ -310,7 +360,8 @@ export type AssignmentStatus = 'Planned' | 'In Progress' | 'Complete'
 export interface Assignment {
   id: Id
   userId: Id
-  projectId: Id
+  /** null for internal work: training, bid support, sales support */
+  projectId: Id | null
   title: string
   workType: WorkType
   start: ISODate
@@ -637,6 +688,7 @@ export interface DemoDatabase {
   outbox: OutboxMessage[]
   notificationPrefs: NotificationPref[]
   sprints: Sprint[]
+  teams: Team[]
   assignments: Assignment[]
   assignmentRequests: AssignmentRequest[]
   timeOff: TimeOff[]

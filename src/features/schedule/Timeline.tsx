@@ -1,0 +1,694 @@
+import { addDays, eachMonthOfInterval, parseISO } from 'date-fns'
+import { AlertTriangle, ChevronDown, GripVertical, MapPin, Plus } from 'lucide-react'
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { UserAvatar } from '@/components/UserAvatar'
+import { resizeRange, shiftRange } from '@/data/api'
+import type { ISODate, Sprint, User } from '@/data/types'
+import { formatDate, isoDate } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+import { clampDayPx, dayOffset, headerMode, LANE_GAP, LANE_PX, nearestScale, packLanes, ROW_PAD, rowHeight, spanPx, zoomFromDrag } from './layout'
+
+/**
+ * The shared timeline: groups of people, one row each, bars for their work,
+ * hatched blocks for time off. The engineering schedule and the Teams view
+ * both draw with it. The divider beside the Sprint header zooms it: drag it
+ * right for wider days, left for tighter. Ctrl or Cmd with the wheel, or a
+ * trackpad pinch, zooms around the pointer.
+ */
+
+export interface TimelineItem {
+  id: string
+  start: ISODate
+  end: ISODate
+  label: string
+  color: string
+  /** 0 to 100, drawn as a thin line inside the bar */
+  progress?: number
+  /** Under 100 shows as a small chip */
+  allocation?: number
+  onSite?: boolean
+  /** A conflict to call out on the bar */
+  flag?: string | null
+  /** Dim finished work */
+  faded?: boolean
+  ariaLabel: string
+}
+
+export interface TimelineOff {
+  id: string
+  start: ISODate
+  end: ISODate
+  label: string
+}
+
+export interface TimelineRow {
+  id: string
+  user: User
+  /** Second line under the name */
+  subtitle?: string
+  /** Right side of the name column: utilization and the like */
+  meta?: ReactNode
+  items: TimelineItem[]
+  off: TimelineOff[]
+  highlight?: boolean
+}
+
+export interface TimelineGroup {
+  id: string
+  title: string
+  subtitle?: string
+  /** Rollup on the group header */
+  badge?: ReactNode
+  rows: TimelineRow[]
+}
+
+export type DragMode = 'move' | 'start' | 'end'
+
+export interface TimelineEditHandlers {
+  /** Commit a drag. days is the whole day shift for the bar or the dragged edge. */
+  onDrop: (itemId: string, mode: DragMode, days: number) => void
+  /** Click on an empty day in a row */
+  onCreate: (userId: string, day: ISODate) => void
+  /** Live check while dragging. Returns a warning or null. */
+  checkRange: (itemId: string, range: { start: ISODate; end: ISODate }) => string | null
+}
+
+interface Geometry {
+  start: ISODate
+  days: number
+  dayPx: number
+  today: ISODate
+  /** Scroll position of the track, so labels of long bars stay readable */
+  viewLeft: number
+}
+
+const DRAG_SLOP = 4
+
+const OFF_BG: CSSProperties = {
+  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
+  backgroundColor: 'color-mix(in oklab, var(--card) 70%, transparent)',
+}
+
+/** Week lines and shaded weekends at day and week scales, nothing at month scale. */
+function trackBackground(start: ISODate, dayPx: number): CSSProperties {
+  if (dayPx < 6) return {}
+  const week = dayPx * 7
+  // The board starts on a Monday, so Saturday is day 5
+  const offset = (((dayOffset('2026-01-05', start) % 7) + 7) % 7) * dayPx
+  const dayLines = dayPx >= 22 ? `, linear-gradient(to right, color-mix(in oklab, var(--border) 45%, transparent) 1px, transparent 1px)` : ''
+  return {
+    backgroundImage: `linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to right, transparent ${5 * dayPx}px, color-mix(in oklab, var(--muted) 70%, transparent) ${5 * dayPx}px)${dayLines}`,
+    backgroundSize: `${week}px 100%, ${week}px 100%${dayPx >= 22 ? `, ${dayPx}px 100%` : ''}`,
+    backgroundPosition: `-${offset}px 0`,
+  }
+}
+
+function dragRange(item: TimelineItem, mode: DragMode, days: number) {
+  return mode === 'move' ? shiftRange(item, days) : resizeRange(item, mode, days)
+}
+
+interface DragState {
+  id: string
+  mode: DragMode
+  originX: number
+  days: number
+  moved: boolean
+}
+
+const Row = memo(function Row({
+  row,
+  geo,
+  onSelect,
+  edit,
+}: {
+  row: TimelineRow
+  geo: Geometry
+  onSelect: (id: string) => void
+  edit?: TimelineEditHandlers
+}) {
+  const { dayPx } = geo
+  const { lanes, count } = packLanes(row.items)
+  const height = rowHeight(count)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [hoverDay, setHoverDay] = useState<number | null>(null)
+  const justDragged = useRef(false)
+
+  const dayAt = (e: { clientX: number; currentTarget: Element }) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return Math.floor((e.clientX - rect.left) / dayPx)
+  }
+
+  const startDrag = (e: ReactPointerEvent, item: TimelineItem, mode: DragMode) => {
+    if (!edit || e.button !== 0) return
+    e.stopPropagation()
+    try {
+      ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    } catch {
+      // test DOMs: the bar still gets its own move events
+    }
+    setDrag({ id: item.id, mode, originX: e.clientX, days: 0, moved: false })
+  }
+
+  const onDragMove = (e: ReactPointerEvent) => {
+    if (!drag) return
+    const dx = e.clientX - drag.originX
+    const moved = drag.moved || Math.abs(dx) > DRAG_SLOP
+    const days = Math.round(dx / dayPx)
+    if (moved !== drag.moved || days !== drag.days) setDrag({ ...drag, moved, days })
+  }
+
+  const endDrag = (item: TimelineItem) => {
+    if (!drag) return
+    if (drag.moved) {
+      justDragged.current = true
+      setTimeout(() => (justDragged.current = false), 0)
+      if (drag.days !== 0) edit?.onDrop(item.id, drag.mode, drag.days)
+    }
+    setDrag(null)
+  }
+
+  const dragging = drag?.moved ? row.items.find((a) => a.id === drag.id) : undefined
+  const preview = dragging && drag ? dragRange(dragging, drag.mode, drag.days) : null
+  const warning = dragging && preview && edit ? edit.checkRange(dragging.id, preview) : null
+
+  return (
+    <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-div-blue/5')} data-testid="schedule-row">
+      <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
+        <UserAvatar user={row.user} className="size-7" />
+        <div className="hidden min-w-0 flex-1 sm:block">
+          <div className="truncate text-sm font-semibold">{row.user.name}</div>
+          {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
+        </div>
+        {row.meta && <div className="hidden shrink-0 sm:block">{row.meta}</div>}
+      </div>
+      <div
+        className={cn('relative shrink-0', edit && 'cursor-cell')}
+        style={{ ...trackBackground(geo.start, dayPx), width: geo.days * dayPx, height }}
+        data-testid="schedule-track"
+        onClick={(e) => {
+          if (!edit || (e.target as Element).closest('button')) return
+          const day = dayAt(e)
+          if (day >= 0 && day < geo.days) edit.onCreate(row.user.id, isoDate(addDays(parseISO(geo.start), day)))
+        }}
+        onPointerMove={(e) => {
+          if (!edit || e.pointerType !== 'mouse' || drag || dayPx < 6) return
+          const over = (e.target as Element).closest('button') ? null : dayAt(e)
+          if (over !== hoverDay) setHoverDay(over)
+        }}
+        onPointerLeave={() => setHoverDay(null)}
+      >
+        {row.off.map((t) => {
+          const { left, width } = spanPx(geo.start, geo.days, t.start, t.end, dayPx)
+          if (!width) return null
+          return (
+            <div
+              key={t.id}
+              title={`${t.label}, ${formatDate(t.start, 'MMM d')}${t.end !== t.start ? ` to ${formatDate(t.end, 'MMM d')}` : ''}`}
+              className="absolute inset-y-1 flex items-start overflow-hidden rounded-md border border-dashed border-muted-foreground/30 px-1 pt-0.5"
+              style={{ ...OFF_BG, left, width }}
+            >
+              {width >= 44 && <span className="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">{t.label}</span>}
+            </div>
+          )
+        })}
+        {hoverDay != null && !drag && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-md border border-dashed border-div-blue/60 bg-div-blue/10 text-div-blue-deep dark:text-div-blue"
+            style={{ left: hoverDay * dayPx, width: dayPx }}
+          >
+            {dayPx >= 12 && <Plus className="size-3" />}
+          </div>
+        )}
+        {row.items.map((item) => {
+          const isDragging = dragging?.id === item.id && preview
+          const span = isDragging ? preview : item
+          const { left, width } = spanPx(geo.start, geo.days, span.start, span.end, dayPx)
+          if (!width) return null
+          const top = ROW_PAD + (lanes.get(item.id) ?? 0) * (LANE_PX + LANE_GAP)
+          const roomy = width >= 36
+          // Keep the label in view when the bar starts off screen to the left
+          const labelShift = Math.max(0, Math.min(geo.viewLeft - left, width - 120))
+          return (
+            <Fragment key={item.id}>
+              {isDragging && (
+                <>
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute rounded-full border-2 border-dashed border-muted-foreground/40"
+                    style={{ ...spanPx(geo.start, geo.days, item.start, item.end, dayPx), top, height: LANE_PX }}
+                  />
+                  <div
+                    role="status"
+                    className={cn(
+                      'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-md',
+                      warning ? 'bg-div-red text-white' : 'bg-div-navy text-white dark:bg-white dark:text-div-navy',
+                    )}
+                    style={{ left: left + 1, top: Math.max(0, top - 4) }}
+                  >
+                    {formatDate(span.start, 'MMM d')} to {formatDate(span.end, 'MMM d')}
+                    {warning && <span className="font-normal">, {warning.charAt(0).toLowerCase() + warning.slice(1)}</span>}
+                  </div>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!justDragged.current) onSelect(item.id)
+                }}
+                onPointerDown={(e) => startDrag(e, item, 'move')}
+                onPointerMove={onDragMove}
+                onPointerUp={() => endDrag(item)}
+                onPointerCancel={() => setDrag(null)}
+                aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
+                title={item.flag ? `${item.label}\n${item.flag}` : item.label}
+                className={cn(
+                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left text-[11px] font-semibold whitespace-nowrap text-white shadow-sm ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+                  roomy ? 'px-2' : 'px-0.5',
+                  edit && 'cursor-grab touch-none select-none',
+                  item.faded && !isDragging && 'opacity-55',
+                  item.flag && 'ring-2 ring-div-red ring-offset-0',
+                  isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
+                  isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
+                )}
+                style={{ left: left + 1, width: Math.max(2, width - 2), top, height: LANE_PX, backgroundColor: item.color }}
+              >
+                {edit &&
+                  (['start', 'end'] as const).map((edge) => (
+                    <span
+                      key={edge}
+                      aria-hidden
+                      data-edge={edge}
+                      onPointerDown={(e) => startDrag(e, item, edge)}
+                      className={cn(
+                        'absolute inset-y-0 z-[2] w-2 cursor-ew-resize touch-none pointer-coarse:w-4',
+                        edge === 'start' ? 'left-0' : 'right-0',
+                        'after:absolute after:inset-y-1.5 after:w-0.5 after:rounded-full after:bg-white/70 after:opacity-0 after:transition group-hover/bar:after:opacity-100 pointer-coarse:after:opacity-100',
+                        edge === 'start' ? 'after:left-1' : 'after:right-1',
+                      )}
+                    />
+                  ))}
+                {item.progress != null && item.progress > 0 && item.progress < 100 && (
+                  <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-black/20" style={{ width: `${item.progress}%` }} />
+                )}
+                {roomy && item.flag && <AlertTriangle className="size-3 shrink-0" aria-hidden />}
+                {roomy && item.onSite && <MapPin className="size-3 shrink-0" aria-hidden />}
+                {roomy && (
+                  <span className="relative truncate" style={labelShift > 0 ? { paddingLeft: labelShift } : undefined}>
+                    {item.label}
+                  </span>
+                )}
+                {roomy && item.allocation != null && item.allocation < 100 && width >= 90 && (
+                  <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 text-[10px]">{item.allocation}%</span>
+                )}
+              </button>
+            </Fragment>
+          )
+        })}
+      </div>
+    </div>
+  )
+})
+
+function Header({
+  geo,
+  sprints,
+  focus,
+  nameLabel,
+  onZoomDrag,
+  onZoomKey,
+  zoomLabel,
+  dragging,
+}: {
+  geo: Geometry
+  sprints: Sprint[]
+  focus?: { start: ISODate; end: ISODate } | null
+  nameLabel: string
+  onZoomDrag: (e: ReactPointerEvent<HTMLDivElement>) => void
+  onZoomKey: (e: ReactKeyboardEvent<HTMLDivElement>) => void
+  zoomLabel: string
+  dragging: boolean
+}) {
+  const { start, days, dayPx, today } = geo
+  const width = days * dayPx
+  const mode = headerMode(dayPx)
+  const todayIdx = dayOffset(start, today)
+  const sprintCells = sprints.map((s, i) => {
+    const next = sprints[i + 1]
+    const { left } = spanPx(start, days, s.start, s.start, dayPx)
+    const w = (next ? dayOffset(s.start, next.start) : 14) * dayPx
+    const current = s.start <= today && today <= (next ? isoDate(addDays(parseISO(next.start), -1)) : s.end)
+    const focused = !!focus && focus.start === s.start
+    return { ...s, left, width: w, current, focused }
+  })
+  const end = isoDate(addDays(parseISO(start), days - 1))
+  const months = eachMonthOfInterval({ start: parseISO(start), end: parseISO(end) }).map((m) => {
+    const ms = isoDate(m)
+    const from = Math.max(0, dayOffset(start, ms))
+    const nextMonth = isoDate(new Date(m.getFullYear(), m.getMonth() + 1, 1))
+    const to = Math.min(days, dayOffset(start, nextMonth))
+    return { key: ms, label: formatDate(ms, dayPx >= 3 ? 'MMMM yyyy' : 'MMM yy'), left: from * dayPx, width: (to - from) * dayPx }
+  })
+  const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => isoDate(addDays(parseISO(start), i * 7)))
+
+  const cell = 'absolute inset-y-0 flex items-center overflow-hidden border-l px-1.5 text-xs whitespace-nowrap'
+
+  return (
+    <div className="sticky top-0 z-20 border-b bg-card">
+      {/* The zoom divider: the line between the names and the timeline */}
+      <div className="pointer-events-none sticky left-0 z-40 h-0 w-(--name-w)">
+      <div
+        role="slider"
+        aria-label="Zoom the timeline. Drag right for wider days, left for tighter."
+        aria-valuemin={2}
+        aria-valuemax={72}
+        aria-valuenow={Math.round(dayPx)}
+        aria-valuetext={zoomLabel}
+        tabIndex={0}
+        onPointerDown={onZoomDrag}
+        onKeyDown={onZoomKey}
+        data-testid="zoom-divider"
+        className={cn(
+          'group/zoom pointer-events-auto absolute top-0 right-0 flex h-[3.75rem] w-4 translate-x-1/2 cursor-col-resize touch-none items-center justify-center outline-none',
+        )}
+      >
+        <span
+          className={cn(
+            'h-full w-0.5 bg-border transition-colors group-hover/zoom:bg-div-blue group-focus-visible/zoom:bg-div-blue',
+            dragging && 'bg-div-blue',
+          )}
+        />
+        <span
+          className={cn(
+            'absolute flex h-7 w-3.5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition group-hover/zoom:border-div-blue group-hover/zoom:text-div-blue-deep dark:group-hover/zoom:text-div-blue',
+            dragging && 'border-div-blue text-div-blue-deep dark:text-div-blue',
+          )}
+        >
+          <GripVertical className="size-3" />
+        </span>
+        {dragging && (
+          <span className="absolute top-full mt-1 rounded-full bg-div-navy px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white shadow-md dark:bg-white dark:text-div-navy">
+            {zoomLabel}
+          </span>
+        )}
+      </div>
+      </div>
+      <div className="flex h-8 border-b">
+        <div className="sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center border-r bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3">
+          <span className="hidden sm:inline">{mode.top === 'months' ? 'Month' : 'Sprint'}</span>
+        </div>
+        <div className="relative shrink-0" style={{ width }}>
+          {mode.top === 'sprints'
+            ? sprintCells.map((s) => (
+                <div
+                  key={s.id}
+                  className={cn(cell, 'gap-2 border-l-2 border-div-blue/40', s.current && 'bg-div-blue/10', s.focused && !s.current && 'bg-muted')}
+                  style={{ left: s.left, width: s.width }}
+                >
+                  <span className={cn('font-display font-bold', s.current ? 'text-div-blue-deep dark:text-div-blue' : 'text-foreground')}>
+                    {s.width >= 60 ? `Sprint ${s.number}` : s.number}
+                  </span>
+                  {s.width >= 170 && (
+                    <span className="text-muted-foreground">
+                      {formatDate(s.start, 'MMM d')} to {formatDate(s.end, 'MMM d')}
+                    </span>
+                  )}
+                </div>
+              ))
+            : months.map((m) => (
+                <div key={m.key} className={cn(cell, 'font-display font-bold')} style={{ left: m.left, width: m.width }}>
+                  {m.width >= 40 ? m.label : ''}
+                </div>
+              ))}
+        </div>
+      </div>
+      <div className="flex h-7">
+        <div className="sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center border-r bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3">
+          <span className="hidden truncate sm:inline">{nameLabel}</span>
+        </div>
+        <div className="relative shrink-0" style={{ width }}>
+          {mode.bottom === 'days' &&
+            Array.from({ length: days }, (_, i) => {
+              const d = isoDate(addDays(parseISO(start), i))
+              const weekend = i % 7 >= 5
+              return (
+                <div
+                  key={d}
+                  className={cn(
+                    cell,
+                    'justify-center px-0 tabular-nums text-muted-foreground',
+                    weekend && 'bg-muted/70',
+                    d === today && 'bg-div-blue/15 font-bold text-div-blue-deep dark:text-div-blue',
+                  )}
+                  style={{ left: i * dayPx, width: dayPx }}
+                >
+                  {dayPx >= 34 ? formatDate(d, 'EEEEE d') : formatDate(d, 'd')}
+                </div>
+              )
+            })}
+          {mode.bottom === 'weeks' &&
+            weeks.map((w, i) => (
+              <div key={w} className={cn(cell, 'tabular-nums text-muted-foreground')} style={{ left: i * 7 * dayPx, width: 7 * dayPx }}>
+                {7 * dayPx >= 44 ? formatDate(w, 'MMM d') : ''}
+              </div>
+            ))}
+          {mode.bottom === 'sprints' &&
+            sprintCells.map((s) => (
+              <div
+                key={s.id}
+                className={cn(cell, 'border-div-blue/30 text-muted-foreground', s.current && 'bg-div-blue/10 font-bold text-div-blue-deep dark:text-div-blue')}
+                style={{ left: s.left, width: s.width }}
+              >
+                {s.width >= 22 ? s.number : ''}
+              </div>
+            ))}
+          {todayIdx >= 0 && todayIdx < days && mode.bottom !== 'days' && (
+            <span
+              className="absolute bottom-0 z-10 -translate-x-1/2 translate-y-1/2 rounded-full bg-div-blue px-1.5 text-[10px] leading-4 font-bold text-div-navy"
+              style={{ left: todayIdx * dayPx + dayPx / 2 }}
+            >
+              Today
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Timeline({
+  start,
+  days,
+  dayPx,
+  onZoom,
+  today,
+  sprints,
+  focus,
+  groups,
+  collapsed,
+  onToggleGroup,
+  onSelect,
+  edit,
+  scrollerRef,
+  nameLabel,
+  ariaLabel,
+}: {
+  start: ISODate
+  days: number
+  dayPx: number
+  onZoom: (dayPx: number) => void
+  today: ISODate
+  sprints: Sprint[]
+  focus?: { start: ISODate; end: ISODate } | null
+  groups: TimelineGroup[]
+  collapsed: Set<string>
+  onToggleGroup: (id: string) => void
+  onSelect: (id: string) => void
+  edit?: TimelineEditHandlers
+  scrollerRef: RefObject<HTMLDivElement | null>
+  nameLabel: string
+  ariaLabel: string
+}) {
+  const [viewLeft, setViewLeft] = useState(0)
+  const geo = useMemo<Geometry>(() => ({ start, days, dayPx, today, viewLeft }), [start, days, dayPx, today, viewLeft])
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el) return
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      // Round to a few days so rows only re-render when it matters
+      frame = requestAnimationFrame(() => setViewLeft(Math.round(el.scrollLeft / 40) * 40))
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => {
+      cancelAnimationFrame(frame)
+      el.removeEventListener('scroll', onScroll)
+    }
+  }, [scrollerRef])
+  const width = days * dayPx
+  const todayIdx = dayOffset(start, today)
+  const showToday = todayIdx >= 0 && todayIdx < days
+  const sprintLines = sprints.map((s) => ({ id: s.id, left: spanPx(start, days, s.start, s.start, dayPx).left }))
+  const [zooming, setZooming] = useState(false)
+  const scale = nearestScale(dayPx)
+  const zoomLabel = `${scale.label} view`
+
+  // Keep the date under the anchor still while zooming
+  const anchor = useRef<{ day: number; x: number } | null>(null)
+  const pxRef = useRef(dayPx)
+  useLayoutEffect(() => {
+    pxRef.current = dayPx
+  }, [dayPx])
+  const zoomAround = useCallback(
+    (next: number, x?: number) => {
+      const el = scrollerRef.current
+      const px = clampDayPx(next)
+      if (px === pxRef.current) return
+      if (el) {
+        const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
+        const ax = x ?? (el.clientWidth - nameW) / 2
+        anchor.current = { day: (el.scrollLeft + ax) / pxRef.current, x: ax }
+      }
+      onZoom(px)
+    },
+    [onZoom, scrollerRef],
+  )
+  useLayoutEffect(() => {
+    const el = scrollerRef.current
+    const a = anchor.current
+    if (!el || !a) return
+    anchor.current = null
+    el.scrollLeft = Math.max(0, a.day * dayPx - a.x)
+  }, [dayPx, scrollerRef])
+
+  // Divider drag: every 120px doubles or halves the day width
+  const onZoomDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const target = e.currentTarget
+    try {
+      target.setPointerCapture(e.pointerId)
+    } catch {
+      // test DOMs
+    }
+    const originX = e.clientX
+    const from = pxRef.current
+    setZooming(true)
+    const move = (ev: PointerEvent) => zoomAround(zoomFromDrag(from, ev.clientX - originX))
+    const up = () => {
+      setZooming(false)
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', up)
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', up)
+  }
+
+  const onZoomKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') zoomAround(pxRef.current * 1.25)
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') zoomAround(pxRef.current / 1.25)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  // Ctrl or Cmd and the wheel, and trackpad pinch (which browsers send as ctrl+wheel)
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      const rect = el.getBoundingClientRect()
+      const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
+      zoomAround(pxRef.current * Math.exp(-e.deltaY / 300), e.clientX - rect.left - nameW)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [scrollerRef, zoomAround])
+
+  return (
+    <div
+      ref={scrollerRef}
+      className={cn(
+        'relative max-h-[calc(100dvh-16rem)] min-h-96 overflow-auto rounded-3xl border bg-card [--name-w:3.25rem] sm:[--name-w:17rem]',
+        zooming && 'cursor-col-resize select-none',
+      )}
+      role="region"
+      aria-label={ariaLabel}
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+          e.preventDefault()
+          zoomAround(pxRef.current * 1.4)
+        } else if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+          e.preventDefault()
+          zoomAround(pxRef.current / 1.4)
+        }
+      }}
+    >
+      <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
+        <Header geo={geo} sprints={sprints} focus={focus} nameLabel={nameLabel} onZoomDrag={onZoomDrag} onZoomKey={onZoomKey} zoomLabel={zoomLabel} dragging={zooming} />
+        <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
+
+        <div className="relative">
+          {groups.map((g) => {
+            const isCollapsed = collapsed.has(g.id)
+            return (
+              <section key={g.id} aria-label={g.title}>
+                <div className="flex border-b bg-muted/60">
+                  <button
+                    type="button"
+                    onClick={() => onToggleGroup(g.id)}
+                    aria-expanded={!isCollapsed}
+                    className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center gap-2 px-2 py-1.5 text-left sm:px-3"
+                  >
+                    <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isCollapsed && '-rotate-90')} />
+                    <span className="font-display text-sm font-bold whitespace-nowrap text-div-navy dark:text-white">{g.title}</span>
+                    <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
+                      {g.rows.length} {g.rows.length === 1 ? 'person' : 'people'}
+                      {g.subtitle ? ` · ${g.subtitle}` : ''}
+                    </span>
+                    {g.badge}
+                  </button>
+                </div>
+                {!isCollapsed && g.rows.map((row) => <Row key={row.id} row={row} geo={geo} onSelect={onSelect} edit={edit} />)}
+              </section>
+            )
+          })}
+
+          <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: 'var(--name-w)' }} aria-hidden>
+            {sprintLines.map((s) => (
+              <div key={s.id} className="absolute inset-y-0 w-px bg-div-blue/25" style={{ left: s.left }} />
+            ))}
+            {focus && (
+              <div
+                className="absolute inset-y-0 border-x border-div-blue/30 bg-div-blue/[0.03]"
+                style={spanPx(start, days, focus.start, focus.end, dayPx)}
+              />
+            )}
+            {showToday && <div className="absolute inset-y-0 z-[2] w-0.5 bg-div-blue" style={{ left: todayIdx * dayPx + dayPx / 2 - 1 }} />}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
