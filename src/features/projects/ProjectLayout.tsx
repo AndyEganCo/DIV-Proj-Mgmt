@@ -23,6 +23,7 @@ const TABS = [
   { to: 'documents', label: 'Documents' },
   { to: 'equipment', label: 'Equipment' },
   { to: 'shipping', label: 'Shipping' },
+  { to: 'schedule', label: 'Schedule' },
   { to: 'change-orders', label: 'Change orders' },
   { to: 'budget', label: 'Budget' },
   { to: 'status', label: 'Status report' },

@@ -69,6 +69,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
   'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
+  'schedule.slipped': { label: 'Schedule slipped', icon: CalendarClock, tone: 'warn' },
   'siteLog.submitted': { label: 'Daily log', icon: NotebookPen, tone: 'info' },
   'rfi.sent': { label: 'RFI sent', icon: FileQuestion, tone: 'info' },
   'rfi.answered': { label: 'RFI answered', icon: MessageSquareReply, tone: 'info' },

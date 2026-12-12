@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -251,6 +251,7 @@ export type NotificationEvent =
   | 'project.converted'
   | 'project.roleAssigned'
   | 'statusReport.published'
+  | 'schedule.slipped'
   | 'siteLog.submitted'
   | 'rfi.sent'
   | 'rfi.answered'
@@ -760,6 +761,8 @@ export interface Milestone {
   /** 0 to 100 */
   percentComplete: number
   sortOrder: number
+  /** Target in the approved baseline. Set when the project schedule rolls up into this milestone. */
+  baselineTarget?: ISODate
 }
 
 export type BillingContractStatus = 'Executed' | 'Pending' | 'Not issued'
@@ -814,7 +817,15 @@ export interface StatusReportSnapshot {
   /** Client facing phase, 0 to 4 */
   phaseIndex: number
   phaseEstCompletion: ISODate | null
-  milestones: { name: string; start: ISODate; target: ISODate; percentComplete: number; state: MilestoneState }[]
+  milestones: {
+    name: string
+    start: ISODate
+    target: ISODate
+    percentComplete: number
+    state: MilestoneState
+    /** Days the target sits past the baseline. Missing on reports published before the project schedule. */
+    slipDays?: number
+  }[]
   /** Open client action items and RFIs. issueId holds the RFI id on an RFI row (older snapshots have issues only). */
   actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean; kind?: 'issue' | 'rfi'; link?: string }[]
   financials: {
@@ -843,6 +854,41 @@ export interface StatusReport {
   updatedAt: ISODateTime
   publishedById: Id | null
   publishedAt: ISODateTime | null
+}
+
+// ---------- Project schedule (Gantt) ----------
+
+export type ScheduleTaskKind = 'task' | 'milestone'
+
+/**
+ * One bar or milestone on a project's Gantt. Dependencies are finish to start:
+ * a task starts the day after its last predecessor finishes. MS Project or
+ * D365 project operations later.
+ */
+export interface ScheduleTask {
+  id: Id
+  projectId: Id
+  phase: ProjectStage
+  name: string
+  kind: ScheduleTaskKind
+  /** The approved plan. Moves only when the PM rebaselines. */
+  baselineStart: ISODate
+  baselineFinish: ISODate
+  /** The current forecast */
+  start: ISODate
+  finish: ISODate
+  actualStart: ISODate | null
+  actualFinish: ISODate | null
+  /** 0 to 100 */
+  percentComplete: number
+  /** Finish to start predecessors */
+  dependsOn: Id[]
+  ownerId: Id | null
+  /** The status report milestone this task rolls into */
+  milestoneId: Id | null
+  /** Why the forecast moved, shown on slipping tasks */
+  note: string
+  sortOrder: number
 }
 
 // ---------- Change orders ----------
@@ -1373,6 +1419,7 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  scheduleTasks: ScheduleTask[]
   viewScopes: ViewScopeRule[]
   rfis: Rfi[]
   submittals: Submittal[]
