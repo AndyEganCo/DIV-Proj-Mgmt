@@ -12,9 +12,9 @@ describe('leadership dashboard', () => {
     for (const title of ['Issue aging', 'Opened vs closed', 'Engineering utilization', 'Shipping exceptions'])
       expect(screen.getByText(title, { selector: '[data-slot=card-title]' })).toBeInTheDocument()
     const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('row')).toHaveLength(7)
+    expect(within(table).getAllByRole('row')).toHaveLength(10)
     expect(within(table).getByText('Grace Fellowship Worship Center')).toBeInTheDocument()
-    expect(within(table).getAllByText(/At risk|Watch|On track/).length).toBe(6)
+    expect(within(table).getAllByText(/At risk|Watch|On track/).length).toBe(9)
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
   })
 

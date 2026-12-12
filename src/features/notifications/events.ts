@@ -13,6 +13,7 @@ import {
   ClipboardX,
   CirclePlus,
   FileStack,
+  Handshake,
   MessageSquare,
   MessagesSquare,
   PackageCheck,
@@ -55,6 +56,8 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.approved': { label: 'Client signed off', icon: BadgeCheck, tone: 'done' },
   'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
+  'project.converted': { label: 'New project', icon: Handshake, tone: 'info' },
+  'project.roleAssigned': { label: 'Added to a team', icon: UserCheck, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

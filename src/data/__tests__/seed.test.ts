@@ -8,7 +8,7 @@ describe('demo seed', () => {
   })
 
   it('has realistic volume', () => {
-    expect(db.projects).toHaveLength(6)
+    expect(db.projects).toHaveLength(9)
     expect(db.users.length).toBeGreaterThan(25)
     expect(db.issues.length).toBeGreaterThan(80)
     expect(db.assignments.length).toBeGreaterThan(150)

@@ -27,11 +27,13 @@ import { GlobalSearch } from '@/features/search/GlobalSearch'
 import { DemoTour } from '@/features/tour/DemoTour'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { useNewConversionCount } from '@/features/new-projects/hooks'
 import { NAV } from './nav'
 
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { data: notifications = [] } = useQuery({ queryKey: ['notifications', 'mine'], queryFn: listMyNotifications })
   const unread = notifications.filter((n) => !n.read).length
+  const { data: newProjects = 0 } = useNewConversionCount()
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3">
       {NAV.filter((item) => (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio())).map(({ to, label, icon: Icon, ...rest }) => (
@@ -49,6 +51,11 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
         >
           <Icon className="size-4" />
           <span className="flex-1">{label}</span>
+          {to === '/new-projects' && newProjects > 0 && (
+            <span className="rounded-full bg-div-blue px-2 text-xs font-bold text-div-navy" aria-label={`${newProjects} new`}>
+              {newProjects}
+            </span>
+          )}
           {to === '/notifications' && unread > 0 && (
             <span className="rounded-full bg-div-blue px-2 text-xs font-bold text-div-navy">{unread}</span>
           )}

@@ -28,13 +28,14 @@ import {
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
 import { seedChecklists } from './checklists'
+import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
 import { createRandom } from './random'
 
-export const DB_VERSION = 11
+export const DB_VERSION = 12
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -84,6 +85,7 @@ export function buildSeed(): DemoDatabase {
     jobRuns: [],
     clientApprovals: [],
     calendarFeeds: [],
+    conversions: [],
   }
 
   // ---------- Users ----------
@@ -695,6 +697,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
+
+  // ---------- Sales handoff: recently converted projects from D365 (fixed values, run last) ----------
+  seedConversions(db)
 
   return db
 }
