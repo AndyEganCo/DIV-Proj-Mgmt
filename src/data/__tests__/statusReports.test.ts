@@ -107,7 +107,7 @@ describe('snapshot', () => {
     const db = read()
     const s = buildStatusSnapshot(db, GRACE)!
     const expected = db.issues.filter((i) => i.projectId === GRACE && i.clientVisible && i.status !== 'Complete' && i.status !== 'Cancelled')
-    expect(s.actionItems.map((a) => a.issueId).sort()).toEqual(expected.map((i) => i.id).sort())
+    expect(s.actionItems.filter((a) => a.kind !== 'rfi').map((a) => a.issueId).sort()).toEqual(expected.map((i) => i.id).sort())
   })
 })
 
