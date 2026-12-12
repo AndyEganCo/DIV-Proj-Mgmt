@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { useCreateStatusDraft, useDeleteStatusDraft, useProjectStatus, usePublishStatusReport, useStatusReport, useStatusReports, useStatusSuggestions, useUpdateStatusDraft } from './hooks'
 import { HealthBadge } from './parts'
 import { StatusReportDocument } from './StatusReportDocument'
+import { ClientUpdateButton } from './ClientUpdateDialog'
 
 /**
  * /projects/:projectId/status and /status/:reportId. History on the left, the
@@ -47,7 +48,9 @@ export function StatusReportsTab() {
           <h2 className="font-display text-lg font-bold">Status reports</h2>
           <p className="text-sm text-muted-foreground">Weekly client report built from this project's schedule, action items and financials.</p>
         </div>
-        {draft ? (
+        <div className="flex flex-wrap gap-2">
+          <ClientUpdateButton projectId={projectId} />
+          {draft ? (
           <Button variant="outline" asChild>
             <Link to={`/projects/${projectId}/status/${draft.id}`}>
               <FileText /> Open draft
@@ -57,7 +60,8 @@ export function StatusReportsTab() {
           <Button onClick={startDraft} disabled={create.isPending}>
             <Plus /> New report
           </Button>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
