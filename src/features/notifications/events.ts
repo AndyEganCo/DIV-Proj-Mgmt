@@ -102,6 +102,9 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'changeOrder.sent': { label: 'Change order to sign', icon: FilePen, tone: 'info' },
   'changeOrder.signed': { label: 'Change order signed', icon: BadgeCheck, tone: 'done' },
   'changeOrder.declined': { label: 'Change order declined', icon: Undo2, tone: 'warn' },
+  'closeout.signoffRequested': { label: 'Closeout sign off', icon: FilePen, tone: 'info' },
+  'closeout.signed': { label: 'Closeout signed', icon: BadgeCheck, tone: 'done' },
+  'closeout.closed': { label: 'Project closed out', icon: BadgeCheck, tone: 'done' },
   'project.converted': { label: 'New project', icon: Handshake, tone: 'info' },
   'project.roleAssigned': { label: 'Added to a team', icon: UserCheck, tone: 'info' },
 }

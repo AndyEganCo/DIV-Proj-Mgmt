@@ -45,6 +45,7 @@ import { seedExpenses } from './expenses'
 import { seedClientUpdates } from './clientUpdates'
 import { seedClosedOutProject, seedService } from './service'
 import { seedLessons } from './lessons'
+import { seedCloseout } from './closeout'
 import { seedPortalHub } from './portalHub'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
@@ -52,7 +53,7 @@ import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 31
+export const DB_VERSION = 32
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -174,6 +175,7 @@ export function buildSeed(): DemoDatabase {
     drawingStatus: [],
     changeOrders: [],
     projectBudgets: [],
+    closeouts: [],
     portalInvites: [],
     portalMessages: [],
     portalResources: [],
@@ -810,6 +812,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Lessons learned and project templates (fixed values) ----------
   seedLessons(db, today)
+
+  // ---------- Closeout: package, training, final acceptance (fixed values, after service and lessons) ----------
+  seedCloseout(db, today)
 
   // Last: people see only the D365 number. Keep the P- key internal.
   return showD365Numbers(db)

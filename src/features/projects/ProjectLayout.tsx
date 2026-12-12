@@ -32,6 +32,7 @@ const TABS = [
   { to: 'client', label: 'Client portal' },
   { to: 'risks', label: 'Risks' },
   { to: 'labels', label: 'QR labels' },
+  { to: 'closeout', label: 'Closeout' },
   { to: 'service', label: 'Warranty and service' },
   { to: 'lessons', label: 'Lessons' },
   { to: 'team', label: 'Team and schedule' },
