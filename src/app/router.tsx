@@ -10,6 +10,7 @@ import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
+import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
@@ -39,7 +40,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <ProjectOverviewPage /> },
               { path: 'issues', element: <ProjectIssuesPage /> },
-              { path: 'issues/:issueId', element: <ComingSoon title="Issue detail">Fields, people, updates, photos and history.</ComingSoon> },
+              { path: 'issues/:issueId', element: <IssueDetailPage /> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },

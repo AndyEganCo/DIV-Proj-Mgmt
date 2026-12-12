@@ -1,0 +1,62 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { getIssue, listMyNotifications, signInAs } from '@/data/api'
+import { renderApp } from '@/test/render'
+
+const PATH = '/projects/p-p-1042/issues/i-p-1042-2'
+
+describe('issue detail page', () => {
+  it('shows the issue with its fields, people and updates', async () => {
+    await renderApp(PATH)
+    const detail = (await getIssue('i-p-1042-2'))!
+    expect(await screen.findByRole('button', { name: detail.issue.title })).toBeInTheDocument()
+    expect(screen.getByText('P-1042 T-0002')).toBeInTheDocument()
+    expect(screen.getByLabelText('Status')).toHaveValue(detail.issue.status)
+    expect(screen.getByLabelText('Priority')).toHaveValue(detail.issue.priority)
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Inform on complete' })).toHaveTextContent('Marcus Bell'))
+    expect(screen.getByLabelText('Write an update')).toBeInTheDocument()
+  })
+
+  it('posts an update with an @mention that notifies the person', async () => {
+    const user = userEvent.setup()
+    await renderApp(PATH)
+    const box = await screen.findByLabelText('Write an update')
+    await user.type(box, 'Can you check the rack @Sam')
+    const list = await screen.findByRole('listbox', { name: 'Mention someone' })
+    const option = within(list).getByRole('option', { name: /Sam Rivera/ })
+    await user.click(option)
+    await user.type(box, 'thanks')
+    await user.click(screen.getByRole('button', { name: /Post update/ }))
+
+    await waitFor(() => expect(screen.getByText('@Sam Rivera')).toBeInTheDocument())
+    await signInAs('u-sam-rivera')
+    const mine = await listMyNotifications()
+    expect(mine.some((n) => n.event === 'issue.mentioned' && n.link === PATH)).toBe(true)
+  })
+
+  it('asks for a note when closing and then shows it in the thread and history', async () => {
+    const user = userEvent.setup()
+    await renderApp(PATH)
+    await screen.findByLabelText('Status')
+    const before = (await getIssue('i-p-1042-2'))!.issue
+    if (before.status === 'Complete' || before.status === 'Cancelled') return
+
+    await user.click(screen.getByRole('button', { name: /Mark complete/ }))
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: 'Close as complete' })
+    expect(submit).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Note'), 'Swapped the DSP card')
+    await user.click(submit)
+
+    await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('Complete'))
+    expect(screen.getByText('Closed as complete: Swapped the DSP card')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /History/ }))
+    const tab = await screen.findByRole('tabpanel')
+    await waitFor(() => expect(tab).toHaveTextContent(/Marcus Bell changed Status from .+ to Complete/))
+  })
+
+  it('shows a friendly message for an issue that does not exist', async () => {
+    await renderApp('/projects/p-p-1042/issues/nope')
+    expect(await screen.findByText('Issue not found')).toBeInTheDocument()
+  })
+})

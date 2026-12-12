@@ -114,9 +114,11 @@ export async function createIssue(input: NewIssue): Promise<Issue> {
 
 export type IssuePatch = Partial<Omit<Issue, 'id' | 'projectId' | 'seq' | 'createdAt' | 'createdById' | 'closedDate'>>
 
-const TRACKED: (keyof Issue)[] = ['status', 'priority', 'dueDate', 'assigneeId', 'title', 'nextStep', 'system', 'activityArea', 'reason', 'locationId', 'meetingAgenda', 'clientVisible']
+const TRACKED: (keyof Issue)[] = ['status', 'priority', 'dueDate', 'assigneeId', 'title', 'nextStep', 'system', 'activityArea', 'reason', 'locationId', 'meetingAgenda', 'clientVisible', 'startDate', 'ownerPmId', 'description', 'tags', 'documentRevisionId']
 
-export async function updateIssue(id: Id, patch: IssuePatch): Promise<Issue> {
+const auditValue = (v: unknown) => (v == null ? null : Array.isArray(v) ? v.join(', ') : String(v))
+
+export async function updateIssue(id: Id, patch: IssuePatch, opts: { note?: string } = {}): Promise<Issue> {
   await latency()
   const me = requireCurrentUser()
   return write((db) => {
@@ -140,8 +142,8 @@ export async function updateIssue(id: Id, patch: IssuePatch): Promise<Issue> {
         actorId: me.id,
         action: 'updated',
         field,
-        oldValue: before[field] == null ? null : String(before[field]),
-        newValue: issue[field] == null ? null : String(issue[field]),
+        oldValue: auditValue(before[field]),
+        newValue: auditValue(issue[field]),
         at: nowIso,
       }),
     )
@@ -156,7 +158,7 @@ export async function updateIssue(id: Id, patch: IssuePatch): Promise<Issue> {
         recipientIds: [issue.ownerPmId, issue.assigneeId ?? '', ...peopleWith(db, id, 'informComplete', 'watcher', 'responsible')],
         actorId: me.id,
         title: `${name} ${issue.status === 'Complete' ? 'completed' : 'cancelled'}`,
-        body: issue.title,
+        body: opts.note ? `${issue.title}. ${me.name}: ${opts.note}` : issue.title,
         link: link(issue),
         projectId: issue.projectId,
       })
