@@ -28,7 +28,7 @@ import {
 import { seedNotifications } from './notifications'
 import { createRandom } from './random'
 
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
