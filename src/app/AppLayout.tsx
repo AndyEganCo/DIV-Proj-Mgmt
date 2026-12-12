@@ -17,7 +17,9 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { canViewPortfolio, getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { useDailyJobsOnLoad } from '@/features/notifications/hooks'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { GlobalSearch } from '@/features/search/GlobalSearch'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV } from './nav'
@@ -68,6 +70,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  useDailyJobsOnLoad()
 
   return (
     <div className="flex min-h-dvh">
@@ -90,6 +93,7 @@ export function AppLayout() {
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
+          <GlobalSearch />
           <div className="flex-1" />
           <NotificationBell />
           <NewIssueButton compact className="max-sm:size-9 max-sm:px-0" />

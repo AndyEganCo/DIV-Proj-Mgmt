@@ -1,6 +1,7 @@
-import { latency, newId, read, write } from '../store'
+import { latency, read, write } from '../store'
 import type { Id, Notification, NotificationChannel, NotificationEvent, NotificationFrequency, OutboxMessage } from '../types'
-import { prefFor } from './notify'
+import { now } from '@/lib/dates'
+import { prefFor, queueDailyDigests } from './notify'
 import { requireCurrentUser } from './session'
 
 export const NOTIFICATION_CHANNELS: NotificationChannel[] = ['inApp', 'email', 'teams']
@@ -71,33 +72,10 @@ export async function updateMyNotificationPrefs(patch: Partial<NotificationPrefs
 /**
  * Mock of the 7 AM digest job (a Supabase cron later). For everyone on daily
  * email or Teams, rolls up the last 24 hours of notices into one message per
- * channel. Returns how many digests went out.
+ * channel. Returns how many digests went out. The daily job (runDailyJobs)
+ * sends the same digests once a day; this button sends them on demand.
  */
 export async function sendDailyDigest(): Promise<number> {
   await latency()
-  return write((db) => {
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-    const createdAt = new Date().toISOString()
-    let sent = 0
-    for (const user of db.users) {
-      const recent = db.notifications.filter((n) => n.userId === user.id && n.createdAt >= since)
-      if (!recent.length) continue
-      for (const channel of ['email', 'teams'] as const) {
-        if (prefFor(db, user.id, channel) !== 'daily') continue
-        db.outbox.unshift({
-          id: newId('ob'),
-          channel,
-          to: [channel === 'email' ? user.email : user.name],
-          subject: `Your daily digest: ${recent.length} ${recent.length === 1 ? 'update' : 'updates'}`,
-          body: `Here is what changed on your projects in the last 24 hours.`,
-          link: '/notifications',
-          event: recent[0].event,
-          createdAt,
-          digestItems: recent.map((n) => ({ title: n.title, link: n.link })),
-        })
-        sent += 1
-      }
-    }
-    return sent
-  })
+  return write((db) => queueDailyDigests(db, now().toISOString()).length)
 }

@@ -1,4 +1,5 @@
 import { daysPast, formatDate, now, shiftISO, todayISO } from '@/lib/dates'
+import { runDailyJobsIn } from '../api/jobs'
 import { notify } from '../api/notify'
 import type { DemoDatabase, Issue } from '../types'
 
@@ -63,31 +64,6 @@ export function seedNotifications(db: DemoDatabase) {
         link: link(issue),
         projectId: issue.projectId,
         at: `${issue.closedDate}T16:00:00.000Z`,
-      })
-
-    // The overnight job: items due tomorrow, and items that went past due today
-    const open = !issue.closedDate && issue.dueDate
-    if (open && daysPast(issue.dueDate!) === -1)
-      notify(db, {
-        event: 'issue.dueSoon',
-        recipientIds: [issue.assigneeId ?? ''],
-        actorId: SYSTEM,
-        title: `${label(issue)} is due tomorrow`,
-        body: issue.title,
-        link: link(issue),
-        projectId: issue.projectId,
-        at: `${shiftISO(today, -1)}T23:00:00.000Z`,
-      })
-    if (open && daysPast(issue.dueDate!) === 1)
-      notify(db, {
-        event: 'issue.pastDue',
-        recipientIds: [issue.assigneeId ?? '', issue.ownerPmId],
-        actorId: SYSTEM,
-        title: `${label(issue)} is past due`,
-        body: `${issue.title}. It was due yesterday.`,
-        link: link(issue),
-        projectId: issue.projectId,
-        at: `${shiftISO(today, -1)}T23:00:00.000Z`,
       })
   }
 
@@ -200,6 +176,12 @@ export function seedNotifications(db: DemoDatabase) {
         at: r.decidedAt,
       })
   }
+
+  // Yesterday's 7 AM reminder run, through the real job, so run history and
+  // reminders look lived in. Today's run happens when the app first opens.
+  const run = runDailyJobsIn(db, yesterday, 'auto', null)
+  run.id = 'job-seed-1'
+  run.ranAt = new Date(`${yesterday}T07:00:00`).toISOString()
 
   // Stable ids and order, and older notices mostly read
   db.notifications.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.userId.localeCompare(b.userId) || a.title.localeCompare(b.title))
