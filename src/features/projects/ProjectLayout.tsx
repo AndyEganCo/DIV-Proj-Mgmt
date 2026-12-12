@@ -28,37 +28,39 @@ export function ProjectLayout() {
   if (!project) return <p>Project not found.</p>
   return (
     <div>
-      <PageHeader
-        eyebrow={`${project.code} · ${project.number} · ${project.client.name}`}
-        title={project.name}
-        highlight={project.name.split(' ')[0]}
-        actions={
-          <>
-            <Button variant="outline" asChild>
-              <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
-                SharePoint folder <ExternalLink />
-              </a>
-            </Button>
-            {PUNCH_STAGES.includes(project.stage) && !onPunchTab && <StartPunchWalkButton projectId={project.id} />}
-          </>
-        }
-      />
-      <div className="mb-6 flex gap-1 overflow-x-auto border-b">
-        {TABS.map((t) => (
-          <NavLink
-            key={t.to}
-            to={t.to}
-            end={t.end}
-            className={({ isActive }) =>
-              cn(
-                '-mb-px border-b-2 border-transparent px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
-                isActive && 'border-div-blue text-foreground',
-              )
-            }
-          >
-            {t.label}
-          </NavLink>
-        ))}
+      <div data-print="hide">
+        <PageHeader
+          eyebrow={`${project.code} · ${project.number} · ${project.client.name}`}
+          title={project.name}
+          highlight={project.name.split(' ')[0]}
+          actions={
+            <>
+              <Button variant="outline" asChild>
+                <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
+                  SharePoint folder <ExternalLink />
+                </a>
+              </Button>
+              {PUNCH_STAGES.includes(project.stage) && !onPunchTab && <StartPunchWalkButton projectId={project.id} />}
+            </>
+          }
+        />
+        <div className="mb-6 flex gap-1 overflow-x-auto border-b">
+          {TABS.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) =>
+                cn(
+                  '-mb-px border-b-2 border-transparent px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
+                  isActive && 'border-div-blue text-foreground',
+                )
+              }
+            >
+              {t.label}
+            </NavLink>
+          ))}
+        </div>
       </div>
       <Outlet context={{ project }} />
     </div>
