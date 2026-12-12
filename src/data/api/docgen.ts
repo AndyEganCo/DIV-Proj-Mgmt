@@ -14,9 +14,13 @@ import type {
   KickoffForm,
   Project,
   RfiForm,
+  Submittal,
   TransmittalForm,
 } from '../types'
 import { isClosed, issueNumber } from './issues'
+import { rfiNumber } from './rfis'
+import { submittalNumber } from './submittals'
+import { partyInfo } from './workflow'
 import { requireCurrentUser } from './session'
 
 /**
@@ -183,7 +187,11 @@ export function nextDocNumber(db: DemoDatabase, projectId: Id, kind: GeneratedDo
     const register = db.documents.filter((d) => d.projectId === projectId && d.type === 'Change Order').map((d) => seqOf(d.number))
     return `CO-${two(Math.max(0, ...generated, ...register) + 1)}`
   }
-  const prefix = kind === 'rfi' ? 'RFI' : kind === 'transmittal' ? 'TR' : 'KO'
+  if (kind === 'rfi') {
+    const register = db.rfis.filter((r) => r.projectId === projectId).map((r) => r.seq)
+    return rfiNumber(Math.max(0, ...generated, ...register) + 1)
+  }
+  const prefix = kind === 'transmittal' ? 'TR' : 'KO'
   return `${prefix}-${two(Math.max(0, ...generated) + 1)}`
 }
 
@@ -265,12 +273,21 @@ export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id, userId: I
   let number = nextDocNumber(db, projectId, 'changeOrder')
   let title = ''
   let narrative = ''
+  let rfiRef = ''
   const equipment: CoFormLine[] = []
   if (source?.kind === 'issue') {
     const issue = db.issues.find((i) => i.id === source.id)
     if (issue) {
       title = issue.title
       narrative = `This change order covers ${issue.title.charAt(0).toLowerCase()}${issue.title.slice(1)} (${issueNumber(issue.seq)}).${issue.description ? ` ${issue.description}` : ''}`
+    }
+  } else if (source?.kind === 'rfi') {
+    const rfi = db.rfis.find((r) => r.id === source.id)
+    if (rfi) {
+      rfiRef = rfiNumber(rfi.seq)
+      title = `${rfi.subject} per ${rfiRef}`
+      const answer = latestAnswer(db, rfi.id)
+      narrative = `This change order covers the changes from the ${rfiRef} response, ${rfi.subject.charAt(0).toLowerCase()}${rfi.subject.slice(1)}.${rfi.proposal ? ` ${rfi.proposal}` : ''}${answer ? ` Response: ${answer.body}` : ''}`
     }
   } else if (source?.kind === 'document') {
     const doc = c.docs.find((d) => d.id === source.id)
@@ -309,11 +326,102 @@ export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id, userId: I
     priorModificationsValue: cents(prior),
     completionBefore: c.project.substantialCompletion,
     completionAfter: c.project.substantialCompletion,
-    rfiRef: '',
+    rfiRef,
+  }
+}
+
+/** The latest answer logged on an RFI thread, if any */
+function latestAnswer(db: DemoDatabase, rfiId: Id) {
+  return db.workflowMessages
+    .filter((m) => m.itemKind === 'rfi' && m.itemId === rfiId && m.kind === 'answer')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+}
+
+const partyLine = (db: DemoDatabase, ref: Parameters<typeof partyInfo>[1]) => {
+  const p = partyInfo(db, ref)
+  return p ? `${p.company} / ${p.name}` : ''
+}
+
+/**
+ * The RFI register entry in Div's RFI form. The register stays the record:
+ * the form only lays out what the RFI already says, plus the answer once logged.
+ */
+export function rfiToForm(db: DemoDatabase, rfiId: Id, today = todayISO()): RfiForm {
+  const rfi = db.rfis.find((r) => r.id === rfiId)
+  if (!rfi) throw new Error('RFI not found')
+  const c = docgenContext(db, rfi.projectId)
+  const to = partyInfo(db, rfi.assignedTo)
+  const answer = latestAnswer(db, rfi.id)
+  const date = rfi.sentAt?.slice(0, 10) ?? today
+  const reference = [rfi.specSection && `Spec ${rfi.specSection}`, rfi.drawingRef].filter(Boolean).join(', ')
+  return {
+    kind: 'rfi',
+    number: rfiNumber(rfi.seq),
+    title: rfi.subject,
+    date,
+    neededBy: rfi.dueDate ?? shiftISO(date, 4),
+    submittedTo: to ? `${to.company} / ${to.name}` : '',
+    submittedByCompany: 'One Diversified',
+    submittedByPerson: nameOf(db, rfi.authorId),
+    projectName: `${c.project.name} - AV`,
+    projectNumber: c.project.number,
+    intro: to ? `The following question is directed to ${to.company} regarding the AV system:` : 'The following question is regarding the AV system:',
+    items: [{ question: rfi.question, proposal: rfi.proposal, reference }],
+    closing: 'Please confirm the proposed change or advise.',
+    attachments: rfi.revisionId ? (db.revisions.find((r) => r.id === rfi.revisionId)?.label ?? 'N/A') : 'N/A',
+    response: answer?.body ?? '',
+    responseBy: answer ? partyLine(db, answer.author) : '',
+    responseDate: answer?.createdAt.slice(0, 10) ?? null,
+  }
+}
+
+const SENDING_FOR_TYPE: Record<Submittal['type'], TransmittalForm['sending']> = {
+  'Product data': 'Product Data',
+  'Shop drawings': 'Shop Drawings',
+  Samples: 'Samples',
+  Mockup: 'Other',
+  'O&M manuals': 'Other',
+  Warranty: 'Other',
+}
+
+/** A submittal's current submission as a transmittal cover sheet to its reviewer. */
+export function submittalToTransmittal(db: DemoDatabase, submittalId: Id, userId: Id, today = todayISO()): TransmittalForm {
+  const sub = db.submittals.find((s) => s.id === submittalId)
+  if (!sub) throw new Error('Submittal not found')
+  const c = docgenContext(db, sub.projectId)
+  const reviewer = partyInfo(db, sub.reviewer)
+  const doc = sub.documentId ? c.docs.find((d) => d.id === sub.documentId) : null
+  const rev = sub.revisionId ? db.revisions.find((r) => r.id === sub.revisionId) : null
+  const sending = SENDING_FOR_TYPE[sub.type]
+  const number = submittalNumber(sub.seq)
+  return {
+    kind: 'transmittal',
+    number: nextDocNumber(db, sub.projectId, 'transmittal'),
+    date: sub.submittedAt?.slice(0, 10) ?? today,
+    projectName: c.project.name,
+    projectNumber: c.project.number,
+    to: { company: reviewer?.company ?? c.gc?.company ?? c.clientName, address: c.project.siteAddress, attn: reviewer?.name ?? '' },
+    re: `${number} Rev ${sub.revision} ${sub.title}`,
+    sending,
+    submittedFor: 'Review and Approval',
+    dueDate: sub.dueDate,
+    items: [
+      {
+        number: doc?.number ?? `${number}${sub.specSection ? ` (${sub.specSection})` : ''}`,
+        name: doc?.title ?? sub.title,
+        revision: rev?.label ?? `Rev ${sub.revision}`,
+        type: sending,
+        copies: 1,
+      },
+    ],
+    remarks: sub.revision > 0 ? `Resubmittal ${sub.revision}. Revised per the reviewer's comments on Rev ${sub.revision - 1}.` : '',
+    cc: sub.distribution.map((p) => partyInfo(db, p)?.name).filter(Boolean).join(', '),
+    fromName: nameOf(db, sub.preparedById || userId),
   }
 }
 
 export function buildRfiDraft(db: DemoDatabase, projectId: Id, userId: Id, source: GeneratedSource | null = null, today = todayISO()): RfiForm {
+  if (source?.kind === 'rfi' && db.rfis.some((r) => r.id === source.id)) return rfiToForm(db, source.id, today)
   const c = docgenContext(db, projectId)
   const to = c.gc ? `${c.gc.company} / ${c.gc.name}` : c.clientName
   let title = ''
@@ -349,6 +457,7 @@ export function buildRfiDraft(db: DemoDatabase, projectId: Id, userId: Id, sourc
 }
 
 export function buildTransmittalDraft(db: DemoDatabase, projectId: Id, userId: Id, source: GeneratedSource | null = null, today = todayISO()): TransmittalForm {
+  if (source?.kind === 'submittal' && db.submittals.some((s) => s.id === source.id)) return submittalToTransmittal(db, source.id, userId, today)
   const c = docgenContext(db, projectId)
   const items: TransmittalForm['items'] = []
   let re = ''
@@ -518,7 +627,25 @@ export async function listDocgenSources(projectId: Id): Promise<Record<Generated
   const issuable = docs
     .filter((d) => d.type === 'Submittal' || d.type === 'Drawing Set')
     .map((d) => ({ source: { kind: 'document' as const, id: d.id, label: `${d.number} ${d.title}` }, detail: `${d.type}, current revision` }))
-  return { changeOrder: [...cos, ...issues], rfi: issues, transmittal: [...issuable, ...transmittals], kickoff: [] }
+  const rfis = db.rfis
+    .filter((r) => r.projectId === projectId && r.status !== 'Void')
+    .sort((a, b) => b.seq - a.seq)
+  const rfiOption = (r: (typeof rfis)[number]) => ({ source: { kind: 'rfi' as const, id: r.id, label: `${rfiNumber(r.seq)} ${r.subject}` }, detail: `RFI, ${r.status}` })
+  // A CO usually follows an RFI answer that changed scope or cost
+  const answeredRfis = rfis.filter((r) => (r.status === 'Answered' || r.status === 'Closed') && r.costImpact !== 'None').map(rfiOption)
+  const submittals = db.submittals
+    .filter((x) => x.projectId === projectId)
+    .sort((a, b) => b.seq - a.seq)
+    .map((x) => ({
+      source: { kind: 'submittal' as const, id: x.id, label: `${submittalNumber(x.seq)} Rev ${x.revision} ${x.title}` },
+      detail: `Submittal, ${x.status}${x.action ? `, ${x.action}` : ''}`,
+    }))
+  return {
+    changeOrder: [...answeredRfis, ...cos, ...issues],
+    rfi: [...rfis.map(rfiOption), ...issues],
+    transmittal: [...submittals, ...issuable, ...transmittals],
+    kickoff: [],
+  }
 }
 
 export async function listGeneratedDocuments(projectId: Id): Promise<GeneratedDocument[]> {

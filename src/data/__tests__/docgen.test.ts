@@ -12,6 +12,8 @@ import {
   fileGeneratedDocument,
   listDocgenSources,
   nextDocNumber,
+  rfiToForm,
+  submittalToTransmittal,
   signInAs,
   updateGeneratedDocument,
 } from '../api'
@@ -60,8 +62,8 @@ describe('drafts fill from project data', () => {
     const db = read()
     // Seed has CO-001 to CO-003 in the register and a generated CO-04 draft
     expect(nextDocNumber(db, GRACE, 'changeOrder')).toBe('CO-05')
-    expect(nextDocNumber(db, GRACE, 'rfi')).toBe('RFI-02')
-    expect(nextDocNumber(db, 'p-p-1057', 'rfi')).toBe('RFI-01')
+    expect(nextDocNumber(db, GRACE, 'rfi')).toBe('RFI-08')
+    expect(nextDocNumber(db, 'p-p-1057', 'rfi')).toBe('RFI-07')
   })
 
   it('fills a change order header, contract values and labor rows', () => {
@@ -115,11 +117,40 @@ describe('drafts fill from project data', () => {
     expect(ko.questions).toHaveLength(17)
   })
 
-  it('offers issues, register COs and transmittals as sources', async () => {
+  it('offers register RFIs, submittals, register COs and transmittals as sources', async () => {
     const s = await listDocgenSources(GRACE)
     expect(s.changeOrder.some((o) => o.source.kind === 'document')).toBe(true)
-    expect(s.rfi.every((o) => o.source.kind === 'issue')).toBe(true)
+    expect(s.changeOrder[0].source).toMatchObject({ kind: 'rfi', label: 'RFI-04 Dedicated circuits for the AV racks' })
+    expect(s.rfi[0].source.kind).toBe('rfi')
+    expect(s.rfi.some((o) => o.source.kind === 'issue')).toBe(true)
+    expect(s.transmittal[0].source.kind).toBe('submittal')
     expect(s.transmittal.some((o) => o.source.kind === 'transmittal')).toBe(true)
+  })
+
+  it('lays out a register RFI in the Div form without retyping it', () => {
+    const db = read()
+    const rfi = db.rfis.find((r) => r.projectId === GRACE && r.seq === 4)!
+    const f = rfiToForm(db, rfi.id)
+    expect(f.number).toBe('RFI-04')
+    expect(f.title).toBe(rfi.subject)
+    expect(f.items).toEqual([{ question: rfi.question, proposal: rfi.proposal, reference: `Spec ${rfi.specSection}, ${rfi.drawingRef}` }])
+    expect(f.response).toMatch(/TP-1 has the spaces/)
+    expect(f.responseDate).toBe(rfi.answeredAt!.slice(0, 10))
+    expect(buildRfiDraft(db, GRACE, MARCUS, { kind: 'rfi', id: rfi.id, label: '' })).toEqual(f)
+  })
+
+  it('starts a CO from an answered RFI and a transmittal from a submittal', () => {
+    const db = read()
+    const rfi = db.rfis.find((r) => r.projectId === GRACE && r.seq === 4)!
+    const co = buildChangeOrderDraft(db, GRACE, MARCUS, { kind: 'rfi', id: rfi.id, label: '' })
+    expect(co.rfiRef).toBe('RFI-04')
+    expect(co.title).toBe('Dedicated circuits for the AV racks per RFI-04')
+    const sub = db.submittals.find((x) => x.projectId === GRACE && x.seq === 2)!
+    const t = submittalToTransmittal(db, sub.id, MARCUS)
+    expect(t.re).toBe(`SUB-002 Rev 0 ${sub.title}`)
+    expect(t.sending).toBe('Product Data')
+    expect(t.items).toHaveLength(1)
+    expect(t.to.attn).not.toBe('')
   })
 })
 
@@ -162,6 +193,6 @@ describe('generated documents api', () => {
 
   it('seeds a filed RFI and transmittal and a CO draft on P-1042', () => {
     const docs = read().generatedDocuments.filter((d) => d.projectId === GRACE)
-    expect(docs.map((d) => `${d.number} ${d.status}`).sort()).toEqual(['CO-04 draft', 'RFI-01 filed', 'TR-01 filed'])
+    expect(docs.map((d) => `${d.number} ${d.status}`).sort()).toEqual(['CO-04 draft', 'RFI-04 filed', 'TR-01 filed'])
   })
 })

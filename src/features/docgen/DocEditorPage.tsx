@@ -44,6 +44,14 @@ function Editor({ view }: { view: View }) {
   const guide = DOC_GUIDES[doc.kind]
   const flags = form.kind === 'changeOrder' ? coApprovalFlags(form) : []
   const base = `/projects/${doc.projectId}/generate`
+  const sourceLink =
+    doc.source?.kind === 'rfi'
+      ? `/projects/${doc.projectId}/rfis/${doc.source.id}`
+      : doc.source?.kind === 'submittal'
+        ? `/projects/${doc.projectId}/submittals/${doc.source.id}`
+        : doc.source?.kind === 'issue'
+          ? `/projects/${doc.projectId}/issues/${doc.source.id}`
+          : null
 
   const save = async () => {
     if (!dirty) return true
@@ -98,7 +106,16 @@ function Editor({ view }: { view: View }) {
           <p className="text-sm text-muted-foreground">
             {doc.status === 'filed'
               ? `Filed v${doc.version} on ${formatDate(doc.filedAt?.slice(0, 10))} by ${view.filedByName}.`
-              : `Draft started by ${view.createdByName}${doc.source ? ` from ${doc.source.label}` : ''}.`}{' '}
+              : `Draft started by ${view.createdByName}.`}{' '}
+            {sourceLink && (
+              <>
+                From{' '}
+                <Link to={sourceLink} className="text-div-blue-deep hover:underline dark:text-div-blue">
+                  {doc.source?.label}
+                </Link>
+                .{' '}
+              </>
+            )}
             {dirty && <span className="font-medium text-foreground">Unsaved changes.</span>}
           </p>
         </div>

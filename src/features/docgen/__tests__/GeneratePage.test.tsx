@@ -9,7 +9,7 @@ describe('generate documents', () => {
     expect(await screen.findByRole('heading', { name: 'Generate documents' })).toBeInTheDocument()
     for (const name of [/Generate change order/, /Generate RFI/, /Generate submittal transmittal/, /Generate kickoff and turnover/]) expect(screen.getByRole('button', { name })).toBeInTheDocument()
     const list = await screen.findByRole('list', { name: 'Generated documents' })
-    expect(within(list).getByText('RFI-01')).toBeInTheDocument()
+    expect(within(list).getByText('RFI-04')).toBeInTheDocument()
     expect(within(list).getByText('CO-04')).toBeInTheDocument()
   })
 
@@ -18,19 +18,19 @@ describe('generate documents', () => {
     await renderApp('/projects/p-p-1042/generate')
     await user.click(await screen.findByRole('button', { name: /Generate RFI/ }))
     const source = await screen.findByLabelText('Start from')
-    const issueOption = within(source).getAllByRole('option')[1]
+    const issueOption = within(source).getAllByRole<HTMLOptionElement>('option').find((o) => o.value.startsWith('issue:'))!
     await user.selectOptions(source, issueOption)
     await user.click(screen.getByRole('button', { name: 'Generate draft' }))
-    expect(await screen.findByRole('heading', { name: 'RFI-02' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'RFI-08' })).toBeInTheDocument()
     expect(screen.getAllByText('REQUEST FOR INFORMATION (RFI)').length).toBeGreaterThan(0)
     const title = screen.getByLabelText('Title')
     await user.clear(title)
     await user.type(title, 'Lobby display backing')
     await user.click(screen.getByRole('button', { name: /File to SharePoint/ }))
-    await waitFor(() => expect(read().generatedDocuments.find((d) => d.number === 'RFI-02')?.status).toBe('filed'))
-    const doc = read().generatedDocuments.find((d) => d.number === 'RFI-02')!
+    await waitFor(() => expect(read().generatedDocuments.find((d) => d.number === 'RFI-08')?.status).toBe('filed'))
+    const doc = read().generatedDocuments.find((d) => d.number === 'RFI-08')!
     expect(doc.title).toBe('Lobby display backing')
-    expect(doc.folderPath).toBe('1000-PROJECT_MANAGE/1400-COMMUNICATIONS/1450-RFI/RFI-02 Lobby display backing')
+    expect(doc.folderPath).toBe('1000-PROJECT_MANAGE/1400-COMMUNICATIONS/1450-RFI/RFI-08 Lobby display backing')
     expect(await screen.findByText(/Filed v1/)).toBeInTheDocument()
   })
 
