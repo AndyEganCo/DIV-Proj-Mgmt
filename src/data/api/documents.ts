@@ -1,4 +1,5 @@
 import { latency, read } from '../store'
+import { dpcFolderUrl } from '@/lib/dpcFolders'
 import type { BomLine, DemoDatabase, DocumentRevision, DocumentType, Id, Issue, ProjectDocument, Transmittal } from '../types'
 
 /** Display order for the project Documents tab. */
@@ -52,9 +53,10 @@ function revisionsOf(db: DemoDatabase, documentId: Id) {
 /** Mock SharePoint link. The real one is the driveItem webUrl with the version appended. */
 export function sharePointDocumentUrl(db: DemoDatabase, doc: ProjectDocument, revision?: DocumentRevision | null) {
   const base = db.projects.find((p) => p.id === doc.projectId)?.sharePointUrl ?? 'https://diversified.sharepoint.example'
-  const folder = { 'Drawing Set': 'Drawings', BOM: 'BOM', 'Change Order': 'Change Orders', Submittal: 'Submittals' }[doc.type]
+  // DPC folder for each document type (docs/sharepoint-folders.md)
+  const folder = { 'Drawing Set': '4200-IFC', BOM: '1110-BOM', 'Change Order': '1600-CHANGE_ORDERS', Submittal: '4100-PROJECT_SUBMITTALS' }[doc.type]
   const version = revision ? `?version=${revision.sharePointVersionId}` : ''
-  return `${base}/${encodeURIComponent(folder)}/${encodeURIComponent(doc.number)}${version}`
+  return `${dpcFolderUrl(base, folder, doc.number)}${version}`
 }
 
 /**
