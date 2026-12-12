@@ -26,6 +26,7 @@ import {
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
 import { seedChecklists } from './checklists'
+import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
@@ -133,6 +134,7 @@ export function buildSeed(): DemoDatabase {
     jobRuns: [],
     clientApprovals: [],
     calendarFeeds: [],
+    conversions: [],
     milestones: [],
     billingLines: [],
     statusReports: [],
@@ -713,6 +715,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Client portal: owner rep login, sign off requests, shared documents ----------
   seedPortal(db)
+
+  // ---------- Sales handoff: recently converted projects from D365 (fixed values, before status reports) ----------
+  seedConversions(db)
 
   // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
   seedClosedOutProject(db, today)
