@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -89,6 +90,7 @@ export function AppLayout() {
             <Menu />
           </Button>
           <div className="flex-1" />
+          <NewIssueButton compact className="max-sm:size-9 max-sm:px-0" />
           <Button
             variant="ghost"
             size="icon"
