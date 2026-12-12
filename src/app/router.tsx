@@ -1,5 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoon } from '@/components/ComingSoon'
+import { AdminPage } from '@/features/admin/AdminPage'
+import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
@@ -45,7 +47,7 @@ export const routes: RouteObject[] = [
           { path: 'shipping', element: <ComingSoon title="Shipping">Inbound email queue, late shipments and tracking.</ComingSoon> },
           { path: 'notifications', element: <ComingSoon title="Notifications" /> },
           { path: 'outbox', element: <ComingSoon title="Email and Teams outbox">Every email and Teams post the app would have sent.</ComingSoon> },
-          { path: 'admin', element: <ComingSoon title="Admin">Lists, users and notification defaults.</ComingSoon> },
+          { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
       },

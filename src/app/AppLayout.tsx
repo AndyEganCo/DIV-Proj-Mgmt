@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { getCurrentUser, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV } from './nav'
@@ -25,7 +25,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const unread = notifications.filter((n) => !n.read).length
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3">
-      {NAV.map(({ to, label, icon: Icon, ...rest }) => (
+      {NAV.filter((item) => !('adminOnly' in item) || isAdmin()).map(({ to, label, icon: Icon, ...rest }) => (
         <NavLink
           key={to}
           to={to}

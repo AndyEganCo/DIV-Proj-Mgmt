@@ -9,5 +9,5 @@ export const NAV = [
   { to: '/shipping', label: 'Shipping', icon: Truck },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/outbox', label: 'Email and Teams', icon: Mail },
-  { to: '/admin', label: 'Admin', icon: Settings },
+  { to: '/admin', label: 'Admin', icon: Settings, adminOnly: true },
 ] as const

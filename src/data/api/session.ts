@@ -22,6 +22,17 @@ export function requireCurrentUser(): User {
   return u
 }
 
+export function isAdmin(user: User | null = getCurrentUser()): boolean {
+  return user?.appRole === 'admin'
+}
+
+/** Throws unless the signed in person is an admin. Every admin write calls this. */
+export function requireAdmin(): User {
+  const u = requireCurrentUser()
+  if (!isAdmin(u)) throw new Error('Only admins can change this')
+  return u
+}
+
 export async function signInAs(userId: Id) {
   localStorage.setItem(KEY, userId)
 }

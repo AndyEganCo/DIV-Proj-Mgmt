@@ -99,6 +99,8 @@ export interface LookupValue {
   sortOrder: number
   /** null means company wide */
   projectId: Id | null
+  /** Hidden values stay on existing issues but are not offered for new ones */
+  hidden?: boolean
 }
 
 // ---------- Issues (Phase 1) ----------
