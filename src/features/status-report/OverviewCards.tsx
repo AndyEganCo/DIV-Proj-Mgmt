@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CLIENT_PHASES, KEY_ROLE_LABEL, type ProjectStatusView } from '@/data/api'
+import { CLIENT_PHASES, KEY_ROLE_LABEL, milestoneSlipDays, type ProjectStatusView } from '@/data/api'
 import type { Milestone } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -133,7 +133,7 @@ export function ScheduleCard({ projectId }: { projectId: string }) {
   const [editing, setEditing] = useState<ProjectStatusView['milestones'][number] | null>(null)
   if (!data) return null
   return (
-    <Section title="Schedule">
+    <Section title="Schedule" action={<ViewLink to={`/projects/${projectId}/schedule`}>Gantt</ViewLink>}>
       <div className="-mx-1 overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead className="text-xs text-muted-foreground">
@@ -151,7 +151,14 @@ export function ScheduleCard({ projectId }: { projectId: string }) {
               <tr key={m.id} className="border-b last:border-0">
                 <td className="px-1 py-2 font-medium">{m.name}</td>
                 <td className="px-1 py-2 whitespace-nowrap text-muted-foreground">{formatDate(m.start, 'MMM d')}</td>
-                <td className="px-1 py-2 whitespace-nowrap text-muted-foreground">{formatDate(m.target, 'MMM d')}</td>
+                <td className="px-1 py-2 whitespace-nowrap text-muted-foreground">
+                  {formatDate(m.target, 'MMM d')}
+                  {m.percentComplete < 100 && m.baselineTarget && m.target > m.baselineTarget && (
+                    <span className="ml-1.5 text-xs font-semibold text-[#a35a00] dark:text-div-orange" title={`Baseline ${formatDate(m.baselineTarget)}`}>
+                      +{milestoneSlipDays(m)}d
+                    </span>
+                  )}
+                </td>
                 <td className="px-1 py-2 text-right tabular-nums">{m.percentComplete}%</td>
                 <td className="px-1 py-2">
                   <MilestoneBadge state={m.state} />

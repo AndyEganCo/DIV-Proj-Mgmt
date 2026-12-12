@@ -18,10 +18,12 @@ import type {
 } from '../types'
 import { isClosed, issueNumber } from './issues'
 import { notify } from './notify'
+import { milestoneSlipDays, projectScheduleSummary } from './projectSchedule'
 import { isRfiOpen, rfiDaysPastDue, rfiLink, rfiNumber } from './rfis'
 import { orderRisk, submittalNumber } from './submittals'
 import { partyName } from './workflow'
 import { weekStartOf } from './scheduling'
+import { siteActivityFor, siteLogSuggestions } from './siteLogs'
 import { getCurrentUserId, requireCurrentUser } from './session'
 
 /**
@@ -67,9 +69,11 @@ export const CONTACT_ROLES: KeyRole[] = ['accountExec', 'pm', 'coordinator']
 
 // ---------- Pure helpers ----------
 
-export function milestoneState(m: Pick<Milestone, 'start' | 'target' | 'percentComplete'>, today: string = todayISO()): MilestoneState {
+export function milestoneState(m: Pick<Milestone, 'start' | 'target' | 'percentComplete' | 'baselineTarget'>, today: string = todayISO()): MilestoneState {
   if (m.percentComplete >= 100) return 'Complete'
   if (m.target < today) return 'Behind'
+  // Forecast past the approved baseline
+  if (m.baselineTarget && m.target > m.baselineTarget) return 'Behind'
   if (m.start <= today) return 'In progress'
   return 'Not started'
 }
@@ -95,6 +99,13 @@ export function financialTotals(originalContract: number, lines: { invoiced: num
 export const reportWeekOf = (date: string = todayISO()) => weekStartOf(date)
 
 export const emptyNarrative = (): StatusNarrative => ({ summary: '', completed: [], lookingAhead: [], risks: [], needFromClient: [] })
+
+/** A new draft starts from last week's health, with schedule health from the project schedule when there is one */
+export function draftHealth(last: StatusHealth | undefined, scheduleHealth: HealthStatus | undefined): StatusHealth {
+  const schedule = scheduleHealth ?? last?.schedule ?? 'On track'
+  const budget = last?.budget ?? 'On track'
+  return { overall: worstHealth({ schedule, budget }), schedule, budget }
+}
 
 /** The worst of the three health values */
 export function worstHealth(h: Omit<StatusHealth, 'overall'>): HealthStatus {
@@ -197,9 +208,17 @@ export function buildStatusSnapshot(db: DemoDatabase, projectId: Id, today: stri
     team: keyTeam(db, project),
     phaseIndex,
     phaseEstCompletion: phaseEstCompletion(milestones, phaseIndex),
-    milestones: milestones.map((m) => ({ name: m.name, start: m.start, target: m.target, percentComplete: m.percentComplete, state: milestoneState(m, today) })),
+    milestones: milestones.map((m) => ({
+      name: m.name,
+      start: m.start,
+      target: m.target,
+      percentComplete: m.percentComplete,
+      state: milestoneState(m, today),
+      slipDays: Math.max(0, milestoneSlipDays(m)),
+    })),
     actionItems: actionItems(db, projectId, today),
     financials: financials(db, project),
+    siteActivity: siteActivityFor(db, projectId, today),
   }
 }
 
@@ -263,6 +282,11 @@ export function suggestNarrative(db: DemoDatabase, projectId: Id, today: string 
       const po = pos.find((p) => p.id === s.poId)!
       risks.push(`${po.number} from ${po.vendor} is delayed${s.eta ? `, new ETA ${s.eta}` : ''}`)
     })
+
+  // What the crew logged on site: latest work per area, and lost time worth a client's attention
+  const site = siteLogSuggestions(db, projectId, today, periodDays)
+  completed.push(...site.completed.filter((line) => !completed.includes(line)))
+  risks.push(...site.risks)
 
   const needFromClient = issues
     .filter((i) => !isClosed(i.status) && i.clientVisible && (i.status === 'Waiting on Info' || i.reason === 'Information Needed' || i.reason === 'Client Request'))
@@ -397,7 +421,7 @@ export async function createStatusReportDraft(projectId: Id): Promise<StatusRepo
       projectId,
       weekOf: reportWeekOf(today),
       status: 'draft',
-      health: last ? { ...last.health } : { overall: 'On track', schedule: 'On track', budget: 'On track' },
+      health: draftHealth(last?.health, projectScheduleSummary(db, projectId, today)?.health),
       estCompletion: last?.estCompletion ?? project.substantialCompletion,
       narrative: {
         summary: last?.narrative.summary ?? '',

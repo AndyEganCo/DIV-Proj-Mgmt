@@ -132,6 +132,24 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
         </p>
       </section>
 
+      {/* Site activity from the signed daily logs */}
+      {snapshot.siteActivity && (
+        <section className="mt-7 break-inside-avoid" aria-label="Site activity this week">
+          <SectionTitle>Site activity this week</SectionTitle>
+          <dl className="grid grid-cols-1 border border-neutral-300 sm:grid-cols-4 print:grid-cols-4">
+            <Figure label="Days on site" value={String(snapshot.siteActivity.daysLogged)} />
+            <Figure label="Crew hours" value={String(snapshot.siteActivity.crewHours)} />
+            <Figure label="Hours lost to delays" value={String(snapshot.siteActivity.delayHours)} />
+            <Figure label="Deliveries received" value={String(snapshot.siteActivity.deliveries)} />
+          </dl>
+          {snapshot.siteActivity.topDelayCause && (
+            <p className="mt-2 text-xs text-neutral-600">
+              Most time lost to: <span className="font-semibold text-neutral-900">{snapshot.siteActivity.topDelayCause}</span>
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Schedule */}
       <section className="mt-7" aria-label="Project schedule">
         <SectionTitle>Project schedule</SectionTitle>
@@ -140,7 +158,10 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
             <tr key={m.name} className="break-inside-avoid border-b border-neutral-200 last:border-0">
               <td className="py-1.5 pr-2 font-medium text-neutral-900">{m.name}</td>
               <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">{formatDate(m.start, 'MMM d, yyyy')}</td>
-              <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">{formatDate(m.target, 'MMM d, yyyy')}</td>
+              <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
+                {formatDate(m.target, 'MMM d, yyyy')}
+                {!!m.slipDays && m.percentComplete < 100 && <span className="ml-1 text-xs font-semibold text-[#a35a00]">+{m.slipDays}d</span>}
+              </td>
               <td className="py-1.5 pr-2 text-right tabular-nums">{m.percentComplete}%</td>
               <td className={cn('py-1.5 font-semibold whitespace-nowrap', MILESTONE_TEXT[m.state])}>{m.state}</td>
             </tr>

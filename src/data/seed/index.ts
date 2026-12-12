@@ -34,6 +34,7 @@ import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
 import { seedProjectStatus } from './statusReports'
 import { seedGeneratedDocuments } from './docgen'
+import { seedSiteLogs } from './siteLogs'
 import { seedRfisAndSubmittals } from './rfis'
 import { seedD365Records } from './d365Record'
 import { seedRisks } from './risks'
@@ -47,7 +48,7 @@ import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 23
+export const DB_VERSION = 25
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -143,6 +144,8 @@ export function buildSeed(): DemoDatabase {
     billingLines: [],
     statusReports: [],
     generatedDocuments: [],
+    scheduleTasks: [],
+    siteLogs: [],
     rfis: [],
     submittals: [],
     workflowMessages: [],
@@ -744,6 +747,9 @@ export function buildSeed(): DemoDatabase {
   seedRfisAndSubmittals(db, today)
 
   seedProjectStatus(db, today)
+
+  // ---------- Daily site logs on projects with crews on site (fixed values) ----------
+  seedSiteLogs(db, today)
 
   // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
   seedD365Records(db)
