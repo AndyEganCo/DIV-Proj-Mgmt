@@ -708,6 +708,7 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- D365 project headers and Items Required (fixed values, after POs and status data) ----------
   seedD365Records(db)
+
   // ---------- Risk register (fixed values) ----------
   seedRisks(db, today)
 
@@ -720,7 +721,26 @@ export function buildSeed(): DemoDatabase {
   // ---------- Timesheets: six weeks from bookings (fixed values) ----------
   seedTimesheets(db, today)
 
-  return db
+  // Last: people see only the D365 number. Keep the P- key internal.
+  return showD365Numbers(db)
+}
+
+/**
+ * The seed is keyed on short P- codes (P-1042). Users should only ever see the
+ * D365 Project ID, so swap every P- code in visible text (titles, document
+ * numbers, notifications, file names) for the project's number and keep the
+ * short code as the hidden `key`. Ids are lowercase (p-p-1042) and stay as they are.
+ */
+export function showD365Numbers(db: DemoDatabase): DemoDatabase {
+  const map = new Map(db.projects.filter((p) => /^P-\d+$/.test(p.code)).map((p) => [p.code, p.number]))
+  if (!map.size) return db
+  const re = new RegExp(`\\b(${[...map.keys()].join('|')})\\b`, 'g')
+  const swapped = JSON.parse(JSON.stringify(db), (_k, v) => (typeof v === 'string' && v.includes('P-') ? v.replace(re, (c) => map.get(c)!) : v)) as DemoDatabase
+  swapped.projects.forEach((p) => {
+    const old = [...map.entries()].find(([, n]) => n === p.number)
+    if (old && p.code === p.number) p.key = old[0]
+  })
+  return swapped
 }
 
 export function seedSummary(db: DemoDatabase) {

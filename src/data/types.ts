@@ -74,8 +74,13 @@ export interface Project {
   id: Id
   /** D365 Project ID, e.g. HOWATLAN-0021142: team prefix, a dash, then a 7 digit number. See D365ProjectHeader. */
   number: string
-  /** Short code used in issue numbers, e.g. P-1042 */
+  /**
+   * What people see as the project's number in issue refs, titles and lists.
+   * Equals the D365 Project ID (HOWATLAN-0021142). Never show `key`.
+   */
   code: string
+  /** Internal short key the demo seed was built on (P-1042). Ids derive from it. Hidden. */
+  key?: string
   name: string
   clientOrgId: Id
   siteAddress: string

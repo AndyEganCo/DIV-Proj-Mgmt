@@ -42,7 +42,7 @@ describe('punch api', () => {
     expect(result.count).toBe(2)
     const toPm = read().notifications.filter((n) => n.userId === pmId && n.link === `/projects/${P}/punch`)
     expect(toPm).toHaveLength(1)
-    expect(toPm[0].title).toBe('Wes Harlan logged 2 punch items on P-1057')
+    expect(toPm[0].title).toBe('Wes Harlan logged 2 punch items on HOWATLAN-0021157')
   })
 
   it('bulk assign notifies each assignee once and audits every item', async () => {
@@ -54,8 +54,8 @@ describe('punch api', () => {
     const db = read()
     const added = db.notifications.slice(0, db.notifications.length - before)
     expect(added.filter((n) => n.userId === 'u-jordan-pike')).toHaveLength(1)
-    expect(added[0]).toMatchObject({ event: 'issue.assigned', title: '3 punch items on P-1057 assigned to you' })
-    const sent = db.outbox.filter((o) => o.subject === '3 punch items on P-1057 assigned to you')
+    expect(added[0]).toMatchObject({ event: 'issue.assigned', title: '3 punch items on HOWATLAN-0021157 assigned to you' })
+    const sent = db.outbox.filter((o) => o.subject === '3 punch items on HOWATLAN-0021157 assigned to you')
     expect(sent.length).toBeGreaterThan(0)
     expect(new Set(sent.map((o) => o.channel)).size).toBe(sent.length)
 
@@ -97,6 +97,6 @@ describe('punch api', () => {
     expect(listed.length).toBe(report.totals.open)
     const client = (await getPunchReport(P, { clientCopy: true, includeClosed: true }))!
     expect(client.groups.flatMap((g) => g.items).every((i) => i.clientVisible)).toBe(true)
-    expect(client.project.code).toBe('P-1057')
+    expect(client.project.code).toBe('HOWATLAN-0021157')
   })
 })

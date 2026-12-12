@@ -15,7 +15,7 @@ D365 is the source of truth for everything here. The hub reads it and never writ
 
 Prefixes seen in the Projects list (1,108 projects): `HOWATLAN` (House of Worship, Atlanta, this team), `AV1` to `AV5` with an office (`AV3ATLAN`, `AV2NASHV`, `AV4KENIL`...), `SLECHICA`, `ESSSTERL`, `FSGATLAN`, `MaE` with an office (`MaEKENIL`, `MaEATLAN`...). Internal jobs use `P-`, service jobs `SV-`. Unit names other than HOW are a best guess and should be confirmed (`unitNames` in `api/d365.ts`). A new team only needs a row there; nothing in the hub keys on the prefix.
 
-`Project.code` (P-1042) is the hub's short code used in issue numbers and routes. It stays as is. All demo projects use `HOWATLAN-00211xx` numbers.
+People only ever see the D365 Project ID. `Project.code` holds it too (it prefixes issue refs, e.g. `HOWATLAN-0021142 T-0012`). The demo seed is built on short keys like P-1042, kept as the hidden `Project.key`; ids such as `p-p-1042` derive from it. `showD365Numbers()` at the end of the seed swaps any P- key in visible text for the number. All demo projects use `HOWATLAN-00211xx` and `HOWATLAN-00212xx` numbers. A project created at runtime should set `code` to its D365 number.
 
 ## Project header (`D365ProjectHeader`, table `d365Projects`, one row per project)
 

@@ -13,7 +13,7 @@ export type SearchKind = 'issue' | 'project' | 'document' | 'po' | 'shipment' | 
 export interface SearchResult {
   kind: SearchKind
   id: Id
-  /** The id people say out loud: P-1042 T-0012, PO-4501, a tracking number */
+  /** The id people say out loud: HOWATLAN-0021142 T-0012, PO-4501, a tracking number */
   ref: string
   title: string
   subtitle: string
@@ -51,17 +51,19 @@ const KIND_ORDER: SearchKind[] = ['issue', 'project', 'document', 'po', 'shipmen
 const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export interface IssueRef {
-  /** Project code, e.g. P-1042. Absent for a bare T-0012. */
+  /** Project number as typed, e.g. HOWATLAN-0021142 (or a legacy P-1042). Absent for a bare T-0012. */
   projectCode?: string
   seq: number
 }
 
 /**
  * Read an issue number the way people type it:
- * T-0012, T12, P-1042-012, P1042-12, P-1042 T-0012.
+ * T-0012, T12, HOWATLAN-0021142 T-0012, HOWATLAN-0021142-012, and the old P-1042-012 form.
  */
 export function parseIssueRef(input: string): IssueRef | null {
   const q = input.trim().toUpperCase()
+  const withNumber = /^([A-Z0-9]{3,}-\d{5,8})\s*(?:[-\s]\s*T?-?|T-?)(\d{1,5})$/.exec(q)
+  if (withNumber) return { projectCode: withNumber[1], seq: Number(withNumber[2]) }
   const withProject = /^P-?(\d+)\s*(?:[-\s]\s*T?-?|T-?)(\d{1,5})$/.exec(q)
   if (withProject) return { projectCode: `P-${withProject[1]}`, seq: Number(withProject[2]) }
   const bare = /^T-?(\d{1,5})$/.exec(q)
@@ -122,7 +124,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
     let score = 0
     if (issueRef && issueRef.seq === i.seq) {
       if (!issueRef.projectCode) score = 90
-      else if (issueRef.projectCode === code) score = 120
+      else if (issueRef.projectCode === code.toUpperCase() || issueRef.projectCode === projectById.get(i.projectId)?.key) score = 120
     }
     if (!score) {
       score = scoreMatch(q, [ref, `${code}-${String(i.seq).padStart(3, '0')}`, issueNumber(i.seq)], [i.title, i.system, i.activityArea, ...i.tags])
@@ -147,7 +149,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
     const client = orgById.get(p.clientOrgId)?.name ?? ''
     const score = scoreMatch(q, [p.code, p.number], [p.name, client, p.siteAddress, p.region])
     if (score)
-      results.push({ kind: 'project', id: p.id, ref: p.code, title: p.name, subtitle: `${p.number} · ${client}`, link: `/projects/${p.id}`, score })
+      results.push({ kind: 'project', id: p.id, ref: p.code, title: p.name, subtitle: client, link: `/projects/${p.id}`, score })
   }
 
   for (const d of db.documents) {

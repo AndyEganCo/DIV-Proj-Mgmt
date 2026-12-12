@@ -81,7 +81,7 @@ describe('meeting api', () => {
     expect(items.length).toBe(expected)
     expect(agenda.stats.total).toBe(expected)
     expect(agenda.stats.pastDue).toBe(items.filter((i) => (i.pastDueDays ?? 0) > 0).length)
-    expect(agenda.project.code).toBe('P-1042')
+    expect(agenda.project.code).toBe('HOWATLAN-0021142')
     expect(await getMeetingAgenda('nope')).toBeNull()
   })
 
@@ -103,7 +103,7 @@ describe('meeting api', () => {
     const agenda = (await getMeetingAgenda(PROJECT))!
     expect(TRACKER_HEADERS).toHaveLength(25)
     expect(exp.sheetName).toBe('Tracker')
-    expect(exp.fileName).toMatch(/^P-1042 Meeting agenda \d{4}-\d{2}-\d{2}\.xlsx$/)
+    expect(exp.fileName).toMatch(/^HOWATLAN-0021142 Meeting agenda \d{4}-\d{2}-\d{2}\.xlsx$/)
     expect(exp.rows.map((r) => r['TASK NUM'])).toEqual(agenda.groups.flatMap((g) => g.items.map((i) => i.number)))
     for (const row of exp.rows) expect(Object.keys(row)).toEqual([...TRACKER_HEADERS])
     const all = (await getTrackerExport(PROJECT, 'all'))!
@@ -129,7 +129,7 @@ describe('meeting api', () => {
     expect(read().outbox.length).toBe(before)
     expect(preview.event).toBe('meeting.digest')
     expect(preview.link).toBe(`/projects/${PROJECT}/meeting`)
-    expect(preview.subject).toMatch(/^P-1042 weekly meeting:/)
+    expect(preview.subject).toMatch(/^HOWATLAN-0021142 weekly meeting:/)
     const agenda = (await getMeetingAgenda(PROJECT))!
     expect(preview.digestItems).toHaveLength(agenda.stats.total)
 

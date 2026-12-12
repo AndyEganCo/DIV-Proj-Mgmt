@@ -10,7 +10,7 @@ describe('issue detail page', () => {
     await renderApp(PATH)
     const detail = (await getIssue('i-p-1042-2'))!
     expect(await screen.findByRole('button', { name: detail.issue.title })).toBeInTheDocument()
-    expect(screen.getByText('P-1042 T-0002')).toBeInTheDocument()
+    expect(screen.getByText('HOWATLAN-0021142 T-0002')).toBeInTheDocument()
     expect(screen.getByLabelText('Status')).toHaveValue(detail.issue.status)
     expect(screen.getByLabelText('Priority')).toHaveValue(detail.issue.priority)
     await waitFor(() => expect(screen.getByRole('region', { name: 'Inform on complete' })).toHaveTextContent('Marcus Bell'))

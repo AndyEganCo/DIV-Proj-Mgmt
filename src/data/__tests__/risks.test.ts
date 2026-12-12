@@ -36,7 +36,7 @@ describe('risk register', () => {
   })
 
   it('feeds the dashboard health reasons', () => {
-    const row = buildPortfolioStats(read(), TODAY).projects.find((p) => p.code === 'P-1042')!
+    const row = buildPortfolioStats(read(), TODAY).projects.find((p) => p.code === 'HOWATLAN-0021142')!
     expect(row.healthReasons).toContain('1 high risk')
   })
 
