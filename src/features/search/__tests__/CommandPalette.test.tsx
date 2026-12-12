@@ -33,9 +33,9 @@ describe('global search', () => {
     await renderApp('/')
     await openPalette()
     const issue = read().issues.find((i) => i.projectId === 'p-p-1042' && i.seq === 12)!
-    await user.keyboard('P-1042-012')
+    await user.keyboard('HOWATLAN-0021142-012')
     const dialog = screen.getByRole('dialog')
-    await within(dialog).findByText('P-1042 T-0012')
+    await within(dialog).findByText('HOWATLAN-0021142 T-0012')
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(
@@ -51,7 +51,7 @@ describe('global search', () => {
     await user.keyboard('{Enter}')
     const dialog = screen.getByRole('dialog')
     expect(await within(dialog).findByText('Start punch walk on')).toBeInTheDocument()
-    await user.keyboard('1057{Enter}')
+    await user.keyboard('21157{Enter}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 

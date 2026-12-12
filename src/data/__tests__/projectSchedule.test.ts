@@ -157,7 +157,7 @@ describe('project schedule', () => {
 
     it('feeds the leadership dashboard health', () => {
       const stats = buildPortfolioStats(read(), TODAY)
-      const lakeside = stats.projects.find((p) => p.code === 'P-1078')!
+      const lakeside = stats.projects.find((p) => p.id === 'p-p-1078')!
       expect(lakeside.health).toBe('red')
       expect(lakeside.healthReasons.some((r) => /behind baseline/.test(r))).toBe(true)
     })

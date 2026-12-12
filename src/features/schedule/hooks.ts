@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
 import {
+  getMyViewScope,
   copyAssignmentsForward,
   createAssignment,
   getRoleTimeline,
@@ -202,3 +203,5 @@ export function useBoardEdits() {
     [drop, save, book, unbook, patch, copyForward, updating, creating, removing, copying],
   )
 }
+
+export const useMyViewScope = () => useQuery({ queryKey: ['viewScope', 'me'], queryFn: getMyViewScope })

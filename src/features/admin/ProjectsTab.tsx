@@ -54,7 +54,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
       <div className="h-1.5" style={{ backgroundColor: project.color }} />
       <CardHeader>
         <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {project.code} · {project.number}
+          {project.number}
         </div>
         <CardTitle className="font-display text-lg">{project.name}</CardTitle>
         <CardDescription>

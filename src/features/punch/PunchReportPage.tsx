@@ -105,7 +105,7 @@ function ReportDocument({
 
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         <Meta label="Project" value={project.name} />
-        <Meta label="Number" value={`${project.code} · ${project.number}`} />
+        <Meta label="Number" value={project.number} />
         <Meta label="Client" value={project.client} />
         <Meta label="Site" value={project.siteAddress} className="col-span-2" />
         <Meta label="Project manager" value={project.pm} />

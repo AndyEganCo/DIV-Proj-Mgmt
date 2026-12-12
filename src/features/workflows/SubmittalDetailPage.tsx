@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { getCurrentUserId, type ProjectSummary, type SubmittalDetail } from '@/data/api'
 import { SUBMITTAL_ACTIONS, type SubmittalAction, type WorkflowMessage } from '@/data/types'
 import { formatDate } from '@/lib/dates'
+import { LinkedDocumentPreview } from '@/features/documents/LinkedDocumentPreview'
 import { useAddSubmittalNote, useReturnSubmittal, useSubmitSubmittal, useSubmittal, useUpdateSubmittal, useWorkflowFormOptions } from './hooks'
 import { ActionBadge, AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, OrderRiskBadge, parseRefKey, PartySelect, refKey, SubmittalStatusBadge } from './parts'
 
@@ -233,6 +234,8 @@ export function SubmittalDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid min-w-0 content-start gap-5">
+          <LinkedDocumentPreview documentId={s.documentId} revisionId={s.revisionId} title={`Package, Rev ${s.revision}`} />
+
           <Card className="gap-3 rounded-xl">
             <CardHeader>
               <CardTitle className="text-sm">Submissions and reviews</CardTitle>

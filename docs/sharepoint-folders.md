@@ -202,3 +202,14 @@ Helpers in `src/lib/dpcFolders.ts`: `dpcPath('3200')` gives `3000-FE_PROG/3200-V
 - Current vs old: skip anything under a `*9-Archive` or `Archive` folder unless the user asks for history.
 - Upload an issued revision with `PUT /drives/{drive-id}/root:/{dpcPath}/{fileName}:/content`, then move the previous file into the folder's Archive. Store the returned `driveItem.id` and version id on the revision (`sharePointItemId`, `sharePointVersionId`).
 - New project: create the empty tree from `DPC_FOLDERS` only if the DPC dashboard has not already provisioned it.
+
+## Inline PDF previews
+
+Every screen that points at a SharePoint file shows it inline when it is a PDF: the document register (first page thumbnails, click to open a drawer), the document page for the selected revision (viewer with page buttons, zoom, fit to width, expand, download, Open in SharePoint), RFIs (the drawing they ask about), submittals (the package) and the client portal's shared documents. Files that are not PDFs, such as BOM workbooks, show a quiet fallback with the SharePoint link.
+
+- Shared UI: `src/components/document-preview` (`DocumentThumbnail`, `DocumentPreviewSheet`, `DocumentPreviewPanel`, `PdfViewer`). It takes any file with `name`, `webUrl`, `previewable` and `data` or `url`. pdf.js (legacy build, for older iPad Safari) loads on first use, so it stays out of the main bundle. `LinkedDocumentPreview` in features/documents shows the revision another record points at.
+- Demo: `data/api/sharePointFiles.ts` (`getDocumentFile`, `getPortalDocumentFile`) names and files each revision per the DPC rules above and draws a fictional PDF from the demo data (`data/api/samplePdfs.ts`, tiny writer in `lib/pdf/writer.ts`), so a CO preview shows the same value, number and signer as the screen.
+- Real integration, with the signed in user's delegated Graph token (SharePoint permissions still apply):
+  - List thumbnails: `GET /drives/{drive-id}/items/{item-id}/thumbnails/0/medium`, an image URL. No pdf.js needed for lists.
+  - Inline viewer, either `POST /drives/{drive-id}/items/{item-id}/preview` (returns `getUrl`, an embeddable short lived viewer URL for an iframe that also handles Office files and DWG), or `GET /drives/{drive-id}/items/{item-id}/content` (older versions: `.../versions/{version-id}/content`), which redirects to a pre authenticated download URL that goes to pdf.js as `url`.
+  - Open in SharePoint is `driveItem.webUrl`; download is `@microsoft.graph.downloadUrl`. The portal uses a view only sharing link (`POST .../createLink`, type `view`) from the THIRD_PARTY library.

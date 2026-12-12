@@ -73,7 +73,7 @@ describe('daily jobs', () => {
     const run = await runDailyJobs(TODAY)
 
     expect(run.summary.dueSoon).toBe(1)
-    expect(noticesFor('u-jordan-pike', 'issue.dueSoon').map((n) => n.title)).toEqual(['P-1042 T-0001 is due in 2 days'])
+    expect(noticesFor('u-jordan-pike', 'issue.dueSoon').map((n) => n.title)).toEqual(['HOWATLAN-0021142 T-0001 is due in 2 days'])
     expect(noticesFor('u-wes-harlan', 'issue.dueSoon')).toHaveLength(1)
     // The owner PM is not chased for due soon items
     expect(noticesFor('u-marcus-bell', 'issue.dueSoon')).toHaveLength(0)
@@ -82,14 +82,14 @@ describe('daily jobs', () => {
   it('sends due soon to the owner PM when nobody is assigned', async () => {
     onlyIssues(issue({ id: 'orphan', seq: 3, dueDate: TODAY, assigneeId: null }))
     await runDailyJobs(TODAY)
-    expect(noticesFor('u-marcus-bell', 'issue.dueSoon').map((n) => n.title)).toEqual(['P-1042 T-0003 is due today'])
+    expect(noticesFor('u-marcus-bell', 'issue.dueSoon').map((n) => n.title)).toEqual(['HOWATLAN-0021142 T-0003 is due today'])
   })
 
   it('escalates past due items to the owner PM', async () => {
     onlyIssues(issue({ id: 'late', seq: 4, dueDate: '2026-12-09' }))
     const run = await runDailyJobs(TODAY)
     expect(run.summary.pastDue).toBe(1)
-    expect(noticesFor('u-jordan-pike', 'issue.pastDue')[0].title).toBe('P-1042 T-0004 is 3 days past due')
+    expect(noticesFor('u-jordan-pike', 'issue.pastDue')[0].title).toBe('HOWATLAN-0021142 T-0004 is 3 days past due')
     expect(noticesFor('u-marcus-bell', 'issue.pastDue')[0].body).toContain('Marcus Bell is copied as owner PM')
     expect(read().outbox.some((m) => m.event === 'issue.pastDue' && m.to.includes('marcus.bell@onediversified.example'))).toBe(true)
   })
@@ -141,7 +141,7 @@ describe('daily jobs', () => {
     const mine = read().outbox.filter((m) => m.channel === 'email' && m.to.includes('jordan.pike@onediversified.example'))
     expect(mine).toHaveLength(1)
     expect(mine[0].digestKind).toBe('daily')
-    expect(mine[0].digestItems?.map((d) => d.title)).toContain('P-1042 T-0008 is 4 days past due')
+    expect(mine[0].digestItems?.map((d) => d.title)).toContain('HOWATLAN-0021142 T-0008 is 4 days past due')
   })
 
   it('sends one weekly meeting digest per project with agenda items, past due first', async () => {
@@ -153,7 +153,7 @@ describe('daily jobs', () => {
     await runDailyJobs(TODAY)
     const digests = read().outbox.filter((m) => m.digestKind === 'meeting')
     expect(digests).toHaveLength(1)
-    expect(digests[0].subject).toBe('P-1042 weekly meeting: 1 past due, 2 items to cover')
+    expect(digests[0].subject).toBe('HOWATLAN-0021142 weekly meeting: 1 past due, 2 items to cover')
     expect(digests[0].link).toBe(`/projects/${P}/meeting`)
     expect(digests[0].to).toContain('marcus.bell@onediversified.example')
     // Same email the meeting view sends: past due first

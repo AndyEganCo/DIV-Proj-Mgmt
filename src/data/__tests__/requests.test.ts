@@ -54,7 +54,7 @@ describe('booking requests', () => {
     expect(r).toMatchObject({ status: 'Pending', requestedById: 'u-marcus-bell', notes: 'Rack elevations' })
     const added = read().notifications.slice(0, read().notifications.length - before)
     expect(added.map((n) => n.userId)).toEqual(['u-dana-whitfield'])
-    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested CD IFC for P-1042' })
+    expect(added[0]).toMatchObject({ event: 'request.created', title: 'Marcus Bell requested CD IFC for HOWATLAN-0021142' })
     expect(read().outbox.slice(0, 2).flatMap((m) => m.to)).toContain('Dana Whitfield')
   })
 
@@ -89,6 +89,49 @@ describe('booking requests', () => {
     const after = (await getRequestCandidates('ar-1')).find((c) => c.user.id === pick.user.id)!
     expect(after.load.loadPct).toBeGreaterThan(pick.load.loadPct)
     await expect(approveAssignmentRequest('ar-1', pick.user.id)).rejects.toThrow('already approved')
+  })
+
+  it('takes a request with no dates, and needs both dates or neither', async () => {
+    expect(validateRequest({ projectId: 'p-p-1042', workType: 'CD DI', start: null, end: null, allocation: 50, notes: '' })).toBeNull()
+    expect(validateRequest({ projectId: 'p-p-1042', workType: 'CD DI', start: nextWeek.start, end: null, allocation: 50, notes: '' })).toMatch(/both dates/)
+    await signInAs('u-marcus-bell')
+    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'Change Order', start: null, end: null, allocation: 50, notes: 'Scope letter pending' })
+    expect(r).toMatchObject({ start: null, end: null, status: 'Pending' })
+    const dana = read().notifications.find((n) => n.userId === 'u-dana-whitfield' && n.event === 'request.created' && n.body.includes('Scope letter pending'))!
+    expect(dana.body).toMatch(/no dates yet/)
+  })
+
+  it('the approver can change any detail, puts dates on an unscheduled request, and the PM hears what changed', async () => {
+    await signInAs('u-dana-whitfield')
+    const undated = read().assignmentRequests.find((r) => r.id === 'ar-6')!
+    expect(undated.start).toBeNull()
+    // Ranking works with no dates (next two weeks)
+    expect((await getRequestCandidates('ar-6')).length).toBeGreaterThan(0)
+    await expect(approveAssignmentRequest('ar-6', 'u-sam-rivera')).rejects.toThrow(/Put dates/)
+
+    const since = new Date().toISOString()
+    const { request, assignment } = await approveAssignmentRequest('ar-6', 'u-sam-rivera', '', {
+      start: nextWeek.start,
+      end: nextWeek.end,
+      allocation: 100,
+      workType: 'BOM Review',
+    })
+    expect(assignment).toMatchObject({ start: nextWeek.start, end: nextWeek.end, allocation: 100, workType: 'BOM Review', userId: 'u-sam-rivera' })
+    expect(request).toMatchObject({ start: nextWeek.start, end: nextWeek.end, workType: 'BOM Review', allocation: 100, status: 'Approved' })
+    expect(request.changes).toEqual(['Work type Change Order to BOM Review', expect.stringMatching(/^Dates set to /), 'Allocation 50% to 100%'])
+    const pm = read().notifications.find((n) => n.createdAt >= since && n.userId === 'u-marcus-bell')!
+    expect(pm.title).toMatch(/with changes/)
+    expect(pm.body).toMatch(/Allocation 50% to 100%/)
+    expect(read().activity.filter((a) => a.entityId === assignment.id && a.field === 'request change')).toHaveLength(3)
+  })
+
+  it('approving can move the dates of a dated request', async () => {
+    await signInAs('u-dana-whitfield')
+    const req = read().assignmentRequests.find((r) => r.id === 'ar-1')!
+    const moved = { start: shiftISO(req.start!, 14), end: shiftISO(req.end!, 14) }
+    const { assignment, request } = await approveAssignmentRequest('ar-1', 'u-sam-rivera', '', moved)
+    expect(assignment).toMatchObject(moved)
+    expect(request.changes).toEqual([expect.stringMatching(/^Dates .+ moved to /)])
   })
 
   it('declining needs a reason and tells the PM', async () => {
