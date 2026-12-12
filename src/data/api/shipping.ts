@@ -330,85 +330,108 @@ export async function matchInboundEmail(emailId: Id, poId: Id): Promise<Shipment
     if (!email) throw new Error('Email not found')
     const po = db.purchaseOrders.find((p) => p.id === poId)
     if (!po) throw new Error('PO not found')
-    const nowIso = new Date().toISOString()
-    const today = todayISO()
-    const x = email.extracted
-    const onPo = db.shipments.filter((s) => s.poId === po.id)
-
-    let shipment =
-      (x.trackingNumber && onPo.find((s) => s.trackingNumber === x.trackingNumber)) ||
-      (x.trackingNumber ? onPo.find((s) => s.status === 'Ordered') : onPo.find((s) => !isArrived(s.status))) ||
-      null
-    let created = false
-    if (!shipment && x.trackingNumber) {
-      const openLines = db.poLines.filter((l) => l.poId === po.id && l.receivedQty < l.qty).map((l) => l.id)
-      shipment = {
-        id: newId('sh'),
-        poId: po.id,
-        carrier: x.carrier ?? '',
-        trackingNumber: '',
-        shipDate: null,
-        eta: null,
-        deliveredDate: null,
-        status: 'Ordered',
-        lineIds: openLines,
-        receivedById: null,
-        sourceEmailId: null,
-      }
-      db.shipments.push(shipment)
-      created = true
-    }
-
-    email.matchedPoId = po.id
-    email.reviewStatus = 'matched'
-    if (!shipment) return null
-
-    const before = { ...shipment }
-    const wasLate = shipmentLateness(before, po.neededBy, today).late
-    if (x.trackingNumber) {
-      shipment.carrier = x.carrier ?? shipment.carrier
-      shipment.trackingNumber = x.trackingNumber
-      shipment.shipDate = x.shipDate ?? shipment.shipDate ?? email.receivedAt.slice(0, 10)
-      shipment.eta = x.eta ?? shipment.eta
-      if (!isArrived(shipment.status) && shipment.status !== 'Delayed') shipment.status = shipment.eta ? 'In Transit' : 'Shipped'
-    } else if (x.eta) {
-      shipment.eta = x.eta
-    }
-    if (BACKORDER.test(`${email.subject} ${email.body}`) && !isArrived(shipment.status)) shipment.status = 'Delayed'
-    shipment.sourceEmailId = email.id
-
-    const project = db.projects.find((p) => p.id === po.projectId)!
-    const log = (action: string, field?: keyof Shipment) =>
-      db.activity.push({
-        id: newId('a'),
-        entity: 'shipment',
-        entityId: shipment.id,
-        projectId: po.projectId,
-        actorId: me.id,
-        action,
-        ...(field ? { field, oldValue: before[field] == null ? null : String(before[field]), newValue: shipment[field] == null ? null : String(shipment[field]) } : {}),
-        at: nowIso,
-      })
-    if (created) log('created')
-    log(`matched email ${email.subject}`)
-    SHIPMENT_FIELDS.filter((f) => !created && before[f] !== shipment[f]).forEach((f) => log('updated', f))
-
-    const now = shipmentLateness(shipment, po.neededBy, today)
-    if (now.late && !wasLate) {
-      const leads = db.projectMembers.filter((m) => m.projectId === po.projectId && m.role === 'lead').map((m) => m.userId)
-      notify(db, {
-        event: 'shipment.late',
-        recipientIds: [project.pmId, ...leads],
-        actorId: me.id,
-        title: `${po.number} from ${po.vendor} is late`,
-        body: `${lateLabel(now)}. Needed by ${po.neededBy} for ${project.name}.`,
-        link: `/projects/${po.projectId}/shipping`,
-        projectId: po.projectId,
-      })
-    }
-    return shipment
+    return applyEmailToPo(db, me.id, email, po)
   })
 }
+
+/** Shared by matching from the queue and auto matching a forwarded email. Call inside write(). */
+export function applyEmailToPo(db: DemoDatabase, actorId: Id, email: InboundEmail, po: PurchaseOrder): Shipment | null {
+  const nowIso = new Date().toISOString()
+  const today = todayISO()
+  const x = email.extracted
+  const onPo = db.shipments.filter((s) => s.poId === po.id)
+
+  let shipment =
+    (x.trackingNumber && onPo.find((s) => s.trackingNumber === x.trackingNumber)) ||
+    (x.trackingNumber ? onPo.find((s) => s.status === 'Ordered') : onPo.find((s) => !isArrived(s.status))) ||
+    null
+  let created = false
+  if (!shipment && x.trackingNumber) {
+    const openLines = db.poLines.filter((l) => l.poId === po.id && l.receivedQty < l.qty).map((l) => l.id)
+    shipment = {
+      id: newId('sh'),
+      poId: po.id,
+      carrier: x.carrier ?? '',
+      trackingNumber: '',
+      shipDate: null,
+      eta: null,
+      deliveredDate: null,
+      status: 'Ordered',
+      lineIds: openLines,
+      receivedById: null,
+      sourceEmailId: null,
+    }
+    db.shipments.push(shipment)
+    created = true
+  }
+
+  email.matchedPoId = po.id
+  email.reviewStatus = 'matched'
+  if (!shipment) return null
+
+  const before = { ...shipment }
+  const wasLate = shipmentLateness(before, po.neededBy, today).late
+  if (x.trackingNumber) {
+    shipment.carrier = x.carrier ?? shipment.carrier
+    shipment.trackingNumber = x.trackingNumber
+    shipment.shipDate = x.shipDate ?? shipment.shipDate ?? email.receivedAt.slice(0, 10)
+    shipment.eta = x.eta ?? shipment.eta
+    if (!isArrived(shipment.status) && shipment.status !== 'Delayed') shipment.status = shipment.eta ? 'In Transit' : 'Shipped'
+  } else if (x.eta) {
+    shipment.eta = x.eta
+  }
+  if (BACKORDER.test(`${email.subject} ${email.body}`) && !isArrived(shipment.status)) shipment.status = 'Delayed'
+  shipment.sourceEmailId = email.id
+
+  const s = shipment
+  if (created) logShipment(db, s, po, actorId, 'created', nowIso)
+  logShipment(db, s, po, actorId, `matched email ${email.subject}`, nowIso)
+  if (!created) logShipmentChanges(db, before, s, po, actorId, nowIso)
+  notifyIfNewlyLate(db, s, po, actorId, wasLate)
+  return s
+}
+
+export function logShipment(db: DemoDatabase, s: Shipment, po: PurchaseOrder, actorId: Id, action: string, at = new Date().toISOString()) {
+  db.activity.push({ id: newId('a'), entity: 'shipment', entityId: s.id, projectId: po.projectId, actorId, action, at })
+}
+
+/** Audit rows for each tracked shipment field that changed. */
+export function logShipmentChanges(db: DemoDatabase, before: Shipment, after: Shipment, po: PurchaseOrder, actorId: Id, at = new Date().toISOString()) {
+  SHIPMENT_FIELDS.filter((f) => before[f] !== after[f]).forEach((field) =>
+    db.activity.push({
+      id: newId('a'),
+      entity: 'shipment',
+      entityId: after.id,
+      projectId: po.projectId,
+      actorId,
+      action: 'updated',
+      field,
+      oldValue: before[field] == null ? null : String(before[field]),
+      newValue: after[field] == null ? null : String(after[field]),
+      at,
+    }),
+  )
+}
+
+/** Send shipment.late to the PM and install leads when a shipment has just become late. */
+export function notifyIfNewlyLate(db: DemoDatabase, s: Shipment, po: PurchaseOrder, actorId: Id, wasLate: boolean) {
+  const now = shipmentLateness(s, po.neededBy, todayISO())
+  if (!now.late || wasLate) return false
+  const project = db.projects.find((p) => p.id === po.projectId)!
+  notify(db, {
+    event: 'shipment.late',
+    recipientIds: [project.pmId, ...projectLeads(db, po.projectId)],
+    actorId,
+    title: `${po.number} from ${po.vendor} is late`,
+    body: `${lateLabel(now)}. Needed by ${po.neededBy} for ${project.name}.`,
+    link: `/projects/${po.projectId}/shipping`,
+    projectId: po.projectId,
+  })
+  return true
+}
+
+export const projectLeads = (db: DemoDatabase, projectId: Id) =>
+  db.projectMembers.filter((m) => m.projectId === projectId && m.role === 'lead').map((m) => m.userId)
 
 export async function ignoreInboundEmail(emailId: Id): Promise<void> {
   await latency()

@@ -1,5 +1,5 @@
 import { format, parseISO } from "date-fns";
-import { Inbox, Mail } from "lucide-react";
+import { Inbox, Mail, PackageCheck } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -39,11 +39,15 @@ import {
   usePurchaseOrders,
   useShipments,
 } from "./hooks";
+import { ForwardEmailDialog } from "./ForwardEmailDialog";
+import { ReceiveButton } from "./ReceiveDialog";
 
 export function ShippingPage() {
   const { data: open, isLoading } = useShipments({ open: true });
   const { data: queue = [] } = useEmailReviewQueue();
   const { data: pos = [] } = usePurchaseOrders();
+  const { data: arrived = [] } = useShipments({ open: false });
+  const onSite = arrived.filter((s) => s.status === "Delivered");
 
   const exceptions = (open ?? [])
     .filter((s) => s.lateness.late)
@@ -67,6 +71,7 @@ export function ShippingPage() {
             ? `${exceptions.length} shipments will miss their needed by date across ${projectsHit} projects.`
             : "Every open shipment is on track for its needed by date."
         }
+        actions={<ForwardEmailDialog />}
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile
@@ -121,6 +126,29 @@ export function ShippingPage() {
       <Card className="rounded-3xl">
         <CardHeader>
           <CardTitle className="font-display flex items-center gap-2">
+            <PackageCheck className="size-5 text-div-blue" /> On site, ready
+            to check in
+          </CardTitle>
+          <CardDescription>
+            Delivered to the job site. Count it against the packing slip and
+            log anything short or damaged.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {onSite.length === 0 && (
+            <p className="py-4 text-sm text-muted-foreground">
+              Nothing waiting. Every delivery is checked in.
+            </p>
+          )}
+          {onSite.map((s) => (
+            <ShipmentRow key={s.id} s={s} receive />
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-3xl">
+        <CardHeader>
+          <CardTitle className="font-display flex items-center gap-2">
             <Inbox className="size-5 text-div-blue" /> Inbound email queue
           </CardTitle>
           <CardDescription>
@@ -143,7 +171,13 @@ export function ShippingPage() {
   );
 }
 
-function ShipmentRow({ s }: { s: ShipmentListItem }) {
+function ShipmentRow({
+  s,
+  receive,
+}: {
+  s: ShipmentListItem;
+  receive?: boolean;
+}) {
   return (
     <div className="grid gap-2 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_6.5rem] md:items-center md:gap-4">
       <div className="flex min-w-0 items-start justify-between gap-3">
@@ -168,7 +202,12 @@ function ShipmentRow({ s }: { s: ShipmentListItem }) {
         <ShipmentStatusBadge status={s.status} />
         <LateBadge lateness={s.lateness} />
       </div>
-      <TrackingCell shipment={s} />
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <TrackingCell shipment={s} />
+        </div>
+        {receive && <ReceiveButton shipmentId={s.id} />}
+      </div>
       <Dates s={s} className="hidden md:block" />
     </div>
   );
@@ -182,7 +221,11 @@ function Dates({ s, className }: { s: ShipmentListItem; className?: string }) {
           s.lateness.late ? "font-semibold text-div-red" : "text-foreground",
         )}
       >
-        {s.eta ? `ETA ${formatDate(s.eta, "MMM d")}` : "No ETA"}
+        {s.deliveredDate
+          ? `Delivered ${formatDate(s.deliveredDate, "MMM d")}`
+          : s.eta
+            ? `ETA ${formatDate(s.eta, "MMM d")}`
+            : "No ETA"}
       </div>
       <div className="text-muted-foreground">
         Needed {formatDate(s.po.neededBy, "MMM d")}
