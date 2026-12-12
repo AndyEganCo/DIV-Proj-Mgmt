@@ -169,3 +169,29 @@
     display: table-header-group;
   }
 }
+
+/*
+  Meeting agenda print and Save as PDF. App chrome marked data-print="hide"
+  drops out, the page prints light even in dark mode, and brand bands keep
+  their color. PrintAgenda sets landscape letter while it is on screen.
+*/
+@media print {
+  [data-print="hide"],
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  :root,
+  .dark {
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --muted-foreground: #4b5375;
+    --border: #d3d9ef;
+    color-scheme: light;
+  }
+  .print-exact {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

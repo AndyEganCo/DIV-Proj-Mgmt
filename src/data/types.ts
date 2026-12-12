@@ -212,6 +212,7 @@ export type NotificationEvent =
   | 'document.revised'
   | 'shipment.late'
   | 'shipment.delivered'
+  | 'meeting.digest'
   | 'request.created'
   | 'request.approved'
   | 'request.declined'

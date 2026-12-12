@@ -2,8 +2,7 @@ import { format, parseISO } from 'date-fns'
 import { Link } from 'react-router'
 import { DivMark } from '@/components/DivMark'
 import type { OutboxMessage } from '@/data/types'
-import { EVENT_META } from '@/features/notifications/events'
-import { actionLabel, EMAIL_FROM } from './linkLabel'
+import { actionLabel, digestLabel, EMAIL_FROM } from './linkLabel'
 
 /** What the email will look like in Outlook: Diversified branded, one clear button. */
 export function EmailPreview({ message }: { message: OutboxMessage }) {
@@ -33,7 +32,7 @@ export function EmailPreview({ message }: { message: OutboxMessage }) {
           <div className="bg-div-gradient h-1" />
           <div className="space-y-4 px-6 py-6">
             <div className="text-xs font-semibold tracking-wider text-div-blue-deep uppercase dark:text-div-blue">
-              {digest ? 'Daily digest' : EVENT_META[message.event].label}
+              {digestLabel(message)}
             </div>
             <h3 className="font-display text-lg leading-snug font-bold text-div-navy dark:text-white">{message.subject}</h3>
             <p className="text-sm leading-relaxed text-foreground/80">{message.body}</p>
