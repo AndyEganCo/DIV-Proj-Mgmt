@@ -1,6 +1,7 @@
 import { ArrowLeft, ExternalLink, FilePlus2, FileText, Send, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { DocumentPreviewPanel } from '@/components/document-preview'
 import { StatusBadge } from '@/components/StatusBadge'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { D365Badge, formatUsd, PurposeBadge, RevisionPill, SupersededBadge } from './badges'
 import { BomCompare } from './BomCompare'
 import { DOCUMENT_ICON } from './DocumentsTab'
-import { useDocument, useRevisionDraftContext, useUserMap } from './hooks'
+import { useDocument, useDocumentFile, useRevisionDraftContext, useUserMap } from './hooks'
 import { IssueRevisionDialog } from './IssueRevisionDialog'
 
 const dateTime = (iso: string) => formatDate(iso, 'MMM d, yyyy h:mm a')
@@ -227,6 +228,8 @@ export function DocumentPage() {
   const { data: draft } = useRevisionDraftContext(documentId)
   const [issuing, setIssuing] = useState(false)
   const users = useUserMap()
+  const revId = params.get('rev')
+  const file = useDocumentFile(documentId, revId)
 
   if (isLoading) return <Skeleton className="h-64 rounded-2xl" />
   if (!detail)
@@ -312,6 +315,7 @@ export function DocumentPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          <DocumentPreviewPanel file={file.data} isLoading={file.isLoading} title={selected ? `${selected.label} preview` : 'Preview'} />
           {selected && <RevisionDetail revision={selected} users={users} sharePointUrl={doc.sharePointUrl} />}
           {isBom && <BomCompare key={current?.id} revisions={revisions} currentId={current?.id} />}
           <LinkedIssues detail={detail} />

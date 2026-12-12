@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getClientSignOff, getPortalItem, getPortalProject, listPortalDocuments, listPortalItems, listPortalProjects } from '@/data/api'
+import { getClientSignOff, getPortalDocumentFile, getPortalItem, getPortalProject, listPortalDocuments, listPortalItems, listPortalProjects } from '@/data/api'
 
 /** Client portal data. Every read goes through the portal api, which checks access. */
 export const usePortalProjects = () => useQuery({ queryKey: ['portal', 'projects'], queryFn: listPortalProjects })
@@ -9,6 +9,9 @@ export const usePortalItems = (projectId: string) => useQuery({ queryKey: ['port
 export const usePortalItem = (id: string) => useQuery({ queryKey: ['portal', 'item', id], queryFn: () => getPortalItem(id), retry: false })
 export const usePortalDocuments = (projectId: string) =>
   useQuery({ queryKey: ['portal', 'documents', projectId], queryFn: () => listPortalDocuments(projectId), retry: false })
+/** The shared PDF behind a portal document, for the preview. */
+export const usePortalDocumentFile = (documentId: string) =>
+  useQuery({ queryKey: ['portal', 'documentFile', documentId], queryFn: () => getPortalDocumentFile(documentId), retry: false, staleTime: 60_000 })
 
 /** Internal issue page: where client sign off stands. */
 export const useClientSignOff = (issueId: string) => useQuery({ queryKey: ['issue', issueId, 'clientSignOff'], queryFn: () => getClientSignOff(issueId) })

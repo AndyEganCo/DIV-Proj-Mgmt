@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { compareBom, getDocument, getRevisionDraftContext, getSupersededRevisionHint, issueRevision, listDocuments, listUsers, previewBomRevision } from '@/data/api'
+import { compareBom, getDocument, getDocumentFile, getRevisionDraftContext, getSupersededRevisionHint, issueRevision, listDocuments, listUsers, previewBomRevision } from '@/data/api'
 import type { BomLine, User } from '@/data/types'
 
 export const useDocuments = (projectId: string | undefined) =>
@@ -30,3 +30,7 @@ export const useIssueRevision = () => useMutation({ mutationFn: issueRevision })
 /** What replaced the revision an issue was found on, if anything did. */
 export const useSupersededRevisionHint = (revisionId: string | null | undefined) =>
   useQuery({ queryKey: ['supersededHint', revisionId], queryFn: () => getSupersededRevisionHint(revisionId!), enabled: !!revisionId })
+
+/** The SharePoint file behind a revision (current when revisionId is left out), for previews. */
+export const useDocumentFile = (documentId: string | undefined, revisionId?: string | null) =>
+  useQuery({ queryKey: ['documentFile', documentId, revisionId ?? 'current'], queryFn: () => getDocumentFile(documentId!, revisionId), enabled: !!documentId, staleTime: 60_000 })
