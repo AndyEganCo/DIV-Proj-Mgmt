@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -243,9 +243,20 @@ export type NotificationEvent =
   | 'client.approved'
   | 'client.rejected'
   | 'client.commented'
+  | 'project.converted'
+  | 'project.roleAssigned'
   | 'statusReport.published'
+  | 'rfi.sent'
+  | 'rfi.answered'
+  | 'rfi.closed'
+  | 'submittal.submitted'
+  | 'submittal.returned'
   | 'risk.assigned'
   | 'minutes.published'
+  | 'expense.submitted'
+  | 'expense.approved'
+  | 'expense.rejected'
+  | 'client.weeklyUpdate'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -766,7 +777,8 @@ export interface StatusReportSnapshot {
   phaseIndex: number
   phaseEstCompletion: ISODate | null
   milestones: { name: string; start: ISODate; target: ISODate; percentComplete: number; state: MilestoneState }[]
-  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean }[]
+  /** Open client action items and RFIs. issueId holds the RFI id on an RFI row (older snapshots have issues only). */
+  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean; kind?: 'issue' | 'rfi'; link?: string }[]
   financials: {
     originalContract: number
     executedDate: ISODate | null
@@ -791,6 +803,119 @@ export interface StatusReport {
   updatedAt: ISODateTime
   publishedById: Id | null
   publishedAt: ISODateTime | null
+}
+
+// ---------- RFIs and submittals ----------
+
+/** A Div user or an outside contact (architect, GC, owner rep). */
+export interface PartyRef {
+  kind: 'user' | 'contact'
+  id: Id
+}
+
+export const RFI_STATUSES = ['Draft', 'Open', 'Answered', 'Closed', 'Void'] as const
+export type RfiStatus = (typeof RFI_STATUSES)[number]
+export type RfiImpact = 'None' | 'Yes' | 'TBD'
+
+/** A request for information sent to the architect, engineer, GC or owner. Display as RFI-001. */
+export interface Rfi {
+  id: Id
+  projectId: Id
+  /** Permanent per project sequence */
+  seq: number
+  subject: string
+  question: string
+  /** What Div proposes, so the reviewer can just say yes */
+  proposal: string
+  /** CSI spec section, e.g. 27 41 16 */
+  specSection: string
+  /** Sheet or detail, e.g. AV-501 detail 3 */
+  drawingRef: string
+  /** Drawing set and revision the question is about */
+  documentId: Id | null
+  revisionId: Id | null
+  /** Issue the RFI came from, if any */
+  issueId: Id | null
+  status: RfiStatus
+  /** Who has to act next. null when closed or void. */
+  ballInCourt: PartyRef | null
+  /** Who must answer */
+  assignedTo: PartyRef
+  /** Div person who wrote and owns the RFI */
+  authorId: Id
+  /** Copied on every send and answer */
+  distribution: PartyRef[]
+  costImpact: RfiImpact
+  scheduleImpact: RfiImpact
+  dueDate: ISODate | null
+  sentAt: ISODateTime | null
+  answeredAt: ISODateTime | null
+  closedAt: ISODateTime | null
+  /** Shown on the client status report RFI log */
+  clientVisible: boolean
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
+export const SUBMITTAL_STATUSES = ['Draft', 'Submitted', 'Returned', 'Closed'] as const
+export type SubmittalStatus = (typeof SUBMITTAL_STATUSES)[number]
+export const SUBMITTAL_ACTIONS = ['Approved', 'Approved as noted', 'Revise and resubmit', 'Rejected'] as const
+export type SubmittalAction = (typeof SUBMITTAL_ACTIONS)[number]
+export const SUBMITTAL_TYPES = ['Product data', 'Shop drawings', 'Samples', 'Mockup', 'O&M manuals', 'Warranty'] as const
+export type SubmittalType = (typeof SUBMITTAL_TYPES)[number]
+
+/** A package sent for review and approval before Div orders or installs. Display as SUB-001 Rev 0. */
+export interface Submittal {
+  id: Id
+  projectId: Id
+  seq: number
+  /** 0 for the first submission, +1 for each resubmittal */
+  revision: number
+  title: string
+  type: SubmittalType
+  specSection: string
+  /** Submittal document in Documents, if the package lives there */
+  documentId: Id | null
+  /** Document revision sent with the current submission */
+  revisionId: Id | null
+  status: SubmittalStatus
+  /** The reviewer's action on the latest return */
+  action: SubmittalAction | null
+  ballInCourt: PartyRef | null
+  /** Architect or engineer who reviews it */
+  reviewer: PartyRef
+  /** Div person who prepares it */
+  preparedById: Id
+  distribution: PartyRef[]
+  dueDate: ISODate | null
+  /** Date the gear has to be on site, which drives the order date */
+  requiredOnSite: ISODate | null
+  leadTimeDays: number | null
+  submittedAt: ISODateTime | null
+  returnedAt: ISODateTime | null
+  closedAt: ISODateTime | null
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
+export type WorkflowMessageKind = 'question' | 'response' | 'answer' | 'submitted' | 'review' | 'note'
+
+/** One entry in an RFI or submittal thread, with any attachments. */
+export interface WorkflowMessage {
+  id: Id
+  itemKind: 'rfi' | 'submittal'
+  itemId: Id
+  author: PartyRef
+  /** Div person who logged it, when it came in by email from an outside party */
+  loggedById: Id | null
+  kind: WorkflowMessageKind
+  body: string
+  /** Reviewer action, on a submittal review */
+  action?: SubmittalAction
+  /** Submittal revision this entry belongs to */
+  revision?: number
+  attachments: { name: string; url: string }[]
+  createdAt: ISODateTime
 }
 
 // ---------- D365 project record (header and Items Required) ----------
@@ -953,6 +1078,42 @@ export interface ItemRequirement {
 
 // ---------- The whole demo database ----------
 
+// ---------- Sales handoff: projects converted in D365 ----------
+
+/** Handoff steps a new project works through before engineering starts. 'team' is derived from the PM, DE and lead. */
+export const HANDOFF_STEPS = ['kickoff', 'team', 'bom', 'toldVsSold'] as const
+export type HandoffStep = (typeof HANDOFF_STEPS)[number]
+/** The roles every new project needs filled before it leaves handoff. */
+export const HANDOFF_ROLES = ['pm', 'de', 'lead'] as const
+export type HandoffRole = (typeof HANDOFF_ROLES)[number]
+
+export interface HandoffCheck {
+  doneAt: ISODateTime
+  doneById: Id
+}
+
+/**
+ * A won opportunity that D365 converted to a project. Synced by syncConversionsFromD365()
+ * (a mock of the D365 integration). One per project.
+ */
+export interface ProjectConversion {
+  id: Id
+  projectId: Id
+  /** D365 opportunity id, e.g. OPP-25-0418 */
+  opportunityNumber: string
+  /** D365 quote the contract was sold from */
+  quoteNumber: string
+  convertedAt: ISODateTime
+  /** Contract value in USD */
+  contractValue: number
+  /** Sales has no login, so the rep is a name and email from D365 */
+  salesRep: { name: string; email: string }
+  syncedAt: ISODateTime
+  kickoffDate: ISODate | null
+  /** Manual handoff checks. Team is derived from project members. */
+  checks: { kickoff: HandoffCheck | null; bom: HandoffCheck | null; toldVsSold: HandoffCheck | null }
+}
+
 export interface DemoDatabase {
   version: number
   organizations: Organization[]
@@ -988,15 +1149,21 @@ export interface DemoDatabase {
   jobRuns: JobRun[]
   clientApprovals: ClientApproval[]
   calendarFeeds: CalendarFeedSetting[]
+  conversions: ProjectConversion[]
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  rfis: Rfi[]
+  submittals: Submittal[]
+  workflowMessages: WorkflowMessage[]
   d365Projects: D365ProjectHeader[]
   itemRequirements: ItemRequirement[]
   risks: Risk[]
   minutes: MeetingMinutes[]
   racks: Rack[]
   timesheets: Timesheet[]
+  expenses: Expense[]
+  clientUpdates: ClientUpdate[]
 }
 
 // ---------- Risk register ----------
@@ -1107,4 +1274,48 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Travel and expenses ----------
+
+export const EXPENSE_CATEGORIES = ['Airfare', 'Hotel', 'Rental car', 'Mileage', 'Meals', 'Per diem', 'Parking and tolls', 'Materials', 'Other'] as const
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+export type ExpenseStatus = 'Draft' | 'Submitted' | 'Approved' | 'Rejected'
+
+export interface Expense {
+  id: Id
+  userId: Id
+  /** null for overhead, e.g. a training trip */
+  projectId: Id | null
+  date: ISODate
+  category: ExpenseCategory
+  vendor: string
+  /** US dollars. Mileage is miles times the rate. */
+  amount: number
+  miles: number | null
+  note: string
+  /** Receipt photo as a data URL, or null */
+  receiptUrl: string | null
+  /** Fields the receipt reader filled, for the "read from receipt" hint */
+  readFromReceipt: boolean
+  status: ExpenseStatus
+  submittedAt: ISODateTime | null
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  decisionNote: string
+  createdAt: ISODateTime
+}
+
+// ---------- Weekly client update email ----------
+
+/** A weekly update email sent to the client, built from a published status report */
+export interface ClientUpdate {
+  id: Id
+  projectId: Id
+  statusReportId: Id | null
+  subject: string
+  body: string
+  toContactIds: Id[]
+  sentById: Id
+  sentAt: ISODateTime
 }
