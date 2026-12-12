@@ -1,4 +1,6 @@
 import {
+  Send,
+  Receipt,
   NotebookPen,
   ShieldAlert,
   AlarmClock,
@@ -62,6 +64,10 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
   'risk.assigned': { label: 'Risk', icon: ShieldAlert, tone: 'warn' },
   'minutes.published': { label: 'Minutes', icon: NotebookPen, tone: 'info' },
+  'expense.submitted': { label: 'Expenses submitted', icon: Receipt, tone: 'info' },
+  'expense.approved': { label: 'Expense approved', icon: Receipt, tone: 'done' },
+  'expense.rejected': { label: 'Expense sent back', icon: Receipt, tone: 'warn' },
+  'client.weeklyUpdate': { label: 'Client update', icon: Send, tone: 'info' },
   'timesheet.submitted': { label: 'Timesheet submitted', icon: Clock, tone: 'info' },
   'timesheet.approved': { label: 'Timesheet approved', icon: Clock, tone: 'done' },
   'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
