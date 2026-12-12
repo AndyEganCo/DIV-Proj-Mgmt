@@ -18,14 +18,14 @@ const waiting = () => read().clientApprovals.find((a) => a.projectId === P && a.
 describe('client portal', () => {
   it('sends a client who signs in to the portal home with their project', async () => {
     await renderApp('/', CLIENT)
-    expect(await screen.findByRole('heading', { name: 'Welcome, Renee' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your projects' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /Grace Fellowship Worship Center/ })).toHaveAttribute('href', `/portal/projects/${P}`)
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
   it('keeps a client out of internal screens', async () => {
     await renderApp(`/projects/${P}/issues`, CLIENT)
-    expect(await screen.findByRole('heading', { name: 'Welcome, Renee' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your projects' })).toBeInTheDocument()
   })
 
   it('keeps Diversified people out of the portal', async () => {

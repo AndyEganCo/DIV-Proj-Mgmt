@@ -31,7 +31,6 @@ export function TeamsPreview({ message, projectLabel }: { message: OutboxMessage
             <span className="text-xs text-muted-foreground">{format(parseISO(message.createdAt), 'MMM d h:mm a')}</span>
           </div>
           <div className="mt-2 max-w-md overflow-hidden rounded-xl border bg-background shadow-sm">
-            <div className="bg-div-gradient h-1" />
             <div className="space-y-3 p-4">
               <div className="flex items-center gap-2">
                 <DivMark className="size-5 text-div-navy dark:text-white" />

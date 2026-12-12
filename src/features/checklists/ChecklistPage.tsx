@@ -89,7 +89,7 @@ export function ChecklistPage() {
 
       <Card className="gap-4 rounded-3xl px-5 py-5 sm:px-6">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-div-gradient text-white">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-div-blue/10 text-div-blue-deep dark:text-div-blue">
             <Icon className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -127,7 +127,7 @@ export function ChecklistPage() {
       </Card>
 
       {/* Sticky so the bar and the jump button stay under the thumb while scrolling */}
-      <div className="sticky top-0 z-10 -mx-4 border-b bg-background/90 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-4">
+      <div className="sticky top-0 z-10 -mx-4 border-b bg-background/90 px-4 py-2.5 sm:mx-0 sm:rounded-2xl sm:border sm:px-4">
         <div className="flex items-center gap-3">
           <span className="w-12 font-display text-xl font-bold tabular-nums text-div-navy dark:text-white" data-testid="checklist-percent">
             {progress.percent}%

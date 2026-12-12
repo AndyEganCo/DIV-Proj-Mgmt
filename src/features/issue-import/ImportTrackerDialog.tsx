@@ -139,7 +139,7 @@ function PickStep({
     <>
       <DialogHeader className="border-b px-5 py-4 text-left sm:px-6">
         <DialogTitle className="font-display text-lg">
-          Import a <span className="text-div-blue">tracker</span>
+          Import a tracker
         </DialogTitle>
         <DialogDescription>
           Bring an existing Project Issues Tracker workbook into {projectCode}. You will see every row before anything is saved.
@@ -165,7 +165,7 @@ function PickStep({
             dragging && 'border-div-blue bg-div-blue/5',
           )}
         >
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-div-gradient text-white">
+          <span className="flex size-11 items-center justify-center rounded-lg bg-div-blue/10 text-div-blue-deep dark:text-div-blue">
             {reading ? <Spinner className="size-5" /> : <FileSpreadsheet className="size-6" />}
           </span>
           <span className="font-display text-base font-semibold">{reading ? 'Reading the workbook' : 'Drop the .xlsx here or choose a file'}</span>
@@ -298,7 +298,7 @@ function PreviewStep({
     <>
       <DialogHeader className="border-b px-5 py-4 text-left sm:px-6">
         <DialogTitle className="font-display text-lg">
-          Check the <span className="text-div-blue">import</span>
+          Check the import
         </DialogTitle>
         <DialogDescription>
           {preview.fileName}, {preview.sheetName} tab, headers on row {preview.headerRow}.{skippedNote && ` Skipped ${skippedNote}.`}

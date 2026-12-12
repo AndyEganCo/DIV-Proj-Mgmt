@@ -14,7 +14,7 @@ export function ScheduleTabs() {
   const { data: pending = 0 } = usePendingCount()
   const approver = canApproveRequests(getCurrentUser())
   return (
-    <nav aria-label="Schedule views" className="flex w-fit max-w-full overflow-x-auto rounded-full bg-muted p-1">
+    <nav aria-label="Schedule views" className="flex w-fit max-w-full overflow-x-auto rounded-lg border bg-card p-0.5">
       {TABS.map((t) => (
         <NavLink
           key={t.to}
@@ -22,8 +22,8 @@ export function ScheduleTabs() {
           end={t.end}
           className={({ isActive }) =>
             cn(
-              'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition hover:text-foreground',
-              isActive && 'bg-background text-foreground shadow-sm',
+              'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground',
+              isActive && 'bg-div-navy text-white hover:text-white dark:bg-accent',
             )
           }
         >

@@ -245,7 +245,7 @@ const PersonRow = memo(function PersonRow({
                 onPointerCancel={() => setDrag(null)}
                 aria-label={`${a.title} for ${row.person.name}, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`}
                 className={cn(
-                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full px-2 text-left text-[11px] font-semibold whitespace-nowrap text-white shadow-sm ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full px-2 text-left text-[11px] font-semibold whitespace-nowrap text-white shadow-sm ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:border-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
                   edit && 'cursor-grab touch-none select-none',
                   past && !isDragging && 'opacity-50',
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',

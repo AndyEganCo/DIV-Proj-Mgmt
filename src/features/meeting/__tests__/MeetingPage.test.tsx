@@ -14,7 +14,7 @@ describe('meeting page', () => {
     expect(screen.getByRole('button', { name: /Excel/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Team digest/ })).toBeInTheDocument()
     // The printed agenda carries the Diversified header
-    expect(screen.getByText('Weekly meeting agenda')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Weekly meeting agenda' })).toBeInTheDocument()
   })
 
   it('edits a next step inline and saves it to the issue', async () => {

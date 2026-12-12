@@ -36,7 +36,8 @@ import { createRandom } from './random'
 
 export const DB_VERSION = 12
 
-const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
+// Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
+const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
