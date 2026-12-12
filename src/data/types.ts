@@ -831,6 +831,7 @@ export interface DemoDatabase {
   statusReports: StatusReport[]
   risks: Risk[]
   minutes: MeetingMinutes[]
+  racks: Rack[]
 }
 
 // ---------- Risk register ----------
@@ -890,4 +891,20 @@ export interface MeetingMinutes {
   createdById: Id
   createdAt: ISODateTime
   updatedAt: ISODateTime
+}
+
+// ---------- Racks (QR labels) ----------
+
+/** An equipment rack in a room. Racks and rooms carry QR labels that open their issues, checklists and gear. */
+export interface Rack {
+  id: Id
+  projectId: Id
+  locationId: Id
+  /** Label name from the drawings, e.g. AR-1 */
+  name: string
+  description: string
+  /** Rack units, e.g. 42 */
+  units: number
+  /** Part numbers from the BOM that mount in this rack */
+  parts: string[]
 }

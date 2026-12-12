@@ -58,7 +58,18 @@ function Field({
  * New issue form. A centered dialog on desktop and a full screen sheet on a
  * phone, built so an installer can log an issue with a photo in under 30 seconds.
  */
-export function NewIssueDialog({ open, onOpenChange, projectId }: { open: boolean; onOpenChange: (open: boolean) => void; projectId?: string }) {
+export function NewIssueDialog({
+  open,
+  onOpenChange,
+  projectId,
+  initial,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  projectId?: string
+  /** Prefilled fields, e.g. the room from a QR label scan */
+  initial?: Partial<IssueFormValues>
+}) {
   const titleRef = useRef<HTMLInputElement | null>(null)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -74,13 +85,13 @@ export function NewIssueDialog({ open, onOpenChange, projectId }: { open: boolea
         )}
       >
         {/* Mounted only while open, so every open starts with a clean form */}
-        <NewIssueForm projectId={projectId} titleRef={titleRef} onDone={() => onOpenChange(false)} />
+        <NewIssueForm projectId={projectId} initial={initial} titleRef={titleRef} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function NewIssueForm(props: { projectId?: string; titleRef: React.RefObject<HTMLInputElement | null>; onDone: () => void }) {
+function NewIssueForm(props: { projectId?: string; initial?: Partial<IssueFormValues>; titleRef: React.RefObject<HTMLInputElement | null>; onDone: () => void }) {
   const { data: projects } = useFormProjects()
   if (!projects)
     return (
@@ -98,11 +109,13 @@ function NewIssueForm(props: { projectId?: string; titleRef: React.RefObject<HTM
 
 function LoadedForm({
   projectId,
+  initial,
   titleRef,
   onDone,
   projects,
 }: {
   projectId?: string
+  initial?: Partial<IssueFormValues>
   titleRef: React.RefObject<HTMLInputElement | null>
   onDone: () => void
   projects: { mine: ProjectSummary[]; other: ProjectSummary[] }
@@ -112,7 +125,7 @@ function LoadedForm({
   const create = useCreateIssueWithPhotos()
   // Preselect the project in view, or the person's project when they are on only one
   const initialProject = projectId ?? (projects.mine.length === 1 ? projects.mine[0].id : '')
-  const form = useForm<IssueFormValues>({ resolver: zodResolver(issueFormSchema), defaultValues: emptyIssueForm(initialProject) })
+  const form = useForm<IssueFormValues>({ resolver: zodResolver(issueFormSchema), defaultValues: { ...emptyIssueForm(initialProject), ...initial } })
   const { register, handleSubmit, control, setValue, formState } = form
   const { errors } = formState
   const selectedProject = useWatch({ control, name: 'projectId' })

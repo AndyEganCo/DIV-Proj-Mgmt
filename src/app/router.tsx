@@ -24,6 +24,8 @@ import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
 import { RisksTab } from '@/features/risks/RisksTab'
 import { MinutesListPage } from '@/features/minutes/MinutesListPage'
 import { MinutesPage } from '@/features/minutes/MinutesPage'
+import { LabelsTab } from '@/features/labels/LabelsTab'
+import { ScanPage } from '@/features/labels/ScanPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -55,6 +57,8 @@ export const routes: RouteObject[] = [
       { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
       { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
       { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> },
+      // QR label target on a rack or room door, built for a phone
+      { path: 'scan/:kind/:targetId', element: <ScanPage /> },
       // Client portal: client accounts only, with its own lighter chrome
       {
         path: 'portal',
@@ -96,6 +100,7 @@ export const routes: RouteObject[] = [
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'risks', element: <RisksTab /> },
+              { path: 'labels', element: <LabelsTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },

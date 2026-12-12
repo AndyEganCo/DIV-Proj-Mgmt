@@ -20,6 +20,7 @@ const TABS = [
   { to: 'shipping', label: 'Shipping' },
   { to: 'status', label: 'Status report' },
   { to: 'risks', label: 'Risks' },
+  { to: 'labels', label: 'QR labels' },
   { to: 'team', label: 'Team and schedule' },
 ]
 
