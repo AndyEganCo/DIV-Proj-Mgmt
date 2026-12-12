@@ -211,6 +211,10 @@ export type NotificationEvent =
   | 'shipment.late'
   | 'shipment.delivered'
   | 'meeting.digest'
+  | 'request.created'
+  | 'request.approved'
+  | 'request.declined'
+  | 'schedule.summary'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -301,6 +305,14 @@ export interface AssignmentRequest {
   notes: string
   status: AssignmentRequestStatus
   createdAt: ISODateTime
+  /** Set when a director approves or declines */
+  decidedById?: Id | null
+  decidedAt?: ISODateTime | null
+  /** The person booked and the assignment created on approval */
+  assignedUserId?: Id | null
+  assignmentId?: Id | null
+  /** Reason given on decline, or a note on approval */
+  decisionNote?: string
 }
 
 export type TimeOffType = 'PTO' | 'Holiday' | 'Comp'
