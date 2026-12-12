@@ -14,6 +14,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { MeetingPage } from '@/features/meeting/MeetingPage'
+import { NewProjectsPage } from '@/features/new-projects/NewProjectsPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
@@ -27,6 +28,7 @@ import { MinutesListPage } from '@/features/minutes/MinutesListPage'
 import { MinutesPage } from '@/features/minutes/MinutesPage'
 import { LabelsTab } from '@/features/labels/LabelsTab'
 import { ScanPage } from '@/features/labels/ScanPage'
+import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -42,10 +44,17 @@ import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
+import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
+import { RfiLogPage } from '@/features/workflows/RfiLogPage'
+import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
+import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
 import { BudgetTab } from '@/features/budget/BudgetTab'
 import { ApprovalsPage } from '@/features/timesheets/ApprovalsPage'
 import { TimesheetPage } from '@/features/timesheets/TimesheetPage'
 import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
+import { ChangeOrderPage } from '@/features/change-orders/ChangeOrderPage'
+import { ChangeOrdersTab } from '@/features/change-orders/ChangeOrdersTab'
+import { PortalChangeOrderPage } from '@/features/change-orders/PortalChangeOrderPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -75,6 +84,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <PortalHomePage /> },
               { path: 'projects/:projectId', element: <PortalProjectPage /> },
               { path: 'projects/:projectId/items/:itemId', element: <PortalItemPage /> },
+              { path: 'projects/:projectId/change-orders/:changeOrderId', element: <PortalChangeOrderPage /> },
               { path: '*', element: <Navigate to="/portal" replace /> },
             ],
           },
@@ -101,8 +111,14 @@ export const routes: RouteObject[] = [
               { path: 'meeting/minutes/:minutesId', element: <MinutesPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
+              { path: 'rfis', element: <RfiLogPage /> },
+              { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
+              { path: 'submittals', element: <SubmittalLogPage /> },
+              { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
+              { path: 'change-orders', element: <ChangeOrdersTab /> },
+              { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> },
               { path: 'budget', element: <BudgetTab /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
@@ -111,6 +127,7 @@ export const routes: RouteObject[] = [
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
+          { path: 'new-projects', element: <NewProjectsPage /> },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
           { path: 'schedule/teams', element: <TeamsPage /> },
@@ -118,6 +135,7 @@ export const routes: RouteObject[] = [
           { path: 'schedule/requests', element: <RequestsPage /> },
           { path: 'schedule/utilization', element: <UtilizationPage /> },
           { path: 'timesheets', element: <TimesheetPage /> },
+          { path: 'expenses', element: <ExpensesPage /> },
           { path: 'timesheets/approvals', element: <ApprovalsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },

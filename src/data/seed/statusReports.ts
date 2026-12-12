@@ -83,7 +83,7 @@ export function seedProjectStatus(db: DemoDatabase, today = todayISO()) {
     project.techOpsId = keyFor('techOps', region)
     project.accountExecId = keyFor('accountExec', region)
     project.coordinatorId = keyFor('coordinator', region)
-    project.contractValue = CONTRACT_VALUE[project.code] ?? 750000
+    project.contractValue = CONTRACT_VALUE[project.code] ?? project.contractValue ?? 750000
     project.contractExecutedDate = shiftISO(project.startDate, -12)
 
     db.milestones.push(...buildMilestones(project, today))
@@ -175,7 +175,8 @@ function buildBillingLines(db: DemoDatabase, project: Project): BillingLine[] {
     line(3, '5% final completion', 5, 'Not issued', false, false),
   ]
   db.documents
-    .filter((d) => d.projectId === project.id && d.type === 'Change Order')
+    // Declined or voided COs are off the log
+    .filter((d) => d.projectId === project.id && d.type === 'Change Order' && db.revisions.find((r) => r.id === d.currentRevisionId)?.status !== 'void')
     .sort((a, b) => a.number.localeCompare(b.number))
     .forEach((d, i) => {
       const rev = db.revisions.find((r) => r.id === d.currentRevisionId)

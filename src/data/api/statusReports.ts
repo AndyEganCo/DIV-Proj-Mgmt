@@ -18,6 +18,9 @@ import type {
 } from '../types'
 import { isClosed, issueNumber } from './issues'
 import { notify } from './notify'
+import { isRfiOpen, rfiDaysPastDue, rfiLink, rfiNumber } from './rfis'
+import { orderRisk, submittalNumber } from './submittals'
+import { partyName } from './workflow'
 import { weekStartOf } from './scheduling'
 import { getCurrentUserId, requireCurrentUser } from './session'
 
@@ -149,9 +152,8 @@ function financials(db: DemoDatabase, project: Project): StatusReportSnapshot['f
 
 function actionItems(db: DemoDatabase, projectId: Id, today: string): StatusReportSnapshot['actionItems'] {
   const name = (id: Id | null) => (id ? (db.users.find((u) => u.id === id)?.name ?? db.contacts.find((c) => c.id === id)?.name ?? '') : '')
-  return db.issues
+  const issues: StatusReportSnapshot['actionItems'] = db.issues
     .filter((i) => i.projectId === projectId && i.clientVisible && !isClosed(i.status))
-    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.seq - b.seq)
     .map((i) => {
       // An item waiting on the client names the client contact, otherwise the Div owner
       const contact = db.issuePeople.find((p) => p.issueId === i.id && p.personKind === 'contact' && p.role === 'consulted')
@@ -162,8 +164,24 @@ function actionItems(db: DemoDatabase, projectId: Id, today: string): StatusRepo
         assignedTo: (contact && i.status === 'Waiting on Info' ? name(contact.personId) : name(i.assigneeId)) || 'Unassigned',
         dueDate: i.dueDate,
         pastDue: !!i.dueDate && daysPast(i.dueDate, today) > 0,
+        kind: 'issue' as const,
+        link: `/projects/${projectId}/issues/${i.id}`,
       }
     })
+  // Open RFIs shared with the client, named by who has the ball
+  const rfis: StatusReportSnapshot['actionItems'] = db.rfis
+    .filter((r) => r.projectId === projectId && r.clientVisible && isRfiOpen(r.status))
+    .map((r) => ({
+      issueId: r.id,
+      number: rfiNumber(r.seq),
+      title: r.subject,
+      assignedTo: partyName(db, r.ballInCourt) || 'Unassigned',
+      dueDate: r.status === 'Open' ? r.dueDate : null,
+      pastDue: rfiDaysPastDue(r, today) > 0,
+      kind: 'rfi' as const,
+      link: rfiLink(r),
+    }))
+  return [...issues, ...rfis].sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.number.localeCompare(b.number))
 }
 
 /** Everything on the report that comes from project data, as of a day. */
@@ -250,6 +268,18 @@ export function suggestNarrative(db: DemoDatabase, projectId: Id, today: string 
     .filter((i) => !isClosed(i.status) && i.clientVisible && (i.status === 'Waiting on Info' || i.reason === 'Information Needed' || i.reason === 'Client Request'))
     .slice(0, 4)
     .map((i) => i.title)
+  // RFIs waiting on the owner's people
+  const clientName = db.organizations.find((o) => o.id === db.projects.find((p) => p.id === projectId)?.clientOrgId)?.name
+  db.rfis
+    .filter((r) => r.projectId === projectId && r.status === 'Open' && r.ballInCourt?.kind === 'contact')
+    .filter((r) => db.contacts.find((c) => c.id === r.ballInCourt!.id)?.company === clientName)
+    .slice(0, 3)
+    .forEach((r) => needFromClient.push(`Answer ${rfiNumber(r.seq)}: ${r.subject}${r.dueDate ? ` (due ${r.dueDate})` : ''}`))
+  // Submittals in review that will hold up ordering
+  db.submittals
+    .filter((s) => s.projectId === projectId && orderRisk(s, today))
+    .slice(0, 2)
+    .forEach((s) => risks.push(`${submittalNumber(s.seq)} ${s.title} is not approved and its order by date is ${orderRisk(s, today) === 'late' ? 'past' : 'this week'}`))
 
   return { completed, lookingAhead, risks, needFromClient }
 }

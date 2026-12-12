@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { isClosed, type PortalItem, type PortalProject } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { PortalChangeOrdersCard } from '@/features/change-orders/PortalChangeOrderPage'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { ApprovalBadge, ItemRow, PersonChip, StageTrack } from './components'
 import { usePortalDocuments, usePortalItems, usePortalProject, usePortalProjects } from './hooks'
@@ -217,6 +218,7 @@ export function PortalProjectPage() {
           <ItemsCard items={list} />
         </div>
         <div className="grid min-w-0 content-start gap-6">
+          <PortalChangeOrdersCard projectId={projectId} />
           <DocumentsCard projectId={projectId} />
           <Card className="gap-2 rounded-3xl">
             <CardContent className="flex items-start gap-3 text-sm">

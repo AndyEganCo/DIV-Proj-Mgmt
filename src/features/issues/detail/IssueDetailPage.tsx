@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { issueNumber, updateIssue, type ProjectSummary } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { IssueChangeOrdersCard } from '@/features/change-orders/IssueChangeOrdersCard'
 import { ClientSignOffCard } from '@/features/portal/ClientSignOffCard'
 import { useAction, useContacts, useIssueDetail, useProjectMembers, useUsers, type IssueDetailData } from './hooks'
 import { IssueFields } from './IssueFields'
@@ -119,6 +120,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
           <ClientSignOffCard issue={issue} />
           <IssueFields detail={detail} team={team} />
           <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
+          <IssueChangeOrdersCard issue={issue} />
           <p className="px-2 text-xs text-muted-foreground">
             Logged by {creator?.name ?? 'Unknown'} on {formatDate(issue.createdAt.slice(0, 10))}.
           </p>

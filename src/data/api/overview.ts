@@ -24,6 +24,9 @@ import { isClosed, issueNumber } from './issues'
  * Everything the project overview screen shows, computed in the api layer so a
  * Supabase view (or a few views) can replace it later without touching the UI.
  */
+/** A CO document still waiting on a signature: a live draft, not a signed or voided one */
+const isUnsignedCo = (r: { purpose: string; status: string } | undefined) => !!r && r.purpose !== 'Signed' && r.status !== 'void'
+
 export interface ProjectOverview {
   project: Project
   client: Organization
@@ -351,6 +354,6 @@ function shippingSlot(db: DemoDatabase, project: Project, today: string): Shippi
 function documentsSlot(db: DemoDatabase, project: Project): DocumentsSlot {
   const docs = db.documents.filter((d) => d.projectId === project.id)
   const current = docs.filter((d) => d.currentRevisionId)
-  const unsigned = docs.filter((d) => d.type === 'Change Order' && db.revisions.find((r) => r.id === d.currentRevisionId)?.purpose !== 'Signed')
+  const unsigned = docs.filter((d) => d.type === 'Change Order' && isUnsignedCo(db.revisions.find((r) => r.id === d.currentRevisionId)))
   return { total: docs.length, current: current.length, unsignedChangeOrders: unsigned.length }
 }
