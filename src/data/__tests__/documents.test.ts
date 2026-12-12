@@ -48,9 +48,12 @@ describe('documents api', () => {
 
   it('links change orders to a mock D365 record', async () => {
     const cos = (await listDocuments('p-p-1042')).filter((d) => d.type === 'Change Order')
-    expect(cos).toHaveLength(3)
-    expect(cos.filter((c) => c.d365?.status === 'Approved')).toHaveLength(2)
-    expect(cos.every((c) => c.d365?.d365Number.endsWith(c.number))).toBe(true)
+    // CO-001 and CO-002 signed, CO-003 with the client, CO-008 declined
+    expect(cos).toHaveLength(4)
+    // CO-002 is signed but not synced yet, and a declined CO never reaches D365
+    expect(cos.filter((c) => c.d365?.status === 'Approved').map((c) => c.number)).toEqual(['CO-001'])
+    expect(cos.filter((c) => c.d365).map((c) => c.number)).toEqual(['CO-001', 'CO-003'])
+    expect(cos.filter((c) => c.d365).every((c) => c.d365!.d365Number.endsWith(c.number))).toBe(true)
   })
 
   it('returns revisions newest first with transmittals and linked issues', async () => {
