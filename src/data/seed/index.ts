@@ -191,7 +191,8 @@ export function buildSeed(): DemoDatabase {
       const createdOffset = -r.int(2, Math.min(90, Math.abs(PROJECTS[pi].startOffset)))
       const status = pickStatus()
       const closed = status === 'Complete' || status === 'Cancelled'
-      const dueOffset = createdOffset + r.int(5, 30)
+      // Open items are mostly due ahead, with about one in four past due
+      const dueOffset = closed ? createdOffset + r.int(5, 30) : r.chance(0.25) ? -r.int(1, 14) : r.int(1, 28)
       const priority = r.pick(['Critical', 'High', 'High', 'Medium', 'Medium', 'Medium', 'Low'] as const)
       const assignee = r.pick(workers)
       const creator = r.pick(workers)
