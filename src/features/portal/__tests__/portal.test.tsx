@@ -34,20 +34,30 @@ describe('client portal', () => {
     expect(screen.getAllByRole('navigation').length).toBeGreaterThan(0)
   })
 
-  it('shows project status, sign off requests and shared documents, and nothing internal', async () => {
+  it('shows project status, what is waiting on the client, and nothing internal', async () => {
     await renderApp(`/portal/projects/${P}`, CLIENT)
     expect(await screen.findByRole('heading', { name: 'Grace Fellowship Worship Center' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Project stage' })).toBeInTheDocument()
-    expect(screen.getByText('Marcus Bell')).toBeInTheDocument()
-    const signOff = await screen.findByText(/Needs your sign off/, { selector: '[data-slot=card-title]' })
-    expect(signOff).toBeInTheDocument()
+    expect(screen.getAllByText('Marcus Bell').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: /Waiting on you/ })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Review' }).length).toBeGreaterThanOrEqual(3)
+    expect(screen.getByRole('link', { name: 'Answer' })).toBeInTheDocument()
+    expect(screen.queryByText(hiddenItem().title)).not.toBeInTheDocument()
+  })
+
+  it('keeps sign offs on the punch list tab and documents on theirs', async () => {
+    await renderApp(`/portal/projects/${P}?tab=items`, CLIENT)
+    expect(await screen.findByText(/Needs your sign off/, { selector: '[data-slot=card-title]' })).toBeInTheDocument()
+    expect(screen.queryByText(hiddenItem().title)).not.toBeInTheDocument()
+    await renderApp(`/portal/projects/${P}?tab=documents`, CLIENT)
     expect(await screen.findByText('AV Drawing Set')).toBeInTheDocument()
-    // Change orders show once sent, with sell prices only. Internal ones and costs stay out.
-    expect(await screen.findByText('CO-003')).toBeInTheDocument()
+  })
+
+  it('shows change orders with sell prices only on the decisions tab', async () => {
+    await renderApp(`/portal/projects/${P}?tab=decisions`, CLIENT)
+    expect(await screen.findByText('CO-003', { selector: 'span.font-mono.text-xs.text-muted-foreground' })).toBeInTheDocument()
     expect(screen.queryByText('CO-004')).not.toBeInTheDocument()
     expect(screen.queryByText(/margin|unit cost/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(hiddenItem().title)).not.toBeInTheDocument()
   })
 
   it('says not found for an item that is not shared', async () => {
@@ -66,6 +76,7 @@ describe('client portal', () => {
     const issueId = waiting().issueId
     const issue = read().issues.find((i) => i.id === issueId)!
     await user.click(await screen.findByRole('link', { name: /Grace Fellowship Worship Center/ }))
+    await user.click(await screen.findByRole('button', { name: 'Punch list' }))
     const card = (await screen.findByText(issue.title, { selector: 'div' })).closest('li')!
     await user.click(within(card as HTMLElement).getByRole('link', { name: 'Review' }))
     expect(await screen.findByRole('heading', { name: issue.title })).toBeInTheDocument()

@@ -45,13 +45,14 @@ import { seedExpenses } from './expenses'
 import { seedClientUpdates } from './clientUpdates'
 import { seedClosedOutProject, seedService } from './service'
 import { seedLessons } from './lessons'
+import { seedPortalHub } from './portalHub'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 29
+export const DB_VERSION = 30
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -172,6 +173,10 @@ export function buildSeed(): DemoDatabase {
     drawingStatus: [],
     changeOrders: [],
     projectBudgets: [],
+    portalInvites: [],
+    portalMessages: [],
+    portalResources: [],
+    portalSignInCodes: [],
   }
 
   // ---------- Users ----------
@@ -798,6 +803,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Warranty, service handoff and hypercare (fixed values, adds closed out P-1019) ----------
   seedService(db, today)
+
+  // ---------- Client portal hub: invites, contractor, conversation, training library (fixed values) ----------
+  seedPortalHub(db, today)
 
   // ---------- Lessons learned and project templates (fixed values) ----------
   seedLessons(db, today)
