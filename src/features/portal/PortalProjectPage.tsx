@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { ApprovalBadge, ItemRow, PersonChip, StageTrack } from './components'
 import { usePortalDocumentFile, usePortalDocuments, usePortalItems, usePortalOverview, usePortalProject, usePortalProjects } from './hooks'
+import { CloseoutTab } from './hub/CloseoutTab'
 import { DecisionsTab } from './hub/DecisionsTab'
 import { MessagesTab } from './hub/MessagesTab'
 import { OverviewTab } from './hub/OverviewTab'
@@ -213,6 +214,7 @@ const TABS: { key: string; label: string; client?: boolean; contractorLabel?: st
   { key: 'schedule', label: 'Schedule' },
   { key: 'site', label: 'Site updates' },
   { key: 'items', label: 'Punch list', contractorLabel: 'Your items' },
+  { key: 'closeout', label: 'Closeout', client: true },
   { key: 'training', label: 'Training', client: true },
   { key: 'service', label: 'Service', client: true },
   { key: 'documents', label: 'Documents', contractorLabel: 'Drawings' },
@@ -302,6 +304,7 @@ export function PortalProjectPage() {
       {tab === 'schedule' && <ScheduleTab projectId={projectId} />}
       {tab === 'site' && <SiteTab projectId={projectId} />}
       {tab === 'items' && <ItemsTab projectId={projectId} items={list} loading={items.isLoading} client={client} />}
+      {tab === 'closeout' && <CloseoutTab projectId={projectId} />}
       {tab === 'training' && <TrainingTab projectId={projectId} />}
       {tab === 'service' && <ServiceTab projectId={projectId} />}
       {tab === 'documents' && (

@@ -48,7 +48,7 @@ function isOwnerParty(db: DemoDatabase, projectId: Id, ref: PartyRef | null): bo
 
 // ---------- Waiting on you ----------
 
-export type WaitingKind = 'signOff' | 'changeOrder' | 'rfi' | 'invite'
+export type WaitingKind = 'signOff' | 'changeOrder' | 'rfi' | 'invite' | 'closeout'
 
 export interface WaitingItem {
   kind: WaitingKind
@@ -99,6 +99,19 @@ export function buildWaiting(db: DemoDatabase, projectId: Id): WaitingItem[] {
         link: `/portal/projects/${projectId}?tab=decisions#${r.id}`,
       }),
     )
+  // Closeout signatures the PM asked the owner for
+  const closeout = db.closeouts?.find((c) => c.projectId === projectId && !c.closedAt)
+  if (closeout) {
+    const link = `/portal/projects/${projectId}?tab=closeout`
+    closeout.training
+      .filter((t) => t.signature.requestedAt && !t.signature.signedAt)
+      .forEach((t) =>
+        out.push({ kind: 'closeout', id: t.id, ref: 'Training', title: t.title, ask: 'Sign that your team received this training.', since: t.signature.requestedAt!, dueDate: null, link }),
+      )
+    const fa = closeout.finalAcceptance
+    if (fa.requestedAt && !fa.signedAt)
+      out.push({ kind: 'closeout', id: `${projectId}-final`, ref: 'Final', title: 'Final acceptance of the systems', ask: 'Accept the installed systems. Open punch items stay on the list.', since: fa.requestedAt, dueDate: null, link })
+  }
   return out.sort((a, b) => a.since.localeCompare(b.since))
 }
 
