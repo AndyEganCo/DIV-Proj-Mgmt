@@ -27,6 +27,7 @@ import { MinutesPage } from '@/features/minutes/MinutesPage'
 import { LabelsTab } from '@/features/labels/LabelsTab'
 import { ScanPage } from '@/features/labels/ScanPage'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
+import { ForecastPage } from '@/features/forecast/ForecastPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -84,6 +85,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'forecast', element: <ForecastPage /> },
           { path: 'projects', element: <ProjectsPage /> },
           {
             path: 'projects/:projectId',

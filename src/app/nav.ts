@@ -1,9 +1,10 @@
-import { Bell, CalendarRange, Clock, FolderKanban, Gauge, Home, ListChecks, Mail, Map, Menu, Plus, Receipt, Settings, Truck } from 'lucide-react'
+import { Bell, CalendarRange, Clock, FolderKanban, Gauge, Home, ListChecks, Mail, Map, Menu, Plus, Receipt, Settings, TrendingUp, Truck } from 'lucide-react'
 
 /** Main navigation. Add new top level screens here. */
 export const NAV = [
   { to: '/', label: 'My work', icon: Home, end: true },
   { to: '/dashboard', label: 'Dashboard', icon: Gauge, leadershipOnly: true },
+  { to: '/forecast', label: 'Forecast', icon: TrendingUp, leadershipOnly: true },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/issues', label: 'Issues', icon: ListChecks },
   { to: '/schedule', label: 'Team schedule', icon: CalendarRange },
