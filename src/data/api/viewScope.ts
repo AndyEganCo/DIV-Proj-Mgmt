@@ -3,7 +3,8 @@ import type { DemoDatabase, Id, User, ViewRole, ViewScope, ViewScopeRule } from 
 import { requireAdmin, requireCurrentUser } from './session'
 
 /**
- * View scope: how much of the team schedule someone sees when they open it.
+ * View scope: how much of the team schedule and the project list someone sees
+ * when they open it.
  * A director sees every team, a DE their own team, a PM the people on their
  * projects. Admins set a default per role and can override it per person.
  * "Can see everyone" lets a person widen the view from the schedule.
@@ -107,6 +108,21 @@ export function peopleInScope(db: ScopeDb, user: User, scope: ViewScope): Set<Id
   }
 }
 
+/**
+ * Which projects a scope shows, or null for all. A PM's projects are the ones
+ * they run or are on. A team scope shows every project the team works on.
+ */
+export function projectsInScope(db: ScopeDb, user: User, scope: ViewScope): Set<Id> | null {
+  if (scope === 'everyone') return null
+  const ids = projectsOf(db, user)
+  if (scope === 'myProjects') return ids
+  const people = peopleInScope(db, user, scope)
+  if (!people) return null
+  for (const a of db.assignments) if (a.projectId && people.has(a.userId)) ids.add(a.projectId)
+  for (const m of db.projectMembers) if (people.has(m.userId)) ids.add(m.projectId)
+  return ids
+}
+
 /** The scopes a person can pick on the schedule: their default, just them, and everyone if allowed */
 export function scopeChoices(r: Pick<ResolvedScope, 'scope' | 'canSeeAll'>): ViewScope[] {
   const out = new Set<ViewScope>([r.scope, 'justMe'])
@@ -119,6 +135,8 @@ export interface MyViewScope extends ResolvedScope {
   choices: ViewScope[]
   /** user ids for each choice, null meaning everyone */
   people: Partial<Record<ViewScope, Id[] | null>>
+  /** project ids for each choice, null meaning every project */
+  projects: Partial<Record<ViewScope, Id[] | null>>
 }
 
 export async function getMyViewScope(): Promise<MyViewScope> {
@@ -128,11 +146,14 @@ export async function getMyViewScope(): Promise<MyViewScope> {
   const resolved = resolveViewScope(db, me)
   const choices = scopeChoices(resolved)
   const people: MyViewScope['people'] = {}
+  const projects: MyViewScope['projects'] = {}
   for (const c of choices) {
     const set = peopleInScope(db, me, c)
     people[c] = set ? [...set] : null
+    const jobs = projectsInScope(db, me, c)
+    projects[c] = jobs ? [...jobs] : null
   }
-  return { ...resolved, choices, people }
+  return { ...resolved, choices, people, projects }
 }
 
 // ---------- Admin ----------
