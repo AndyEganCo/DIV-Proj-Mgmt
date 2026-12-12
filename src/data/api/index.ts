@@ -5,6 +5,7 @@
  */
 export * from './documents'
 export * from './attachments'
+export * from './issueBoard'
 export * from './issueDetail'
 export * from './issues'
 export * from './issueList'

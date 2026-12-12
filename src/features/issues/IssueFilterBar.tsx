@@ -33,6 +33,8 @@ interface Props {
   visibleColumns: SortKey[]
   onToggleColumn: (id: SortKey) => void
   onResetColumns: () => void
+  /** The column picker only applies to the list */
+  hideColumns?: boolean
 }
 
 const STATES: { value: OpenState; label: string }[] = [
@@ -41,7 +43,7 @@ const STATES: { value: OpenState; label: string }[] = [
   { value: 'all', label: 'All' },
 ]
 
-export function IssueFilterBar({ query, options, showProject, onChange, visibleColumns, onToggleColumn, onResetColumns }: Props) {
+export function IssueFilterBar({ query, options, showProject, onChange, visibleColumns, onToggleColumn, onResetColumns, hideColumns }: Props) {
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
       <SearchBox value={query.search} onChange={(search) => onChange({ search })} />
@@ -65,7 +67,7 @@ export function IssueFilterBar({ query, options, showProject, onChange, visibleC
         <MultiFilter label="Assignee" options={options.assignee} selected={query.assignee} onChange={(assignee) => onChange({ assignee })} />
         <MultiFilter label="System" options={options.system} selected={query.system} onChange={(system) => onChange({ system })} />
         <MultiFilter label="Activity area" options={options.area} selected={query.area} onChange={(area) => onChange({ area })} />
-        <ColumnPicker visible={visibleColumns} onToggle={onToggleColumn} onReset={onResetColumns} />
+        {!hideColumns && <ColumnPicker visible={visibleColumns} onToggle={onToggleColumn} onReset={onResetColumns} />}
       </div>
     </div>
   )
