@@ -256,7 +256,7 @@ const MEETING_LINK = (projectId: Id) => `/projects/${projectId}/meeting`
 
 function teamEmails(db: DemoDatabase, projectId: Id, exceptUserId?: Id) {
   return db.projectMembers
-    .filter((m) => m.projectId === projectId && m.role !== 'client' && m.userId !== exceptUserId)
+    .filter((m) => m.projectId === projectId && m.role !== 'client' && m.role !== 'contractor' && m.userId !== exceptUserId)
     .map((m) => db.users.find((u) => u.id === m.userId)?.email)
     .filter((e): e is string => !!e)
 }

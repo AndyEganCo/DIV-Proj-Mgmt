@@ -52,6 +52,8 @@ import { PortalItemPage } from '@/features/portal/PortalItemPage'
 import { PortalLayout } from '@/features/portal/PortalLayout'
 import { PortalProjectPage } from '@/features/portal/PortalProjectPage'
 import { RequirePortal } from '@/features/portal/RequirePortal'
+import { InvitePage } from '@/features/portal/InvitePage'
+import { ClientPortalTab } from '@/features/portal/team/ClientPortalTab'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
@@ -77,6 +79,8 @@ import { RequireAuth } from './RequireAuth'
  */
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
+  // Portal invite link from the email. Works before sign in.
+  { path: '/invite/:token', element: <InvitePage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -147,6 +151,7 @@ export const routes: RouteObject[] = [
               { path: 'labels', element: <LabelsTab /> },
               { path: 'closeout', element: <CloseoutTab /> },
               { path: 'service', element: <ServiceTab /> },
+              { path: 'client', element: <ClientPortalTab /> },
               { path: 'lessons', element: <ProjectLessonsTab /> },
               { path: 'plans', element: <PlansTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },

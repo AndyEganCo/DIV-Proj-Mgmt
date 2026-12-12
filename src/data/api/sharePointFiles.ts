@@ -197,8 +197,10 @@ export async function getPortalDocumentFile(documentId: Id): Promise<SharePointD
   const doc = db.documents.find((d) => d.id === documentId)
   if (!doc?.clientVisible) return null
   const project = db.projects.find((p) => p.id === doc.projectId)
-  const member = db.projectMembers.some((m) => m.projectId === doc.projectId && m.userId === me.id && m.role === 'client')
-  if (!project || !member || project.clientOrgId !== me.orgId) return null
+  const client = db.projectMembers.some((m) => m.projectId === doc.projectId && m.userId === me.id && m.role === 'client') && project?.clientOrgId === me.orgId
+  // Invited contractors see the shared drawing sets only
+  const contractor = db.projectMembers.some((m) => m.projectId === doc.projectId && m.userId === me.id && m.role === 'contractor') && doc.type === 'Drawing Set'
+  if (!project || !(client || contractor)) return null
   const rev = db.revisions.find((r) => r.id === doc.currentRevisionId)
   if (!rev) return null
   const file = fileFor(db, doc, rev)

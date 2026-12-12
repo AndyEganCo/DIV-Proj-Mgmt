@@ -29,6 +29,7 @@ const TABS = [
   { to: 'change-orders', label: 'Change orders' },
   { to: 'budget', label: 'Budget' },
   { to: 'status', label: 'Status report' },
+  { to: 'client', label: 'Client portal' },
   { to: 'risks', label: 'Risks' },
   { to: 'labels', label: 'QR labels' },
   { to: 'closeout', label: 'Closeout' },

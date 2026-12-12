@@ -163,6 +163,7 @@ const ROLE_LABEL: Record<ProjectRole, string> = {
   programmer: 'Programmer',
   viewer: 'Viewer',
   client: 'Client',
+  contractor: 'Contractor',
 }
 
 function canIssueOn(db: DemoDatabase, userId: Id, projectId: Id) {
