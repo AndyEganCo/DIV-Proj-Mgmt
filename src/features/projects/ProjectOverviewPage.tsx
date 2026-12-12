@@ -23,6 +23,7 @@ import type { ActivityItem, KeyDate, ProjectOverview } from '@/data/api'
 import type { IssueStatus, ProjectRole } from '@/data/types'
 import { formatDate, now } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { useProjectOverview } from './hooks'
 import { STAGE_LABEL, STAGES } from './stage'
 
@@ -67,6 +68,7 @@ export function ProjectOverviewPage() {
           <SlotCards data={data} base={base} />
         </div>
         <div className="min-w-0 space-y-6">
+          <ChecklistProgressCard projectId={data.project.id} />
           <Team data={data} base={base} />
           <SharePointCard data={data} />
         </div>

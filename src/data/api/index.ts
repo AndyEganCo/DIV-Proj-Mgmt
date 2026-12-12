@@ -3,6 +3,7 @@
  * Today every function is backed by the demo store; a Supabase backed version
  * can replace each module without changing its signature.
  */
+export * from './checklists'
 export * from './documents'
 export * from './fieldMode'
 export * from './attachments'

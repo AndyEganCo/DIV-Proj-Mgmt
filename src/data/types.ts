@@ -146,6 +146,8 @@ export interface Issue {
   /** Linked document revision the issue was found on, if any */
   documentRevisionId: Id | null
   blockedByIssueIds: Id[]
+  /** Set when the issue was logged from a failed checklist line */
+  checklistSource?: { checklistId: Id; itemId: Id } | null
   createdAt: ISODateTime
   createdById: Id
   updatedAt: ISODateTime
@@ -172,7 +174,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -217,6 +219,8 @@ export type NotificationEvent =
   | 'request.approved'
   | 'request.declined'
   | 'schedule.summary'
+  | 'checklist.failed'
+  | 'checklist.signedOff'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -492,6 +496,80 @@ export interface ImportBatch {
   undoneById: Id | null
 }
 
+// ---------- Checklists (Phase 2) ----------
+
+export const CHECKLIST_CATEGORIES = ['Rack build', 'Audio', 'Video', 'Control', 'Network'] as const
+export type ChecklistCategory = (typeof CHECKLIST_CATEGORIES)[number]
+
+export type ChecklistResult = 'pass' | 'fail' | 'na'
+/** Who signs a checklist, in order: install lead, then DE, then PM */
+export type ChecklistSignoffRole = 'lead' | 'de' | 'pm'
+
+export interface ChecklistTemplateLine {
+  id: Id
+  text: string
+  /** How to check it, shown under the line */
+  hint?: string
+}
+
+export interface ChecklistTemplateSection {
+  id: Id
+  title: string
+  lines: ChecklistTemplateLine[]
+}
+
+/** A DPC checklist template. Real ones live in the SharePoint DPC site. */
+export interface ChecklistTemplate {
+  id: Id
+  name: string
+  category: ChecklistCategory
+  description: string
+  /** Default system for issues logged from this checklist */
+  system: string
+  activityArea: string
+  /** Mock SharePoint path of the source template */
+  sharePointPath: string
+  sections: ChecklistTemplateSection[]
+}
+
+export interface ChecklistItem {
+  /** Template line id, unique within the checklist */
+  id: Id
+  sectionId: Id
+  sectionTitle: string
+  text: string
+  hint?: string
+  result: ChecklistResult | null
+  note: string
+  photo: { name: string; url: string } | null
+  issueId: Id | null
+  updatedAt: ISODateTime | null
+  updatedById: Id | null
+}
+
+export interface ChecklistSignoff {
+  role: ChecklistSignoffRole
+  userId: Id
+  at: ISODateTime
+}
+
+/** A template applied to one room or system on a project. Lines are copied so later template edits do not change it. */
+export interface Checklist {
+  id: Id
+  projectId: Id
+  templateId: Id
+  name: string
+  category: ChecklistCategory
+  locationId: Id | null
+  /** Optional system or rack name, e.g. Rack 2 or FOH DSP */
+  scope: string
+  items: ChecklistItem[]
+  signoffs: ChecklistSignoff[]
+  createdAt: ISODateTime
+  createdById: Id
+  updatedAt: ISODateTime
+}
+
 // ---------- The whole demo database ----------
 
 export interface DemoDatabase {
@@ -523,5 +601,7 @@ export interface DemoDatabase {
   shipments: Shipment[]
   inboundEmails: InboundEmail[]
   imports: ImportBatch[]
+  checklistTemplates: ChecklistTemplate[]
+  checklists: Checklist[]
   jobRuns: JobRun[]
 }
