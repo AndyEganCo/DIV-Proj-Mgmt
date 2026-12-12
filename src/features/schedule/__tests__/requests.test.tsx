@@ -34,7 +34,6 @@ describe('requests page', () => {
   it('edits an unscheduled request while approving: puts dates on it and changes the allocation', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/requests', 'u-dana-whitfield')
-    // Codes show as the D365 project number now
     const code = read().projects.find((p) => p.id === 'p-p-1057')!.code
     const card = await screen.findByRole('article', { name: `${code} Change Order request` })
     expect(within(card).getByText('No dates yet')).toBeInTheDocument()
