@@ -36,6 +36,8 @@ import { seedD365Records } from './d365Record'
 import { seedRisks } from './risks'
 import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
+import { seedExpenses } from './expenses'
+import { seedClientUpdates } from './clientUpdates'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
@@ -138,6 +140,8 @@ export function buildSeed(): DemoDatabase {
     risks: [],
     minutes: [],
     racks: [],
+    expenses: [],
+    clientUpdates: [],
     timesheets: [],
     changeOrders: [],
   }
@@ -724,6 +728,12 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Timesheets: six weeks from bookings (fixed values) ----------
   seedTimesheets(db, today)
+
+  // ---------- Travel and expenses (fixed values) ----------
+  seedExpenses(db, today)
+
+  // ---------- Weekly client update history (fixed values) ----------
+  seedClientUpdates(db, today)
 
   return db
 }
