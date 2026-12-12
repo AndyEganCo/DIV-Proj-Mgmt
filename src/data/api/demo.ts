@@ -88,7 +88,7 @@ export const ROADMAP: RoadmapPhase[] = [
     items: [
       { label: 'Leadership dashboard across all projects', status: 'live', to: '/dashboard' },
       { label: 'Client portal: progress, decisions, site photos, training, service and messages', status: 'live' },
-      { label: 'Invite only access for clients and contractors, email code sign in', status: 'live', to: '/sign-in' },
+      { label: 'Invite only access for clients and contractors, email code sign in', status: 'live' },
       { label: 'Live D365 projects, POs and change orders', status: 'it' },
       { label: 'Sales handoff and closeout packages', status: 'planned' },
     ],
