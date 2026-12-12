@@ -9,6 +9,7 @@ import { ChecklistsTab } from '@/features/checklists/ChecklistsTab'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
+import { DrawingsTab } from '@/features/drawings/DrawingsTab'
 import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
@@ -92,6 +93,7 @@ export const routes: RouteObject[] = [
               { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <IssueDetailPage /> },
               { path: 'punch', element: <PunchListPage /> },
+              { path: 'drawings', element: <DrawingsTab /> },
               { path: 'checklists', element: <ChecklistsTab /> },
               { path: 'checklists/:checklistId', element: <ChecklistPage /> },
               { path: 'meeting', element: <MeetingPage /> },

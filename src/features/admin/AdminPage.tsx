@@ -1,13 +1,14 @@
-import { BellRing, FolderKanban, ListOrdered, Users } from 'lucide-react'
+import { BellRing, FolderKanban, ListOrdered, PencilRuler, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DrawingDefaultsTab } from './DrawingDefaultsTab'
 import { ListsTab } from './ListsTab'
 import { PeopleTab } from './PeopleTab'
 import { ProjectsTab } from './ProjectsTab'
 import { RemindersTab } from './RemindersTab'
 
-const TABS = ['lists', 'people', 'projects', 'reminders'] as const
+const TABS = ['lists', 'drawings', 'people', 'projects', 'reminders'] as const
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams()
@@ -17,12 +18,15 @@ export function AdminPage() {
       <PageHeader
         title="Admin settings"
         highlight="Admin"
-        description="Dropdown lists, people, project teams and reminders, so the app fits how each team works."
+        description="Dropdown lists, drawing defaults, people, project teams and reminders, so the app fits how each team works."
       />
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })} className="gap-6">
         <TabsList className="h-10 w-full justify-start overflow-x-auto rounded-full max-sm:[&_svg]:hidden p-1 sm:w-fit">
           <TabsTrigger value="lists" className="rounded-full px-3 sm:px-4">
             <ListOrdered /> Lists
+          </TabsTrigger>
+          <TabsTrigger value="drawings" className="rounded-full px-3 sm:px-4">
+            <PencilRuler /> Drawings
           </TabsTrigger>
           <TabsTrigger value="people" className="rounded-full px-3 sm:px-4">
             <Users /> People
@@ -36,6 +40,9 @@ export function AdminPage() {
         </TabsList>
         <TabsContent value="lists">
           <ListsTab />
+        </TabsContent>
+        <TabsContent value="drawings">
+          <DrawingDefaultsTab />
         </TabsContent>
         <TabsContent value="people">
           <PeopleTab />
