@@ -1,0 +1,55 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  addAttachment,
+  createIssue,
+  listAttachments,
+  listLocations,
+  listLookup,
+  listProjectMembers,
+  listProjects,
+  removeAttachment,
+  type NewAttachment,
+  type NewIssue,
+} from '@/data/api'
+import type { Id, LookupListName } from '@/data/types'
+
+export const useFormProjects = () =>
+  useQuery({
+    queryKey: ['issue-form', 'projects'],
+    queryFn: async () => {
+      const [all, mine] = await Promise.all([listProjects(), listProjects({ mine: true })])
+      const mineIds = new Set(mine.map((p) => p.id))
+      return { mine: all.filter((p) => mineIds.has(p.id)), other: all.filter((p) => !mineIds.has(p.id)) }
+    },
+  })
+
+export const useProjectMembers = (projectId: Id) =>
+  useQuery({ queryKey: ['project-members', projectId], queryFn: () => listProjectMembers(projectId), enabled: !!projectId })
+
+export const useLocations = (projectId: Id) => useQuery({ queryKey: ['locations', projectId], queryFn: () => listLocations(projectId), enabled: !!projectId })
+
+export const useLookup = (list: LookupListName, projectId: Id) =>
+  useQuery({ queryKey: ['lookup', list, projectId], queryFn: () => listLookup(list, projectId || undefined) })
+
+export const useAttachments = (issueId: Id) => useQuery({ queryKey: ['attachments', issueId], queryFn: () => listAttachments(issueId) })
+
+/** Create the issue, then attach each photo. Returns the issue and any photos that failed. */
+export const useCreateIssueWithPhotos = () =>
+  useMutation({
+    mutationFn: async ({ issue, photos }: { issue: NewIssue; photos: NewAttachment[] }) => {
+      const created = await createIssue(issue)
+      const failed: string[] = []
+      for (const p of photos) {
+        try {
+          await addAttachment(created.id, p)
+        } catch {
+          failed.push(p.name)
+        }
+      }
+      return { issue: created, failed }
+    },
+  })
+
+export const useAddAttachment = () => useMutation({ mutationFn: ({ issueId, photo }: { issueId: Id; photo: NewAttachment }) => addAttachment(issueId, photo) })
+
+export const useRemoveAttachment = () => useMutation({ mutationFn: (id: Id) => removeAttachment(id) })

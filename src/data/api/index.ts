@@ -3,6 +3,7 @@
  * Today every function is backed by the demo store; a Supabase backed version
  * can replace each module without changing its signature.
  */
+export * from './attachments'
 export * from './issues'
 export * from './lookups'
 export * from './notifications'
