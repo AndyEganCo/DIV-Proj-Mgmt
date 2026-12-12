@@ -1,0 +1,64 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  applyChecklistTemplate,
+  getChecklist,
+  getProjectChecklistSummary,
+  listChecklists,
+  listChecklistTemplates,
+  listLocations,
+  logIssueFromChecklistLine,
+  signOffChecklist,
+  updateChecklistLine,
+  type ChecklistDetail,
+  type ChecklistLinePatch,
+} from '@/data/api'
+import type { ChecklistSignoffRole, Id } from '@/data/types'
+
+export const useChecklists = (projectId: string | undefined) =>
+  useQuery({ queryKey: ['checklists', projectId], queryFn: () => listChecklists(projectId!), enabled: !!projectId })
+
+export const useChecklist = (id: string | undefined) => useQuery({ queryKey: ['checklist', id], queryFn: () => getChecklist(id!), enabled: !!id })
+
+export const useChecklistTemplates = () => useQuery({ queryKey: ['checklistTemplates'], queryFn: listChecklistTemplates })
+
+export const useProjectLocations = (projectId: string) => useQuery({ queryKey: ['locations', projectId], queryFn: () => listLocations(projectId) })
+
+export const useChecklistSummary = (projectId: string | undefined) =>
+  useQuery({ queryKey: ['checklistSummary', projectId], queryFn: () => getProjectChecklistSummary(projectId!), enabled: !!projectId })
+
+const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : 'That did not save')
+
+export const useApplyTemplate = () => useMutation({ mutationFn: applyChecklistTemplate, onError: fail })
+
+/**
+ * Save one line. The result shows on screen right away so a tech can work
+ * down the list without waiting on the network; a failure rolls it back.
+ */
+export function useUpdateLine(checklistId: Id) {
+  const qc = useQueryClient()
+  const key = ['checklist', checklistId]
+  return useMutation({
+    mutationFn: ({ itemId, patch }: { itemId: Id; patch: ChecklistLinePatch }) => updateChecklistLine(checklistId, itemId, patch),
+    onMutate: async ({ itemId, patch }) => {
+      await qc.cancelQueries({ queryKey: key })
+      const before = qc.getQueryData<ChecklistDetail | null>(key)
+      if (before)
+        qc.setQueryData<ChecklistDetail>(key, {
+          ...before,
+          checklist: { ...before.checklist, items: before.checklist.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) },
+        })
+      return { before }
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(key, ctx.before)
+      fail(e)
+    },
+  })
+}
+
+export const useLogIssue = (checklistId: Id) =>
+  useMutation({ mutationFn: (itemId: Id) => logIssueFromChecklistLine(checklistId, itemId), onError: fail })
+
+export const useSignOff = (checklistId: Id) =>
+  useMutation({ mutationFn: (role: ChecklistSignoffRole) => signOffChecklist(checklistId, role), onError: fail })

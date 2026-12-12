@@ -1,4 +1,5 @@
-import { Bell, BellOff, Check, CheckCircle2, Pencil, RotateCcw, X } from 'lucide-react'
+import { Bell, BellOff, Check, CheckCircle2, ClipboardList, Pencil, RotateCcw, X } from 'lucide-react'
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { PastDueBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -110,6 +111,14 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
         {pastDue > 0 && <PastDueBadge days={pastDue} />}
         {blocking && <span className="rounded-full bg-div-red/15 px-2.5 py-0.5 text-xs font-semibold text-div-red">Blocking commissioning</span>}
         {issue.clientVisible && <span className="rounded-full bg-div-plum/15 px-2.5 py-0.5 text-xs font-semibold text-div-plum">Client visible</span>}
+        {issue.checklistSource && (
+          <Link
+            to={`/projects/${issue.projectId}/checklists/${issue.checklistSource.checklistId}#line-${issue.checklistSource.itemId}`}
+            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-link hover:underline"
+          >
+            <ClipboardList className="size-3" aria-hidden /> From checklist
+          </Link>
+        )}
         {issue.closedDate && <span className="text-xs text-muted-foreground">Closed {formatDate(issue.closedDate)}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => watch.mutate([issue.id, !watching])} aria-pressed={watching}>

@@ -8,6 +8,8 @@ import {
   CalendarRange,
   CalendarX,
   CircleCheck,
+  ClipboardCheck,
+  ClipboardX,
   CirclePlus,
   FileStack,
   MessageSquare,
@@ -43,6 +45,8 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'request.approved': { label: 'Request approved', icon: CalendarCheck, tone: 'done' },
   'request.declined': { label: 'Request declined', icon: CalendarX, tone: 'warn' },
   'schedule.summary': { label: 'Sprint summary', icon: CalendarRange, tone: 'info' },
+  'checklist.failed': { label: 'Checklist line failed', icon: ClipboardX, tone: 'danger' },
+  'checklist.signedOff': { label: 'Checklist signed off', icon: ClipboardCheck, tone: 'done' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */
