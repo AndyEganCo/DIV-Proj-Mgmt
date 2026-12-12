@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoon } from '@/components/ComingSoon'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { HomePage } from '@/features/home/HomePage'
+import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
+import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { AppLayout } from './AppLayout'
@@ -26,7 +28,7 @@ export const routes: RouteObject[] = [
             element: <ProjectLayout />,
             children: [
               { index: true, element: <ComingSoon title="Project overview">Status, key dates, open issues, team and contacts.</ComingSoon> },
-              { path: 'issues', element: <ComingSoon title="Project issues">List and board views of this project's issues.</ComingSoon> },
+              { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <ComingSoon title="Issue detail">Fields, people, updates, photos and history.</ComingSoon> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
               { path: 'documents', element: <ComingSoon title="Documents">Revision register for BOMs, drawings and change orders.</ComingSoon> },
@@ -35,7 +37,7 @@ export const routes: RouteObject[] = [
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
-          { path: 'issues', element: <ComingSoon title="All issues">Every issue across your projects with saved filters.</ComingSoon> },
+          { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <ComingSoon title="People board">Engineers by sprint, capacity heat map and requests.</ComingSoon> },
           { path: 'shipping', element: <ComingSoon title="Shipping">Inbound email queue, late shipments and tracking.</ComingSoon> },
           { path: 'notifications', element: <ComingSoon title="Notifications" /> },

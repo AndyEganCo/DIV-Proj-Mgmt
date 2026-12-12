@@ -4,6 +4,7 @@
  * can replace each module without changing its signature.
  */
 export * from './issues'
+export * from './issueList'
 export * from './lookups'
 export * from './notifications'
 export * from './people'

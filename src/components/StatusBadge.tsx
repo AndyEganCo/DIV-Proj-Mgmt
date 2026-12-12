@@ -30,5 +30,5 @@ export function PriorityBadge({ priority, className }: { priority: IssuePriority
 
 export function PastDueBadge({ days }: { days: number }) {
   if (days <= 0) return null
-  return <span className={cn(pill, 'bg-div-red/15 text-div-red')}>{days}d past due</span>
+  return <span className={cn(pill, 'bg-div-red/15 text-div-red dark:bg-div-red dark:text-white')}>{days}d past due</span>
 }

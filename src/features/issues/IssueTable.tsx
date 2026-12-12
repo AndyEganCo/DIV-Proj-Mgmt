@@ -1,0 +1,108 @@
+import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBadge'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { IssueRow } from '@/data/api'
+import { formatDate } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+import type { IssueColumn } from './columns'
+import { displayNumber, type SortKey } from './query'
+
+export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${r.projectId}/issues/${r.id}`
+
+interface Props {
+  rows: IssueRow[]
+  columns: IssueColumn[]
+  withProject: boolean
+  sort: SortKey
+  dir: 'asc' | 'desc'
+  onSort: (key: SortKey) => void
+}
+
+/**
+ * The shared issue table. A dense, sortable table on desktop that collapses
+ * to cards below the md breakpoint so installers can scan it on a phone.
+ */
+export function IssueTable(props: Props) {
+  return (
+    <>
+      <DesktopTable {...props} />
+      <MobileCards rows={props.rows} withProject={props.withProject} />
+    </>
+  )
+}
+
+function DesktopTable({ rows, columns, withProject, sort, dir, onSort }: Props) {
+  const navigate = useNavigate()
+  return (
+    <div className="hidden overflow-hidden rounded-2xl border bg-card md:block" data-testid="issue-table">
+      <Table>
+        <TableHeader className="bg-muted/50">
+          <TableRow className="hover:bg-transparent">
+            {columns.map((c) => {
+              const active = sort === c.id
+              const Icon = !active ? ChevronsUpDown : dir === 'asc' ? ArrowUp : ArrowDown
+              return (
+                <TableHead key={c.id} aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="h-10 px-3">
+                  <button
+                    type="button"
+                    onClick={() => onSort(c.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                      active && 'text-foreground',
+                    )}
+                  >
+                    {c.label}
+                    <Icon className={cn('size-3.5', !active && 'opacity-40')} aria-hidden />
+                  </button>
+                </TableHead>
+              )
+            })}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(issueLink(r))}>
+              {columns.map((c) => (
+                <TableCell key={c.id} className={cn('px-3 py-2.5 whitespace-normal', c.className)}>
+                  {c.id === 'title' ? (
+                    <Link to={issueLink(r)} className="hover:text-link hover:underline" onClick={(e) => e.stopPropagation()}>
+                      {r.title}
+                    </Link>
+                  ) : (
+                    c.cell(r, { withProject })
+                  )}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function MobileCards({ rows, withProject }: { rows: IssueRow[]; withProject: boolean }) {
+  return (
+    <ul className="space-y-2 md:hidden" data-testid="issue-cards">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <Link to={issueLink(r)} className="block rounded-2xl border bg-card p-4 transition-colors hover:bg-muted/50 active:bg-muted">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground tabular-nums">{displayNumber(r, withProject)}</span>
+              <PriorityBadge priority={r.priority} />
+            </div>
+            <div className="mt-1.5 text-sm leading-snug font-semibold">{r.title}</div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <StatusBadge status={r.status} />
+              {r.pastDueDays ? <PastDueBadge days={r.pastDueDays} /> : null}
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                {r.closedDate ? `Closed ${formatDate(r.closedDate, 'MMM d')}` : r.dueDate ? `Due ${formatDate(r.dueDate, 'MMM d')}` : 'No due date'}
+              </span>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
