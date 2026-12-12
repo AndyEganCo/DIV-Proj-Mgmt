@@ -3,6 +3,7 @@ import {
   AtSign,
   BadgeCheck,
   CalendarCheck,
+  Clock,
   CalendarClock,
   CalendarDays,
   CalendarPlus,
@@ -57,6 +58,10 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
   'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
+  'timesheet.submitted': { label: 'Timesheet submitted', icon: Clock, tone: 'info' },
+  'timesheet.approved': { label: 'Timesheet approved', icon: Clock, tone: 'done' },
+  'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
+  'timesheet.reminder': { label: 'Timesheet reminder', icon: Clock, tone: 'warn' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */
