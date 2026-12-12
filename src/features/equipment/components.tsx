@@ -39,7 +39,7 @@ export function D365SyncButton({ projectId, lastSyncedAt }: { projectId: string;
         variant="outline"
         size="sm"
         disabled={sync.isPending}
-        onClick={() => sync.mutate(projectId, { onSuccess: () => toast.success('Synced from D365', { description: 'Project header and Items Required are up to date.' }) })}
+        onClick={() => sync.mutate(projectId, { onSuccess: () => toast.success('Synced from D365', { description: 'Project header, Items Required and purchase orders are up to date.' }) })}
       >
         <RefreshCw className={cn(sync.isPending && 'animate-spin')} /> Sync now
       </Button>

@@ -11,6 +11,8 @@ import type {
   Region,
   ShipmentStatus,
 } from '../types'
+import { syncPurchaseOrdersFromIr } from './irPurchasing'
+import { getCurrentUserId } from './session'
 import { carrierTrackingUrl, shipmentLateness } from './shipping'
 
 // ---------- Project ID: team prefix + 7 digit number ----------
@@ -144,7 +146,8 @@ export async function getD365Header(projectId: Id): Promise<D365HeaderView | nul
 /**
  * Mock of the D365 sync for one project: header and Items Required. The real
  * version reads the Project and Project item requirement entities through the
- * Dataverse API and overwrites these rows. Today it re-stamps the sync time.
+ * Dataverse API and overwrites these rows. Today it re-stamps the sync time and
+ * rebuilds Shipping's POs from the IR.
  */
 export async function syncProjectFromD365(projectId: Id): Promise<string> {
   await latency()
@@ -152,6 +155,7 @@ export async function syncProjectFromD365(projectId: Id): Promise<string> {
     const at = now().toISOString()
     const h = db.d365Projects.find((x) => x.projectId === projectId)
     if (h) h.lastSyncedAt = at
+    syncPurchaseOrdersFromIr(db, projectId, { actorId: getCurrentUserId(), at })
     return at
   })
 }
@@ -228,9 +232,12 @@ export function buildItemsRequired(db: DemoDatabase, projectId: Id, today = toda
     .map((l): ItemRequirementRow => {
       const po = l.poNumber ? poByNumber.get(l.poNumber) : undefined
       const shipment = po ? db.shipments.find((s) => s.poId === po.id) : undefined
-      const hubReceived = po
-        ? db.poLines.filter((x) => x.poId === po.id && normPart(x.partNumber) === normPart(l.partNumber)).reduce((s, x) => s + x.receivedQty, 0)
-        : 0
+      const poLines = po ? db.poLines.filter((x) => x.poId === po.id) : []
+      const linked = poLines.filter((x) => x.irLineId === l.id)
+      const hubReceived = (linked.length ? linked : poLines.filter((x) => !x.irLineId && normPart(x.partNumber) === normPart(l.partNumber))).reduce(
+        (s, x) => s + x.receivedQty,
+        0,
+      )
       const receivedQty = Math.min(l.qty, Math.max(l.receivedQty, hubReceived))
       const carrier = shipment?.carrier || null
       const trackingNumber = shipment?.trackingNumber || null

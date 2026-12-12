@@ -32,4 +32,13 @@ describe('shipping screens', () => {
     await user.click(screen.getByRole('tab', { name: 'By rack and room' }))
     expect(await screen.findByText('Main Auditorium')).toBeInTheDocument()
   })
+
+  it('builds the project POs from the D365 Items Required', async () => {
+    await renderApp('/projects/p-p-1042/shipping')
+    expect(await screen.findByText(/POs are built from the D365 Items Required/)).toBeInTheDocument()
+    const po = (await screen.findByText('PO-4710')).closest('[data-slot=card]') as HTMLElement
+    expect(within(po).getByText('Northline AV Supply')).toBeInTheDocument()
+    expect(within(po).getByText('In Transit')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sync now/i })).toBeInTheDocument()
+  })
 })

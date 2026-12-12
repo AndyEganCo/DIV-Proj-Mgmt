@@ -141,6 +141,24 @@ The IR holds every piece of equipment and material on the project: ready to orde
 
 Late uses the same rule as Shipping (`shipmentLateness` against the PO's needed by date). The Equipment tab (`/projects/:id/equipment`) shows the rollup, filters, PO links to Shipping (`#PO-4501`), carrier tracking links and every field of a line.
 
+### Shipping POs come from the IR
+
+`syncPurchaseOrdersFromIr` (`data/api/irPurchasing.ts`) runs on every D365 sync and in the seed. IR lines with a `poNumber` (not OFE, not TBD) are grouped by PO number:
+
+| Hub | From the IR |
+| --- | --- |
+| `PurchaseOrder.number` | `poNumber` |
+| `PurchaseOrder.vendor` | `poVendorName` (D365 stores it in capitals, the hub title cases it), else `manufacturer` |
+| `PurchaseOrder.orderedAt` | earliest `modifiedAt` on the PO's lines |
+| `PurchaseOrder.neededBy` | earliest `requestedShipDate` plus 7 days, else `poConfirmedDeliveryDate` |
+| `PoLine` (one per IR line, `irLineId`) | `partNumber`, `description`, `qty` |
+| `PoLine.receivedQty` | the larger of the IR's `receivedQty` and what was received on site |
+| `PoLine.room` | the part's room on the current BOM, else Not assigned |
+| `Shipment` carrier and tracking | `poTrackingNumber` ("UPS 1Z..." split into carrier and number) |
+| `Shipment.eta` | `eta` |
+
+D365 owns what is on a PO and how many. The hub owns what it learned since: tracking from forwarded carrier emails, receipts on site and rooms. The sync only fills tracking and ETA in when the hub has none, and it is safe to run again. A hub PO line with no IR line shows "Not on IR".
+
 ### Told vs sold
 
 `compareToldVsSold(bom, ir)` compares the current BOM revision (told: what engineering says to build) with the IR (sold: the quote plus signed change orders), by part number. TBD and OFE lines are counted, not compared. States: Match, More on BOM, BOM only (needs a CO or a design change), More on IR, IR only (sold but not drawn; confirm before buying). Shown on the Equipment tab.
@@ -149,4 +167,3 @@ Late uses the same rule as Shipping (`shipmentLateness` against the PO's needed 
 
 - Projects list columns already covered above; nothing else in that export.
 - PO numbers in the demo are `PO-4501`. Real D365 POs look like `PO-000321232`; the join is by string so either works.
-- Shipping still keeps its own PO and shipment rows (forwarded carrier emails, receiving). Next step: build `PurchaseOrder` and `PoLine` from IR lines grouped by `poNumber` in the sync, so Shipping reads from the IR too.
