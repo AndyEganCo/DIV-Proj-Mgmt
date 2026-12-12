@@ -14,6 +14,9 @@ import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { PunchListPage } from '@/features/punch/PunchListPage'
+import { PunchReportPage } from '@/features/punch/PunchReportPage'
+import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
@@ -29,6 +32,9 @@ export const routes: RouteObject[] = [
   {
     element: <RequireAuth />,
     children: [
+      // Full screen field and print views, outside the app chrome
+      { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
+      { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
       {
         element: <AppLayout />,
         children: [
@@ -41,6 +47,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <ProjectOverviewPage /> },
               { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <IssueDetailPage /> },
+              { path: 'punch', element: <PunchListPage /> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },

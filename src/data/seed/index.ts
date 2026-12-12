@@ -26,6 +26,7 @@ import {
   VENDORS,
 } from './fixtures'
 import { seedNotifications } from './notifications'
+import { seedPunch } from './punch'
 import { createRandom } from './random'
 
 export const DB_VERSION = 4
@@ -581,6 +582,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Notifications and outbox, replayed through notify() ----------
   seedNotifications(db)
+
+  // ---------- Punch list (after notifications: a walk is quiet until it is assigned) ----------
+  seedPunch(db)
 
   return db
 }
