@@ -35,7 +35,7 @@ export const APP_ORIGIN = 'https://divprojmgmt.com'
 export const MAX_CALENDARS = 8
 
 /** Bookings that mean being away from the desk go in the travel category. */
-export const TRAVEL_WORK_TYPES: readonly WorkType[] = ['Commissioning', 'On Site', 'Site Visit']
+export const TRAVEL_WORK_TYPES: readonly WorkType[] = ['Commissioning', 'On Site', 'Site Visit', 'Punch List']
 
 export const CATEGORY_INFO: Record<CalendarCategory, { label: string; blurb: string }> = {
   travel: { label: 'Travel and on site', blurb: 'Commissioning, on site work and site visits, with the site address.' },
@@ -120,7 +120,7 @@ export function buildScheduleEvents(src: ScheduleSource): CalendarEvent[] {
   const events: CalendarEvent[] = []
 
   for (const a of src.assignments) {
-    const p = projects.get(a.projectId)
+    const p = a.projectId ? projects.get(a.projectId) : undefined
     const travel = isTravelBooking(a)
     events.push({
       uid: `booking-${a.id}@divprojmgmt.com`,
@@ -347,7 +347,7 @@ function sourceFor(db: DemoDatabase, user: User): ScheduleSource {
   const myProjectIds = [
     ...db.projectMembers.filter((m) => m.userId === user.id).map((m) => m.projectId),
     ...db.projects.filter((p) => p.pmId === user.id).map((p) => p.id),
-    ...assignments.map((a) => a.projectId),
+    ...assignments.flatMap((a) => (a.projectId ? [a.projectId] : [])),
   ]
   return {
     assignments,

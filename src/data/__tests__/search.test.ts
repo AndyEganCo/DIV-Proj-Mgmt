@@ -96,7 +96,7 @@ describe('searchEverything', () => {
     expect(searchDatabase(read(), '76').groups.some((g) => g.kind === 'shipment')).toBe(false)
   })
 
-  it('finds people by name and title and links to the people board', () => {
+  it('finds people by name and title and links to the team schedule', () => {
     expect(first('marcus')).toMatchObject({ kind: 'person', id: 'u-marcus-bell', link: '/schedule?q=Marcus%20Bell' })
     const des = searchDatabase(read(), 'director of engineering').groups.find((g) => g.kind === 'person')!
     expect(des.results.map((r) => r.id)).toContain('u-dana-whitfield')

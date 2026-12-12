@@ -25,7 +25,7 @@ interface HeaderFixture {
   customerAccount: string
   contractId: string
   customerPo: string
-  customerEmail: string
+  customerEmail: string | null
   controller: string
   salesEngineer: string
   programManager: string | null
@@ -138,6 +138,29 @@ const HEADERS: Record<string, HeaderFixture> = {
   },
 }
 
+/** Header values for projects added by other seed modules, derived from the project code so they stay fixed. */
+function defaultHeader(project: Project): HeaderFixture {
+  const n = Number(project.code.replace(/\D/g, '')) || 1000
+  const hex = (k: number) => ((n * 2654435761 + k * 40503) >>> 0).toString(16).padStart(8, '0')
+  const me = project.region === 'Media & Entertainment'
+  return {
+    customerAccount: `C00${9700 + (n % 300)}`,
+    contractId: `CNTR-0000${61500 + n}`,
+    customerPo: 'Signed Contract',
+    customerEmail: null,
+    controller: me ? 'Felix Andrade' : 'Lorena Whitcomb',
+    salesEngineer: me ? 'Imani Rhodes' : 'Curtis Vail',
+    programManager: null,
+    buyer: null,
+    riskTier: 2,
+    quotation: `QUO-11${3000 + n}-${hex(1).slice(0, 6).toUpperCase()}`,
+    opportunity: `${hex(2)}-${hex(3).slice(0, 4)}-4${hex(4).slice(0, 3)}-a${hex(5).slice(0, 3)}-${hex(6)}${hex(7).slice(0, 4)}`,
+    versionId: 1 + (n % 40),
+    contractVehicle: null,
+    certifiedPayroll: false,
+  }
+}
+
 const RISK_TIER = [
   '',
   '1 - Small projects with low risk',
@@ -206,8 +229,7 @@ const vendorAccount = (vendor: string) => `V00${String(1000 + [...vendor].reduce
 
 export function seedD365Records(db: DemoDatabase) {
   db.projects.forEach((project) => {
-    const f = HEADERS[project.code]
-    if (!f) return
+    const f = HEADERS[project.code] ?? defaultHeader(project)
     alignBomWithPurchaseOrders(db, project)
     db.d365Projects.push(buildHeader(db, project, f))
     db.itemRequirements.push(...buildItems(db, project))

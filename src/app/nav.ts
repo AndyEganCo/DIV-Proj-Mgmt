@@ -6,7 +6,7 @@ export const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: Gauge, leadershipOnly: true },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/issues', label: 'Issues', icon: ListChecks },
-  { to: '/schedule', label: 'People board', icon: CalendarRange },
+  { to: '/schedule', label: 'Team schedule', icon: CalendarRange },
   { to: '/shipping', label: 'Shipping', icon: Truck },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/outbox', label: 'Email and Teams', icon: Mail },
