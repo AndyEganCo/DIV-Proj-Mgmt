@@ -7,7 +7,7 @@ describe('documents screens', () => {
     expect(await screen.findByText('Drawing sets')).toBeInTheDocument()
     expect(screen.getByText('BOMs')).toBeInTheDocument()
     expect(screen.getByText('Change orders')).toBeInTheDocument()
-    expect(screen.getByText('Submittals')).toBeInTheDocument()
+    expect(screen.getAllByText('Submittals')).toHaveLength(2) // project tab and register group
     expect(screen.getByText('AV Drawing Set')).toBeInTheDocument()
     expect(screen.getAllByText('IFC Rev 2').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Linked to D365')).toHaveLength(3)
