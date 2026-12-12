@@ -3,6 +3,8 @@ import { ComingSoon } from '@/components/ComingSoon'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { SignInPage } from '@/features/auth/SignInPage'
+import { ChecklistPage } from '@/features/checklists/ChecklistPage'
+import { ChecklistsTab } from '@/features/checklists/ChecklistsTab'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
 import { HomePage } from '@/features/home/HomePage'
@@ -50,6 +52,8 @@ export const routes: RouteObject[] = [
               { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <IssueDetailPage /> },
               { path: 'punch', element: <PunchListPage /> },
+              { path: 'checklists', element: <ChecklistsTab /> },
+              { path: 'checklists/:checklistId', element: <ChecklistPage /> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },

@@ -27,11 +27,12 @@ import {
 } from './fixtures'
 import { buildSprintSummaries } from '../api/capacity'
 import { weekStartOf } from '../api/scheduling'
+import { seedChecklists } from './checklists'
 import { seedNotifications } from './notifications'
 import { seedPunch } from './punch'
 import { createRandom } from './random'
 
-export const DB_VERSION = 5
+export const DB_VERSION = 6
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -76,6 +77,8 @@ export function buildSeed(): DemoDatabase {
     shipments: [],
     inboundEmails: [],
     imports: [],
+    checklistTemplates: [],
+    checklists: [],
   }
 
   // ---------- Users ----------
@@ -628,6 +631,9 @@ export function buildSeed(): DemoDatabase {
       db.notificationPrefs.push({ userId: u.id, channel, frequency: channel === 'teams' && u.region === 'GCC India' ? 'daily' : 'instant' }),
     ),
   )
+
+  // ---------- Commissioning checklists (fixed values, no random calls) ----------
+  seedChecklists(db, iso)
 
   // ---------- Notifications and outbox, replayed through notify() ----------
   // This week's Monday "your sprint" emails, then everything else replayed
