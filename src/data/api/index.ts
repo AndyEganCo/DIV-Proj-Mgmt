@@ -5,6 +5,7 @@
  */
 export * from './calendarFeeds'
 export * from './checklists'
+export * from './conversions'
 export * from './documents'
 export * from './assignments'
 export * from './fieldMode'
@@ -45,3 +46,5 @@ export * from './minutes'
 export * from './labels'
 export * from './voiceIssue'
 export * from './timesheets'
+export * from './expenses'
+export * from './clientUpdates'
