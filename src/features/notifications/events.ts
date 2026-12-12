@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  NotebookPen,
   AtSign,
   BadgeCheck,
   CalendarCheck,
@@ -57,6 +58,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
   'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
+  'siteLog.submitted': { label: 'Daily log', icon: NotebookPen, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

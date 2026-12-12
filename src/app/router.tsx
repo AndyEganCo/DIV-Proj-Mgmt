@@ -6,6 +6,8 @@ import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { ChecklistPage } from '@/features/checklists/ChecklistPage'
 import { ChecklistsTab } from '@/features/checklists/ChecklistsTab'
+import { SiteLogPage } from '@/features/site-logs/SiteLogPage'
+import { SiteLogsTab } from '@/features/site-logs/SiteLogsTab'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
@@ -82,6 +84,8 @@ export const routes: RouteObject[] = [
               { path: 'issues/:issueId', element: <IssueDetailPage /> },
               { path: 'punch', element: <PunchListPage /> },
               { path: 'checklists', element: <ChecklistsTab /> },
+              { path: 'logs', element: <SiteLogsTab /> },
+              { path: 'logs/:logId', element: <SiteLogPage /> },
               { path: 'checklists/:checklistId', element: <ChecklistPage /> },
               { path: 'meeting', element: <MeetingPage /> },
               { path: 'documents', element: <DocumentsTab /> },

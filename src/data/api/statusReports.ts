@@ -19,6 +19,7 @@ import type {
 import { isClosed, issueNumber } from './issues'
 import { notify } from './notify'
 import { weekStartOf } from './scheduling'
+import { siteActivityFor, siteLogSuggestions } from './siteLogs'
 import { getCurrentUserId, requireCurrentUser } from './session'
 
 /**
@@ -182,6 +183,7 @@ export function buildStatusSnapshot(db: DemoDatabase, projectId: Id, today: stri
     milestones: milestones.map((m) => ({ name: m.name, start: m.start, target: m.target, percentComplete: m.percentComplete, state: milestoneState(m, today) })),
     actionItems: actionItems(db, projectId, today),
     financials: financials(db, project),
+    siteActivity: siteActivityFor(db, projectId, today),
   }
 }
 
@@ -245,6 +247,11 @@ export function suggestNarrative(db: DemoDatabase, projectId: Id, today: string 
       const po = pos.find((p) => p.id === s.poId)!
       risks.push(`${po.number} from ${po.vendor} is delayed${s.eta ? `, new ETA ${s.eta}` : ''}`)
     })
+
+  // What the crew logged on site: latest work per area, and lost time worth a client's attention
+  const site = siteLogSuggestions(db, projectId, today, periodDays)
+  completed.push(...site.completed.filter((line) => !completed.includes(line)))
+  risks.push(...site.risks)
 
   const needFromClient = issues
     .filter((i) => !isClosed(i.status) && i.clientVisible && (i.status === 'Waiting on Info' || i.reason === 'Information Needed' || i.reason === 'Client Request'))
