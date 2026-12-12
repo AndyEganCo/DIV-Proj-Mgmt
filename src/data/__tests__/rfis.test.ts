@@ -76,7 +76,7 @@ describe('seed', () => {
     expect(new Set(subs.map((s) => s.status))).toEqual(new Set(['Closed', 'Submitted', 'Returned', 'Draft']))
     expect(submittalStats(subs).orderRisk).toBeGreaterThan(0)
     // SUB-001 rides on the existing Submittal document and its two revisions
-    expect(subs.find((s) => s.number === 'SUB-001')).toMatchObject({ revision: 1, action: 'Approved as noted', documentLabel: 'P-1042-SUB-01 Rev 1' })
+    expect(subs.find((s) => s.number === 'SUB-001')).toMatchObject({ revision: 1, action: 'Approved as noted', documentLabel: 'HOWATLAN-0021142-SUB-01 Rev 1' })
   })
 })
 
@@ -140,7 +140,7 @@ describe('RFI workflow', () => {
     expect(closed['Response Status']).toBe('Responded')
     expect(log.rows.some((r) => r['RFI Status'] === 'Open follow-up required' && String(r['Follow-up Action']).startsWith('Follow up with'))).toBe(true)
     expect(log.rows.some((r) => r['RFI Status'] === 'Open review response')).toBe(true)
-    expect(log.fileName).toMatch(/^P-1042 RFI log/)
+    expect(log.fileName).toMatch(/^HOWATLAN-0021142 RFI log/)
   })
 })
 
