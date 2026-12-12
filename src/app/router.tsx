@@ -17,6 +17,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { MeetingPage } from '@/features/meeting/MeetingPage'
+import { NewProjectsPage } from '@/features/new-projects/NewProjectsPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
@@ -46,6 +47,10 @@ import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
+import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
+import { RfiLogPage } from '@/features/workflows/RfiLogPage'
+import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
+import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
 import { ApprovalsPage } from '@/features/timesheets/ApprovalsPage'
 import { TimesheetPage } from '@/features/timesheets/TimesheetPage'
 import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
@@ -107,6 +112,10 @@ export const routes: RouteObject[] = [
               { path: 'documents/:documentId', element: <DocumentPage /> },
               { path: 'generate', element: <GeneratePage /> },
               { path: 'generate/:docId', element: <DocEditorPage /> },
+              { path: 'rfis', element: <RfiLogPage /> },
+              { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
+              { path: 'submittals', element: <SubmittalLogPage /> },
+              { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'status', element: <StatusReportsTab /> },
@@ -116,6 +125,7 @@ export const routes: RouteObject[] = [
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
+          { path: 'new-projects', element: <NewProjectsPage /> },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
           { path: 'schedule/teams', element: <TeamsPage /> },
