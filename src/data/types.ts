@@ -249,6 +249,7 @@ export type NotificationEvent =
   | 'expense.submitted'
   | 'expense.approved'
   | 'expense.rejected'
+  | 'client.weeklyUpdate'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -841,6 +842,7 @@ export interface DemoDatabase {
   racks: Rack[]
   timesheets: Timesheet[]
   expenses: Expense[]
+  clientUpdates: ClientUpdate[]
 }
 
 // ---------- Risk register ----------
@@ -981,4 +983,18 @@ export interface Expense {
   decidedAt: ISODateTime | null
   decisionNote: string
   createdAt: ISODateTime
+}
+
+// ---------- Weekly client update email ----------
+
+/** A weekly update email sent to the client, built from a published status report */
+export interface ClientUpdate {
+  id: Id
+  projectId: Id
+  statusReportId: Id | null
+  subject: string
+  body: string
+  toContactIds: Id[]
+  sentById: Id
+  sentAt: ISODateTime
 }

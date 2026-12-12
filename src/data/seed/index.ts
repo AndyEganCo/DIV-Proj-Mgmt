@@ -35,6 +35,7 @@ import { seedRisks } from './risks'
 import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
 import { seedExpenses } from './expenses'
+import { seedClientUpdates } from './clientUpdates'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
@@ -136,6 +137,7 @@ export function buildSeed(): DemoDatabase {
     minutes: [],
     racks: [],
     expenses: [],
+    clientUpdates: [],
     timesheets: [],
   }
 
@@ -719,6 +721,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Travel and expenses (fixed values) ----------
   seedExpenses(db, today)
+
+  // ---------- Weekly client update history (fixed values) ----------
+  seedClientUpdates(db, today)
 
   return db
 }
