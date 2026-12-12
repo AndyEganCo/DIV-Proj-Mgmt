@@ -13,6 +13,7 @@ import {
   ClipboardX,
   CirclePlus,
   FileStack,
+  FileText,
   Handshake,
   MessageSquare,
   MessagesSquare,
@@ -56,6 +57,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.approved': { label: 'Client signed off', icon: BadgeCheck, tone: 'done' },
   'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
+  'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
   'project.converted': { label: 'New project', icon: Handshake, tone: 'info' },
   'project.roleAssigned': { label: 'Added to a team', icon: UserCheck, tone: 'info' },
 }

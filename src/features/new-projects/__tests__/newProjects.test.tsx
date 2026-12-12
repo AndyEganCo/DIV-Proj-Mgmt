@@ -13,7 +13,7 @@ describe('new projects page', () => {
     expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual([
       'P-1092 Cornerstone Church Student Center',
       'P-1094 Westlake Medical Center Conference Suite',
-      'P-1096 Summit Sports Network Studio B',
+      'P-1095 Summit Sports Network Studio B',
       'P-1085 Metro Broadcast Center Control Room',
     ])
     const cornerstone = cards[0]
@@ -39,7 +39,7 @@ describe('new projects page', () => {
     expect(read().projectMembers.some((m) => m.projectId === 'p-p-1092' && m.userId === 'u-sam-rivera' && m.role === 'de')).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'Roles to fill' }))
-    await waitFor(() => expect(screen.queryByRole('listitem', { name: /P-1096/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: /P-1095/ })).not.toBeInTheDocument())
     expect(screen.getByRole('listitem', { name: /P-1092/ })).toBeInTheDocument()
   })
 

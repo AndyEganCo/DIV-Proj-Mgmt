@@ -27,15 +27,15 @@ describe('recently converted projects', () => {
   it('seeds recent conversions, newest first, with contract value and team gaps', async () => {
     await signInAs('u-dana-whitfield')
     const list = await listConversions()
-    expect(list.rows.map((r) => r.project.code)).toEqual(['P-1092', 'P-1094', 'P-1096', 'P-1085'])
-    expect(list.totals.contractValue).toBe(486250 + 212800 + 1148000 + 1385000)
+    expect(list.rows.map((r) => r.project.code)).toEqual(['P-1092', 'P-1094', 'P-1095', 'P-1085'])
+    expect(list.totals.contractValue).toBe(486250 + 212800 + 1148000 + 1872400)
     expect(list.pendingInD365).toBe(2)
     const cornerstone = list.rows[0]
     expect(cornerstone.unfilled).toEqual(['de', 'lead'])
     expect(cornerstone.stage).toBe('Not started')
     expect(cornerstone.team.pm[0].name).toBe('Erin Castillo')
     expect(cornerstone.daysSinceConvert).toBe(1)
-    const summit = list.rows.find((r) => r.project.code === 'P-1096')!
+    const summit = list.rows.find((r) => r.project.code === 'P-1095')!
     expect(summit.unfilled).toEqual([])
     expect(summit.stepsDone).toBe(3)
     expect(summit.stage).toBe('In progress')
@@ -49,7 +49,7 @@ describe('recently converted projects', () => {
     expect(listConversionsIn(db, { region: 'Corporate' }).rows.map((r) => r.project.code)).toEqual(['P-1094'])
     expect(listConversionsIn(db, { stage: 'Not started' }).rows.map((r) => r.project.code)).toEqual(['P-1092'])
     expect(listConversionsIn(db, { unfilledOnly: true }).rows.every((r) => r.unfilled.length > 0)).toBe(true)
-    expect(listConversionsIn(db, { days: 14 }).rows.map((r) => r.project.code)).toEqual(['P-1092', 'P-1094', 'P-1096'])
+    expect(listConversionsIn(db, { days: 14 }).rows.map((r) => r.project.code)).toEqual(['P-1092', 'P-1094', 'P-1095'])
   })
 
   it('works out the handoff stage', () => {
@@ -77,7 +77,7 @@ describe('recently converted projects', () => {
   it('syncs new conversions from D365 once and tells directors and PMs', async () => {
     await signInAs('u-marcus-bell')
     const result = await syncConversionsFromD365()
-    expect(result.added.map((p) => p.code)).toEqual(['P-1099', 'P-1101'])
+    expect(result.added.map((p) => p.code)).toEqual(['P-1099', 'P-1102'])
     const db = read()
     const newHope = db.projects.find((p) => p.code === 'P-1099')!
     expect(newHope.stage).toBe('handoff')
@@ -134,15 +134,15 @@ describe('recently converted projects', () => {
 
   it('runs the handoff checklist through to engineering', async () => {
     await signInAs('u-priya-raman')
-    const summit = await row('P-1096')
+    const summit = await row('P-1095')
     await expect(startEngineering(summit.project.id)).rejects.toThrow(/Finish the handoff checklist/)
     await setHandoffCheck(summit.conversion.id, 'toldVsSold', true)
-    const ready = await row('P-1096')
+    const ready = await row('P-1095')
     expect(ready.stage).toBe('Ready for engineering')
     expect(ready.steps.find((s) => s.key === 'toldVsSold')?.doneBy).toBe('Priya Raman')
     await startEngineering(summit.project.id)
     expect(read().projects.find((p) => p.id === summit.project.id)!.stage).toBe('engineering')
-    expect((await row('P-1096')).stage).toBe('Handed off')
+    expect((await row('P-1095')).stage).toBe('Handed off')
     expect(read().notifications.some((n) => n.userId === 'u-tasha-king' && n.title.includes('into engineering'))).toBe(true)
   })
 

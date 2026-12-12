@@ -1,65 +1,125 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { weekStartOf } from '@/data/api'
+import { durationDays, weekStartOf } from '@/data/api'
 import { read } from '@/data/store'
-import { formatDate, shiftISO } from '@/lib/dates'
-import { dayOffset } from '../layout'
+import { formatDate, shiftISO, todayISO } from '@/lib/dates'
+import { DAY_PX, dayOffset } from '../layout'
 import { renderApp } from '@/test/render'
 
-describe('people board', () => {
-  it('shows every scheduled engineer grouped by region', async () => {
+const TIMELINE = 'Team schedule timeline'
+const currentSprint = () => [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).find((s, i, all) => s.start <= todayISO() && todayISO() < (all[i + 1]?.start ?? '9999'))!
+
+describe('team schedule', () => {
+  it('shows every engineer grouped by team, with utilization', async () => {
     await renderApp('/schedule')
-    expect(await screen.findByRole('region', { name: 'People board' })).toBeInTheDocument()
-    const scheduled = new Set(read().assignments.map((a) => a.userId))
-    expect(screen.getAllByTestId('schedule-row')).toHaveLength(scheduled.size)
-    expect(screen.getByRole('region', { name: 'GCC India' })).toBeInTheDocument()
-    expect(screen.getByText('Arjun Mehta')).toBeInTheDocument()
-    expect(screen.getAllByText(/^Sprint \d+$/).length).toBeGreaterThan(20)
+    expect(await screen.findByRole('region', { name: TIMELINE })).toBeInTheDocument()
+    const onTeams = read().users.filter((u) => u.teamId)
+    const others = new Set(read().assignments.map((a) => a.userId).filter((id) => !onTeams.some((u) => u.id === id)))
+    expect(screen.getAllByTestId('schedule-row')).toHaveLength(onTeams.length + others.size)
+    for (const team of ['Green Team', 'Red Team', 'Blue Team', 'CAD Support Team', 'Field Commissioning Team'])
+      expect(screen.getByRole('region', { name: team })).toBeInTheDocument()
+    expect(screen.getAllByText(`Sprint ${currentSprint().number}`).length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText(/^Utilization /).length).toBeGreaterThan(onTeams.length)
   })
 
-  it('filters by region and search', async () => {
+  it('filters by team, search and my schedule', async () => {
     const user = userEvent.setup()
-    await renderApp('/schedule')
-    await screen.findByRole('region', { name: 'People board' })
-    await user.selectOptions(screen.getByLabelText('Region'), 'GCC India')
-    const rows = screen.getAllByTestId('schedule-row')
-    expect(rows).toHaveLength(read().users.filter((u) => u.region === 'GCC India' && read().assignments.some((a) => a.userId === u.id)).length)
+    await renderApp('/schedule', 'u-jordan-pike')
+    await screen.findByRole('region', { name: TIMELINE })
+    await user.selectOptions(screen.getByLabelText('Team'), 't-cad')
+    expect(screen.getAllByTestId('schedule-row')).toHaveLength(read().users.filter((u) => u.teamId === 't-cad').length)
     await user.type(screen.getByLabelText('Search people'), 'kavya')
     expect(screen.getAllByTestId('schedule-row')).toHaveLength(1)
     await user.type(screen.getByLabelText('Search people'), 'zzz')
-    expect(await screen.findByText('No engineers match these filters.')).toBeInTheDocument()
+    expect(await screen.findByText('No one matches these filters.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Clear/ }))
+    await user.click(screen.getByRole('button', { name: /My schedule/ }))
+    const rows = screen.getAllByTestId('schedule-row')
+    expect(rows).toHaveLength(1)
+    expect(within(rows[0]).getByText('Jordan Pike')).toBeInTheDocument()
   })
 
-  it('opens assignment details from a bar', async () => {
+  it('collapses a team', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
-    await screen.findByRole('region', { name: 'People board' })
+    await screen.findByRole('region', { name: TIMELINE })
+    const green = screen.getByRole('region', { name: 'Green Team' })
+    const toggle = within(green).getByRole('button', { expanded: true })
+    await user.click(toggle)
+    expect(within(screen.getByRole('region', { name: 'Green Team' })).queryAllByTestId('schedule-row')).toHaveLength(0)
+  })
+
+  it('opens a task with its project and project team', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
     await user.type(screen.getByLabelText('Search people'), 'Jordan Pike')
-    const row = screen.getByTestId('schedule-row')
-    const bar = within(row).getAllByRole('button')[0]
-    await user.click(bar)
+    const a = read().assignments.find((x) => x.userId === 'u-jordan-pike' && x.projectId)!
+    await user.click(within(screen.getByTestId('schedule-row')).getByRole('button', { name: new RegExp(`^${a.title.replace(/[()]/g, '\\$&')} for Jordan Pike, ${formatDate(a.start, 'MMM d')}`) }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Percent complete')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: /Open project/ })).toHaveAttribute('href', expect.stringMatching(/^\/projects\//))
+    expect(within(dialog).getByRole('link', { name: /Open project/ })).toHaveAttribute('href', `/projects/${a.projectId}`)
+    expect(within(dialog).getByRole('region', { name: 'Project team' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: /Copy to next sprint/ })).toBeInTheDocument()
+  })
+
+  it('flags conflicts: double booked and booked on PTO', async () => {
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    expect(screen.getAllByRole('button', { name: /Booked \d+% on/ }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: /Booked during PTO/ }).length).toBeGreaterThan(0)
   })
 
   it('switches bar colors to work type', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
-    await screen.findByRole('region', { name: 'People board' })
+    await screen.findByRole('region', { name: TIMELINE })
     await user.click(screen.getByRole('button', { name: 'By work type' }))
     expect(screen.getByRole('button', { name: 'By work type' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(screen.getByLabelText('Legend')).getByText('Commissioning')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('Legend')).getByText('CD DI')).toBeInTheDocument()
   })
 })
 
-describe('editing the people board', () => {
-  const DAY = 16
+describe('zoom', () => {
+  it('zooms from the divider by drag, keys and the scale buttons', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    const divider = screen.getByRole('slider', { name: /Zoom the timeline/ })
+    expect(divider).toHaveAttribute('aria-valuenow', String(DAY_PX))
+    // Drag right 120px: twice as wide
+    fireEvent.pointerDown(divider, { clientX: 300, button: 0, pointerId: 7 })
+    fireEvent.pointerMove(divider, { clientX: 420, pointerId: 7 })
+    fireEvent.pointerUp(divider, { clientX: 420, pointerId: 7 })
+    expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX * 2))
+    // Drag left: tighter
+    fireEvent.pointerDown(divider, { clientX: 300, button: 0, pointerId: 8 })
+    fireEvent.pointerMove(divider, { clientX: 60, pointerId: 8 })
+    fireEvent.pointerUp(divider, { clientX: 60, pointerId: 8 })
+    expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX / 2))
+
+    // Drag a sprint line like a column edge: 14px right on a 14 day sprint adds a pixel a day
+    const line = screen.getAllByTestId('sprint-line')[0]
+    fireEvent.pointerDown(line, { clientX: 500, button: 0, pointerId: 9 })
+    fireEvent.pointerMove(line, { clientX: 640, pointerId: 9 })
+    fireEvent.pointerUp(line, { clientX: 640, pointerId: 9 })
+    expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX / 2 + 10))
+
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuetext', 'Month view')
+    screen.getByRole('slider', { name: /Zoom the timeline/ }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(Number(screen.getByRole('slider', { name: /Zoom the timeline/ }).getAttribute('aria-valuenow'))).toBe(5)
+  })
+})
+
+describe('editing on the timeline', () => {
+  const DAY = DAY_PX
 
   async function openFor(name: string, persona = 'u-dana-whitfield') {
     const user = userEvent.setup()
     await renderApp('/schedule', persona)
-    await screen.findByRole('region', { name: 'People board' })
+    await screen.findByRole('region', { name: TIMELINE })
     await user.type(screen.getByLabelText('Search people'), name)
     return { user, row: screen.getByTestId('schedule-row') }
   }
@@ -68,11 +128,11 @@ describe('editing the people board', () => {
     within(row).getByRole('button', { name: `${a.title} for Jordan Pike, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}` })
 
   const boardStart = () => weekStartOf([...read().sprints].sort((a, b) => a.start.localeCompare(b.start))[0].start)
+  const pastTask = () => ({ ...read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.end < todayISO())! })
 
   it('drags a bar to move it, then undoes the move', async () => {
     const { row } = await openFor('Jordan Pike')
-    const jordan = read().users.find((u) => u.name === 'Jordan Pike')!
-    const target = { ...read().assignments.find((a) => a.userId === jordan.id)! }
+    const target = pastTask()
     const bar = barFor(row, target)
     fireEvent.pointerDown(bar, { clientX: 200, button: 0, pointerId: 1 })
     fireEvent.pointerMove(bar, { clientX: 200 + DAY * 7, pointerId: 1 })
@@ -80,7 +140,6 @@ describe('editing the people board', () => {
     fireEvent.pointerUp(bar, { clientX: 200 + DAY * 7, pointerId: 1 })
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(shiftISO(target.start, 7)))
     expect(read().activity.some((e) => e.entityId === target.id && e.action === 'moved')).toBe(true)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(target.start))
@@ -88,8 +147,7 @@ describe('editing the people board', () => {
 
   it('drags an edge to resize', async () => {
     const { row } = await openFor('Jordan Pike')
-    const jordan = read().users.find((u) => u.name === 'Jordan Pike')!
-    const target = { ...read().assignments.find((a) => a.userId === jordan.id)! }
+    const target = pastTask()
     const bar = barFor(row, target)
     const edge = bar.querySelector('[data-edge="end"]')!
     fireEvent.pointerDown(edge, { clientX: 300, button: 0, pointerId: 2 })
@@ -99,7 +157,7 @@ describe('editing the people board', () => {
     expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(target.start)
   })
 
-  it('books someone from an empty day', async () => {
+  it('adds a task from an empty day', async () => {
     const { user, row } = await openFor('Kavya')
     const kavya = read().users.find((u) => u.name.startsWith('Kavya'))!
     const last = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).at(-1)!
@@ -108,7 +166,7 @@ describe('editing the people board', () => {
     const before = read().assignments.length
     fireEvent.click(within(row).getByTestId('schedule-track'), { clientX: dayOffset(boardStart(), day) * DAY + 2 })
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('New booking')).toBeInTheDocument()
+    expect(within(dialog).getByText('New task')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Start')).toHaveValue(day)
     expect(within(dialog).getByLabelText('End')).toHaveValue(friday)
     expect(within(dialog).getByLabelText('Person')).toHaveValue(kavya.id)
@@ -119,28 +177,36 @@ describe('editing the people board', () => {
     expect(await screen.findByText('History')).toBeInTheDocument()
   })
 
-  it('warns inline when a booking over books the person', async () => {
+  it('books internal work with no project', async () => {
     const { user } = await openFor('Jordan Pike')
-    const jordan = read().users.find((u) => u.name === 'Jordan Pike')!
-    const busy = read().assignments.find((a) => a.userId === jordan.id && a.allocation === 100 && a.end > shiftISO(a.start, 6))!
-    await user.click(screen.getByRole('button', { name: 'New booking' }))
+    await user.click(screen.getByRole('button', { name: /New task/ }))
     const dialog = await screen.findByRole('dialog')
-    await user.selectOptions(within(dialog).getByLabelText('Person'), jordan.id)
-    fireEvent.change(within(dialog).getByLabelText('Start'), { target: { value: busy.start } })
-    fireEvent.change(within(dialog).getByLabelText('End'), { target: { value: shiftISO(busy.start, 6) } })
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Over booked/)
-    expect(within(dialog).getByRole('button', { name: 'Book anyway' })).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: '25%' }))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Over booked/)
+    await user.selectOptions(within(dialog).getByLabelText('Project'), '')
+    await user.selectOptions(within(dialog).getByLabelText('Work type'), 'Training')
+    await user.type(within(dialog).getByLabelText('Task name'), 'Q-SYS Level 2 training')
+    await user.click(within(dialog).getByRole('button', { name: /^Book/ }))
+    await waitFor(() => expect(read().assignments.at(-1)).toMatchObject({ projectId: null, workType: 'Training', title: 'Q-SYS Level 2 training' }))
+    expect(await within(await screen.findByRole('dialog')).findByText('Internal work')).toBeInTheDocument()
   })
 
-  it('edits and removes a booking from the side sheet', async () => {
+  it('warns inline when a task over books the person', async () => {
+    const { user } = await openFor('Jordan Pike')
+    const busy = read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.allocation === 100 && durationDays(a) >= 5)!
+    await user.click(screen.getByRole('button', { name: /New task/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText('Person'), 'u-jordan-pike')
+    fireEvent.change(within(dialog).getByLabelText('Start'), { target: { value: busy.start } })
+    fireEvent.change(within(dialog).getByLabelText('End'), { target: { value: busy.end } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Over booked/)
+    expect(within(dialog).getByRole('button', { name: 'Book anyway' })).toBeInTheDocument()
+  })
+
+  it('edits and removes a task from the side sheet', async () => {
     const { user, row } = await openFor('Jordan Pike')
-    const jordan = read().users.find((u) => u.name === 'Jordan Pike')!
-    const target = { ...read().assignments.find((a) => a.userId === jordan.id)! }
+    const target = pastTask()
     await user.click(barFor(row, target))
     let dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: /Edit booking/ }))
+    await user.click(within(dialog).getByRole('button', { name: /Edit task/ }))
     dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('switch'))
     await user.click(within(dialog).getByRole('button', { name: /Save changes/ }))
@@ -150,6 +216,82 @@ describe('editing the people board', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /Remove/ }))
     await waitFor(() => expect(read().assignments.some((a) => a.id === target.id)).toBe(false))
-    expect(read().notifications.some((n) => n.userId === jordan.id && n.event === 'assignment.removed')).toBe(true)
+    expect(read().notifications.some((n) => n.userId === 'u-jordan-pike' && n.event === 'assignment.removed')).toBe(true)
+  })
+})
+
+describe('grid view', () => {
+  async function openGrid(name: string) {
+    const user = userEvent.setup()
+    await renderApp('/schedule?view=grid', 'u-dana-whitfield')
+    const table = await screen.findByRole('table', { name: /^Sprint \d+ tasks$/ })
+    await user.type(screen.getByLabelText('Search people'), name)
+    return { user, table }
+  }
+
+  it('lists the sprint by team like the Smartsheet, with holidays and PTO rows', async () => {
+    await renderApp('/schedule?view=grid')
+    const s = currentSprint()
+    const table = await screen.findByRole('table', { name: `Sprint ${s.number} tasks` })
+    expect(within(table).getByRole('button', { name: 'Green Team' })).toBeInTheDocument()
+    const inSprint = read().assignments.filter((a) => a.start <= s.end && s.start <= a.end)
+    expect(within(table).getAllByTestId('task-row')).toHaveLength(inSprint.length)
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
+      expect.arrayContaining(['% Complete', 'Task name', 'Duration', 'Start', 'Finish', 'Assigned to', 'Project']),
+    )
+  })
+
+  it('edits percent complete, name and duration in place', async () => {
+    const { user, table } = await openGrid('Jordan Pike')
+    const s = currentSprint()
+    const a = { ...read().assignments.find((x) => x.userId === 'u-jordan-pike' && x.start >= s.start && x.start <= s.end)! }
+
+    const pct = within(table).getByLabelText(`Percent complete for ${a.title}`)
+    await user.clear(pct)
+    await user.type(pct, '100{Enter}')
+    await waitFor(() => expect(read().assignments.find((x) => x.id === a.id)).toMatchObject({ percentComplete: 100, status: 'Complete' }))
+
+    const name = within(table).getByLabelText(`Task name for ${a.title}`)
+    await user.clear(name)
+    await user.type(name, 'Harbor Point - CD DI rack elevations{Enter}')
+    await waitFor(() => expect(read().assignments.find((x) => x.id === a.id)?.title).toBe('Harbor Point - CD DI rack elevations'))
+
+    const dur = within(table).getByLabelText('Duration in working days for Harbor Point - CD DI rack elevations')
+    await user.clear(dur)
+    await user.type(dur, '2{Enter}')
+    await waitFor(() => expect(durationDays(read().assignments.find((x) => x.id === a.id)!)).toBe(2))
+    expect(read().activity.some((e) => e.entityId === a.id && e.field === 'end')).toBe(true)
+  })
+
+  it('copies selected tasks into the next sprint', async () => {
+    const { user, table } = await openGrid('Grace Liu')
+    const s = currentSprint()
+    const support = read().assignments.find((x) => x.userId === 'u-grace-liu' && x.workType === 'Support' && x.start === s.start)!
+    const before = read().assignments.length
+    await user.click(within(table).getByRole('checkbox', { name: `Select ${support.title}` }))
+    await user.click(screen.getByRole('button', { name: /^Copy 1 to Sprint \d+$/ }))
+    await waitFor(() => expect(read().assignments.length).toBe(before + 1))
+    expect(read().assignments.at(-1)).toMatchObject({ userId: 'u-grace-liu', title: support.title, start: shiftISO(support.start, 14), end: shiftISO(support.end, 14), status: 'Planned' })
+  })
+})
+
+describe('project teams', () => {
+  it('shows PMs, leads and installers by role and edits expected dates', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/teams')
+    expect(await screen.findByRole('region', { name: 'Project teams timeline' })).toBeInTheDocument()
+    for (const role of ['Project managers', 'Onsite leads', 'Installers']) expect(screen.getByRole('region', { name: role })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Marcus Bell, project manager on P-1042/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Grid/ }))
+    const table = await screen.findByRole('table', { name: 'Project teams' })
+    const p = read().projects.find((x) => x.id === 'p-p-1042')!
+    const input = within(table).getByLabelText('Expected start for Marcus Bell on P-1042')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: shiftISO(p.startDate, 3) } })
+    fireEvent.blur(input)
+    await waitFor(() =>
+      expect(read().projectMembers.find((m) => m.projectId === p.id && m.userId === 'u-marcus-bell' && m.role === 'pm')?.start).toBe(shiftISO(p.startDate, 3)),
+    )
   })
 })

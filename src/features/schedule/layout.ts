@@ -1,29 +1,73 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
 import type { ISODate, Region, WorkType } from '@/data/types'
 
-/** Board geometry. One day is DAY_PX wide, weeks start on Monday. */
-export const DAY_PX = 16
-export const WEEK_PX = DAY_PX * 7
-export const LANE_PX = 26
+/** Default width of one day on the timeline. The zoom control changes it. */
+export const DAY_PX = 30
+export const LANE_PX = 24
 export const LANE_GAP = 4
-export const ROW_PAD = 8
+export const ROW_PAD = 6
 
 export const REGION_ORDER: Region[] = ['Faith & Performance', 'Media & Entertainment', 'Corporate', 'GCC India']
 
+// ---------- Zoom ----------
+
+export const MIN_DAY_PX = 2
+export const MAX_DAY_PX = 72
+
+/** Named zoom levels. Dragging the divider moves smoothly between them. */
+export const ZOOM_SCALES = [
+  { key: 'day', label: 'Day', dayPx: 64 },
+  { key: 'week', label: 'Week', dayPx: 30 },
+  { key: 'sprint', label: 'Sprint', dayPx: 12 },
+  { key: 'month', label: 'Month', dayPx: 4 },
+] as const
+export type ZoomKey = (typeof ZOOM_SCALES)[number]['key']
+
+export const clampDayPx = (px: number) => Math.min(MAX_DAY_PX, Math.max(MIN_DAY_PX, Math.round(px * 10) / 10))
+
+/** The named scale closest to a day width, compared on a log scale so each step feels even. */
+export function nearestScale(dayPx: number) {
+  return ZOOM_SCALES.reduce((best, s) => (Math.abs(Math.log(s.dayPx / dayPx)) < Math.abs(Math.log(best.dayPx / dayPx)) ? s : best))
+}
+
 /**
- * Work type colors for the "color by work type" view. Kept clear of the status
- * colors (red, orange, capri, plum) so a bar never reads as a status.
+ * Divider drag to zoom: every 120px of drag doubles or halves the day width.
+ * Drag right to zoom in (wider days), left to zoom out (tighter).
+ */
+export function zoomFromDrag(startPx: number, dx: number) {
+  return clampDayPx(startPx * 2 ** (dx / 120))
+}
+
+/** What the header shows at a day width. */
+export function headerMode(dayPx: number): { top: 'sprints' | 'months'; bottom: 'days' | 'weeks' | 'sprints' } {
+  if (dayPx >= 22) return { top: 'sprints', bottom: 'days' }
+  if (dayPx >= 6) return { top: 'sprints', bottom: 'weeks' }
+  return { top: 'months', bottom: 'sprints' }
+}
+
+/**
+ * Work type colors for "color by work type". Each group of work shares a hue
+ * (design blues, documentation violets, field greens, internal grays) and all
+ * stay clear of the status colors so a bar never reads as a status.
  */
 export const WORK_TYPE_COLOR: Record<WorkType, string> = {
-  DI: '#0762C8',
-  IFC: '#00ABFA',
-  Commissioning: '#5B4FC7',
-  'On Site': '#0E7C86',
+  'CD DI': '#0762C8',
+  'FP DI': '#2F6FB0',
+  'CD IFC': '#0089C9',
+  'FP IFC': '#3B8FD0',
+  'BOM Review': '#3451B2',
+  'Change Order': '#4F5FC4',
+  Redlines: '#7A4EAB',
+  'As Built': '#5B4FC7',
+  'ETC Updates': '#8460BF',
   'Site Visit': '#3D8B5A',
-  'BOM Review': '#8A6D3B',
+  'On Site': '#0E7C86',
+  Commissioning: '#0A6B5E',
+  'Punch List': '#4E7F3A',
+  Programming: '#2E7D9A',
   Training: '#6B7A99',
-  Programming: '#3451B2',
-  CAD: '#7A4EAB',
+  Support: '#8A6D3B',
+  'Sales Support': '#5E6B7D',
 }
 
 export function dayOffset(boardStart: ISODate, date: ISODate) {
@@ -31,10 +75,10 @@ export function dayOffset(boardStart: ISODate, date: ISODate) {
 }
 
 /** Pixel span of a date range on the board, clipped to the board. Inclusive end. */
-export function spanPx(boardStart: ISODate, boardDays: number, start: ISODate, end: ISODate) {
+export function spanPx(boardStart: ISODate, boardDays: number, start: ISODate, end: ISODate, dayPx = DAY_PX) {
   const from = Math.max(0, dayOffset(boardStart, start))
   const to = Math.min(boardDays, dayOffset(boardStart, end) + 1)
-  return { left: from * DAY_PX, width: Math.max(0, to - from) * DAY_PX }
+  return { left: from * dayPx, width: Math.max(0, to - from) * dayPx }
 }
 
 /**

@@ -23,7 +23,7 @@ export function seedConversions(db: DemoDatabase) {
       conversion.kickoffDate = shiftISO(today, 6)
       conversion.checks.kickoff = check(2, project.pmId)
     }
-    if (f.code === 'P-1096') {
+    if (f.code === 'P-1095') {
       conversion.kickoffDate = shiftISO(today, -3)
       conversion.checks.kickoff = check(7, project.pmId)
       conversion.checks.bom = check(2, 'u-olivia-grant', 16)
@@ -35,8 +35,8 @@ export function seedConversions(db: DemoDatabase) {
 
   // Two older projects already in the hub came from D365 too
   const older: [string, number, string, number, typeof BROOKE, number][] = [
-    ['P-1085', 17, 'OPP-25-0341', 1385000, SOFIA, 14],
-    ['P-1063', 46, 'OPP-25-0288', 2240000, SOFIA, 11],
+    ['P-1085', 17, 'OPP-25-0341', 1872400, SOFIA, 14],
+    ['P-1063', 46, 'OPP-25-0288', 3480915.25, SOFIA, 11],
   ]
   for (const [code, daysAgo, opp, value, rep, hour] of older) {
     const project = db.projects.find((p) => p.code === code)

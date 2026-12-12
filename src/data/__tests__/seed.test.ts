@@ -8,7 +8,8 @@ describe('demo seed', () => {
   })
 
   it('has realistic volume', () => {
-    expect(db.projects).toHaveLength(9)
+    expect(db.projects).toHaveLength(15)
+    expect(db.teams).toHaveLength(8)
     expect(db.users.length).toBeGreaterThan(25)
     expect(db.issues.length).toBeGreaterThan(80)
     expect(db.assignments.length).toBeGreaterThan(150)
@@ -26,8 +27,9 @@ describe('demo seed', () => {
     })
     db.assignments.forEach((a) => {
       expect(userIds.has(a.userId)).toBe(true)
-      expect(projectIds.has(a.projectId)).toBe(true)
+      if (a.projectId !== null) expect(projectIds.has(a.projectId)).toBe(true)
     })
+    db.users.filter((u) => u.teamId).forEach((u) => expect(db.teams.some((t) => t.id === u.teamId)).toBe(true))
     db.documents.forEach((d) => expect(db.revisions.some((r) => r.id === d.currentRevisionId)).toBe(true))
   })
 

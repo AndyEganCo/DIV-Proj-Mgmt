@@ -77,6 +77,7 @@ export function addConvertedProject(db: DemoDatabase, f: D365Conversion, convert
     pmId: userId(f.team.pm ?? 'Dana Whitfield'),
     sharePointUrl: `https://diversified.sharepoint.example/sites/DPC/Projects/${f.number}`,
     color: f.color,
+    contractValue: f.contractValue,
   }
   db.projects.push(project)
   ;(['pm', 'de', 'lead'] as HandoffRole[]).forEach((role) => {
