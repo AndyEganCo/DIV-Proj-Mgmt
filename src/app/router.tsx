@@ -28,6 +28,7 @@ import { LabelsTab } from '@/features/labels/LabelsTab'
 import { ScanPage } from '@/features/labels/ScanPage'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { ForecastPage } from '@/features/forecast/ForecastPage'
+import { ServiceTab } from '@/features/service/ServiceTab'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -107,6 +108,7 @@ export const routes: RouteObject[] = [
               { path: 'status/:reportId', element: <StatusReportsTab /> },
               { path: 'risks', element: <RisksTab /> },
               { path: 'labels', element: <LabelsTab /> },
+              { path: 'service', element: <ServiceTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },

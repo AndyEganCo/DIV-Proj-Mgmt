@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense' | 'service'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -250,6 +250,8 @@ export type NotificationEvent =
   | 'expense.approved'
   | 'expense.rejected'
   | 'client.weeklyUpdate'
+  | 'service.handoff'
+  | 'service.ticket'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -843,6 +845,9 @@ export interface DemoDatabase {
   timesheets: Timesheet[]
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
+  warranties: Warranty[]
+  serviceHandoffs: ServiceHandoff[]
+  serviceTickets: ServiceTicket[]
 }
 
 // ---------- Risk register ----------
@@ -997,4 +1002,58 @@ export interface ClientUpdate {
   toContactIds: Id[]
   sentById: Id
   sentAt: ISODateTime
+}
+
+// ---------- Warranty, service and hypercare ----------
+
+export type WarrantyCoverage = 'Diversified labor' | 'Manufacturer' | 'Extended service plan'
+
+export interface Warranty {
+  id: Id
+  projectId: Id
+  system: string
+  coverage: WarrantyCoverage
+  provider: string
+  start: ISODate
+  end: ISODate
+  terms: string
+}
+
+export interface HandoffItem {
+  key: string
+  label: string
+  done: boolean
+  doneById: Id | null
+  doneAt: ISODateTime | null
+}
+
+/** Closeout handoff from the project team to service, plus the hypercare window from D365 */
+export interface ServiceHandoff {
+  projectId: Id
+  serviceLeadId: Id | null
+  items: HandoffItem[]
+  acceptedById: Id | null
+  acceptedAt: ISODateTime | null
+  /** Hypercare window, read from the D365 project (mocked) */
+  hypercareStart: ISODate | null
+  hypercareEnd: ISODate | null
+  d365SyncedAt: ISODateTime | null
+}
+
+export type ServiceTicketStatus = 'Open' | 'Scheduled' | 'Resolved'
+
+export interface ServiceTicket {
+  id: Id
+  projectId: Id
+  number: string
+  title: string
+  system: string
+  priority: IssuePriority
+  status: ServiceTicketStatus
+  reportedBy: string
+  assigneeId: Id | null
+  inWarranty: boolean
+  openedAt: ISODateTime
+  scheduledFor: ISODate | null
+  resolvedAt: ISODateTime | null
 }

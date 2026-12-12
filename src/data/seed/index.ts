@@ -36,11 +36,12 @@ import { seedMinutes } from './minutes'
 import { seedRacks } from './racks'
 import { seedExpenses } from './expenses'
 import { seedClientUpdates } from './clientUpdates'
+import { seedClosedOutProject, seedService } from './service'
 import { createRandom, type Random } from './random'
 import { seedSchedule } from './schedule'
 import { seedTimesheets } from './timesheets'
 
-export const DB_VERSION = 18
+export const DB_VERSION = 19
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -138,6 +139,9 @@ export function buildSeed(): DemoDatabase {
     racks: [],
     expenses: [],
     clientUpdates: [],
+    warranties: [],
+    serviceHandoffs: [],
+    serviceTickets: [],
     timesheets: [],
   }
 
@@ -705,6 +709,7 @@ export function buildSeed(): DemoDatabase {
   seedPortal(db)
 
   // ---------- Status reports: key people, milestones, billing log, past reports (fixed values) ----------
+  seedClosedOutProject(db, today)
   seedProjectStatus(db, today)
 
   // ---------- Risk register (fixed values) ----------
@@ -724,6 +729,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Weekly client update history (fixed values) ----------
   seedClientUpdates(db, today)
+
+  // ---------- Warranty, service handoff and hypercare (fixed values, adds closed out P-1019) ----------
+  seedService(db, today)
 
   return db
 }
