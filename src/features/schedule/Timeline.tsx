@@ -86,6 +86,10 @@ export interface TimelineEditHandlers {
   onCreate: (userId: string, day: ISODate) => void
   /** Live check while dragging. Returns a warning or null. */
   checkRange: (itemId: string, range: { start: ISODate; end: ISODate }) => string | null
+  /** Rows whose bars can be dragged. Leave out to allow every row. */
+  canDrag?: (userId: string) => boolean
+  /** Rows where a click on an empty day calls onCreate. Leave out to allow every row. */
+  canCreate?: (userId: string) => boolean
 }
 
 interface Geometry {
@@ -98,6 +102,8 @@ interface Geometry {
 }
 
 const DRAG_SLOP = 4
+/** On touch screens a bar has to be held this long before it moves, so a swipe scrolls the board instead */
+export const HOLD_MS = 400
 
 const OFF_BG: CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
@@ -128,6 +134,8 @@ interface DragState {
   originX: number
   days: number
   moved: boolean
+  /** Picked up by press and hold on a touch screen */
+  touch?: boolean
 }
 
 const Row = memo(function Row({
@@ -147,6 +155,24 @@ const Row = memo(function Row({
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
   const justDragged = useRef(false)
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
+  const dragEdit = edit && (edit.canDrag?.(row.user.id) ?? true) ? edit : undefined
+  const createEdit = edit && (edit.canCreate?.(row.user.id) ?? true) ? edit : undefined
+
+  const cancelHold = () => {
+    if (hold.current) clearTimeout(hold.current.timer)
+    hold.current = null
+  }
+  useEffect(() => cancelHold, [])
+
+  // While a bar is held on a touch screen, the finger moves the bar, not the page
+  const touchDrag = !!drag?.touch
+  useEffect(() => {
+    if (!touchDrag) return
+    const stop = (e: TouchEvent) => e.cancelable && e.preventDefault()
+    window.addEventListener('touchmove', stop, { passive: false })
+    return () => window.removeEventListener('touchmove', stop)
+  }, [touchDrag])
 
   const dayAt = (e: { clientX: number; currentTarget: Element }) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -154,8 +180,29 @@ const Row = memo(function Row({
   }
 
   const startDrag = (e: ReactPointerEvent, item: TimelineItem, mode: DragMode) => {
-    if (!edit || e.button !== 0) return
+    if (!dragEdit || e.button !== 0) return
     e.stopPropagation()
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      // Touch and pen: press and hold to pick the bar up. A quick swipe scrolls.
+      cancelHold()
+      const target = e.currentTarget as Element
+      const { pointerId, clientX: x, clientY: y } = e
+      hold.current = {
+        x,
+        y,
+        timer: setTimeout(() => {
+          hold.current = null
+          try {
+            target.setPointerCapture(pointerId)
+          } catch {
+            // the pointer may already be gone
+          }
+          navigator.vibrate?.(10)
+          setDrag({ id: item.id, mode, originX: x, days: 0, moved: false, touch: true })
+        }, HOLD_MS),
+      }
+      return
+    }
     try {
       ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
     } catch {
@@ -165,6 +212,7 @@ const Row = memo(function Row({
   }
 
   const onDragMove = (e: ReactPointerEvent) => {
+    if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > DRAG_SLOP) cancelHold()
     if (!drag) return
     const dx = e.clientX - drag.originX
     const moved = drag.moved || Math.abs(dx) > DRAG_SLOP
@@ -173,18 +221,19 @@ const Row = memo(function Row({
   }
 
   const endDrag = (item: TimelineItem) => {
+    cancelHold()
     if (!drag) return
-    if (drag.moved) {
+    if (drag.moved || drag.touch) {
       justDragged.current = true
       setTimeout(() => (justDragged.current = false), 0)
-      if (drag.days !== 0) edit?.onDrop(item.id, drag.mode, drag.days)
+      if (drag.moved && drag.days !== 0) dragEdit?.onDrop(item.id, drag.mode, drag.days)
     }
     setDrag(null)
   }
 
   const dragging = drag?.moved ? row.items.find((a) => a.id === drag.id) : undefined
   const preview = dragging && drag ? dragRange(dragging, drag.mode, drag.days) : null
-  const warning = dragging && preview && edit ? edit.checkRange(dragging.id, preview) : null
+  const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
 
   return (
     <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-div-blue/5')} data-testid="schedule-row">
@@ -197,16 +246,16 @@ const Row = memo(function Row({
         {row.meta && <div className="hidden shrink-0 sm:block">{row.meta}</div>}
       </div>
       <div
-        className={cn('relative shrink-0', edit && 'cursor-cell')}
+        className={cn('relative shrink-0', createEdit && 'cursor-cell')}
         style={{ ...trackBackground(geo.start, dayPx), width: geo.days * dayPx, height }}
         data-testid="schedule-track"
         onClick={(e) => {
-          if (!edit || (e.target as Element).closest('button')) return
+          if (!createEdit || (e.target as Element).closest('button')) return
           const day = dayAt(e)
-          if (day >= 0 && day < geo.days) edit.onCreate(row.user.id, isoDate(addDays(parseISO(geo.start), day)))
+          if (day >= 0 && day < geo.days) createEdit.onCreate(row.user.id, isoDate(addDays(parseISO(geo.start), day)))
         }}
         onPointerMove={(e) => {
-          if (!edit || e.pointerType !== 'mouse' || drag || dayPx < 6) return
+          if (!createEdit || e.pointerType !== 'mouse' || drag || dayPx < 6) return
           const over = (e.target as Element).closest('button') ? null : dayAt(e)
           if (over !== hoverDay) setHoverDay(over)
         }}
@@ -274,13 +323,20 @@ const Row = memo(function Row({
                 onPointerDown={(e) => startDrag(e, item, 'move')}
                 onPointerMove={onDragMove}
                 onPointerUp={() => endDrag(item)}
-                onPointerCancel={() => setDrag(null)}
+                onPointerCancel={() => {
+                  cancelHold()
+                  setDrag(null)
+                }}
+                onContextMenu={(e) => {
+                  if (hold.current || drag?.touch) e.preventDefault()
+                }}
                 aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
                 title={item.flag ? `${item.label}\n${item.flag}` : item.label}
                 className={cn(
                   'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left text-[11px] font-semibold whitespace-nowrap text-white ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
                   roomy ? 'px-2' : 'px-0.5',
-                  edit && 'cursor-grab touch-none select-none',
+                  dragEdit && 'cursor-grab select-none [-webkit-touch-callout:none] pointer-fine:touch-none',
+                  drag?.touch && drag.id === item.id && !drag.moved && 'z-20 shadow-lg ring-2 ring-div-blue',
                   item.faded && !isDragging && 'opacity-55',
                   item.flag && 'ring-2 ring-div-red ring-offset-0',
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
@@ -288,7 +344,7 @@ const Row = memo(function Row({
                 )}
                 style={{ left: left + 1, width: Math.max(2, width - 2), top, height: LANE_PX, backgroundColor: item.color }}
               >
-                {edit &&
+                {dragEdit &&
                   (['start', 'end'] as const).map((edge) => (
                     <span
                       key={edge}
@@ -296,7 +352,7 @@ const Row = memo(function Row({
                       data-edge={edge}
                       onPointerDown={(e) => startDrag(e, item, edge)}
                       className={cn(
-                        'absolute inset-y-0 z-[2] w-2 cursor-ew-resize touch-none pointer-coarse:w-4',
+                        'absolute inset-y-0 z-[2] w-2 cursor-ew-resize pointer-coarse:w-4 pointer-fine:touch-none',
                         edge === 'start' ? 'left-0' : 'right-0',
                         'after:absolute after:inset-y-1.5 after:w-0.5 after:rounded-full after:bg-white/70 after:opacity-0 after:transition group-hover/bar:after:opacity-100 pointer-coarse:after:opacity-100',
                         edge === 'start' ? 'after:left-1' : 'after:right-1',

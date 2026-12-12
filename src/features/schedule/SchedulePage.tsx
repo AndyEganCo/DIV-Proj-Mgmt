@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarMinus, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -25,7 +25,8 @@ import { formatDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
 import { AssignmentSheet, type SheetState } from './AssignmentSheet'
-import { useBoardEdits, useMyViewScope, useScheduleBoard } from './hooks'
+import { useBoardEdits, useMyBookingRights, useMyViewScope, useScheduleBoard } from './hooks'
+import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
 import { dayOffset, DAY_PX, nearestScale, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilBar, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
@@ -92,7 +93,12 @@ export function SchedulePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [creating, setCreating] = useState<AssignmentDraft | null>(null)
   const [editing, setEditing] = useState(false)
+  const [timeOff, setTimeOff] = useState<TimeOffDraft | null>(null)
   const edits = useBoardEdits()
+  // Managers book and move work. Everyone else adds their own time off and asks to move their bookings.
+  const { data: rights } = useMyBookingRights()
+  const manager = !!rights?.manager
+  const canEdit = useCallback((userId: string) => !!rights && (rights.all || rights.people.includes(userId)), [rights])
   const scrollerRef = useRef<HTMLDivElement>(null)
 
   // ---------- The sprint in focus ----------
@@ -322,10 +328,23 @@ export function SchedulePage() {
   )
   const create = useCallback(
     (person: User | undefined, day: ISODate) => {
+      if (person && !canEdit(person.id)) {
+        if (person.id === me?.id) setTimeOff({ userId: person.id, start: day })
+        return
+      }
       const d = newDraft(person, day)
       if (d) setSheet({ kind: 'create', draft: d })
     },
-    [newDraft, setSheet],
+    [newDraft, setSheet, canEdit, me],
+  )
+  const timeOffPeople = useMemo(() => {
+    if (!board || !me) return []
+    const mine = board.people.filter((p) => p.id !== me.id && canEdit(p.id)).sort((a, b) => a.name.localeCompare(b.name))
+    return [me, ...mine]
+  }, [board, me, canEdit])
+  const canAskMove = useCallback(
+    (a: ScheduledAssignment) => !!me && (a.userId === me.id || (!!a.projectId && board?.projects.find((p) => p.id === a.projectId)?.pmId === me.id)),
+    [me, board],
   )
 
   const byId = useMemo(() => new Map((board?.assignments ?? []).map((a) => [a.id, a])), [board])
@@ -337,6 +356,8 @@ export function SchedulePage() {
         if (a) edits.drop(a, mode, days)
       },
       onCreate: (userId, day) => create(board.people.find((p) => p.id === userId), day),
+      canDrag: canEdit,
+      canCreate: (userId) => canEdit(userId) || userId === me?.id,
       checkRange: (id, range) => {
         const a = byId.get(id)
         const person = a && board.people.find((p) => p.id === a.userId)
@@ -347,7 +368,7 @@ export function SchedulePage() {
         return overbookingMessage(overbookedWeeks(person, { ...a, ...range }, board.assignments, off))
       },
     }
-  }, [board, byId, edits, create])
+  }, [board, byId, edits, create, canEdit, me])
 
   const copyForward = (ids: string[]) => {
     edits.copyForward(ids).then(() => setSelected(new Set()), () => undefined)
@@ -368,13 +389,24 @@ export function SchedulePage() {
     <div className="space-y-4">
       <PageHeader
         title="Team schedule"
-        description="Who is working on what, sprint by sprint. Drag a bar to move it, drag an edge to change dates, click an open day to add work. Utilization and conflicts update as you go."
+        description={
+          manager
+            ? 'Who is working on what, sprint by sprint. Drag a bar to move it (press and hold on a phone), drag an edge to change dates, click an open day to add work. Utilization and conflicts update as you go.'
+            : 'Who is working on what, sprint by sprint. Managers book and move work. Add your time off here, and open one of your bookings to ask for a move.'
+        }
         actions={
-          <Button variant="outline" asChild>
-            <Link to="/settings/calendars">
-              <CalendarPlus /> Add to my calendar
-            </Link>
-          </Button>
+          <>
+            {manager && (
+              <Button variant="outline" onClick={() => me && setTimeOff({ userId: me.id, start: today })}>
+                <CalendarMinus /> Add time off
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link to="/settings/calendars">
+                <CalendarPlus /> Add to my calendar
+              </Link>
+            </Button>
+          </>
         }
       />
       <ScheduleTabs />
@@ -538,9 +570,15 @@ export function SchedulePage() {
           <Button variant="outline" onClick={() => goSprint(currentIdx)}>
             <CalendarClock /> This sprint
           </Button>
-          <Button onClick={() => create(undefined, focus && focus.start > today ? focus.start : today)} disabled={!board}>
-            <Plus /> New task
-          </Button>
+          {manager ? (
+            <Button onClick={() => create(undefined, focus && focus.start > today ? focus.start : today)} disabled={!board}>
+              <Plus /> New task
+            </Button>
+          ) : (
+            <Button onClick={() => me && setTimeOff({ userId: me.id, start: focus && focus.start > today ? focus.start : today })} disabled={!me}>
+              <CalendarMinus /> Add time off
+            </Button>
+          )}
         </div>
       </div>
 
@@ -559,6 +597,7 @@ export function SchedulePage() {
             <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict
           </span>
           <span className="hidden text-muted-foreground md:inline">Drag any sprint line left or right to zoom, or hold Ctrl and scroll.</span>
+          {manager && <span className="text-muted-foreground md:hidden">Press and hold a bar to move it.</span>}
         </div>
       )}
 
@@ -601,10 +640,12 @@ export function SchedulePage() {
             onPatch={(a: ScheduledAssignment, patch) => edits.patch(a, patch)}
             onAdd={(groupId) => {
               const g = teamGroups.find((t) => t.id === groupId)
-              const lead = g?.members[0]
+              const lead = g?.members.find((m) => canEdit(m.id))
               create(lead, focus.start > today ? focus.start : today)
             }}
             onCopyForward={copyForward}
+            canEdit={canEdit}
+            meId={me?.id}
           />
         )
       )}
@@ -618,7 +659,10 @@ export function SchedulePage() {
         onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
         onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
         onCopyForward={(id) => copyForward([id])}
+        canEdit={canEdit}
+        canAskMove={canAskMove}
       />
+      <TimeOffDialog draft={timeOff} people={timeOffPeople} onClose={() => setTimeOff(null)} />
     </div>
   )
 }

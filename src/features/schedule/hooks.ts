@@ -2,6 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
 import {
+  addTimeOff,
+  getMyBookingRights,
+  listMyTimeOff,
+  removeTimeOff,
+  type TimeOffInput,
   getMyViewScope,
   copyAssignmentsForward,
   createAssignment,
@@ -205,3 +210,11 @@ export function useBoardEdits() {
 }
 
 export const useMyViewScope = () => useQuery({ queryKey: ['viewScope', 'me'], queryFn: getMyViewScope })
+
+export const useMyBookingRights = () => useQuery({ queryKey: ['schedule', 'rights'], queryFn: () => getMyBookingRights() })
+
+export const useTimeOffFor = (userId: Id | undefined) =>
+  useQuery({ queryKey: ['schedule', 'timeOff', userId], queryFn: () => listMyTimeOff(userId), enabled: !!userId })
+
+export const useAddTimeOff = () => useMutation({ mutationFn: (input: TimeOffInput) => addTimeOff(input), onError: errorToast })
+export const useRemoveTimeOff = () => useMutation({ mutationFn: (id: Id) => removeTimeOff(id), onError: errorToast })

@@ -11,6 +11,7 @@ import type { AssignmentStatus, ProjectRole, Sprint } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AssignmentForm, type AssignmentDraft } from './AssignmentForm'
+import { AskToMove } from './AskToMove'
 import { useAssignmentActivity } from './hooks'
 import { WORK_TYPE_COLOR } from './layout'
 
@@ -145,6 +146,8 @@ export function AssignmentSheet({
   onCreate,
   onDelete,
   onCopyForward,
+  canEdit = () => true,
+  canAskMove = () => false,
 }: {
   state: SheetState
   board: ScheduleBoard | undefined
@@ -154,6 +157,10 @@ export function AssignmentSheet({
   onCreate: (draft: AssignmentDraft) => void
   onDelete: (id: string) => void
   onCopyForward?: (id: string) => void
+  /** Managers change bookings for these people. Everyone else sees the booking read only. */
+  canEdit?: (userId: string) => boolean
+  /** The person on the booking or its PM can ask a manager to move it */
+  canAskMove?: (a: ScheduledAssignment) => boolean
 }) {
   const a = state && state.kind !== 'create' ? board?.assignments.find((x) => x.id === state.id) : undefined
   const person = a ? board?.people.find((p) => p.id === a.userId) : undefined
@@ -188,7 +195,7 @@ export function AssignmentSheet({
           </>
         )}
 
-        {state?.kind === 'edit' && a && board && (
+        {state?.kind === 'edit' && a && board && canEdit(a.userId) && (
           <>
             <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
@@ -213,7 +220,7 @@ export function AssignmentSheet({
           </>
         )}
 
-        {state?.kind === 'view' && a && (
+        {(state?.kind === 'view' || (state?.kind === 'edit' && !canEdit(a?.userId ?? ''))) && a && (
           <>
             <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
@@ -301,9 +308,11 @@ export function AssignmentSheet({
               )}
 
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => onStateChange({ kind: 'edit', id: a.id })}>
-                  <Pencil /> Edit task
-                </Button>
+                {canEdit(a.userId) && (
+                  <Button onClick={() => onStateChange({ kind: 'edit', id: a.id })}>
+                    <Pencil /> Edit task
+                  </Button>
+                )}
                 {a.projectId && (
                   <Button asChild variant="outline">
                     <Link to={`/projects/${a.projectId}`}>
@@ -311,15 +320,18 @@ export function AssignmentSheet({
                     </Link>
                   </Button>
                 )}
-                {onCopyForward && (
+                {onCopyForward && canEdit(a.userId) && (
                   <Button variant="outline" onClick={() => onCopyForward(a.id)}>
                     <CopyPlus /> Copy to next sprint
                   </Button>
                 )}
-                <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => onDelete(a.id)}>
-                  <Trash2 /> Remove
-                </Button>
+                {canEdit(a.userId) && (
+                  <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => onDelete(a.id)}>
+                    <Trash2 /> Remove
+                  </Button>
+                )}
               </div>
+              {!canEdit(a.userId) && canAskMove(a) && <AskToMove key={a.id} a={a} />}
 
               <History id={a.id} board={board} />
             </div>

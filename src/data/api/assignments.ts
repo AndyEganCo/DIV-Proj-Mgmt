@@ -2,6 +2,7 @@ import { addDays, isWeekend, parseISO } from 'date-fns'
 import { formatDate, isoDate } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
 import type { ActivityEntry, Assignment, DemoDatabase, Id, ISODate, ProjectRole, TimeOff, User, WorkType } from '../types'
+import { MANAGERS_ONLY, bookingRightsFor, canManageBookingsFor, requireBookingRights } from './bookingRights'
 import { notify } from './notify'
 import { memberSpan, SPRINT_DAYS, taskTitle } from './scheduleMath'
 import { computeWeekLoad, weeksBetween, type DateRange, type WeekLoad } from './scheduling'
@@ -27,6 +28,9 @@ export interface AssignmentInput {
 }
 
 export type AssignmentPatch = Partial<Pick<Assignment, 'userId' | 'projectId' | 'workType' | 'start' | 'end' | 'allocation' | 'onSite' | 'title' | 'notes' | 'status' | 'percentComplete'>>
+
+/** What the person on a booking may change without a manager: their own progress */
+const SELF_FIELDS = new Set<string>(['percentComplete', 'status'])
 
 const TRACKED = ['userId', 'projectId', 'workType', 'title', 'start', 'end', 'allocation', 'onSite', 'status', 'percentComplete', 'notes'] as const
 
@@ -142,6 +146,7 @@ export async function createAssignment(input: AssignmentInput): Promise<Assignme
   validateAssignment(input)
   return write((db) => {
     findUser(db, input.userId)
+    requireBookingRights(db, me, [input.userId])
     const project = findProject(db, input.projectId)
     const a: Assignment = {
       id: newId('as'),
@@ -180,6 +185,9 @@ export async function updateAssignment(id: Id, patch: AssignmentPatch): Promise<
   return write((db) => {
     const a = db.assignments.find((x) => x.id === id)
     if (!a) throw new Error('Assignment not found')
+    const rights = bookingRightsFor(db, me)
+    const ownProgress = a.userId === me.id && Object.keys(patch).every((k) => SELF_FIELDS.has(k))
+    if (!ownProgress && !(canManageBookingsFor(rights, a.userId) && (!patch.userId || canManageBookingsFor(rights, patch.userId)))) throw new Error(MANAGERS_ONLY)
     const before = { ...a }
     const next = { ...a, ...patch }
     if (patch.title !== undefined) next.title = patch.title.trim() || before.title
@@ -254,6 +262,7 @@ export async function deleteAssignment(id: Id): Promise<Assignment> {
   return write((db) => {
     const idx = db.assignments.findIndex((x) => x.id === id)
     if (idx === -1) throw new Error('Assignment not found')
+    requireBookingRights(db, me, [db.assignments[idx].userId])
     const [a] = db.assignments.splice(idx, 1)
     audit(db, a, me.id, 'deleted', { oldValue: `${a.title}, ${range(a)}` })
     notify(db, {
@@ -275,6 +284,7 @@ export async function restoreAssignment(a: Assignment): Promise<Assignment> {
   const me = requireCurrentUser()
   return write((db) => {
     if (db.assignments.some((x) => x.id === a.id)) return a
+    requireBookingRights(db, me, [a.userId])
     db.assignments.push({ ...a })
     audit(db, a, me.id, 'restored', { newValue: `${a.title}, ${range(a)}` })
     notify(db, {
@@ -315,6 +325,7 @@ export async function copyAssignmentsForward(ids: Id[], days = SPRINT_DAYS): Pro
     for (const id of ids) {
       const src = db.assignments.find((x) => x.id === id)
       if (!src) throw new Error('Assignment not found')
+      requireBookingRights(db, me, [src.userId])
       const a: Assignment = {
         ...src,
         id: newId('as'),
