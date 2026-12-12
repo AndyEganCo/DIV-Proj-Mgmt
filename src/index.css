@@ -58,6 +58,14 @@
   --chart-3: var(--div-capri);
   --chart-4: var(--div-orange);
   --chart-5: var(--div-plum);
+
+  /* Leadership dashboard series, validated for color vision deficiency on each surface */
+  --chart-opened: #0762c8;
+  --chart-closed: #00a89c;
+  --chart-age-1: #b3e3fd;
+  --chart-age-2: #4fc3fb;
+  --chart-age-3: #0762c8;
+  --chart-age-4: #001e62;
 }
 
 .dark {
@@ -79,6 +87,13 @@
   --input: #26336a;
   --link: var(--div-blue);
   --sidebar: #050a1f;
+
+  --chart-opened: #5b8cff;
+  --chart-closed: #00b3a7;
+  --chart-age-1: #123f7a;
+  --chart-age-2: #1f6fd1;
+  --chart-age-3: #00abfa;
+  --chart-age-4: #b3e3fd;
 }
 
 @theme inline {
