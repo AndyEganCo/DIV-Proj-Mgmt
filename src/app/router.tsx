@@ -31,6 +31,7 @@ import { RequirePortal } from '@/features/portal/RequirePortal'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
+import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -91,6 +92,7 @@ export const routes: RouteObject[] = [
           { path: 'schedule/requests', element: <RequestsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'settings/calendars', element: <CalendarSyncPage /> },
           { path: 'outbox', element: <OutboxPage /> },
           { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
           { path: '*', element: <Navigate to="/" replace /> },

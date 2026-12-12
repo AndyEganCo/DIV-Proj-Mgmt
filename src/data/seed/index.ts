@@ -33,7 +33,7 @@ import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { createRandom } from './random'
 
-export const DB_VERSION = 9
+export const DB_VERSION = 10
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -82,6 +82,7 @@ export function buildSeed(): DemoDatabase {
     checklists: [],
     jobRuns: [],
     clientApprovals: [],
+    calendarFeeds: [],
   }
 
   // ---------- Users ----------
