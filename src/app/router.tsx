@@ -35,6 +35,10 @@ import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
+import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
+import { RfiLogPage } from '@/features/workflows/RfiLogPage'
+import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
+import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -86,6 +90,10 @@ export const routes: RouteObject[] = [
               { path: 'meeting', element: <MeetingPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
+              { path: 'rfis', element: <RfiLogPage /> },
+              { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
+              { path: 'submittals', element: <SubmittalLogPage /> },
+              { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },

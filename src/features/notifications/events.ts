@@ -12,9 +12,13 @@ import {
   ClipboardCheck,
   ClipboardX,
   CirclePlus,
+  FileCheck2,
+  FileInput,
+  FileQuestion,
   FileStack,
   FileText,
   MessageSquare,
+  MessageSquareReply,
   MessagesSquare,
   PackageCheck,
   PackageX,
@@ -57,6 +61,11 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.rejected': { label: 'Client sent back', icon: Undo2, tone: 'warn' },
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
   'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
+  'rfi.sent': { label: 'RFI sent', icon: FileQuestion, tone: 'info' },
+  'rfi.answered': { label: 'RFI answered', icon: MessageSquareReply, tone: 'info' },
+  'rfi.closed': { label: 'RFI closed', icon: CircleCheck, tone: 'done' },
+  'submittal.submitted': { label: 'Submittal for review', icon: FileInput, tone: 'info' },
+  'submittal.returned': { label: 'Submittal returned', icon: FileCheck2, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */
