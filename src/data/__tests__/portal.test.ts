@@ -128,7 +128,7 @@ describe('client sign off', () => {
     const notice = db.notifications.find(
       (n) => n.userId === 'u-marcus-bell' && n.event === 'client.approved' && n.link === `/projects/${P}/issues/${issue.id}`,
     )
-    expect(notice?.title).toMatch(/^Renee Ellison signed off on P-1042 T-\d{4}$/)
+    expect(notice?.title).toMatch(/^Renee Ellison signed off on HOWATLAN-0021142 T-\d{4}$/)
     expect(db.notifications.some((n) => n.userId === CLIENT && n.event === 'client.approved')).toBe(false)
     expect((await getPortalItem(issue.id)).approval).toMatchObject({
       status: 'approved',

@@ -281,12 +281,12 @@ describe('project teams', () => {
     await renderApp('/schedule/teams')
     expect(await screen.findByRole('region', { name: 'Project teams timeline' })).toBeInTheDocument()
     for (const role of ['Project managers', 'Onsite leads', 'Installers']) expect(screen.getByRole('region', { name: role })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Marcus Bell, project manager on P-1042/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Marcus Bell, project manager on HOWATLAN-0021142/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Grid/ }))
     const table = await screen.findByRole('table', { name: 'Project teams' })
     const p = read().projects.find((x) => x.id === 'p-p-1042')!
-    const input = within(table).getByLabelText('Expected start for Marcus Bell on P-1042')
+    const input = within(table).getByLabelText('Expected start for Marcus Bell on HOWATLAN-0021142')
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: shiftISO(p.startDate, 3) } })
     fireEvent.blur(input)

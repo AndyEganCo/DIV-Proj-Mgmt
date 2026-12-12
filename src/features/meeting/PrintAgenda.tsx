@@ -19,7 +19,7 @@ export function PrintAgenda({ agenda }: { agenda: MeetingAgenda }) {
             <div className="font-display text-[9pt] font-bold tracking-[0.2em] uppercase">Diversified</div>
             <div className="font-display text-[15pt] font-bold">{project.name}</div>
             <div className="text-[8.5pt] text-white/75">
-              {project.code} · {project.number} · {project.clientName}
+              {project.number} · {project.clientName}
             </div>
           </div>
         </div>
