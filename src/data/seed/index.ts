@@ -26,9 +26,10 @@ import {
   VENDORS,
 } from './fixtures'
 import { seedNotifications } from './notifications'
+import { seedPunch } from './punch'
 import { createRandom } from './random'
 
-export const DB_VERSION = 3
+export const DB_VERSION = 4
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -580,6 +581,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Notifications and outbox, replayed through notify() ----------
   seedNotifications(db)
+
+  // ---------- Punch list (after notifications: a walk is quiet until it is assigned) ----------
+  seedPunch(db)
 
   return db
 }
