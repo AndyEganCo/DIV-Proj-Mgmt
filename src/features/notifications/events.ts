@@ -20,6 +20,7 @@ import {
   FileStack,
   FilePen,
   FileText,
+  Handshake,
   MessageSquare,
   MessagesSquare,
   PackageCheck,
@@ -79,6 +80,8 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'changeOrder.sent': { label: 'Change order to sign', icon: FilePen, tone: 'info' },
   'changeOrder.signed': { label: 'Change order signed', icon: BadgeCheck, tone: 'done' },
   'changeOrder.declined': { label: 'Change order declined', icon: Undo2, tone: 'warn' },
+  'project.converted': { label: 'New project', icon: Handshake, tone: 'info' },
+  'project.roleAssigned': { label: 'Added to a team', icon: UserCheck, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */

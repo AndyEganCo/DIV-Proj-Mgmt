@@ -14,6 +14,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
 import { MeetingPage } from '@/features/meeting/MeetingPage'
+import { NewProjectsPage } from '@/features/new-projects/NewProjectsPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
@@ -116,6 +117,7 @@ export const routes: RouteObject[] = [
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
+          { path: 'new-projects', element: <NewProjectsPage /> },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
           { path: 'schedule/teams', element: <TeamsPage /> },

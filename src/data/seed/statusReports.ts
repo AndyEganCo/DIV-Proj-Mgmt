@@ -83,7 +83,7 @@ export function seedProjectStatus(db: DemoDatabase, today = todayISO()) {
     project.techOpsId = keyFor('techOps', region)
     project.accountExecId = keyFor('accountExec', region)
     project.coordinatorId = keyFor('coordinator', region)
-    project.contractValue = CONTRACT_VALUE[project.code] ?? 750000
+    project.contractValue = CONTRACT_VALUE[project.code] ?? project.contractValue ?? 750000
     project.contractExecutedDate = shiftISO(project.startDate, -12)
 
     db.milestones.push(...buildMilestones(project, today))
