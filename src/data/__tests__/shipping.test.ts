@@ -120,11 +120,12 @@ describe('shipping api', () => {
   it('marks the shipment delayed on a backorder notice and tells the PM', async () => {
     const db = read()
     const po = db.purchaseOrders.find((p) => p.projectId === 'p-p-1063' && db.shipments.some((s) => s.poId === p.id && s.status === 'In Transit'))!
+    const wesBefore = db.notifications.filter((n) => n.userId === 'u-wes-harlan' && n.event === 'shipment.late').length
     const s = await matchInboundEmail('em-91', po.id)
     expect(s?.status).toBe('Delayed')
     const pm = db.projects.find((p) => p.id === po.projectId)!.pmId
     expect(read().notifications.some((n) => n.userId === pm && n.event === 'shipment.late')).toBe(true)
-    expect(read().notifications.some((n) => n.userId === 'u-wes-harlan' && n.event === 'shipment.late')).toBe(false)
+    expect(read().notifications.filter((n) => n.userId === 'u-wes-harlan' && n.event === 'shipment.late')).toHaveLength(wesBefore)
   })
 
   it('ignoring an email takes it out of the queue without touching shipments', async () => {
