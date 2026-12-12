@@ -6,6 +6,15 @@ import type { Id, User } from '../types'
  * later; keep the same functions.
  */
 const KEY = 'dph.session'
+const listeners = new Set<() => void>()
+
+/** Called whenever the signed in person changes, so the app chrome can follow. */
+export function subscribeSession(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 export function getCurrentUserId(): Id | null {
   return localStorage.getItem(KEY)
@@ -35,10 +44,12 @@ export function requireAdmin(): User {
 
 export async function signInAs(userId: Id) {
   localStorage.setItem(KEY, userId)
+  listeners.forEach((l) => l())
 }
 
 export async function signOut() {
   localStorage.removeItem(KEY)
+  listeners.forEach((l) => l())
 }
 
 /** Personas offered on the demo sign in screen, in order. */

@@ -1,4 +1,4 @@
-import { Bell, CalendarRange, FolderKanban, Gauge, Home, ListChecks, Mail, Menu, Plus, Settings, Truck } from 'lucide-react'
+import { Bell, CalendarRange, FolderKanban, Gauge, Home, ListChecks, Mail, Map, Menu, Plus, Settings, Truck } from 'lucide-react'
 
 /** Main navigation. Add new top level screens here. */
 export const NAV = [
@@ -10,6 +10,7 @@ export const NAV = [
   { to: '/shipping', label: 'Shipping', icon: Truck },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/outbox', label: 'Email and Teams', icon: Mail },
+  { to: '/about', label: 'Roadmap', icon: Map },
   { to: '/admin', label: 'Admin', icon: Settings, adminOnly: true },
 ] as const
 

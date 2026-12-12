@@ -60,7 +60,8 @@ describe('documents api', () => {
     expect(detail.transmittals.length).toBeGreaterThan(0)
     const linked = read().issues.filter((i) => i.documentRevisionId?.startsWith(doc.id))
     expect(detail.issues.map((l) => l.issue.id).sort()).toEqual(linked.map((i) => i.id).sort())
-    detail.issues.forEach((l) => expect(l.revisionLabel).toBe('IFC Rev 2'))
+    // The demo story leaves one open issue on the superseded IFC Rev 1
+    expect(detail.issues.map((l) => l.revisionLabel).sort()).toEqual([...detail.issues.map(() => 'IFC Rev 2').slice(1), 'IFC Rev 1'].sort())
   })
 
   it('compares two BOM revisions from the seed', async () => {
