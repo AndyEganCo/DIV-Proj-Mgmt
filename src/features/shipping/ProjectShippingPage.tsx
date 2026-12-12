@@ -1,4 +1,5 @@
-import { useParams } from 'react-router'
+import { useEffect } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -15,6 +16,11 @@ export function ProjectShippingPage() {
   const { projectId = '' } = useParams()
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
   const { data: rooms = [] } = useRoomReceipts(projectId)
+  const { hash } = useLocation()
+  // Equipment links here as #PO-4501: bring that PO into view once it renders
+  useEffect(() => {
+    if (pos && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start' })
+  }, [pos, hash])
 
   if (isLoading || !pos) return <Skeleton className="h-64 rounded-3xl" />
   if (pos.length === 0)
@@ -66,13 +72,16 @@ export function ProjectShippingPage() {
 
 export function PoCard({ po }: { po: PurchaseOrderView }) {
   return (
-    <Card className={cn('gap-4 rounded-3xl', po.lateness.late && 'border-div-red/50')}>
+    <Card id={po.number} className={cn('scroll-mt-20 gap-4 rounded-3xl', po.lateness.late && 'border-div-red/50')}>
       <CardHeader className="gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <CardTitle className="font-display text-base">{po.number}</CardTitle>
           <span className="text-sm text-muted-foreground">{po.vendor}</span>
           <LateBadge lateness={po.lateness} />
           <ReceivedMeter received={po.receivedQty} ordered={po.orderedQty} className="ml-auto" />
+          <Link to={`../equipment?po=${encodeURIComponent(po.number)}`} relative="path" className="text-xs font-medium text-div-blue-deep hover:underline dark:text-div-blue">
+            IR lines
+          </Link>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>Ordered {formatDate(po.orderedAt)}</span>

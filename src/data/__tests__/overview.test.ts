@@ -116,7 +116,7 @@ describe('project overview api', () => {
 
   it('reports the mock D365 sync with the project record', async () => {
     const o = (await getProjectOverview('p-p-1042'))!
-    expect(o.d365).toMatchObject({ projectNumber: 'HOWATLAN-24017', client: 'Grace Fellowship Church' })
+    expect(o.d365).toMatchObject({ projectNumber: 'HOWATLAN-0021142', client: 'Grace Fellowship Church' })
     expect(new Date(o.d365.lastSyncedAt).getTime()).toBeLessThan(new Date(`${TODAY}T12:00:00`).getTime())
   })
 })
