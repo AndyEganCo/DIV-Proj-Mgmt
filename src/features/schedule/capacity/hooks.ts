@@ -1,0 +1,39 @@
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  approveAssignmentRequest,
+  countPendingRequests,
+  createAssignmentRequest,
+  declineAssignmentRequest,
+  findFreePeople,
+  getCapacityHeatMap,
+  getRequestCandidates,
+  listAssignmentRequests,
+  listProjects,
+  queueSprintSummaries,
+  type FreeQuery,
+} from '@/data/api'
+import type { Id, Region, WorkType } from '@/data/types'
+
+export const useHeatMap = (opts: { region?: Region; workType?: WorkType; count?: number }) =>
+  useQuery({ queryKey: ['schedule', 'heatmap', opts], queryFn: () => getCapacityHeatMap(opts), placeholderData: keepPreviousData })
+
+export const useFreePeople = (q: FreeQuery) =>
+  useQuery({ queryKey: ['schedule', 'free', q], queryFn: () => findFreePeople(q), placeholderData: keepPreviousData })
+
+export const useRequests = () => useQuery({ queryKey: ['schedule', 'requests'], queryFn: () => listAssignmentRequests() })
+
+export const usePendingCount = () => useQuery({ queryKey: ['schedule', 'requests', 'pending'], queryFn: countPendingRequests })
+
+export const useCandidates = (requestId: Id | null) =>
+  useQuery({ queryKey: ['schedule', 'candidates', requestId], queryFn: () => getRequestCandidates(requestId!), enabled: !!requestId })
+
+export const useRequestProjects = () => useQuery({ queryKey: ['projects', { mine: false }], queryFn: () => listProjects() })
+
+const onError = (e: Error) => toast.error(e.message)
+
+export const useCreateRequest = () => useMutation({ mutationFn: createAssignmentRequest, onError })
+export const useApproveRequest = () =>
+  useMutation({ mutationFn: ({ id, userId, note }: { id: Id; userId: Id; note?: string }) => approveAssignmentRequest(id, userId, note), onError })
+export const useDeclineRequest = () => useMutation({ mutationFn: ({ id, reason }: { id: Id; reason: string }) => declineAssignmentRequest(id, reason), onError })
+export const useQueueSummaries = () => useMutation({ mutationFn: queueSprintSummaries, onError })

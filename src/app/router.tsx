@@ -17,6 +17,8 @@ import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
+import { CapacityPage } from '@/features/schedule/capacity/CapacityPage'
+import { RequestsPage } from '@/features/schedule/requests/RequestsPage'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
@@ -57,6 +59,8 @@ export const routes: RouteObject[] = [
           },
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
+          { path: 'schedule/capacity', element: <CapacityPage /> },
+          { path: 'schedule/requests', element: <RequestsPage /> },
           { path: 'shipping', element: <ShippingPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
           { path: 'outbox', element: <OutboxPage /> },
