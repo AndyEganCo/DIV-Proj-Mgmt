@@ -18,7 +18,7 @@ export function ProjectsPage() {
           const stageIdx = STAGES.indexOf(p.stage)
           return (
             <Link key={p.id} to={`/projects/${p.id}`} className="group">
-              <Card className="h-full gap-4 overflow-hidden rounded-3xl py-0 transition group-hover:shadow-lg group-hover:ring-2 group-hover:ring-div-blue">
+              <Card className="h-full gap-4 overflow-hidden rounded-3xl py-0 transition group-hover:shadow-lg group-hover:border-div-blue">
                 <div className="h-1.5" style={{ backgroundColor: p.color }} />
                 <CardContent className="flex flex-1 flex-col gap-3 px-6 pb-6">
                   <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
@@ -33,7 +33,7 @@ export function ProjectsPage() {
                   </div>
                   <div className="flex gap-1" aria-label={`Stage: ${STAGE_LABEL[p.stage]}`}>
                     {STAGES.map((s, i) => (
-                      <div key={s} className={`h-1.5 flex-1 rounded-full ${i <= stageIdx ? 'bg-div-gradient' : 'bg-muted'}`} />
+                      <div key={s} className={`h-1.5 flex-1 rounded-full ${i <= stageIdx ? 'bg-div-blue-deep dark:bg-div-blue' : 'bg-muted'}`} />
                     ))}
                   </div>
                   <div className="mt-auto flex items-center justify-between text-sm">

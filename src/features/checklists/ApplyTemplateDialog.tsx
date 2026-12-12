@@ -33,14 +33,14 @@ export function ApplyTemplateDialog({
   const [scope, setScope] = useState('')
 
   const buildings = [...new Set(locations.map((l) => l.building))]
-  const ready = !!templateId && !!locationId
+  const ready = !!templateId
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!ready) return
-    const c = await apply.mutateAsync({ projectId, templateId, locationId, scope })
-    const room = locations.find((l) => l.id === locationId)?.room
-    toast.success(`${c.name} checklist added to ${room}`)
+    const c = await apply.mutateAsync({ projectId, templateId, locationId: locationId || null, scope })
+    const room = locations.find((l) => l.id === locationId)?.room ?? 'the whole site'
+    toast.success(`${c.name} checklist added for ${room}`)
     onOpenChange(false)
     setTemplateId('')
     setScope('')
@@ -52,8 +52,8 @@ export function ApplyTemplateDialog({
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
         <form onSubmit={submit} className="grid gap-5">
           <DialogHeader>
-            <DialogTitle className="font-display">Apply a checklist template</DialogTitle>
-            <DialogDescription>Templates come from the DPC SharePoint site. The lines are copied, so later template edits do not change this checklist.</DialogDescription>
+            <DialogTitle className="font-display">Start a commissioning checklist</DialogTitle>
+            <DialogDescription>Templates follow the DPC commissioning workbook, one per discipline. Most run for the whole site. Tasks are copied, so later template edits do not change this checklist.</DialogDescription>
           </DialogHeader>
 
           <fieldset className="grid gap-2">
@@ -81,7 +81,7 @@ export function ApplyTemplateDialog({
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-semibold">{t.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">
-                          {t.sections.length} sections, {lines} lines
+                          {lines} tasks
                         </span>
                       </span>
                       <span className="block text-xs text-muted-foreground">{t.description}</span>
@@ -94,9 +94,9 @@ export function ApplyTemplateDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
-              <Label htmlFor="cl-room">Room</Label>
+              <Label htmlFor="cl-room">Where</Label>
               <NativeSelect id="cl-room" value={locationId} onChange={(e) => setLocationId(e.target.value)} className="h-10 text-base md:h-9 md:text-sm">
-                <NativeSelectOption value="">Choose a room</NativeSelectOption>
+                <NativeSelectOption value="">Whole site</NativeSelectOption>
                 {buildings.map((b) => (
                   <NativeSelectOptGroup key={b} label={b}>
                     {locations
@@ -111,8 +111,8 @@ export function ApplyTemplateDialog({
               </NativeSelect>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="cl-scope">Rack or system (optional)</Label>
-              <Input id="cl-scope" value={scope} onChange={(e) => setScope(e.target.value)} placeholder="Rack 2, Main PA" className="h-10 text-base md:h-9 md:text-sm" />
+              <Label htmlFor="cl-scope">Scope (optional)</Label>
+              <Input id="cl-scope" value={scope} onChange={(e) => setScope(e.target.value)} placeholder="AV network, ENG PC 1" className="h-10 text-base md:h-9 md:text-sm" />
             </div>
           </div>
 
@@ -121,7 +121,7 @@ export function ApplyTemplateDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={!ready || apply.isPending}>
-              Apply template
+              Start checklist
             </Button>
           </DialogFooter>
         </form>

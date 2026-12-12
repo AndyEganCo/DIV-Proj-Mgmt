@@ -13,7 +13,7 @@ export function MobileTabBar({ onNew, onMore }: { onNew: () => void; onMore: () 
     <nav
       aria-label="Tabs"
       data-print="hide"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto flex max-w-md items-stretch px-1">
         {MOBILE_TABS.map((tab) => {
@@ -22,7 +22,7 @@ export function MobileTabBar({ onNew, onMore }: { onNew: () => void; onMore: () 
             return (
               <li key={tab.key} className="flex flex-1 justify-center">
                 <button type="button" onClick={onNew} className={cn(tabClass, 'text-foreground')} aria-label="Log issue">
-                  <span className="bg-div-gradient grid size-10 place-items-center rounded-full text-white shadow-md">
+                  <span className="bg-div-gradient grid size-10 place-items-center rounded-full text-white">
                     <Icon className="size-5" />
                   </span>
                   

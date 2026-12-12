@@ -29,8 +29,7 @@ export function PortalNotFound({ what, backTo }: { what: string; backTo: string 
 function Hero({ project }: { project: PortalProject }) {
   const days = project.daysToCompletion
   return (
-    <section className="bg-div-hero relative overflow-hidden rounded-3xl p-6 text-white md:p-8">
-      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-div-blue/20 blur-3xl" />
+    <section className="relative overflow-hidden rounded-xl bg-div-navy p-5 text-white md:p-6 dark:border dark:bg-card">
       <div className="relative">
         <div className="text-xs font-semibold tracking-wider text-white/60 uppercase">{project.clientName}</div>
         <h1 className="mt-1 font-display text-2xl font-bold md:text-3xl">{project.name}</h1>
@@ -44,17 +43,17 @@ function Hero({ project }: { project: PortalProject }) {
           <StageTrack stage={project.stage} />
         </div>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+          <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
             <div className="text-xs text-white/60">Install start</div>
             <div className="font-display font-bold">{formatDate(project.installDate)}</div>
           </div>
-          <div className="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+          <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
             <div className="text-xs text-white/60">Substantial completion</div>
             <div className="font-display font-bold">{formatDate(project.substantialCompletion)}</div>
             <div className="text-xs text-white/60">{days > 0 ? `${days} days to go` : days === 0 ? 'Today' : `${-days} days ago`}</div>
           </div>
           {project.pm && (
-            <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+            <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] p-3">
               <PersonChip name={project.pm.name} color="#0762C8" className="size-9" />
               <div className="min-w-0">
                 <div className="text-xs text-white/60">Your project manager</div>

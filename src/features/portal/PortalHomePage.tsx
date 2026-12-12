@@ -3,22 +3,18 @@ import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getCurrentUser } from '@/data/api'
 import { formatDate } from '@/lib/dates'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { usePortalProjects } from './hooks'
 
 /** /portal: the client's projects. */
 export function PortalHomePage() {
-  const user = getCurrentUser()!
-  const first = user.name.split(' ')[0]
   const { data: projects, isLoading } = usePortalProjects()
 
   return (
     <div>
       <PageHeader
-        title={`Welcome, ${first}`}
-        highlight={first}
+        title="Your projects"
         eyebrow={projects?.[0]?.clientName}
         description="Your projects with Diversified, and anything waiting on you."
       />

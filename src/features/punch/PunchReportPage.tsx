@@ -27,7 +27,7 @@ export function PunchReportPage() {
 
   return (
     <div className="min-h-dvh bg-muted/50 print:bg-white">
-      <div className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur print:hidden">
+      <div className="sticky top-0 z-10 border-b bg-background print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to={`/projects/${projectId}/punch`}>

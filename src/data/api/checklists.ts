@@ -1,7 +1,8 @@
-import { itemsFromTemplate } from '../seed/checklists'
+import { COMMISSIONING_PARTNERS, COMMISSIONING_RULES, itemsFromTemplate, OTHER_SECTION } from '../seed/checklists'
 import { latency, newId, read, write } from '../store'
 import type {
   Checklist,
+  ChecklistAssignee,
   ChecklistItem,
   ChecklistResult,
   ChecklistSignoff,
@@ -16,8 +17,10 @@ import type {
   ProjectMember,
   User,
 } from '../types'
+import { CHECKLIST_CATEGORIES } from '../types'
 import { MAX_DATA_URL_LENGTH } from './attachments'
 import { createIssue, issueNumber } from './issues'
+import { PUNCH_TAG } from './punch'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
 
@@ -32,12 +35,12 @@ export interface ChecklistProgress {
   open: number
   /** Lines with any result */
   checked: number
-  /** Failed lines with no issue logged yet */
+  /** Problem lines with no issue logged yet */
   failsWithoutIssue: number
   /**
-   * Percent complete. A line is complete when it passed or is N/A. A failed
-   * line is checked but not complete until it is fixed and retested. Rounded
-   * down so a room never shows 100 with work left.
+   * Percent complete. A task is complete when it is done or N/A. A task with
+   * a problem is checked but not complete until it is fixed and marked done.
+   * Rounded down so nothing shows 100 with work left.
    */
   percent: number
 }
@@ -67,7 +70,15 @@ export const SIGNOFF_LABEL: Record<ChecklistSignoffRole, string> = {
   pm: 'Project manager',
 }
 
-export type ChecklistStatus = 'Not started' | 'In progress' | 'Needs fixes' | 'Ready for sign off' | 'Signing' | 'Signed off'
+export type ChecklistStatus = 'Not started' | 'In progress' | 'Needs issues' | 'Ready for sign off' | 'Signing' | 'Signed off'
+
+/** How results read on screen. The Div workbook has one Complete column; Problem and N/A are what the field adds to it. */
+export const RESULT_LABEL: Record<ChecklistResult, string> = { pass: 'Done', fail: 'Problem', na: 'N/A' }
+
+export { COMMISSIONING_RULES, OTHER_SECTION }
+
+/** Label for where a checklist applies. Most run for the whole site, like the workbook. */
+export const WHOLE_SITE = 'Whole site'
 
 /** The parts of a checklist the rules read. */
 export interface ChecklistState {
@@ -81,7 +92,7 @@ export function checklistStatus(c: ChecklistState): ChecklistStatus {
   if (c.signoffs.length) return 'Signing'
   if (p.checked === 0) return 'Not started'
   if (p.open > 0) return 'In progress'
-  if (p.failsWithoutIssue > 0) return 'Needs fixes'
+  if (p.failsWithoutIssue > 0) return 'Needs issues'
   return 'Ready for sign off'
 }
 
@@ -99,9 +110,9 @@ export function canSignOff(
 ): { ok: true } | { ok: false; reason: string } {
   const p = checklistProgress(checklist.items)
   if (checklist.signoffs.some((s) => s.role === role)) return { ok: false, reason: 'Already signed' }
-  if (p.open > 0) return { ok: false, reason: `${p.open} ${p.open === 1 ? 'line needs' : 'lines need'} a result first` }
+  if (p.open > 0) return { ok: false, reason: `${p.open} ${p.open === 1 ? 'task is' : 'tasks are'} still open` }
   if (p.failsWithoutIssue > 0)
-    return { ok: false, reason: `Log an issue for ${p.failsWithoutIssue === 1 ? 'the failed line' : `all ${p.failsWithoutIssue} failed lines`} first` }
+    return { ok: false, reason: `Log an issue for ${p.failsWithoutIssue === 1 ? 'the problem' : `all ${p.failsWithoutIssue} problems`} first` }
   const earlier = SIGNOFF_ROLES.slice(0, SIGNOFF_ROLES.indexOf(role)).find((r) => !checklist.signoffs.some((s) => s.role === r))
   if (earlier) return { ok: false, reason: `Waiting on the ${SIGNOFF_LABEL[earlier].toLowerCase()}` }
   if (user.appRole === 'admin') return { ok: true }
@@ -187,8 +198,20 @@ export interface RoomProgress {
   progress: ChecklistProgress
 }
 
+export interface ChecklistLine {
+  id: Id
+  name: string
+  category: Checklist['category']
+  /** Room and scope, or Whole site */
+  where: string
+  progress: ChecklistProgress
+  status: ChecklistStatus
+}
+
 export interface ProjectChecklistSummary {
   checklists: number
+  /** One row per checklist, in discipline order, like the workbook's tabs */
+  byChecklist: ChecklistLine[]
   signedOff: number
   progress: ChecklistProgress
   rooms: RoomProgress[]
@@ -208,14 +231,27 @@ export function summarizeProjectChecklists(checklists: Checklist[], locations: L
     .map(([key, e]) => ({
       key,
       locationId: e.location?.id ?? null,
-      room: e.location?.room ?? 'No room',
+      room: e.location?.room ?? WHOLE_SITE,
       building: e.location?.building ?? '',
       checklists: e.count,
       progress: checklistProgress(e.items),
     }))
-    .sort((a, b) => a.building.localeCompare(b.building) || a.room.localeCompare(b.room))
+    // Whole site first, then rooms by building
+    .sort((a, b) => Number(!!a.locationId) - Number(!!b.locationId) || a.building.localeCompare(b.building) || a.room.localeCompare(b.room))
+  const order = (c: Checklist) => CHECKLIST_CATEGORIES.indexOf(c.category)
+  const byChecklist = [...checklists]
+    .sort((a, b) => order(a) - order(b) || a.scope.localeCompare(b.scope))
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      category: c.category,
+      where: [locations.find((l) => l.id === c.locationId)?.room, c.scope].filter(Boolean).join(', ') || WHOLE_SITE,
+      progress: checklistProgress(c.items),
+      status: checklistStatus(c),
+    }))
   return {
     checklists: checklists.length,
+    byChecklist,
     signedOff: checklists.filter((c) => checklistStatus(c) === 'Signed off').length,
     progress: checklistProgress(checklists.flatMap((c) => c.items)),
     rooms,
@@ -235,7 +271,7 @@ export async function getProjectChecklistSummary(projectId: Id): Promise<Project
 
 function where(db: DemoDatabase, c: Checklist) {
   const room = db.locations.find((l) => l.id === c.locationId)?.room
-  return [room, c.scope].filter(Boolean).join(', ') || 'no room'
+  return [room, c.scope].filter(Boolean).join(', ') || 'the whole site'
 }
 
 const link = (c: Checklist) => `/projects/${c.projectId}/checklists/${c.id}`
@@ -286,9 +322,9 @@ export interface ChecklistLinePatch {
   note?: string
   /** null removes the photo */
   photo?: { name: string; url: string } | null
+  /** null clears the assignee */
+  assignee?: ChecklistAssignee | null
 }
-
-const RESULT_LABEL: Record<ChecklistResult, string> = { pass: 'Pass', fail: 'Fail', na: 'N/A' }
 
 export async function updateChecklistLine(checklistId: Id, itemId: Id, patch: ChecklistLinePatch): Promise<ChecklistItem> {
   await latency()
@@ -304,6 +340,7 @@ export async function updateChecklistLine(checklistId: Id, itemId: Id, patch: Ch
     if (patch.result !== undefined) item.result = patch.result
     if (patch.note !== undefined) item.note = patch.note
     if (patch.photo !== undefined) item.photo = patch.photo
+    if (patch.assignee !== undefined) item.assignee = patch.assignee
     item.updatedAt = nowIso
     item.updatedById = me.id
     c.updatedAt = nowIso
@@ -311,6 +348,8 @@ export async function updateChecklistLine(checklistId: Id, itemId: Id, patch: Ch
     const label = (r: ChecklistResult | null) => (r ? RESULT_LABEL[r] : null)
     if (before.result !== item.result) audit(db, c, me.id, 'updated', `line:${item.text}`, label(before.result), label(item.result))
     if (before.note !== item.note) audit(db, c, me.id, 'updated', `note:${item.text}`, before.note || null, item.note || null)
+    if ((before.assignee?.name ?? null) !== (item.assignee?.name ?? null))
+      audit(db, c, me.id, 'updated', `assignee:${item.text}`, before.assignee?.name ?? null, item.assignee?.name ?? null)
     if ((before.photo?.url ?? null) !== (item.photo?.url ?? null)) audit(db, c, me.id, 'updated', `photo:${item.text}`, before.photo?.name ?? null, item.photo?.name ?? null)
 
     // A changed result means the signed checklist no longer matches what was signed
@@ -325,8 +364,8 @@ export async function updateChecklistLine(checklistId: Id, itemId: Id, patch: Ch
         event: 'checklist.failed',
         recipientIds: [project.pmId],
         actorId: me.id,
-        title: `${project.code} ${c.name} failed a line in ${where(db, c)}`,
-        body: `${me.name}: ${item.text}`,
+        title: `${project.code} ${c.name} problem, ${where(db, c)}`,
+        body: `${me.name} on ${item.sectionTitle}: ${item.text}${item.note ? `. ${item.note}` : ''}`,
         link: link(c),
         projectId: c.projectId,
       })
@@ -338,7 +377,7 @@ export async function updateChecklistLine(checklistId: Id, itemId: Id, patch: Ch
 /** Short issue title from a failed line: the person's note when there is one, else the step. */
 export function issueTitleForLine(c: Pick<Checklist, 'name'>, item: Pick<ChecklistItem, 'text' | 'note'>, room?: string) {
   const firstSentence = item.note.split(/(?<=\.)\s/)[0]?.replace(/\.$/, '').trim()
-  const base = firstSentence && firstSentence.length <= 80 ? firstSentence : `${c.name} failed: ${item.text}`
+  const base = firstSentence && firstSentence.length <= 80 ? firstSentence : `${c.name}: ${item.text}`
   const withRoom = room && !base.toLowerCase().includes(room.toLowerCase()) ? `${room}: ${base}` : base
   return withRoom.length > 120 ? `${withRoom.slice(0, 117)}...` : withRoom
 }
@@ -355,27 +394,37 @@ export async function logIssueFromChecklistLine(checklistId: Id, itemId: Id): Pr
   if (!c) throw new Error('Checklist not found')
   const item = c.items.find((i) => i.id === itemId)
   if (!item) throw new Error('Line not found')
-  if (item.result !== 'fail') throw new Error('Only a failed line can become an issue')
-  if (item.issueId) throw new Error('An issue is already logged for this line')
+  if (item.result !== 'fail') throw new Error('Only a task marked Problem can become an issue')
+  if (item.issueId) throw new Error('An issue is already logged for this task')
   const tpl = db0.checklistTemplates.find((t) => t.id === c.templateId)
   const location = db0.locations.find((l) => l.id === c.locationId)
   const members = db0.projectMembers.filter((m) => m.projectId === c.projectId)
   const lead = members.find((m) => m.role === 'lead')?.userId ?? null
-  const place = [location?.room, c.scope].filter(Boolean).join(', ')
+  // The person the task is assigned to owns the fix, when that is a Div person
+  const owner = item.assignee?.userId ?? lead
+  const place = [location?.room, c.scope].filter(Boolean).join(', ') || 'whole site'
 
   const issue = await createIssue({
     projectId: c.projectId,
     title: issueTitleForLine(c, item, location?.room),
-    description: [`Failed on the ${c.name} checklist${place ? `, ${place}` : ''}.`, `Step: ${item.text}`, item.note].filter(Boolean).join('\n\n'),
+    description: [
+      `Problem on the ${c.name} commissioning checklist, ${place}.`,
+      `${item.sectionTitle}: ${item.text}`,
+      item.assignee && !item.assignee.userId ? `Assigned on the checklist to ${item.assignee.name}.` : '',
+      item.note,
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
     activityArea: tpl?.activityArea ?? '',
     system: tpl?.system ?? '',
     reason: 'Risk',
     locationId: c.locationId,
     priority: 'High',
-    assigneeId: lead,
-    nextStep: 'Fix and retest, then mark the checklist line passed',
+    assigneeId: owner,
+    nextStep: 'Fix and retest, then mark the checklist task done',
     meetingAgenda: true,
-    tags: ['checklist'],
+    // Tagged punch so it lands on the punch list, like the workbook's Punch List tab
+    tags: ['checklist', PUNCH_TAG],
     checklistSource: { checklistId, itemId },
   })
 
@@ -390,6 +439,90 @@ export async function logIssueFromChecklistLine(checklistId: Id, itemId: Id): Pr
     audit(db, cl, me.id, 'issue logged', `line:${line.text}`, null, issueNumber(issue.seq))
   })
   return issue
+}
+
+/** Add a task on site, like inserting a row in the workbook. Goes in the given section, or Other. */
+export async function addChecklistLine(checklistId: Id, text: string, sectionId: Id = OTHER_SECTION.id): Promise<ChecklistItem> {
+  await latency()
+  const me = requireCurrentUser()
+  const clean = text.trim()
+  if (!clean) throw new Error('Type the task first')
+  return write((db) => {
+    const c = db.checklists.find((x) => x.id === checklistId)
+    if (!c) throw new Error('Checklist not found')
+    const inSection = c.items.filter((i) => i.sectionId === sectionId)
+    const title = sectionId === OTHER_SECTION.id ? OTHER_SECTION.title : inSection[0]?.sectionTitle
+    if (!title) throw new Error('Section not found')
+    const item: ChecklistItem = {
+      id: newId('cli'),
+      sectionId,
+      sectionTitle: title,
+      text: clean,
+      result: null,
+      note: '',
+      photo: null,
+      issueId: null,
+      assignee: null,
+      custom: true,
+      updatedAt: null,
+      updatedById: null,
+    }
+    // Keep the new task with its section
+    const last = c.items.map((i) => i.sectionId).lastIndexOf(sectionId)
+    c.items.splice(last >= 0 ? last + 1 : c.items.length, 0, item)
+    c.updatedAt = new Date().toISOString()
+    audit(db, c, me.id, 'line added', title, null, clean)
+    // A new open task means the signatures no longer cover the whole list
+    if (c.signoffs.length) {
+      audit(db, c, me.id, 'signoffs cleared', 'signoffs', c.signoffs.map((s) => SIGNOFF_LABEL[s.role]).join(', '), null)
+      c.signoffs = []
+    }
+    return item
+  })
+}
+
+/** Remove a task that was added on site. Template tasks stay; mark them N/A instead. */
+export async function removeChecklistLine(checklistId: Id, itemId: Id): Promise<void> {
+  await latency()
+  const me = requireCurrentUser()
+  write((db) => {
+    const c = db.checklists.find((x) => x.id === checklistId)
+    const item = c?.items.find((i) => i.id === itemId)
+    if (!c || !item) throw new Error('Task not found')
+    if (!item.custom) throw new Error('Template tasks cannot be removed. Mark it N/A instead.')
+    if (item.issueId) throw new Error('This task has an issue logged. Close the issue instead.')
+    c.items = c.items.filter((i) => i.id !== itemId)
+    c.updatedAt = new Date().toISOString()
+    audit(db, c, me.id, 'line removed', item.sectionTitle, item.text, null)
+  })
+}
+
+export interface AssigneeOption extends ChecklistAssignee {
+  /** Project role for Div people, or a short tag for outside parties */
+  detail: string
+}
+
+/**
+ * Who a task can be assigned to: the project team, then outside parties (the
+ * client and commissioning partners), like the workbook's Assigned To list.
+ */
+export async function listChecklistAssignees(projectId: Id): Promise<AssigneeOption[]> {
+  await latency()
+  const db = read()
+  const project = db.projects.find((p) => p.id === projectId)
+  if (!project) return []
+  const ROLE: Record<string, string> = { pm: 'PM', de: 'DE', programmer: 'Programmer', lead: 'Install lead', installer: 'Installer' }
+  const team = db.projectMembers
+    .filter((m) => m.projectId === projectId && ROLE[m.role])
+    .map((m) => ({ m, u: db.users.find((u) => u.id === m.userId) }))
+    .filter((x) => x.u)
+    .map(({ m, u }) => ({ userId: u!.id, name: u!.name, detail: ROLE[m.role] }))
+  const client = db.organizations.find((o) => o.id === project.clientOrgId)
+  const outside = [
+    ...(client ? [{ userId: null, name: `Client (${client.name})`, detail: 'Client' }] : []),
+    ...COMMISSIONING_PARTNERS.map((name) => ({ userId: null, name, detail: 'Partner' })),
+  ]
+  return [...team, ...outside]
 }
 
 export async function signOffChecklist(checklistId: Id, role: ChecklistSignoffRole): Promise<Checklist> {

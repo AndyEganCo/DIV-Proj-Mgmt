@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { DivMark } from '@/components/DivMark'
+import { DivLogo } from '@/components/DivMark'
 import { CLIENT_PHASES, CONTACT_ROLES, KEY_ROLE_LABEL } from '@/data/api'
 import type { HealthStatus, MilestoneState, PaymentStatus, StatusHealth, StatusNarrative, StatusReportSnapshot } from '@/data/types'
 import { formatDate } from '@/lib/dates'
@@ -51,10 +51,7 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
       {/* Header */}
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-300 pb-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-div-navy">
-            <DivMark className="size-7" />
-            <span className="font-display text-sm font-bold tracking-wide">Diversified</span>
-          </div>
+          <DivLogo className="text-div-navy" />
           <h1 className="mt-3 font-display text-xl font-bold text-div-navy sm:text-2xl">Project status report</h1>
           <p className="mt-0.5 text-sm text-neutral-600">
             {project.client} · {project.name}

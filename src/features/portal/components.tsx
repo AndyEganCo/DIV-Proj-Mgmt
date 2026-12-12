@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { STAGE_LABEL, STAGES } from '@/features/projects/stage'
 import { usePortalAction } from './hooks'
 
-const pill = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
+const pill = 'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 
 /** Sign off state. Orange while it waits on the client, capri once signed off. */
 export function ApprovalBadge({ approval, className }: { approval: Pick<ApprovalView, 'status'> | null; className?: string }) {
@@ -44,7 +44,7 @@ export function StageTrack({ stage, className }: { stage: ProjectStage; classNam
     <ol aria-label="Project stage" className={cn('grid grid-cols-6 gap-1.5', className)}>
       {STAGES.map((s, i) => (
         <li key={s} aria-current={i === current ? 'step' : undefined} className="min-w-0">
-          <div className={cn('h-1.5 rounded-full', i < current ? 'bg-div-blue' : i === current ? 'bg-div-gradient' : 'bg-white/15')} />
+          <div className={cn('h-1.5 rounded-full', i <= current ? 'bg-div-blue' : 'bg-white/15')} />
           <div
             className={cn(
               'mt-1.5 truncate text-[11px] font-medium',

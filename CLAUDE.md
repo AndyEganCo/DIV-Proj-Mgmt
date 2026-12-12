@@ -56,17 +56,21 @@ src/
 
 ## Design rules (follow onediversified.com)
 
-The app should feel like the Diversified website: navy, electric blue, Montserrat, pill buttons, big rounded cards. Tokens live in `src/index.css`; never hard code a hex in a component when a token exists.
+The app is a professional work tool in the Diversified brand: a calm enterprise dashboard, not a marketing page and not a "generated" look. Flat surfaces, thin borders, modest corners, restrained color, dense readable tables. Tokens live in `src/index.css`; never hard code a hex in a component when a token exists.
 
-- **Colors**: navy `#001E62` (`div-navy`), midnight `#080E2B`, electric blue `#00ABFA` (`div-blue`), deep blue `#0762C8` (`div-blue-deep`, use for links and small text on light backgrounds for contrast), lavender `#D8DEF8`. Gradient `bg-div-gradient` (blue to deep blue) for primary actions, `bg-div-hero` (navy to midnight) for the side nav and hero areas.
-- **Status colors only**: red `#E4002B` overdue or blocking, orange `#FC9630` due soon or waiting, capri `#00BFB2` done or passed, plum `#A5119E` client visible or on hold. Never use them for decoration. Use `StatusBadge`, `PriorityBadge`, `PastDueBadge`.
-- **Type**: Montserrat (`font-display`) for headings, nav and big numbers; Inter (`font-sans`) for body, tables, dates and ids.
-- **Page titles**: `PageHeader` with one word highlighted in electric blue, like the website's "We are **Diversified**."
-- **Buttons**: pill shaped (`rounded-full`). The default variant is the blue gradient; use it once per screen for the main action. `outline`, `secondary` and `ghost` for the rest.
-- **Cards**: `rounded-xl` to `rounded-3xl`, generous padding. Dense tables are fine inside cards.
+- **Logo**: the official Circle D symbol is `src/assets/circle-d.png` (full size in `public/brand/`). Use `DivMark` for the symbol and `DivLogo` for symbol plus the lowercase "diversified" wordmark. Never redraw or recolor it. Favicon and PWA icons are generated from the same file.
+- **Colors**: navy `#141A55` (`div-navy`, the website's top bar, also the side nav), midnight `#0F1230` (`div-midnight`, dark mode background), electric blue `#00ABFA` (`div-blue`), cobalt `#0046D0` (`div-cobalt`, logo gradient end), deep blue `#0762C8` (`div-blue-deep`, links and small text on light backgrounds), lavender `#D8DEF8`.
+- **One gradient**: `bg-div-gradient` (the logo gradient, azure to cobalt) is for the primary button only. `bg-div-hero` is now a flat navy surface kept for older code. `bg-div-ring` (blue to purple to red, from the website) is decoration for the sign in screen only. No other gradients, glows, blurs, blobs or colored shadows.
+- **Status colors only**: red `#E4002B` overdue or blocking, orange `#FC9630` due soon or waiting, capri `#00BFB2` done or passed, plum `#A5119E` client visible or on hold. Never use them for decoration, avatars or project colors. Use `StatusBadge`, `PriorityBadge`, `PastDueBadge`.
+- **No emojis** anywhere in the UI, copy or seed data. Icons come from lucide-react only, used sparingly: one small icon where it helps scanning, not on every heading. Icon tiles are `rounded-lg bg-div-blue/10 text-div-blue-deep`, never filled with a gradient.
+- **Type**: Montserrat (`font-display`) for headings, nav and big numbers; Inter (`font-sans`) for body, tables, dates and ids (`font-mono` maps to Inter with tabular figures). Page titles `text-xl md:text-2xl`, card titles `text-sm` to `text-base`, big numbers `text-2xl sm:text-3xl` at most.
+- **Page titles**: `PageHeader`, one color (navy, white in dark mode). No highlighted word, no greetings ("My work", not "Good to see you, Marcus").
+- **Buttons**: pill shaped (`rounded-full`) like the website. The default variant is the gradient; use it once per screen for the main action. `outline`, `secondary` and `ghost` for the rest. Filters and view switches are segmented controls (`rounded-lg border p-0.5`, items `rounded-md`), not pills.
+- **Cards and corners**: `Card` is flat (`rounded-xl border`, no shadow). Radius tokens are capped: `rounded-lg` (8px) for inner tiles and inputs, `rounded-xl` (10px) for cards, `rounded-2xl`/`3xl` resolve to 12px. Badges are `rounded-md`. Shadows only on floating layers (menus, dialogs, toasts, drag previews).
+- **Color budget**: most of the screen is white or midnight, navy text, gray secondary text. Blue marks the action and the current selection. Status color marks status.
 - **Dark mode** is first class (installers use it in the field). Check every screen in both.
 - **Mobile**: every screen must work at 375px wide. Installers log issues from a phone.
-- **Density over drama**: smaller headings and tighter tables than the website. This is a work tool.
+- **Density over drama**: tight spacing (`gap-4`, card padding `p-4` to `p-5`), dense tables. This is a work tool.
 
 ## Writing style for UI copy and docs
 
