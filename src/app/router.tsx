@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoon } from '@/components/ComingSoon'
 import { SignInPage } from '@/features/auth/SignInPage'
+import { DocumentPage } from '@/features/documents/DocumentPage'
+import { DocumentsTab } from '@/features/documents/DocumentsTab'
 import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
@@ -32,8 +34,8 @@ export const routes: RouteObject[] = [
               { path: 'issues', element: <ProjectIssuesPage /> },
               { path: 'issues/:issueId', element: <ComingSoon title="Issue detail">Fields, people, updates, photos and history.</ComingSoon> },
               { path: 'meeting', element: <ComingSoon title="Meeting view">Agenda items with past due on top, exportable.</ComingSoon> },
-              { path: 'documents', element: <ComingSoon title="Documents">Revision register for BOMs, drawings and change orders.</ComingSoon> },
-              { path: 'documents/:documentId', element: <ComingSoon title="Document revisions" /> },
+              { path: 'documents', element: <DocumentsTab /> },
+              { path: 'documents/:documentId', element: <DocumentPage /> },
               { path: 'shipping', element: <ComingSoon title="Project shipping">POs, shipments and what has arrived per room.</ComingSoon> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
