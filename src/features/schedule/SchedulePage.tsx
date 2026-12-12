@@ -1,5 +1,6 @@
 import { CalendarClock, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -29,7 +30,13 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 
 export function SchedulePage() {
   const { data: board, isLoading } = useScheduleBoard()
-  const [search, setSearch] = useState('')
+  const [params] = useSearchParams()
+  // Global search links a person here as /schedule?q=<name>
+  const linkedQuery = params.get('q')
+  const [search, setSearch] = useState(() => linkedQuery ?? '')
+  useEffect(() => {
+    if (linkedQuery !== null) setSearch(linkedQuery)
+  }, [linkedQuery])
   const [region, setRegion] = useState<Region | ''>('')
   const [workType, setWorkType] = useState<WorkType | ''>('')
   const [projectId, setProjectId] = useState('')
