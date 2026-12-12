@@ -11,6 +11,7 @@ import { validateRequest, workingDaysIn, type RequestView } from '@/data/api'
 import { WORK_TYPES, type ISODate, type WorkType } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { BookingSuggestion } from '@/features/assistant/BookingSuggestion'
 import { ALLOCATIONS, LoadBar, loadSummary } from '../capacity/FindFree'
 import { useApproveRequest, useCandidates, useCreateRequest, useDeclineRequest, useRequestProjects } from '../capacity/hooks'
 
@@ -157,6 +158,14 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
           this adds.
         </DialogDescription>
       </DialogHeader>
+      <BookingSuggestion
+        requestId={r.id}
+        selectedId={userId}
+        onUse={(id) => {
+          setUserId(id)
+          setShowAll(true)
+        }}
+      />
       {isLoading ? (
         <Skeleton className="h-48 rounded-2xl" />
       ) : (

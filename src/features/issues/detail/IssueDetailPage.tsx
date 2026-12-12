@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { issueNumber, updateIssue, type ProjectSummary } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { IssuePhotos } from '@/features/issue-photos/IssuePhotos'
 import { ClientSignOffCard } from '@/features/portal/ClientSignOffCard'
 import { useAction, useContacts, useIssueDetail, useProjectMembers, useUsers, type IssueDetailData } from './hooks'
 import { IssueFields } from './IssueFields'
@@ -91,6 +92,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="grid min-w-0 content-start gap-6">
           <Description detail={detail} />
+          <IssuePhotos issueId={issue.id} />
           <Card className="gap-4 rounded-3xl">
             <Tabs defaultValue="updates">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2">
@@ -119,6 +121,9 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
           <ClientSignOffCard issue={issue} />
           <IssueFields detail={detail} team={team} />
           <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
+          <Link to={`/projects/${issue.projectId}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
+            Show on the floor plan
+          </Link>
           <p className="px-2 text-xs text-muted-foreground">
             Logged by {creator?.name ?? 'Unknown'} on {formatDate(issue.createdAt.slice(0, 10))}.
           </p>

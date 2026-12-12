@@ -251,7 +251,8 @@ export function PlansTab() {
       <Card className="p-6 text-sm text-muted-foreground">No floor plans yet. Plans come from the rooms on this project, so add rooms first.</Card>
     )
 
-  const plan = data.plans.find((p) => p.id === params.get('sheet')) ?? data.plans[0]
+  const pinnedPlan = data.pins.find((p) => p.issueId === selectedId)?.planId
+  const plan = data.plans.find((p) => p.id === (params.get('sheet') ?? pinnedPlan)) ?? data.plans[0]
   const sheetPins = data.pins.filter((p) => p.planId === plan.id && (showClosed || !p.closed))
   const selected = data.pins.find((p) => p.issueId === selectedId) ?? null
   const openCount = (planKey: string) => data.pins.filter((p) => p.planId === planKey && !p.closed).length
