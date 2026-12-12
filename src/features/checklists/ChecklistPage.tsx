@@ -1,10 +1,28 @@
 import { format, parseISO } from 'date-fns'
-import { ArrowDown, ArrowLeft, Ban, Check, CircleAlert, ExternalLink, FolderOpen, MessageSquarePlus, PenLine, Plus, Trash2, TriangleAlert } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  Ban,
+  Camera,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  ExternalLink,
+  FolderOpen,
+  ListChecks,
+  Minus,
+  PenLine,
+  Plus,
+  StickyNote,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/StatusBadge'
-import { UserAvatar } from '@/components/UserAvatar'
+import { initials, UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -27,42 +45,77 @@ import type { ChecklistItem, ChecklistResult, ChecklistSignoffRole } from '@/dat
 import { dpcFolderUrl } from '@/lib/dpcFolders'
 import { cn } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
-import { useAddLine, useAssignees, useChecklist, useLogIssue, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
+import { useAddLine, useAssignees, useChecklist, useLogIssue, useMarkSectionDone, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
 import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
 
 const RESULTS: { value: ChecklistResult; icon: typeof Check; on: string }[] = [
-  { value: 'pass', icon: Check, on: 'border-div-capri bg-div-capri text-div-navy' },
-  { value: 'fail', icon: TriangleAlert, on: 'border-div-red bg-div-red text-white' },
-  { value: 'na', icon: Ban, on: 'border-foreground/60 bg-foreground/75 text-background' },
+  { value: 'pass', icon: Check, on: 'bg-div-capri text-div-navy' },
+  { value: 'fail', icon: TriangleAlert, on: 'bg-div-red text-white' },
+  { value: 'na', icon: Ban, on: 'bg-foreground/75 text-background' },
 ]
 
 type View = 'all' | 'open' | 'mine'
 
-const when = (iso: string) => format(parseISO(iso), 'MMM d, h:mm a')
+interface Section {
+  id: string
+  title: string
+  all: ChecklistItem[]
+  items: ChecklistItem[]
+}
 
-function scrollToLine(id: string) {
-  const el = document.getElementById(`line-${id}`)
-  el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-  el?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+const when = (iso: string) => format(parseISO(iso), 'MMM d, h:mm a')
+const shortDate = (iso: string) => format(parseISO(iso), 'MMM d')
+
+function toggleFor(id: string) {
+  return document.querySelector<HTMLButtonElement>(`[data-toggle="${id}"]`)
+}
+
+function focusLine(id: string, scroll: 'nearest' | 'center' | false = 'nearest') {
+  const el = toggleFor(id)
+  el?.focus({ preventScroll: true })
+  if (scroll) el?.closest('li')?.scrollIntoView?.({ behavior: 'smooth', block: scroll })
+}
+
+/** Keys only count when nobody is typing in a field. */
+function isTyping(t: EventTarget | null) {
+  const el = t as HTMLElement | null
+  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 }
 
 export function ChecklistPage() {
   const { projectId = '', checklistId = '' } = useParams()
   const { data, isLoading } = useChecklist(checklistId)
   const { data: assignees = [] } = useAssignees(projectId)
+  const update = useUpdateLine(checklistId)
+  const markSection = useMarkSectionDone(checklistId)
   const { hash } = useLocation()
   const [view, setView] = useState<View>('all')
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  // Sections start collapsed once complete; a tap on the header overrides that
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const ready = !!data
 
   useEffect(() => {
-    if (ready && hash.startsWith('#line-')) scrollToLine(hash.slice(6))
+    if (ready && hash.startsWith('#line-')) focusLine(hash.slice(6), 'center')
   }, [ready, hash])
+
+  useEffect(() => {
+    // With nothing focused, j or k lands on the first task; the page handles the rest
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.key === 'j' || e.key === 'k') && (document.activeElement === document.body || !document.activeElement)) {
+        e.preventDefault()
+        focusLine(document.querySelector<HTMLElement>('[data-toggle]')?.dataset.toggle ?? '')
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   if (isLoading)
     return (
       <div className="space-y-4" aria-busy="true">
-        <Skeleton className="h-40 rounded-3xl" />
-        <Skeleton className="h-96 rounded-3xl" />
+        <Skeleton className="h-32 rounded-xl" />
+        <Skeleton className="h-96 rounded-xl" />
       </div>
     )
   if (!data) return <p className="text-sm text-muted-foreground">Checklist not found.</p>
@@ -72,38 +125,129 @@ export function ChecklistPage() {
   // Recompute from the cache so an optimistic tap moves the bar at once
   const progress = checklistProgress(c.items)
   const mineCount = c.items.filter((i) => i.assignee?.userId === me).length
-  const visible = (i: ChecklistItem) => view === 'all' || (view === 'open' ? !i.result : i.assignee?.userId === me)
+  // Problems stay in the open view until they are on the punch list
+  const visible = (i: ChecklistItem) => {
+    if (view === 'open') return !i.result || (i.result === 'fail' && !i.issueId)
+    if (view === 'mine') return i.assignee?.userId === me
+    return true
+  }
   const sectionIds = [...new Set(c.items.map((i) => i.sectionId))].filter((id) => id !== OTHER_SECTION.id)
-  const sections = [...sectionIds, OTHER_SECTION.id].map((id) => {
+  const sections: Section[] = [...sectionIds, OTHER_SECTION.id].map((id) => {
     const all = c.items.filter((i) => i.sectionId === id)
     return { id, title: all[0]?.sectionTitle ?? OTHER_SECTION.title, all, items: all.filter(visible) }
   })
-  const nextOpen = c.items.find((i) => !i.result)
+  const ordered = sections.flatMap((s) => s.all)
+  const number = (item: ChecklistItem) => c.items.indexOf(item) + 1
+  const isCollapsed = (s: Section) => collapsed[s.id] ?? (s.all.length > 0 && s.all.every((i) => i.result))
+  const nextOpen = ordered.find((i) => !i.result)
   const Icon = CATEGORY_ICON[c.category]
   const place = [data.location?.room, c.scope].filter(Boolean).join(', ')
+  const allChecked = progress.total > 0 && progress.open === 0
+
+  function reveal(item: ChecklistItem, scroll: 'nearest' | 'center' | false) {
+    if (!visible(item)) setView('all')
+    setCollapsed((m) => ({ ...m, [item.sectionId]: false }))
+    requestAnimationFrame(() => focusLine(item.id, scroll))
+  }
+
+  function setResult(item: ChecklistItem, result: ChecklistResult | null, advance: 'nearest' | false | 'none' = false) {
+    if (item.result === result) return
+    update.mutate({ itemId: item.id, patch: { result } })
+    if (result === 'fail') {
+      setExpandedId(item.id)
+      return
+    }
+    if (!result || item.result) return
+    // Finished the last open task in a section: say so, fold it away and move on
+    const section = sections.find((s) => s.id === item.sectionId)
+    const sectionDone = !!section && section.all.every((i) => i.id === item.id || i.result)
+    if (sectionDone && section) {
+      setCollapsed((m) => ({ ...m, [section.id]: true }))
+      const left = ordered.filter((i) => !i.result && i.id !== item.id).length
+      toast.success(`${section.title} complete`, { description: left ? `${left} ${left === 1 ? 'task' : 'tasks'} left in this checklist` : 'Every task is checked' })
+    }
+    if (expandedId === item.id) setExpandedId(null)
+    if (advance === 'none') return
+    const from = ordered.indexOf(item)
+    const next = [...ordered.slice(from + 1), ...ordered.slice(0, from)].find((i) => !i.result)
+    if (next) reveal(next, advance)
+  }
+
+  function markRest(s: Section) {
+    const open = s.all.filter((i) => !i.result).length
+    markSection.mutate(s.id, {
+      onSuccess: () => {
+        setCollapsed((m) => ({ ...m, [s.id]: true }))
+        toast.success(`${s.title} complete`, { description: `Marked ${open} open ${open === 1 ? 'task' : 'tasks'} done` })
+      },
+    })
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+    const toggles = [...document.querySelectorAll<HTMLButtonElement>('[data-toggle]')]
+    const at = toggles.findIndex((t) => t === document.activeElement)
+    const item = at >= 0 ? c.items.find((i) => i.id === toggles[at].dataset.toggle) : undefined
+    const move = (to: number) => {
+      const t = toggles[Math.max(0, Math.min(toggles.length - 1, to))]
+      if (!t) return
+      t.focus({ preventScroll: true })
+      t.closest('li')?.scrollIntoView?.({ block: 'nearest' })
+    }
+    switch (e.key) {
+      case 'j':
+      case 'ArrowDown':
+        if (e.key === 'ArrowDown' && at < 0) return
+        e.preventDefault()
+        move(at < 0 ? 0 : at + 1)
+        break
+      case 'k':
+      case 'ArrowUp':
+        if (e.key === 'ArrowUp' && at < 0) return
+        e.preventDefault()
+        move(at < 0 ? 0 : at - 1)
+        break
+      case 'x':
+        if (item) setResult(item, item.result ? null : 'pass', 'nearest')
+        break
+      case 'p':
+        if (item) setResult(item, item.result === 'fail' ? null : 'fail')
+        break
+      case 'n':
+        if (item) setResult(item, item.result === 'na' ? null : 'na', 'nearest')
+        break
+      case 'Escape':
+        if (expandedId) {
+          const id = expandedId
+          setExpandedId(null)
+          requestAnimationFrame(() => focusLine(id, false))
+        }
+        break
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-10">
+    <div className="mx-auto max-w-3xl space-y-3 pb-10" onKeyDown={onKeyDown}>
       <Link to={`/projects/${projectId}/checklists`} className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> All checklists
       </Link>
 
-      <Card className="gap-4 rounded-3xl px-5 py-5 sm:px-6">
-        <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-div-blue/10 text-div-blue-deep dark:text-div-blue">
-            <Icon className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-xl leading-tight font-bold text-div-navy dark:text-white">{c.name}</h2>
-            <div className="text-sm text-muted-foreground">
-              {place || WHOLE_SITE}
-              {data.location?.building && ` · ${data.location.building}`}
-            </div>
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-div-blue/10 text-div-blue-deep dark:text-div-blue">
+          <Icon className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-xl leading-tight font-bold text-div-navy dark:text-white">{c.name}</h2>
+          <div className="text-sm text-muted-foreground">
+            {place || WHOLE_SITE}
+            {data.location?.building && ` · ${data.location.building}`}
           </div>
-          <ChecklistStatusBadge status={data.status} className="shrink-0" />
         </div>
+        <ChecklistStatusBadge status={data.status} className="shrink-0" />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {data.template && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <>
             <a
               href={dpcFolderUrl(data.project.sharePointUrl, data.template.dpcFolder)}
               target="_blank"
@@ -120,22 +264,22 @@ export function ChecklistPage() {
             >
               From the DPC commissioning template <ExternalLink className="size-3" aria-hidden />
             </a>
-          </div>
+          </>
         )}
-        <details className="group rounded-2xl bg-muted/50 px-4 py-2.5 text-sm">
-          <summary className="cursor-pointer text-sm font-semibold marker:text-muted-foreground">Commissioning rules</summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+        <details className="group w-full text-xs">
+          <summary className="cursor-pointer font-semibold marker:text-muted-foreground">Commissioning rules</summary>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5">
             {COMMISSIONING_RULES.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
         </details>
-      </Card>
+      </div>
 
       {/* Sticky so the bar and the jump button stay under the thumb while scrolling */}
-      <div className="sticky top-0 z-10 -mx-4 border-b bg-background/90 px-4 py-2.5 sm:mx-0 sm:rounded-2xl sm:border sm:px-4">
+      <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 sm:mx-0 sm:rounded-xl sm:border sm:px-3">
         <div className="flex items-center gap-3">
-          <span className="w-12 font-display text-xl font-bold tabular-nums text-div-navy dark:text-white" data-testid="checklist-percent">
+          <span className="w-12 font-display text-lg font-bold tabular-nums text-div-navy dark:text-white" data-testid="checklist-percent">
             {progress.percent}%
           </span>
           <div className="min-w-0 flex-1">
@@ -143,14 +287,7 @@ export function ChecklistPage() {
             <div className="mt-1 truncate text-xs text-muted-foreground">{progressNote(progress)}</div>
           </div>
           {nextOpen ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                if (!visible(nextOpen)) setView('all')
-                requestAnimationFrame(() => scrollToLine(nextOpen.id))
-              }}
-            >
+            <Button variant="secondary" size="sm" onClick={() => reveal(nextOpen, 'center')}>
               <ArrowDown /> Next open
             </Button>
           ) : (
@@ -159,53 +296,109 @@ export function ChecklistPage() {
             </Button>
           )}
         </div>
-        <div role="radiogroup" aria-label="Show tasks" className="mt-2 flex gap-1.5">
-          {(
-            [
-              ['all', `All ${c.items.length}`],
-              ['open', `Open ${progress.open}`],
-              ['mine', `Assigned to me ${mineCount}`],
-            ] as [View, string][]
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={view === v}
-              onClick={() => setView(v)}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-semibold transition',
-                view === v ? 'bg-div-navy text-white dark:bg-white dark:text-div-navy' : 'bg-muted text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="mt-2 flex items-center gap-3">
+          <div role="radiogroup" aria-label="Show tasks" className="inline-flex rounded-lg border p-0.5">
+            {(
+              [
+                ['all', 'All', c.items.length],
+                ['open', 'Open', progress.open + progress.failsWithoutIssue],
+                ['mine', 'Mine', mineCount],
+              ] as [View, string, number][]
+            ).map(([v, label, n]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={view === v}
+                aria-label={`${label} ${n}`}
+                onClick={() => setView(v)}
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:h-7',
+                  view === v ? 'bg-div-navy text-white dark:bg-white dark:text-div-navy' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label} <span className="tabular-nums opacity-70">{n}</span>
+              </button>
+            ))}
+          </div>
+          <p className="ml-auto hidden text-[11px] text-muted-foreground md:block" aria-hidden>
+            <Kbd>j</Kbd> <Kbd>k</Kbd> move, <Kbd>x</Kbd> done, <Kbd>p</Kbd> problem, <Kbd>n</Kbd> N/A, <Kbd>Enter</Kbd> details
+          </p>
         </div>
       </div>
 
+      {allChecked && data.status !== 'Signed off' && (
+        <div className="flex items-center gap-3 rounded-xl border border-div-capri/50 bg-div-capri/10 px-4 py-3" role="status">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-div-capri text-div-navy">
+            <Check className="size-4" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1 text-sm">
+            <div className="font-semibold">All {progress.total} tasks checked</div>
+            <div className="text-xs text-muted-foreground">
+              {progress.failsWithoutIssue > 0 ? 'Put each problem on the punch list, then sign off.' : 'Ready for sign off.'}
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => document.getElementById('signoff')?.scrollIntoView?.({ behavior: 'smooth' })}>
+            Sign off
+          </Button>
+        </div>
+      )}
+
       {sections.map((s) => {
-        const sp = checklistProgress(s.all)
         if (view !== 'all' && s.items.length === 0) return null
+        const sp = checklistProgress(s.all)
+        const done = s.all.length > 0 && sp.open === 0
+        const folded = view === 'all' && isCollapsed(s)
         return (
-          <Card key={s.id} className="gap-0 rounded-3xl px-4 py-4 sm:px-6" aria-labelledby={`sec-${s.id}`}>
-            <div className="flex items-baseline justify-between gap-2 pb-1">
-              <h3 id={`sec-${s.id}`} className="font-display text-base font-bold">
-                {s.title}
-              </h3>
-              {s.all.length > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  {sp.checked} of {sp.total}
-                </span>
+          <Card key={s.id} className="gap-0 overflow-hidden rounded-xl py-0" aria-labelledby={`sec-${s.id}`}>
+            <div className={cn('flex items-center gap-2 pr-3', done && 'bg-div-capri/5')}>
+              <button
+                type="button"
+                aria-expanded={!folded}
+                aria-controls={`sec-list-${s.id}`}
+                onClick={() => setCollapsed((m) => ({ ...m, [s.id]: !folded }))}
+                className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left outline-none focus-visible:bg-muted sm:pl-4"
+              >
+                <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !folded && 'rotate-90')} aria-hidden />
+                {done && <Check className="size-4 shrink-0 text-[#00776f] dark:text-div-capri" aria-label="Complete" />}
+                <h3 id={`sec-${s.id}`} className="truncate font-display text-sm font-bold">
+                  {s.title}
+                </h3>
+                {s.all.length > 0 && (
+                  <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-xs text-muted-foreground tabular-nums">
+                    {done ? 'Complete' : `${sp.checked} of ${sp.total}`}
+                    <ProgressBar progress={sp} className="hidden h-1.5 w-16 sm:flex" />
+                  </span>
+                )}
+              </button>
+              {!done && sp.open > 1 && (
+                <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => markRest(s)} disabled={markSection.isPending} aria-label={`Mark rest of ${s.title} done`}>
+                  <ListChecks /> <span className="hidden sm:inline">Mark rest done</span>
+                </Button>
               )}
             </div>
-            {s.id === OTHER_SECTION.id && s.all.length === 0 && <p className="py-2 text-sm text-muted-foreground">Tasks added on site go here, like extra rows in the workbook.</p>}
-            <ol className="divide-y">
-              {s.items.map((item) => (
-                <LineRow key={item.id} item={item} number={c.items.indexOf(item) + 1} data={data} assignees={assignees} />
-              ))}
-            </ol>
-            {view === 'all' && <AddTask checklistId={c.id} sectionId={s.id} />}
+            {!folded && (
+              <div id={`sec-list-${s.id}`} className="border-t">
+                {s.id === OTHER_SECTION.id && s.all.length === 0 && (
+                  <p className="px-4 pt-3 text-sm text-muted-foreground">Tasks added on site go here, like extra rows in the workbook.</p>
+                )}
+                <ol className="divide-y">
+                  {s.items.map((item) => (
+                    <LineRow
+                      key={item.id}
+                      item={item}
+                      number={number(item)}
+                      data={data}
+                      assignees={assignees}
+                      expanded={expandedId === item.id}
+                      onExpand={(open) => setExpandedId(open ? item.id : null)}
+                      onResult={(r, advance) => setResult(item, r, advance)}
+                    />
+                  ))}
+                </ol>
+                {view === 'all' && <AddTask checklistId={c.id} sectionId={s.id} />}
+              </div>
+            )}
           </Card>
         )
       })}
@@ -215,19 +408,25 @@ export function ChecklistPage() {
   )
 }
 
+function Kbd({ children }: { children: string }) {
+  return <kbd className="rounded border bg-muted px-1 font-sans text-[10px] font-semibold">{children}</kbd>
+}
+
 function AddTask({ checklistId, sectionId }: { checklistId: string; sectionId: string }) {
   const add = useAddLine(checklistId)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   if (!open)
     return (
-      <Button variant="ghost" size="sm" className="mt-1 self-start text-muted-foreground" onClick={() => setOpen(true)}>
-        <Plus /> Add a task
-      </Button>
+      <div className="border-t px-2 py-1">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setOpen(true)}>
+          <Plus /> Add a task
+        </Button>
+      </div>
     )
   return (
     <form
-      className="mt-2 flex gap-2"
+      className="flex gap-2 border-t px-3 py-2"
       onSubmit={async (e) => {
         e.preventDefault()
         if (!text.trim()) return
@@ -259,7 +458,7 @@ function AssigneeSelect({ item, number, assignees, onChange }: { item: Checklist
       aria-label={`Assigned to, task ${number}`}
       value={current}
       onChange={(e) => onChange(assignees.find((a) => a.name === e.target.value) ?? null)}
-      className="h-8 max-w-52 rounded-full text-xs"
+      className="h-9 max-w-52 text-xs sm:h-8"
     >
       <NativeSelectOption value="">Not assigned</NativeSelectOption>
       {missing && <NativeSelectOption value={current}>{current}</NativeSelectOption>}
@@ -281,13 +480,42 @@ function AssigneeSelect({ item, number, assignees, onChange }: { item: Checklist
   )
 }
 
-function LineRow({ item, number, data, assignees }: { item: ChecklistItem; number: number; data: ChecklistDetail; assignees: AssigneeOption[] }) {
+function AssigneeAvatar({ item, data }: { item: ChecklistItem; data: ChecklistDetail }) {
+  const a = item.assignee
+  if (!a) return null
+  const user = a.userId ? data.users[a.userId] : null
+  if (user) return <UserAvatar user={user} className="size-6 text-[10px]" />
+  return (
+    <span title={a.name} className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-div-lavender text-[10px] font-semibold text-div-navy">
+      {initials(a.name)}
+    </span>
+  )
+}
+
+const ARIA_CHECKED: Record<ChecklistResult, 'true' | 'mixed'> = { pass: 'true', na: 'true', fail: 'mixed' }
+
+function LineRow({
+  item,
+  number,
+  data,
+  assignees,
+  expanded,
+  onExpand,
+  onResult,
+}: {
+  item: ChecklistItem
+  number: number
+  data: ChecklistDetail
+  assignees: AssigneeOption[]
+  expanded: boolean
+  onExpand: (open: boolean) => void
+  onResult: (r: ChecklistResult | null, advance?: 'nearest' | false | 'none') => void
+}) {
   const c = data.checklist
   const update = useUpdateLine(c.id)
   const logIssue = useLogIssue(c.id)
   const remove = useRemoveLine(c.id)
   const navigate = useNavigate()
-  const [expanded, setExpanded] = useState(false)
   const [note, setNote] = useState(item.note)
   // Pick up a note saved elsewhere (another tab or persona) without an effect
   const [seenNote, setSeenNote] = useState(item.note)
@@ -297,10 +525,8 @@ function LineRow({ item, number, data, assignees }: { item: ChecklistItem; numbe
   }
 
   const issue = item.issueId ? data.issues[item.issueId] : null
-  const showDetails = expanded || item.result === 'fail' || !!item.note || !!item.photo
   const by = item.updatedById ? data.users[item.updatedById] : null
-
-  const setResult = (r: ChecklistResult) => update.mutate({ itemId: item.id, patch: { result: item.result === r ? null : r } })
+  const checked = item.result === 'pass' || item.result === 'na'
   const saveNote = () => {
     if (note.trim() !== item.note) update.mutate({ itemId: item.id, patch: { note: note.trim() } })
   }
@@ -314,115 +540,173 @@ function LineRow({ item, number, data, assignees }: { item: ChecklistItem; numbe
   }
 
   return (
-    <li id={`line-${item.id}`} className="scroll-mt-32 py-4">
-      <div className="flex gap-3">
-        <span
-          className={cn(
-            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-            item.result === 'pass' && 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',
-            item.result === 'fail' && 'bg-div-red/15 text-div-red',
-            item.result === 'na' && 'bg-muted text-muted-foreground',
-            !item.result && 'border text-muted-foreground',
-          )}
-          aria-hidden
+    <li id={`line-${item.id}`} data-line={item.id} className={cn('scroll-mt-32', expanded && 'bg-muted/40')}>
+      <div className="flex min-h-12 items-center gap-1 pr-3 sm:min-h-10 sm:gap-1.5">
+        <button
+          type="button"
+          role="checkbox"
+          data-toggle={item.id}
+          aria-checked={item.result ? ARIA_CHECKED[item.result] : 'false'}
+          aria-label={`Task ${number}: ${item.text}`}
+          title={item.result ? RESULT_LABEL[item.result] : 'Mark done'}
+          onClick={() => onResult(item.result ? null : 'pass', false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              onExpand(!expanded)
+            } else if (e.key === ' ') {
+              // Space marks done and moves on, like ticking down the workbook
+              e.preventDefault()
+              onResult(item.result ? null : 'pass', 'nearest')
+            }
+          }}
+          className="group/toggle flex size-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:bg-div-blue/10 focus-visible:ring-2 focus-visible:ring-ring sm:ml-1 sm:size-9"
         >
-          {number}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className={cn('text-sm font-medium', item.result === 'na' && 'text-muted-foreground')}>
+          <span
+            className={cn(
+              'flex size-5 items-center justify-center rounded-full border-2 transition-colors',
+              !item.result && 'border-muted-foreground/40 group-hover/toggle:border-div-blue',
+              item.result === 'pass' && 'border-div-capri bg-div-capri text-div-navy',
+              item.result === 'fail' && 'border-div-red bg-div-red text-white',
+              item.result === 'na' && 'border-muted-foreground/30 bg-muted text-muted-foreground',
+            )}
+          >
+            {item.result === 'pass' && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+            {item.result === 'fail' && <X className="size-3.5" strokeWidth={3} aria-hidden />}
+            {item.result === 'na' && <Minus className="size-3.5" strokeWidth={3} aria-hidden />}
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`Details for task ${number}`}
+          onClick={() => onExpand(!expanded)}
+          className="min-w-0 flex-1 py-2 text-left outline-none focus-visible:underline"
+        >
+          <span className={cn('text-sm', checked ? 'text-muted-foreground' : 'font-medium', !expanded && 'line-clamp-2')}>
+            {item.result === 'na' && <span className="mr-1.5 text-xs font-semibold">N/A</span>}
             {item.text}
-            {item.custom && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle text-[10px] font-semibold text-muted-foreground">Added on site</span>}
-          </p>
-          {item.hint && <p className="mt-0.5 text-xs text-muted-foreground">{item.hint}</p>}
-        </div>
-        {item.custom && !item.issueId && (
-          <Button variant="ghost" size="icon-sm" aria-label={`Remove task ${number}`} className="-mt-1 shrink-0 text-muted-foreground" onClick={() => remove.mutate(item.id)}>
-            <Trash2 />
-          </Button>
-        )}
-      </div>
-
-      <div role="group" aria-label={`Result for task ${number}`} className="mt-3 grid grid-cols-3 gap-2 sm:pl-9">
-        {RESULTS.map((r) => {
-          const on = item.result === r.value
-          return (
-            <button
-              key={r.value}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setResult(r.value)}
-              className={cn(
-                'flex h-11 items-center justify-center gap-1.5 rounded-full border text-sm font-semibold transition active:scale-[0.97]',
-                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                on ? r.on : 'bg-background text-foreground hover:bg-muted dark:bg-input/30',
-              )}
-            >
-              <r.icon className="size-4" aria-hidden /> {RESULT_LABEL[r.value]}
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="mt-2 space-y-2 sm:pl-9">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <AssigneeSelect item={item} number={number} assignees={assignees} onChange={(a) => update.mutate({ itemId: item.id, patch: { assignee: a ? { userId: a.userId, name: a.name } : null } })} />
-          {!showDetails && (
-            <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => setExpanded(true)}>
-              <MessageSquarePlus /> Note or photo
-            </Button>
+          </span>
+          {item.custom && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 align-middle text-[10px] font-semibold text-muted-foreground">Added on site</span>}
+        </button>
+        <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
+          {item.result === 'fail' &&
+            (issue ? (
+              <Link
+                to={`/projects/${c.projectId}/issues/${issue.id}`}
+                aria-label={`${issue.number} ${issue.title}`}
+                className="inline-flex items-center gap-1 rounded-md bg-div-red/10 px-1.5 py-0.5 text-[11px] font-semibold text-div-red hover:bg-div-red/15"
+              >
+                <CircleAlert className="size-3" aria-hidden /> {issue.number}
+              </Link>
+            ) : (
+              !expanded && (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red"
+                  aria-label="Add to punch list"
+                  onClick={() => void onLogIssue()}
+                  disabled={logIssue.isPending}
+                >
+                  <Plus /> Punch list
+                </Button>
+              )
+            ))}
+          {item.note && <StickyNote className="size-3.5" aria-label="Has a note" />}
+          {item.photo && <Camera className="size-3.5" aria-label="Has a photo" />}
+          {item.result && by && item.updatedAt && (
+            <span className="hidden text-[11px] whitespace-nowrap tabular-nums sm:inline" title={`${by.name}, ${when(item.updatedAt)}`}>
+              {initials(by.name)} · {shortDate(item.updatedAt)}
+            </span>
           )}
-          {by && item.updatedAt && item.result && <span className="text-[11px] text-muted-foreground">{`${by.name}, ${when(item.updatedAt)}`}</span>}
+          <AssigneeAvatar item={item} data={data} />
         </div>
+      </div>
 
-        {showDetails && (
-          <div className="space-y-3">
-            <Textarea
-              aria-label={`Note for task ${number}`}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              onBlur={saveNote}
-              placeholder={item.result === 'fail' ? 'What is wrong and where. This goes on the punch list item.' : 'Versions, readings, serials or anything worth keeping'}
-              rows={2}
-              className="min-h-16 text-base md:text-sm"
+      {expanded && (
+        <div className="space-y-3 pr-3 pb-3 pl-12 sm:pl-12">
+          {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label={`Result for task ${number}`} className="inline-flex rounded-lg border bg-background p-0.5 dark:bg-input/30">
+              {RESULTS.map((r) => {
+                const on = item.result === r.value
+                return (
+                  <button
+                    key={r.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onResult(on ? null : r.value, 'none')}
+                    className={cn(
+                      'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors sm:h-8',
+                      'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      on ? r.on : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    <r.icon className="size-3.5" aria-hidden /> {RESULT_LABEL[r.value]}
+                  </button>
+                )
+              })}
+            </div>
+            <AssigneeSelect
+              item={item}
+              number={number}
+              assignees={assignees}
+              onChange={(a) => update.mutate({ itemId: item.id, patch: { assignee: a ? { userId: a.userId, name: a.name } : null } })}
             />
+            {item.custom && !item.issueId && (
+              <Button variant="ghost" size="sm" aria-label={`Remove task ${number}`} className="text-muted-foreground" onClick={() => remove.mutate(item.id)}>
+                <Trash2 /> Remove
+              </Button>
+            )}
+          </div>
+          <Textarea
+            aria-label={`Note for task ${number}`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={saveNote}
+            placeholder={item.result === 'fail' ? 'What is wrong and where. This goes on the punch list item.' : 'Versions, readings, serials or anything worth keeping'}
+            rows={2}
+            className="min-h-14 bg-background text-base md:text-sm"
+          />
+          <div className="flex flex-wrap items-center gap-3">
             {item.photo ? (
-              <div className="flex items-center gap-3">
+              <>
                 <a href={item.photo.url} target="_blank" rel="noreferrer" className="block shrink-0">
-                  <img src={item.photo.url} alt={item.photo.name} className="size-16 rounded-xl object-cover ring-1 ring-border" />
+                  <img src={item.photo.url} alt={item.photo.name} className="size-14 rounded-lg object-cover ring-1 ring-border" />
                 </a>
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{item.photo.name}</span>
                 <Button variant="ghost" size="sm" onClick={() => update.mutate({ itemId: item.id, patch: { photo: null } })} aria-label="Remove photo">
                   <Trash2 /> Remove
                 </Button>
-              </div>
+              </>
             ) : (
               <PhotoInput size="sm" onPhotos={(photos) => update.mutate({ itemId: item.id, patch: { photo: { name: photos[0].name, url: photos[0].url } } })} />
             )}
+            {item.result === 'fail' && !issue && (
+              <Button
+                variant="outline"
+                className="h-10 border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red"
+                onClick={() => void onLogIssue()}
+                disabled={logIssue.isPending}
+              >
+                <Plus /> Add to punch list
+              </Button>
+            )}
           </div>
-        )}
-
-        {item.result === 'fail' &&
-          (issue ? (
+          {issue && (
             <Link
               to={`/projects/${c.projectId}/issues/${issue.id}`}
-              className="flex items-center gap-2 rounded-2xl border border-div-red/30 bg-div-red/5 px-3 py-2.5 text-sm hover:bg-div-red/10"
+              className="flex items-center gap-2 rounded-lg border border-div-red/30 bg-div-red/5 px-3 py-2 text-sm hover:bg-div-red/10"
             >
-              <CircleAlert className="size-4 shrink-0 text-div-red" aria-hidden />
               <span className="font-mono text-xs font-semibold text-muted-foreground">{issue.number}</span>
               <span className="min-w-0 flex-1 truncate font-medium">{issue.title}</span>
               <StatusBadge status={issue.status} />
             </Link>
-          ) : (
-            <Button
-              variant="outline"
-              className="h-11 w-full border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red sm:w-auto"
-              onClick={() => void onLogIssue()}
-              disabled={logIssue.isPending}
-            >
-              <Plus /> Add to punch list
-            </Button>
-          ))}
-      </div>
+          )}
+          {by && item.updatedAt && item.result && <p className="text-[11px] text-muted-foreground">{`${RESULT_LABEL[item.result]} by ${by.name}, ${when(item.updatedAt)}`}</p>}
+        </div>
+      )}
     </li>
   )
 }
@@ -431,7 +715,7 @@ function Signoffs({ data }: { data: ChecklistDetail }) {
   const sign = useSignOff(data.checklist.id)
   const signed = (r: ChecklistSignoffRole) => data.checklist.signoffs.find((s) => s.role === r)
   return (
-    <Card id="signoff" className="scroll-mt-20 gap-4 rounded-3xl px-5 py-5 sm:px-6" aria-labelledby="signoff-title">
+    <Card id="signoff" className="scroll-mt-20 gap-4 rounded-xl px-5 py-5 sm:px-6" aria-labelledby="signoff-title">
       <div>
         <h3 id="signoff-title" className="font-display text-base font-bold">
           Sign off
@@ -446,7 +730,7 @@ function Signoffs({ data }: { data: ChecklistDetail }) {
           return (
             <li
               key={role}
-              className={cn('flex flex-col gap-2 rounded-2xl border p-3.5', s ? 'border-div-capri/40 bg-div-capri/5' : 'border-dashed')}
+              className={cn('flex flex-col gap-2 rounded-lg border p-3.5', s ? 'border-div-capri/40 bg-div-capri/5' : 'border-dashed')}
               aria-label={SIGNOFF_LABEL[role]}
             >
               <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{SIGNOFF_LABEL[role]}</div>

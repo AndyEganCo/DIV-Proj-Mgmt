@@ -18,6 +18,7 @@ const TABS = [
   { to: 'logs', label: 'Daily logs' },
   { to: 'meeting', label: 'Meeting' },
   { to: 'documents', label: 'Documents' },
+  { to: 'equipment', label: 'Equipment' },
   { to: 'shipping', label: 'Shipping' },
   { to: 'status', label: 'Status report' },
   { to: 'risks', label: 'Risks' },

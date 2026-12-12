@@ -69,7 +69,7 @@ export interface ProjectFixture {
 export const PROJECTS: ProjectFixture[] = [
   {
     code: 'P-1042',
-    number: 'HOWATLAN-24017',
+    number: 'HOWATLAN-0021142',
     name: 'Grace Fellowship Worship Center',
     client: 'Grace Fellowship Church',
     site: '4100 Peachtree Pkwy, Suwanee, GA',
@@ -87,7 +87,7 @@ export const PROJECTS: ProjectFixture[] = [
   },
   {
     code: 'P-1057',
-    number: 'HOWDAL-24033',
+    number: 'HOWATLAN-0021157',
     name: 'Riverside Performing Arts Center',
     client: 'City of Riverside Arts Commission',
     site: '220 River Walk Dr, Fort Worth, TX',
@@ -105,7 +105,7 @@ export const PROJECTS: ProjectFixture[] = [
   },
   {
     code: 'P-1063',
-    number: 'MEDNYC-25004',
+    number: 'HOWATLAN-0021163',
     name: 'Northgate Arena Broadcast Upgrade',
     client: 'Northgate Sports & Entertainment',
     site: '1 Arena Plaza, Newark, NJ',
@@ -122,7 +122,7 @@ export const PROJECTS: ProjectFixture[] = [
   },
   {
     code: 'P-1071',
-    number: 'HOWNASH-25011',
+    number: 'HOWATLAN-0021171',
     name: 'Harbor Point Church Campus Refresh',
     client: 'Harbor Point Community Church',
     site: '800 Harbor Point Rd, Nashville, TN',
@@ -140,7 +140,7 @@ export const PROJECTS: ProjectFixture[] = [
   },
   {
     code: 'P-1078',
-    number: 'MEDLA-25019',
+    number: 'HOWATLAN-0021178',
     name: 'Lakeside University Esports and Media Lab',
     client: 'Lakeside University',
     site: '5500 Campus Dr, Irvine, CA',
@@ -157,7 +157,7 @@ export const PROJECTS: ProjectFixture[] = [
   },
   {
     code: 'P-1085',
-    number: 'MEDATL-25026',
+    number: 'HOWATLAN-0021185',
     name: 'Metro Broadcast Center Control Room',
     client: 'Metro Broadcast Group',
     site: '75 Fifth St NW, Atlanta, GA',

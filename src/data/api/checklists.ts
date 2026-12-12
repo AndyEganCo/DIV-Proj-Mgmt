@@ -177,7 +177,7 @@ export async function getChecklist(id: Id): Promise<ChecklistDetail | null> {
     const issue = item.issueId ? db.issues.find((i) => i.id === item.issueId) : null
     if (issue) issues[issue.id] = { id: issue.id, number: issueNumber(issue.seq), title: issue.title, status: issue.status }
   })
-  const userIds = new Set([...c.signoffs.map((s) => s.userId), ...c.items.map((i) => i.updatedById ?? ''), c.createdById])
+  const userIds = new Set([...c.signoffs.map((s) => s.userId), ...c.items.map((i) => i.updatedById ?? ''), ...c.items.map((i) => i.assignee?.userId ?? ''), c.createdById])
   const users = Object.fromEntries(db.users.filter((u) => userIds.has(u.id)).map((u) => [u.id, u]))
   return {
     ...summarize(db, c),
@@ -439,6 +439,34 @@ export async function logIssueFromChecklistLine(checklistId: Id, itemId: Id): Pr
     audit(db, cl, me.id, 'issue logged', `line:${line.text}`, null, issueNumber(issue.seq))
   })
   return issue
+}
+
+/**
+ * Mark every open task in a section done in one go, for a run of tasks that
+ * were all finished together. Tasks that already have a result are left as is.
+ * Returns how many were marked.
+ */
+export async function markSectionDone(checklistId: Id, sectionId: Id): Promise<number> {
+  await latency()
+  const me = requireCurrentUser()
+  return write((db) => {
+    const c = db.checklists.find((x) => x.id === checklistId)
+    if (!c) throw new Error('Checklist not found')
+    const open = c.items.filter((i) => i.sectionId === sectionId && !i.result)
+    const nowIso = new Date().toISOString()
+    for (const item of open) {
+      item.result = 'pass'
+      item.updatedAt = nowIso
+      item.updatedById = me.id
+      audit(db, c, me.id, 'updated', `line:${item.text}`, null, RESULT_LABEL.pass)
+    }
+    if (open.length) c.updatedAt = nowIso
+    if (open.length && c.signoffs.length) {
+      audit(db, c, me.id, 'signoffs cleared', 'signoffs', c.signoffs.map((s) => SIGNOFF_LABEL[s.role]).join(', '), null)
+      c.signoffs = []
+    }
+    return open.length
+  })
 }
 
 /** Add a task on site, like inserting a row in the workbook. Goes in the given section, or Other. */
