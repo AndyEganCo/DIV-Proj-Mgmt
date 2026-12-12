@@ -12,6 +12,9 @@ import { SiteLogsTab } from '@/features/site-logs/SiteLogsTab'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentPage } from '@/features/documents/DocumentPage'
 import { DocumentsTab } from '@/features/documents/DocumentsTab'
+import { DocEditorPage } from '@/features/docgen/DocEditorPage'
+import { DocPrintPage } from '@/features/docgen/DocPrintPage'
+import { GeneratePage } from '@/features/docgen/GeneratePage'
 import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
@@ -23,6 +26,7 @@ import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { ProjectSchedulePage } from '@/features/project-schedule/ProjectSchedulePage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
 import { RisksTab } from '@/features/risks/RisksTab'
@@ -73,6 +77,7 @@ export const routes: RouteObject[] = [
       { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
       { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
       { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> },
+      { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> },
       // QR label target on a rack or room door, built for a phone
       { path: 'scan/:kind/:targetId', element: <ScanPage /> },
       // Client portal: client accounts only, with its own lighter chrome
@@ -115,12 +120,15 @@ export const routes: RouteObject[] = [
               { path: 'meeting/minutes/:minutesId', element: <MinutesPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
+              { path: 'generate', element: <GeneratePage /> },
+              { path: 'generate/:docId', element: <DocEditorPage /> },
               { path: 'rfis', element: <RfiLogPage /> },
               { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
               { path: 'submittals', element: <SubmittalLogPage /> },
               { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
+              { path: 'schedule', element: <ProjectSchedulePage /> },
               { path: 'change-orders', element: <ChangeOrdersTab /> },
               { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> },
               { path: 'budget', element: <BudgetTab /> },

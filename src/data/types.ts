@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'siteLog' | 'purchaseOrder'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -251,6 +251,7 @@ export type NotificationEvent =
   | 'project.converted'
   | 'project.roleAssigned'
   | 'statusReport.published'
+  | 'schedule.slipped'
   | 'siteLog.submitted'
   | 'rfi.sent'
   | 'rfi.answered'
@@ -762,6 +763,8 @@ export interface Milestone {
   /** 0 to 100 */
   percentComplete: number
   sortOrder: number
+  /** Target in the approved baseline. Set when the project schedule rolls up into this milestone. */
+  baselineTarget?: ISODate
 }
 
 export type BillingContractStatus = 'Executed' | 'Pending' | 'Not issued'
@@ -816,7 +819,15 @@ export interface StatusReportSnapshot {
   /** Client facing phase, 0 to 4 */
   phaseIndex: number
   phaseEstCompletion: ISODate | null
-  milestones: { name: string; start: ISODate; target: ISODate; percentComplete: number; state: MilestoneState }[]
+  milestones: {
+    name: string
+    start: ISODate
+    target: ISODate
+    percentComplete: number
+    state: MilestoneState
+    /** Days the target sits past the baseline. Missing on reports published before the project schedule. */
+    slipDays?: number
+  }[]
   /** Open client action items and RFIs. issueId holds the RFI id on an RFI row (older snapshots have issues only). */
   actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean; kind?: 'issue' | 'rfi'; link?: string }[]
   financials: {
@@ -845,6 +856,191 @@ export interface StatusReport {
   updatedAt: ISODateTime
   publishedById: Id | null
   publishedAt: ISODateTime | null
+}
+
+// ---------- Generated documents (Div templates) ----------
+
+/** Div document templates the app fills from project data. See docs/document-templates.md. */
+export type GeneratedDocKind = 'changeOrder' | 'rfi' | 'transmittal' | 'kickoff'
+
+/** One equipment or labor line on a change order. Price = cost / (1 - margin), as in the Div template. */
+export interface CoFormLine {
+  manufacturer: string
+  model: string
+  description: string
+  /** Negative for a credit */
+  qty: number
+  unitCost: number
+  /** 0 to 1, for example 0.2 */
+  margin: number
+  notes: string
+}
+
+/** The Div "Contract modification" change order template (Change Order Template.xlsx). */
+export interface ChangeOrderForm {
+  kind: 'changeOrder'
+  number: string
+  title: string
+  narrative: string
+  client: { name: string; attn: string; address1: string; address2: string }
+  clientName: string
+  projectNumber: string
+  projectManager: string
+  accountManager: string
+  submissionDate: ISODate
+  writtenBy: string
+  impact: { schedule: boolean; equipment: boolean; services: boolean; other: boolean }
+  reason: 'clientRequest' | 'scopeChange'
+  shipTo: 'norcross' | 'clientSite' | 'other'
+  shipToOther: string
+  terms: 'billComplete' | '50/40/10' | 'other'
+  termsOther: string
+  equipment: CoFormLine[]
+  services: CoFormLine[]
+  baseContractValue: number
+  priorModificationsValue: number
+  completionBefore: ISODate | null
+  completionAfter: ISODate | null
+  /** Linked RFI number, for example RFI-05, when the CO comes from an RFI response */
+  rfiRef: string
+}
+
+/** The Diversified RFI form (Diversified RFI-NN <project #> <name>.docx). */
+export interface RfiForm {
+  kind: 'rfi'
+  number: string
+  title: string
+  date: ISODate
+  neededBy: ISODate
+  submittedTo: string
+  submittedByCompany: string
+  submittedByPerson: string
+  projectName: string
+  projectNumber: string
+  /** Opening line, then one numbered question per item */
+  intro: string
+  items: { question: string; proposal: string; reference: string }[]
+  closing: string
+  attachments: string
+  response: string
+  responseBy: string
+  responseDate: ISODate | null
+}
+
+/** Submittal transmittal cover, in the layout the GC's submittal transmittal uses. */
+export interface TransmittalForm {
+  kind: 'transmittal'
+  number: string
+  date: ISODate
+  projectName: string
+  projectNumber: string
+  to: { company: string; address: string; attn: string }
+  re: string
+  sending: 'Product Data' | 'Shop Drawings' | 'Samples' | 'Drawings' | 'Other'
+  submittedFor: 'Review and Approval' | 'Information' | 'Record' | 'Construction'
+  dueDate: ISODate | null
+  items: { number: string; name: string; revision: string; type: string; copies: number }[]
+  remarks: string
+  cc: string
+  fromName: string
+}
+
+/** Implementation Kickoff and Turnover form (v1 2.2023), saved in 1500-SCHEDULE. */
+export interface KickoffForm {
+  kind: 'kickoff'
+  number: string
+  createdDate: ISODate
+  modifiedDate: ISODate
+  info: {
+    customer: string
+    projectName: string
+    salesExec: string
+    projectNumber: string
+    projectManager: string
+    projectValue: number
+    coordinator: string
+    shopLocation: string
+    engineer: string
+    deliveryLocation: string
+    purchasingRep: string
+    fullHeightRacks: number
+    programManager: string
+    smallRacks: number
+    fabManager: string
+    systems: number
+  }
+  hours: { fabrication: number; control: number; dsp: number; shopTesting: number; fieldCommissioning: number }
+  dates: { rackShip: ISODate | null; rackTest: ISODate | null; clientTurnover: ISODate | null; firstOperations: ISODate | null }
+  deliverables: { label: string; date: ISODate | null; notes: string }[]
+  questions: { section: string; question: string; answer: string; notes: string }[]
+  scope: string
+}
+
+export type GeneratedForm = ChangeOrderForm | RfiForm | TransmittalForm | KickoffForm
+
+/** Where a generated document's data came from, so the app can link back to it. */
+export interface GeneratedSource {
+  kind: 'issue' | 'document' | 'transmittal' | 'rfi' | 'submittal' | 'changeOrder' | 'project'
+  id: Id
+  label: string
+}
+
+export interface GeneratedDocument {
+  id: Id
+  projectId: Id
+  kind: GeneratedDocKind
+  /** CO-03, RFI-05, 274116-01, KO-01 */
+  number: string
+  title: string
+  status: 'draft' | 'filed'
+  form: GeneratedForm
+  source: GeneratedSource | null
+  createdById: Id
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+  /** Set when filed to SharePoint (mock): the files and their folder path in the Project library */
+  fileNames: string[]
+  folderPath: string | null
+  sharePointUrl: string | null
+  filedById: Id | null
+  filedAt: ISODateTime | null
+  /** Bumped on each filing; older copies go to the folder's Archive */
+  version: number
+}
+
+// ---------- Project schedule (Gantt) ----------
+
+export type ScheduleTaskKind = 'task' | 'milestone'
+
+/**
+ * One bar or milestone on a project's Gantt. Dependencies are finish to start:
+ * a task starts the day after its last predecessor finishes. MS Project or
+ * D365 project operations later.
+ */
+export interface ScheduleTask {
+  id: Id
+  projectId: Id
+  phase: ProjectStage
+  name: string
+  kind: ScheduleTaskKind
+  /** The approved plan. Moves only when the PM rebaselines. */
+  baselineStart: ISODate
+  baselineFinish: ISODate
+  /** The current forecast */
+  start: ISODate
+  finish: ISODate
+  actualStart: ISODate | null
+  actualFinish: ISODate | null
+  /** 0 to 100 */
+  percentComplete: number
+  /** Finish to start predecessors */
+  dependsOn: Id[]
+  ownerId: Id | null
+  /** The status report milestone this task rolls into */
+  milestoneId: Id | null
+  /** Why the forecast moved, shown on slipping tasks */
+  note: string
+  sortOrder: number
 }
 
 // ---------- Change orders ----------
@@ -1375,6 +1571,8 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  generatedDocuments: GeneratedDocument[]
+  scheduleTasks: ScheduleTask[]
   viewScopes: ViewScopeRule[]
   rfis: Rfi[]
   submittals: Submittal[]
