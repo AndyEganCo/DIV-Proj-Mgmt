@@ -72,7 +72,12 @@ describe('seed', () => {
     const db = read()
     const total = DRAWING_PHASES.reduce((n, p) => n + DEFAULT_CHECKS[p].length, 0) + DEFAULT_PROMPTS.length
     expect(db.designDefaults).toHaveLength(total)
-    db.projects.forEach((p) => expect(db.drawingItems.filter((i) => i.projectId === p.id)).toHaveLength(total))
+    const seeded = db.projects.filter((p) => db.drawingStatus.some((s) => s.projectId === p.id))
+    expect(seeded.length).toBeGreaterThanOrEqual(6)
+    seeded.forEach((p) => expect(db.drawingItems.filter((i) => i.projectId === p.id)).toHaveLength(total))
+    // Projects just converted from D365 start empty, so the DE starts them from the defaults
+    const fresh = db.projects.find((p) => !seeded.includes(p))
+    if (fresh) expect((await getProjectDrawings(fresh.id))!.started).toBe(false)
     const eng = await getProjectDrawings(P1063)
     expect(eng!.phase).toBe('cad_review')
     expect(eng!.byPhase.received.open).toBe(0)
@@ -180,7 +185,7 @@ describe('admin defaults', () => {
 
   it('reorders within a category and phase, and counts projects using each default', async () => {
     const { defaults } = await listDesignDefaults('prompt')
-    expect(defaults[0].projects).toBe(read().projects.length)
+    expect(defaults[0].projects).toBe(read().drawingStatus.length)
     const [a, b] = defaults
     await moveDesignDefault(b.id, 'up')
     const after = (await listDesignDefaults('prompt')).defaults

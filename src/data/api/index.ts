@@ -5,6 +5,7 @@
  */
 export * from './calendarFeeds'
 export * from './checklists'
+export * from './conversions'
 export * from './documents'
 export * from './assignments'
 export * from './fieldMode'

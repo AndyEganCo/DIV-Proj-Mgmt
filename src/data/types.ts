@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense' | 'drawings'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'drawings'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -243,6 +243,8 @@ export type NotificationEvent =
   | 'client.approved'
   | 'client.rejected'
   | 'client.commented'
+  | 'project.converted'
+  | 'project.roleAssigned'
   | 'statusReport.published'
   | 'risk.assigned'
   | 'minutes.published'
@@ -958,6 +960,42 @@ export interface ItemRequirement {
 
 // ---------- The whole demo database ----------
 
+// ---------- Sales handoff: projects converted in D365 ----------
+
+/** Handoff steps a new project works through before engineering starts. 'team' is derived from the PM, DE and lead. */
+export const HANDOFF_STEPS = ['kickoff', 'team', 'bom', 'toldVsSold'] as const
+export type HandoffStep = (typeof HANDOFF_STEPS)[number]
+/** The roles every new project needs filled before it leaves handoff. */
+export const HANDOFF_ROLES = ['pm', 'de', 'lead'] as const
+export type HandoffRole = (typeof HANDOFF_ROLES)[number]
+
+export interface HandoffCheck {
+  doneAt: ISODateTime
+  doneById: Id
+}
+
+/**
+ * A won opportunity that D365 converted to a project. Synced by syncConversionsFromD365()
+ * (a mock of the D365 integration). One per project.
+ */
+export interface ProjectConversion {
+  id: Id
+  projectId: Id
+  /** D365 opportunity id, e.g. OPP-25-0418 */
+  opportunityNumber: string
+  /** D365 quote the contract was sold from */
+  quoteNumber: string
+  convertedAt: ISODateTime
+  /** Contract value in USD */
+  contractValue: number
+  /** Sales has no login, so the rep is a name and email from D365 */
+  salesRep: { name: string; email: string }
+  syncedAt: ISODateTime
+  kickoffDate: ISODate | null
+  /** Manual handoff checks. Team is derived from project members. */
+  checks: { kickoff: HandoffCheck | null; bom: HandoffCheck | null; toldVsSold: HandoffCheck | null }
+}
+
 export interface DemoDatabase {
   version: number
   organizations: Organization[]
@@ -993,6 +1031,7 @@ export interface DemoDatabase {
   jobRuns: JobRun[]
   clientApprovals: ClientApproval[]
   calendarFeeds: CalendarFeedSetting[]
+  conversions: ProjectConversion[]
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]

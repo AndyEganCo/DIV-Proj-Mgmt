@@ -19,6 +19,7 @@ import {
   CirclePlus,
   FileStack,
   FileText,
+  Handshake,
   MessageSquare,
   MessagesSquare,
   PackageCheck,
@@ -73,6 +74,8 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'timesheet.returned': { label: 'Timesheet returned', icon: Clock, tone: 'warn' },
   'timesheet.reminder': { label: 'Timesheet reminder', icon: Clock, tone: 'warn' },
   'drawings.phase': { label: 'Drawings moved phase', icon: FileText, tone: 'info' },
+  'project.converted': { label: 'New project', icon: Handshake, tone: 'info' },
+  'project.roleAssigned': { label: 'Added to a team', icon: UserCheck, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */
