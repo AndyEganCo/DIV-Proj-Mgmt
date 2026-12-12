@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'risk'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'risk' | 'minutes'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -245,6 +245,7 @@ export type NotificationEvent =
   | 'client.commented'
   | 'statusReport.published'
   | 'risk.assigned'
+  | 'minutes.published'
 
 export type NotificationChannel = 'inApp' | 'email' | 'teams'
 export type NotificationFrequency = 'instant' | 'daily' | 'off'
@@ -829,6 +830,7 @@ export interface DemoDatabase {
   billingLines: BillingLine[]
   statusReports: StatusReport[]
   risks: Risk[]
+  minutes: MeetingMinutes[]
 }
 
 // ---------- Risk register ----------
@@ -857,5 +859,35 @@ export interface Risk {
   dueDate: ISODate | null
   createdAt: ISODateTime
   createdById: Id
+  updatedAt: ISODateTime
+}
+
+// ---------- Meeting minutes ----------
+
+export interface ActionItem {
+  id: Id
+  text: string
+  ownerId: Id | null
+  dueDate: ISODate | null
+  /** Set once the action item was turned into an issue */
+  issueId: Id | null
+  done: boolean
+}
+
+export interface MeetingMinutes {
+  id: Id
+  projectId: Id
+  title: string
+  date: ISODate
+  attendeeIds: Id[]
+  /** People outside the team, typed in, e.g. "GC superintendent" */
+  guests: string[]
+  notes: string
+  decisions: string[]
+  actionItems: ActionItem[]
+  status: 'draft' | 'published'
+  publishedAt: ISODateTime | null
+  createdById: Id
+  createdAt: ISODateTime
   updatedAt: ISODateTime
 }

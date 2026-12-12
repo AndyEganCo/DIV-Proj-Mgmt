@@ -22,6 +22,8 @@ import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
 import { RisksTab } from '@/features/risks/RisksTab'
+import { MinutesListPage } from '@/features/minutes/MinutesListPage'
+import { MinutesPage } from '@/features/minutes/MinutesPage'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -86,6 +88,8 @@ export const routes: RouteObject[] = [
               { path: 'checklists', element: <ChecklistsTab /> },
               { path: 'checklists/:checklistId', element: <ChecklistPage /> },
               { path: 'meeting', element: <MeetingPage /> },
+              { path: 'meeting/minutes', element: <MinutesListPage /> },
+              { path: 'meeting/minutes/:minutesId', element: <MinutesPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
               { path: 'shipping', element: <ProjectShippingPage /> },

@@ -1,4 +1,5 @@
 import {
+  NotebookPen,
   ShieldAlert,
   AlarmClock,
   AtSign,
@@ -59,6 +60,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'client.commented': { label: 'Client message', icon: MessagesSquare, tone: 'info' },
   'statusReport.published': { label: 'Status report', icon: FileText, tone: 'info' },
   'risk.assigned': { label: 'Risk', icon: ShieldAlert, tone: 'warn' },
+  'minutes.published': { label: 'Minutes', icon: NotebookPen, tone: 'info' },
 }
 
 /** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */
