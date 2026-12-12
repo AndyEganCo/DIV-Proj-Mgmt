@@ -1,9 +1,10 @@
-import { MapPin } from 'lucide-react'
-import { memo, type CSSProperties, type Ref } from 'react'
+import { addDays, parseISO } from 'date-fns'
+import { MapPin, Plus } from 'lucide-react'
+import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
-import type { ScheduleBoard, ScheduledAssignment, WeekLoad } from '@/data/api'
+import { resizeRange, shiftRange, type ScheduleBoard, type ScheduledAssignment, type WeekLoad } from '@/data/api'
 import type { ISODate, Region, TimeOff, User } from '@/data/types'
-import { formatDate } from '@/lib/dates'
+import { formatDate, isoDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { DAY_PX, dayOffset, LANE_GAP, LANE_PX, packLanes, ROW_PAD, rowHeight, spanPx, WEEK_PX, WORK_TYPE_COLOR } from './layout'
 
@@ -55,20 +56,90 @@ function loadText(load: WeekLoad | undefined) {
   return { label: `${load.loadPct}%`, className: 'text-muted-foreground' }
 }
 
+export type DragMode = 'move' | 'start' | 'end'
+
+export interface BoardEditHandlers {
+  /** Commit a drag. days is the whole day shift for the bar or the dragged edge. */
+  onDrop: (a: ScheduledAssignment, mode: DragMode, days: number) => void
+  /** Click on an empty day in a person's row */
+  onCreate: (person: User, day: ISODate) => void
+  /** Live over booking check while dragging. Returns a warning or null. */
+  checkRange: (a: ScheduledAssignment, range: { start: ISODate; end: ISODate }) => string | null
+}
+
+interface DragState {
+  id: string
+  mode: DragMode
+  originX: number
+  days: number
+  moved: boolean
+}
+
+/** Pixels a pointer must travel before a press becomes a drag, so taps still open the sheet. */
+const DRAG_SLOP = 4
+
+function dragRange(a: ScheduledAssignment, mode: DragMode, days: number) {
+  return mode === 'move' ? shiftRange(a, days) : resizeRange(a, mode, days)
+}
+
 const PersonRow = memo(function PersonRow({
   row,
   geo,
   colorBy,
   onSelect,
+  edit,
 }: {
   row: PersonRowData
   geo: Geometry
   colorBy: ColorBy
   onSelect: (a: ScheduledAssignment) => void
+  edit?: BoardEditHandlers
 }) {
   const { lanes, count } = packLanes(row.assignments)
   const height = rowHeight(count)
   const load = loadText(row.loads[geo.thisWeek])
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [hoverDay, setHoverDay] = useState<number | null>(null)
+  const justDragged = useRef(false)
+
+  const dayAt = (e: { clientX: number; currentTarget: Element }) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return Math.floor((e.clientX - rect.left) / DAY_PX)
+  }
+
+  const startDrag = (e: ReactPointerEvent, a: ScheduledAssignment, mode: DragMode) => {
+    if (!edit || e.button !== 0) return
+    e.stopPropagation()
+    try {
+      ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    } catch {
+      // older browsers and test DOMs: the bar still gets its own move events
+    }
+    setDrag({ id: a.id, mode, originX: e.clientX, days: 0, moved: false })
+  }
+
+  const onDragMove = (e: ReactPointerEvent) => {
+    if (!drag) return
+    const dx = e.clientX - drag.originX
+    const moved = drag.moved || Math.abs(dx) > DRAG_SLOP
+    const days = Math.round(dx / DAY_PX)
+    if (moved !== drag.moved || days !== drag.days) setDrag({ ...drag, moved, days })
+  }
+
+  const endDrag = (a: ScheduledAssignment) => {
+    if (!drag) return
+    if (drag.moved) {
+      justDragged.current = true
+      setTimeout(() => (justDragged.current = false), 0)
+      if (drag.days !== 0) edit?.onDrop(a, drag.mode, drag.days)
+    }
+    setDrag(null)
+  }
+
+  const dragging = drag?.moved ? row.assignments.find((a) => a.id === drag.id) : undefined
+  const preview = dragging && drag ? dragRange(dragging, drag.mode, drag.days) : null
+  const warning = dragging && preview && edit ? edit.checkRange(dragging, preview) : null
+
   return (
     <div className="flex border-b last:border-b-0" data-testid="schedule-row">
       <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-3 border-r bg-card px-2 sm:px-4" style={{ height }}>
@@ -83,7 +154,22 @@ const PersonRow = memo(function PersonRow({
           </span>
         )}
       </div>
-      <div className="relative shrink-0" style={{ ...TRACK_BG, width: geo.days * DAY_PX, height }}>
+      <div
+        className={cn('relative shrink-0', edit && 'cursor-cell')}
+        style={{ ...TRACK_BG, width: geo.days * DAY_PX, height }}
+        data-testid="schedule-track"
+        onClick={(e) => {
+          if (!edit || (e.target as Element).closest('button')) return
+          const day = dayAt(e)
+          if (day >= 0 && day < geo.days) edit.onCreate(row.person, isoDate(addDays(parseISO(geo.start), day)))
+        }}
+        onPointerMove={(e) => {
+          if (!edit || e.pointerType !== 'mouse' || drag) return
+          const over = (e.target as Element).closest('button') ? null : dayAt(e)
+          if (over !== hoverDay) setHoverDay(over)
+        }}
+        onPointerLeave={() => setHoverDay(null)}
+      >
         {row.timeOff.map((t) => {
           const { left, width } = spanPx(geo.start, geo.days, t.start, t.end)
           if (!width) return null
@@ -98,6 +184,15 @@ const PersonRow = memo(function PersonRow({
             </div>
           )
         })}
+        {hoverDay != null && !drag && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-md border border-dashed border-div-blue/60 bg-div-blue/10 text-div-blue-deep dark:text-div-blue"
+            style={{ left: hoverDay * DAY_PX, width: DAY_PX }}
+          >
+            <Plus className="size-3" />
+          </div>
+        )}
         {geo.weeks.map((w, i) => {
           const l = row.loads[w]
           if (!l || l.loadPct <= 100) return null
@@ -111,33 +206,75 @@ const PersonRow = memo(function PersonRow({
           )
         })}
         {row.assignments.map((a) => {
-          const { left, width } = spanPx(geo.start, geo.days, a.start, a.end)
+          const isDragging = dragging?.id === a.id && preview
+          const span = isDragging ? preview : a
+          const { left, width } = spanPx(geo.start, geo.days, span.start, span.end)
           if (!width) return null
           const past = a.end < geo.today
+          const top = ROW_PAD + (lanes.get(a.id) ?? 0) * (LANE_PX + LANE_GAP)
           return (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => onSelect(a)}
-              aria-label={`${a.title} for ${row.person.name}, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`}
-              className={cn(
-                'absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full px-2 text-left text-[11px] font-semibold whitespace-nowrap text-white shadow-sm ring-offset-1 ring-offset-card transition outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
-                past && 'opacity-50',
+            <Fragment key={a.id}>
+              {isDragging && (
+                <>
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute rounded-full border-2 border-dashed border-muted-foreground/40"
+                    style={{ ...spanPx(geo.start, geo.days, a.start, a.end), top, height: LANE_PX }}
+                  />
+                  <div
+                    role="status"
+                    className={cn(
+                      'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-md',
+                      warning ? 'bg-div-red text-white' : 'bg-div-navy text-white dark:bg-white dark:text-div-navy',
+                    )}
+                    style={{ left: left + 1, top: Math.max(0, top - 4) }}
+                  >
+                    {formatDate(span.start, 'MMM d')} to {formatDate(span.end, 'MMM d')}
+                    {warning && <span className="font-normal">, {warning.charAt(0).toLowerCase() + warning.slice(1)}</span>}
+                  </div>
+                </>
               )}
-              style={{
-                left: left + 1,
-                width: width - 2,
-                top: ROW_PAD + (lanes.get(a.id) ?? 0) * (LANE_PX + LANE_GAP),
-                height: LANE_PX,
-                backgroundColor: barColor(a, colorBy),
-              }}
-            >
-              {a.onSite && <MapPin className="size-3 shrink-0" aria-label="On site" />}
-              <span className="truncate">
-                {a.project.code} · {a.workType}
-              </span>
-              {a.allocation < 100 && <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 text-[10px]">{a.allocation}%</span>}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!justDragged.current) onSelect(a)
+                }}
+                onPointerDown={(e) => startDrag(e, a, 'move')}
+                onPointerMove={onDragMove}
+                onPointerUp={() => endDrag(a)}
+                onPointerCancel={() => setDrag(null)}
+                aria-label={`${a.title} for ${row.person.name}, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`}
+                className={cn(
+                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full px-2 text-left text-[11px] font-semibold whitespace-nowrap text-white shadow-sm ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+                  edit && 'cursor-grab touch-none select-none',
+                  past && !isDragging && 'opacity-50',
+                  isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
+                  isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
+                )}
+                style={{ left: left + 1, width: width - 2, top, height: LANE_PX, backgroundColor: barColor(a, colorBy) }}
+              >
+                {edit &&
+                  (['start', 'end'] as const).map((edge) => (
+                    <span
+                      key={edge}
+                      aria-hidden
+                      data-edge={edge}
+                      onPointerDown={(e) => startDrag(e, a, edge)}
+                      className={cn(
+                        'absolute inset-y-0 z-[2] w-2.5 cursor-ew-resize touch-none pointer-coarse:w-4',
+                        edge === 'start' ? 'left-0' : 'right-0',
+                        'after:absolute after:inset-y-1.5 after:w-0.5 after:rounded-full after:bg-white/70 after:opacity-0 after:transition group-hover/bar:after:opacity-100 pointer-coarse:after:opacity-100',
+                        edge === 'start' ? 'after:left-1' : 'after:right-1',
+                      )}
+                    />
+                  ))}
+                {a.onSite && <MapPin className="size-3 shrink-0" aria-label="On site" />}
+                <span className="truncate">
+                  {a.project.code} · {a.workType}
+                </span>
+                {a.allocation < 100 && <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 text-[10px]">{a.allocation}%</span>}
+              </button>
+            </Fragment>
           )
         })}
       </div>
@@ -153,6 +290,7 @@ export function ScheduleGrid({
   thisWeek,
   onSelect,
   scrollerRef,
+  edit,
 }: {
   board: ScheduleBoard
   groups: GroupData[]
@@ -161,15 +299,10 @@ export function ScheduleGrid({
   thisWeek: ISODate
   onSelect: (a: ScheduledAssignment) => void
   scrollerRef: Ref<HTMLDivElement>
+  edit?: BoardEditHandlers
 }) {
   const days = board.weeks.length * 7
-  const geo: Geometry = {
-    start: board.start,
-    days,
-    weeks: board.weeks,
-    today,
-    thisWeek,
-  }
+  const geo = useMemo<Geometry>(() => ({ start: board.start, days, weeks: board.weeks, today, thisWeek }), [board.start, days, board.weeks, today, thisWeek])
   const trackWidth = days * DAY_PX
   const todayIdx = dayOffset(board.start, today)
   const showToday = todayIdx >= 0 && todayIdx < days
@@ -255,7 +388,7 @@ export function ScheduleGrid({
                 </div>
               </div>
               {g.rows.map((row) => (
-                <PersonRow key={row.person.id} row={row} geo={geo} colorBy={colorBy} onSelect={onSelect} />
+                <PersonRow key={row.person.id} row={row} geo={geo} colorBy={colorBy} onSelect={onSelect} edit={edit} />
               ))}
             </section>
           ))}

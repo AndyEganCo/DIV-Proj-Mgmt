@@ -1,4 +1,4 @@
-import { CalendarClock, Search } from 'lucide-react'
+import { CalendarClock, Plus, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -6,15 +6,17 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { weekStartOf, type ScheduledAssignment } from '@/data/api'
-import { WORK_TYPES, type Region, type WorkType } from '@/data/types'
+import { useSearchParams } from 'react-router'
+import { defaultBookingRange, overbookedWeeks, overbookingMessage, weekStartOf, type ScheduledAssignment } from '@/data/api'
+import { WORK_TYPES, type ISODate, type Region, type User, type WorkType } from '@/data/types'
 import { todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { AssignmentSheet } from './AssignmentSheet'
-import { useScheduleBoard } from './hooks'
+import type { AssignmentDraft } from './AssignmentForm'
+import { AssignmentSheet, type SheetState } from './AssignmentSheet'
+import { useBoardEdits, useScheduleBoard } from './hooks'
 import { DAY_PX, dayOffset, REGION_ORDER, WEEK_PX, WORK_TYPE_COLOR } from './layout'
 import { ScheduleTabs } from './ScheduleTabs'
-import { ScheduleGrid, type ColorBy, type GroupData } from './ScheduleGrid'
+import { ScheduleGrid, type BoardEditHandlers, type ColorBy, type GroupData } from './ScheduleGrid'
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
@@ -34,7 +36,10 @@ export function SchedulePage() {
   const [workType, setWorkType] = useState<WorkType | ''>('')
   const [projectId, setProjectId] = useState('')
   const [colorBy, setColorBy] = useState<ColorBy>('project')
-  const [selected, setSelected] = useState<ScheduledAssignment | null>(null)
+  const [params, setParams] = useSearchParams()
+  const [creating, setCreating] = useState<AssignmentDraft | null>(null)
+  const [editing, setEditing] = useState(false)
+  const edits = useBoardEdits()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const today = todayISO()
   const thisWeek = weekStartOf(today)
@@ -82,12 +87,64 @@ export function SchedulePage() {
     [board, today],
   )
 
-  // Open on this week, not on the first sprint
+  // Open on this week (or on the booking a notification links to), once. Edits refresh the board and must not scroll it.
+  const opened = useRef(false)
   useEffect(() => {
-    if (board) jumpToToday('auto')
-  }, [board, jumpToToday])
+    if (!board || opened.current) return
+    opened.current = true
+    const linked = params.get('assignment') && board.assignments.find((a) => a.id === params.get('assignment'))
+    const el = scrollerRef.current
+    if (linked && el) el.scrollTo?.({ left: Math.max(0, dayOffset(board.start, linked.start) * DAY_PX - WEEK_PX) })
+    else jumpToToday('auto')
+  }, [board, jumpToToday, params])
 
-  const person = selected ? board?.people.find((p) => p.id === selected.userId) : undefined
+  // The open booking lives in the URL, so notification links open it
+  const openId = params.get('assignment')
+  const sheet: SheetState = creating ? { kind: 'create', draft: creating } : openId ? { kind: editing ? 'edit' : 'view', id: openId } : null
+  const setSheet = useCallback(
+    (next: SheetState) => {
+      setCreating(next?.kind === 'create' ? next.draft : null)
+      setEditing(next?.kind === 'edit')
+      setParams(
+        (p) => {
+          const q = new URLSearchParams(p)
+          if (next && next.kind !== 'create') q.set('assignment', next.id)
+          else q.delete('assignment')
+          return q
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+  const select = useCallback((a: ScheduledAssignment) => setSheet({ kind: 'view', id: a.id }), [setSheet])
+
+  const newDraft = useCallback(
+    (person: User | undefined, day: ISODate): AssignmentDraft | null => {
+      const who = person ?? board?.people[0]
+      const project = (projectId && board?.projects.find((p) => p.id === projectId)) || board?.projects[0]
+      if (!who || !project) return null
+      return { userId: who.id, projectId: project.id, workType: workType || 'DI', ...defaultBookingRange(day), allocation: 100, onSite: false, title: '', notes: '' }
+    },
+    [board, projectId, workType],
+  )
+
+  const edit = useMemo<BoardEditHandlers | undefined>(() => {
+    if (!board) return undefined
+    return {
+      onDrop: edits.drop,
+      onCreate: (person, day) => {
+        const d = newDraft(person, day)
+        if (d) setSheet({ kind: 'create', draft: d })
+      },
+      checkRange: (a, range) => {
+        const person = board.people.find((p) => p.id === a.userId)
+        if (!person) return null
+        const off = board.timeOff.filter((t) => t.userId === person.id)
+        return overbookingMessage(overbookedWeeks(person, { ...a, ...range }, board.assignments, off))
+      },
+    }
+  }, [board, edits.drop, newDraft, setSheet])
   const legend =
     colorBy === 'project'
       ? (board?.projects ?? []).map((p) => ({
@@ -108,7 +165,7 @@ export function SchedulePage() {
       <PageHeader
         title="People board"
         highlight="People"
-        description="Who is on what, when, and who is free. Engineers by week with sprints, PTO and holidays."
+        description="Who is on what, when, and who is free. Drag a bar to move it, drag an edge to change dates, or click an open day to book someone."
       />
       <ScheduleTabs />
 
@@ -172,9 +229,20 @@ export function SchedulePage() {
             </button>
           ))}
         </div>
-        <Button variant="outline" onClick={() => jumpToToday()} className="justify-self-end sm:ml-auto">
-          <CalendarClock /> Today
-        </Button>
+        <div className="col-span-2 flex justify-end gap-2 sm:col-span-1 sm:ml-auto">
+          <Button variant="outline" onClick={() => jumpToToday()}>
+            <CalendarClock /> Today
+          </Button>
+          <Button
+            onClick={() => {
+              const d = newDraft(undefined, today)
+              if (d) setSheet({ kind: 'create', draft: d })
+            }}
+            disabled={!board}
+          >
+            <Plus /> New booking
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label="Legend">
@@ -205,12 +273,21 @@ export function SchedulePage() {
           colorBy={colorBy}
           today={today}
           thisWeek={thisWeek}
-          onSelect={setSelected}
+          onSelect={select}
           scrollerRef={scrollerRef}
+          edit={edit}
         />
       )}
 
-      <AssignmentSheet assignment={selected} person={person} sprints={board?.sprints ?? []} onOpenChange={(o) => !o && setSelected(null)} />
+      <AssignmentSheet
+        state={sheet}
+        board={board}
+        saving={edits.saving}
+        onStateChange={setSheet}
+        onCreate={(d) => edits.book(d).then((r) => setSheet({ kind: 'view', id: r.assignment.id }), () => undefined)}
+        onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
+        onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
+      />
     </div>
   )
 }
