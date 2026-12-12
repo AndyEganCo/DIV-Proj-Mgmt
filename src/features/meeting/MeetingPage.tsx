@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { DigestSheet } from './DigestSheet'
 import { useExportTracker, useMeetingAgenda, useSetOnAgenda, useUpdateNextStep } from './hooks'
 import { PrintAgenda } from './PrintAgenda'
+import { MeetingViewSwitch } from '@/features/minutes/MeetingViewSwitch'
 
 /** /projects/:projectId/meeting: one click prep for the weekly project call. */
 export function MeetingPage() {
@@ -46,6 +47,7 @@ export function MeetingPage() {
   return (
     <>
       <div className="space-y-6 print:hidden">
+        <MeetingViewSwitch />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <h2 className="font-display text-xl font-bold text-div-navy dark:text-white">
