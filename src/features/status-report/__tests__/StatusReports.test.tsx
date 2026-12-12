@@ -11,7 +11,7 @@ describe('status reports', () => {
     expect(screen.getByText('Financial log')).toBeInTheDocument()
     expect(screen.getByText('Client action items and RFIs')).toBeInTheDocument()
     expect(screen.getByText('Key people')).toBeInTheDocument()
-    expect(screen.getByText('Colin Mercer')).toBeInTheDocument()
+    expect(screen.getAllByText('Colin Mercer').length).toBeGreaterThan(0)
     expect(screen.getByText(/Step 3, Project installation/)).toBeInTheDocument()
   })
 

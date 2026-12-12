@@ -92,16 +92,16 @@ export function EquipmentTab() {
 
       <ToldVsSoldCard projectId={data.projectId} />
 
-      <Card className="gap-3 py-4">
-        <CardHeader className="px-4">
+      <Card className="min-w-0 gap-3 py-4">
+        <CardHeader className="min-w-0 px-4">
           <div className="flex flex-wrap items-center gap-3">
             <CardTitle className="font-display text-base">Equipment</CardTitle>
             <span className="text-xs text-muted-foreground">
               Sell {money(data.totals.price)} · cost {money(data.totals.cost)} · margin {data.totals.margin}%
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <div className="flex max-w-full overflow-x-auto rounded-lg border p-0.5" role="tablist" aria-label="Equipment status">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
+            <div className="flex w-full min-w-0 overflow-x-auto rounded-lg border p-0.5 sm:w-auto" role="tablist" aria-label="Equipment status">
               {FILTERS.map((f) => (
                 <button
                   key={f.key}

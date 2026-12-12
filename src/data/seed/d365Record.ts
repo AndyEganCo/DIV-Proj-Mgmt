@@ -8,6 +8,7 @@ import type {
   Id,
   ItemCategory,
   ItemRequirement,
+  PoLine,
   Project,
   ProjectStage,
 } from '../types'
@@ -428,34 +429,12 @@ function buildItems(db: DemoDatabase, project: Project): ItemRequirement[] {
   })
 
   const released = stageIdx >= 2
-  const poFor = (part: string) => {
-    const lines = poLines.filter((l) => l.partNumber === part)
-    if (!lines.length) return null
-    const po = pos.find((p) => p.id === lines[0].poId)!
+
+  /** IR fields for a line bought on one PO line. Quantities, tracking and receipt follow the PO. */
+  const poFields = (line: PoLine): Partial<ItemRequirement> => {
+    const po = pos.find((p) => p.id === line.poId)!
     const shipment = db.shipments.find((s) => s.poId === po.id)
-    return {
-      po,
-      shipment,
-      orderedQty: lines.reduce((s, l) => s + l.qty, 0),
-      receivedQty: lines.reduce((s, l) => s + l.receivedQty, 0),
-    }
-  }
-  // The hub's PO lines are D365's PO, which buys what the IR asks for: match quantities to the IR line
-  const alignPoQty = (part: string, qty: number) => {
-    const lines = poLines.filter((l) => l.partNumber === part)
-    if (!lines.length) return
-    const last = lines[lines.length - 1]
-    const others = lines.slice(0, -1).reduce((n, l) => n + l.qty, 0)
-    const newQty = Math.max(1, qty - others)
-    last.receivedQty = last.receivedQty >= last.qty ? newQty : Math.min(last.receivedQty, newQty)
-    last.qty = newQty
-  }
-  const poFields = (part: string, qty: number): Partial<ItemRequirement> => {
-    alignPoQty(part, qty)
-    const hit = poFor(part)
-    if (!hit) return { releasedToOrder: released }
-    const { po, shipment } = hit
-    const received = Math.min(qty, hit.receivedQty)
+    const received = Math.min(line.qty, line.receivedQty)
     return {
       releasedToOrder: true,
       vendorQuote: 'Diversified Pricing Portal',
@@ -466,48 +445,45 @@ function buildItems(db: DemoDatabase, project: Project): ItemRequirement[] {
       poTrackingNumber: shipment?.trackingNumber ? `${shipment.carrier} ${shipment.trackingNumber}` : null,
       poReceiptDate: received > 0 ? (shipment?.deliveredDate ?? null) : null,
       receivedQty: received,
-      deliverRemainder: qty - received,
-      poLineStatus: received >= qty ? 'Received' : 'Open order',
+      deliverRemainder: line.qty - received,
+      poLineStatus: received >= line.qty ? 'Received' : 'Open order',
       poVendorName: po.vendor.toUpperCase(),
       poVendorAccount: vendorAccount(po.vendor),
     }
   }
 
+  /**
+   * One IR line per PO line, as D365 splits a requirement when it is bought on
+   * more than one PO. The PO is bought from the IR, so the last PO line's
+   * quantity is set to cover the rest of the IR quantity. Anything not on a PO
+   * stays one line with no PO.
+   */
+  const addPart = (part: string, mfr: string, desc: string, qty: number, k: number) => {
+    const lines = poLines.filter((l) => l.partNumber === part)
+    const item = { itemNumber: `DIV-A50${String(480000 + (UNIT_COST[part] ?? 500) * 7).slice(0, 6)}`, manufacturer: mfr, partNumber: part, description: desc, ...wbsFor(part) }
+    if (!lines.length) {
+      items.push(base({ ...item, qty, ...priced(part, qty, k), releasedToOrder: released }))
+      return
+    }
+    const last = lines[lines.length - 1]
+    const others = lines.slice(0, -1).reduce((n, l) => n + l.qty, 0)
+    const lastQty = Math.max(1, qty - others)
+    last.receivedQty = last.receivedQty >= last.qty ? lastQty : Math.min(last.receivedQty, lastQty)
+    last.qty = lastQty
+    lines.forEach((l) => items.push(base({ ...item, qty: l.qty, ...priced(part, l.qty, k), ...poFields(l) })))
+  }
+
   ;[...bomByPart.values()].forEach((b, k) => {
     // One part is sold one short: the BOM grew after the quote
-    const qty = k === 1 && b.qty > 1 ? b.qty - 1 : b.qty
-    const w = wbsFor(b.part)
-    items.push(
-      base({
-        itemNumber: `DIV-A50${String(480000 + (UNIT_COST[b.part] ?? 500) * 7).slice(0, 6)}`,
-        manufacturer: b.mfr,
-        partNumber: b.part,
-        description: b.desc,
-        qty,
-        ...w,
-        ...priced(b.part, qty, k),
-        ...poFields(b.part, qty),
-      }),
-    )
+    addPart(b.part, b.mfr, b.desc, k === 1 && b.qty > 1 ? b.qty - 1 : b.qty, k)
   })
 
   // Bought on a PO but not on the current BOM
   const extra = [...new Set(poLines.map((l) => l.partNumber))].filter((p) => !bomByPart.has(p))
   extra.forEach((part, k) => {
     const g = GEAR.find((x) => x.part === part)
-    const qty = poFor(part)!.orderedQty
-    items.push(
-      base({
-        itemNumber: `DIV-A50${String(480000 + (UNIT_COST[part] ?? 500) * 7).slice(0, 6)}`,
-        manufacturer: g?.manufacturer ?? '',
-        partNumber: part,
-        description: g?.description ?? part,
-        qty,
-        ...wbsFor(part),
-        ...priced(part, qty, k + 1),
-        ...poFields(part, qty),
-      }),
-    )
+    const qty = poLines.filter((l) => l.partNumber === part).reduce((n, l) => n + l.qty, 0)
+    addPart(part, g?.manufacturer ?? '', g?.description ?? part, qty, k + 1)
   })
 
   // Signed change orders land on the IR as CO lines

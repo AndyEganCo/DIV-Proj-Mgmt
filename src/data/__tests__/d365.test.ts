@@ -122,7 +122,7 @@ describe('equipment status from the IR', () => {
     expect(target).toBeTruthy()
     const shipment = db.shipments.find((s) => s.id === target.shipmentId)!
     const poLines = db.poLines.filter((l) => shipment.lineIds.includes(l.id))
-    await receiveShipment(shipment.id, { lines: poLines.map((l) => ({ lineId: l.id, qty: l.qty - l.receivedQty, damaged: 0 })), note: '' })
+    await receiveShipment(shipment.id, { lines: poLines.map((l) => ({ lineId: l.id, qty: l.qty - l.receivedQty, damaged: 0 })) })
     const after = buildItemsRequired(read(), 'p-p-1071').lines.find((l) => l.id === target.id)!
     expect(after.fulfilment).toBe('Received')
     expect(read().itemRequirements.find((l) => l.id === target.id)!.receivedQty).toBe(target.receivedQty)
