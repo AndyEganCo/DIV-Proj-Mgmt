@@ -10,7 +10,7 @@ describe('generate documents', () => {
     for (const name of [/Generate change order/, /Generate RFI/, /Generate submittal transmittal/, /Generate kickoff and turnover/]) expect(screen.getByRole('button', { name })).toBeInTheDocument()
     const list = await screen.findByRole('list', { name: 'Generated documents' })
     expect(within(list).getByText('RFI-04')).toBeInTheDocument()
-    expect(within(list).getByText('CO-04')).toBeInTheDocument()
+    expect(within(list).getByText('CO-004')).toBeInTheDocument()
   })
 
   it('generates an RFI from an issue, edits it and files it', async () => {
@@ -35,10 +35,10 @@ describe('generate documents', () => {
   })
 
   it('shows the change order with its approval flag and how we do it', async () => {
-    const doc = () => read().generatedDocuments.find((d) => d.number === 'CO-04')!
+    const doc = () => read().generatedDocuments.find((d) => d.number === 'CO-004')!
     await renderApp('/projects/p-p-1042/generate')
-    await userEvent.setup().click(await screen.findByText('CO-04'))
-    expect(await screen.findByRole('heading', { name: 'Change order CO-04' })).toBeInTheDocument()
+    await userEvent.setup().click(await screen.findByText('CO-004'))
+    expect(await screen.findByRole('heading', { name: 'Change order CO-004' })).toBeInTheDocument()
     expect(screen.getByText('How we do it')).toBeInTheDocument()
     expect(screen.getByText('CONTRACT MODIFICATION')).toBeInTheDocument()
     expect(screen.getByLabelText('Modification title')).toHaveValue(doc().title)

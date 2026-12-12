@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns'
+import { addBusinessDays, format, parseISO } from 'date-fns'
 import { dpcPath, drawingProjectNumber, shortProjectName } from '@/lib/dpcFolders'
 import { now, shiftISO, todayISO } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
@@ -12,11 +12,13 @@ import type {
   GeneratedSource,
   Id,
   KickoffForm,
+  LaborRole,
   Project,
   RfiForm,
   Submittal,
   TransmittalForm,
 } from '../types'
+import { changeOrderTotals } from './changeOrders'
 import { isClosed, issueNumber } from './issues'
 import { rfiNumber } from './rfis'
 import { submittalNumber } from './submittals'
@@ -180,12 +182,15 @@ export const emptyCoLine = (): CoFormLine => ({ manufacturer: '', model: '', des
 
 const two = (n: number) => String(n).padStart(2, '0')
 const seqOf = (s: string) => Number(/(\d+)\s*$/.exec(s)?.[1] ?? 0)
+/** Same numbering as the change order log: CO-001 */
+const coNumber = (n: number) => `CO-${String(n).padStart(3, '0')}`
 
 export function nextDocNumber(db: DemoDatabase, projectId: Id, kind: GeneratedDocKind): string {
   const generated = db.generatedDocuments.filter((d) => d.projectId === projectId && d.kind === kind).map((d) => seqOf(d.number))
   if (kind === 'changeOrder') {
     const register = db.documents.filter((d) => d.projectId === projectId && d.type === 'Change Order').map((d) => seqOf(d.number))
-    return `CO-${two(Math.max(0, ...generated, ...register) + 1)}`
+    const records = db.changeOrders.filter((c) => c.projectId === projectId).map((c) => seqOf(c.number))
+    return coNumber(Math.max(0, ...generated, ...register, ...records) + 1)
   }
   if (kind === 'rfi') {
     const register = db.rfis.filter((r) => r.projectId === projectId).map((r) => r.seq)
@@ -267,7 +272,77 @@ function splitAddress(address: string): [string, string] {
 
 // ---------- Drafts ----------
 
+const SERVICE_MODEL: Record<LaborRole, string> = {
+  Engineering: 'ENG',
+  'Project management': 'PM',
+  'Project coordination': 'PC',
+  'Install lead': 'INSTALL LEAD',
+  'Install tech': 'INSTALL TECH',
+  Programmer: 'PROG',
+}
+
+const lineMargin = (l: { unitCost: number; unitPrice: number }) => (l.unitPrice ? Math.round((1 - l.unitCost / l.unitPrice) * 10000) / 10000 : 0)
+
+/**
+ * A change order record from the CO log in the Div "Contract modification"
+ * template. The record stays the source of truth: lines, scope, reason,
+ * schedule days and the RFI it came from are laid out, not retyped.
+ */
+export function changeOrderToForm(db: DemoDatabase, changeOrderId: Id, userId: Id, today = todayISO()): ChangeOrderForm {
+  const co = db.changeOrders.find((x) => x.id === changeOrderId)
+  if (!co) throw new Error('Change order not found')
+  const base = buildChangeOrderDraft(db, co.projectId, co.requestedById || userId, null, today)
+  const equipment: CoFormLine[] = co.lines
+    .filter((l) => l.kind !== 'labor')
+    .map((l) => ({
+      manufacturer: l.manufacturer ?? (l.kind === 'other' ? 'Diversified' : ''),
+      model: l.partNumber ?? (l.kind === 'other' ? 'Other' : ''),
+      description: l.description,
+      qty: l.qty,
+      unitCost: l.unitCost,
+      margin: lineMargin(l),
+      notes: '',
+    }))
+  const services = base.services.map((r) => ({ ...r }))
+  for (const l of co.lines.filter((x) => x.kind === 'labor')) {
+    const model = l.laborRole ? SERVICE_MODEL[l.laborRole] : 'LABOR'
+    let row = services.find((r) => r.model === model)
+    if (!row) {
+      row = { manufacturer: 'Diversified', model, description: l.laborRole ?? l.description, qty: 0, unitCost: l.unitCost, margin: 0, notes: '' }
+      services.splice(Math.max(0, services.length - 1), 0, row)
+    }
+    row.qty += l.qty
+    row.unitCost = l.unitCost
+    row.margin = lineMargin(l)
+  }
+  const rfi = co.source.kind === 'rfi' && co.source.rfiId ? db.rfis.find((r) => r.id === co.source.rfiId) : null
+  const prior = db.changeOrders
+    .filter((x) => x.projectId === co.projectId && x.id !== co.id && x.status === 'signed')
+    .reduce((sum, x) => sum + changeOrderTotals(x).price, 0)
+  const completion = base.completionBefore
+  return {
+    ...base,
+    number: co.number,
+    title: co.title,
+    narrative: co.scope,
+    writtenBy: nameOf(db, co.requestedById) || base.writtenBy,
+    impact: {
+      schedule: co.scheduleDays > 0,
+      equipment: co.lines.some((l) => l.kind === 'equipment'),
+      services: co.lines.some((l) => l.kind === 'labor'),
+      other: co.lines.some((l) => l.kind === 'other'),
+    },
+    reason: co.reason === 'Owner request' || co.reason === 'Owner furnished equipment' ? 'clientRequest' : 'scopeChange',
+    equipment,
+    services,
+    priorModificationsValue: cents(prior),
+    completionAfter: completion && co.scheduleDays > 0 ? format(addBusinessDays(parseISO(completion), co.scheduleDays), 'yyyy-MM-dd') : completion,
+    rfiRef: rfi ? rfiNumber(rfi.seq) : co.source.kind === 'rfi' ? (co.source.ref ?? '') : '',
+  }
+}
+
 export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id, userId: Id, source: GeneratedSource | null = null, today = todayISO()): ChangeOrderForm {
+  if (source?.kind === 'changeOrder' && db.changeOrders.some((x) => x.id === source.id)) return changeOrderToForm(db, source.id, userId, today)
   const c = docgenContext(db, projectId)
   const [a1, a2] = splitAddress(c.project.siteAddress)
   let number = nextDocNumber(db, projectId, 'changeOrder')
@@ -292,7 +367,7 @@ export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id, userId: I
   } else if (source?.kind === 'document') {
     const doc = c.docs.find((d) => d.id === source.id)
     if (doc) {
-      number = `CO-${two(seqOf(doc.number))}`
+      number = coNumber(seqOf(doc.number))
       title = doc.title
       const value = c.currentRev(doc.id)?.value ?? 0
       narrative = `This change order covers: ${doc.title.toLowerCase()}.`
@@ -300,7 +375,7 @@ export function buildChangeOrderDraft(db: DemoDatabase, projectId: Id, userId: I
     }
   }
   const prior = c.docs
-    .filter((d) => d.type === 'Change Order' && `CO-${two(seqOf(d.number))}` !== number)
+    .filter((d) => d.type === 'Change Order' && seqOf(d.number) !== seqOf(number))
     .reduce((a, d) => a + (c.currentRev(d.id)?.value ?? 0), 0)
   return {
     kind: 'changeOrder',
@@ -614,8 +689,13 @@ export async function listDocgenSources(projectId: Id): Promise<Record<Generated
     .sort((a, b) => b.seq - a.seq)
     .map((i) => ({ source: { kind: 'issue' as const, id: i.id, label: `${issueNumber(i.seq)} ${i.title}` }, detail: `Issue, ${i.status}` }))
   const docs = db.documents.filter((d) => d.projectId === projectId)
+  const records = db.changeOrders.filter((x) => x.projectId === projectId && x.status !== 'void')
+  const linkedDocs = new Set(records.map((x) => x.documentId).filter(Boolean))
+  const coRecords = records
+    .sort((a, b) => b.number.localeCompare(a.number))
+    .map((x) => ({ source: { kind: 'changeOrder' as const, id: x.id, label: `${x.number} ${x.title}` }, detail: `Change order, ${x.status}` }))
   const cos = docs
-    .filter((d) => d.type === 'Change Order')
+    .filter((d) => d.type === 'Change Order' && !linkedDocs.has(d.id) && !records.some((x) => seqOf(x.number) === seqOf(d.number)))
     .map((d) => ({ source: { kind: 'document' as const, id: d.id, label: `${d.number} ${d.title}` }, detail: 'Change order in the document register' }))
   const transmittals = db.transmittals
     .filter((t) => docs.some((d) => d.id === t.documentId))
@@ -641,7 +721,7 @@ export async function listDocgenSources(projectId: Id): Promise<Record<Generated
       detail: `Submittal, ${x.status}${x.action ? `, ${x.action}` : ''}`,
     }))
   return {
-    changeOrder: [...answeredRfis, ...cos, ...issues],
+    changeOrder: [...coRecords, ...answeredRfis, ...cos, ...issues],
     rfi: [...rfis.map(rfiOption), ...issues],
     transmittal: [...submittals, ...issuable, ...transmittals],
     kickoff: [],
@@ -775,7 +855,10 @@ export function fileInDb(db: DemoDatabase, id: Id, actorId: Id, at: string): Gen
 
   if (doc.form.kind === 'changeOrder') {
     const form = doc.form
-    const exists = db.documents.some((d) => d.projectId === doc.projectId && d.type === 'Change Order' && seqOf(d.number) === seqOf(form.number))
+    const exists =
+      doc.source?.kind === 'changeOrder' ||
+      db.changeOrders.some((x) => x.projectId === doc.projectId && seqOf(x.number) === seqOf(form.number)) ||
+      db.documents.some((d) => d.projectId === doc.projectId && d.type === 'Change Order' && seqOf(d.number) === seqOf(form.number))
     if (!exists) {
       const docId = newId('d')
       const revId = newId('rev')

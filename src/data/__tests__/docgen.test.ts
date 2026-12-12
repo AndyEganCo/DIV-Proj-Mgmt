@@ -1,5 +1,7 @@
 import {
   buildChangeOrderDraft,
+  changeOrderToForm,
+  changeOrderTotals,
   buildKickoffDraft,
   buildRfiDraft,
   buildTransmittalDraft,
@@ -60,8 +62,8 @@ describe('change order math (Div template formulas)', () => {
 describe('drafts fill from project data', () => {
   it('numbers after the register and earlier drafts', () => {
     const db = read()
-    // Seed has CO-001 to CO-003 in the register and a generated CO-04 draft
-    expect(nextDocNumber(db, GRACE, 'changeOrder')).toBe('CO-05')
+    // Seed has CO-001 to CO-008 in the change order log
+    expect(nextDocNumber(db, GRACE, 'changeOrder')).toBe('CO-009')
     expect(nextDocNumber(db, GRACE, 'rfi')).toBe('RFI-08')
     expect(nextDocNumber(db, 'p-p-1057', 'rfi')).toBe('RFI-07')
   })
@@ -84,14 +86,18 @@ describe('drafts fill from project data', () => {
     expect(f.services.map((s) => s.model)).toEqual(['ENG', 'PM', 'PC', 'INSTALL LEAD', 'INSTALL TECH', 'G&A'])
   })
 
-  it('starts a change order from a register CO with its value', () => {
+  it('lays out a change order from the CO log in the Div template', () => {
     const db = read()
-    const doc = db.documents.find((d) => d.id === 'd-p-1042-co3')!
-    const value = db.revisions.find((r) => r.id === doc.currentRevisionId)!.value!
-    const f = buildChangeOrderDraft(db, GRACE, MARCUS, { kind: 'document', id: doc.id, label: doc.number })
-    expect(f.number).toBe('CO-03')
-    expect(f.title).toBe(doc.title)
-    expect(coTotals(f).net).toBeCloseTo(value, 2)
+    const co = db.changeOrders.find((x) => x.id === 'co-p-1042-1')!
+    const f = buildChangeOrderDraft(db, GRACE, MARCUS, { kind: 'changeOrder', id: co.id, label: co.number })
+    expect(f).toEqual(changeOrderToForm(db, co.id, MARCUS))
+    expect(f.number).toBe('CO-001')
+    expect(f.title).toBe(co.title)
+    expect(f.narrative).toBe(co.scope)
+    expect(f.equipment.map((l) => l.model)).toEqual(co.lines.filter((l) => l.kind !== 'labor').map((l) => l.partNumber))
+    expect(f.services.find((r) => r.model === 'INSTALL TECH')!.qty).toBe(co.lines.find((l) => l.laborRole === 'Install tech')!.qty)
+    expect(f.services.find((r) => r.model === 'PROG')).toBeDefined()
+    expect(coTotals(f).net).toBeCloseTo(changeOrderTotals(co).price, 0)
   })
 
   it('starts an RFI from an issue with its location', () => {
@@ -119,8 +125,10 @@ describe('drafts fill from project data', () => {
 
   it('offers register RFIs, submittals, register COs and transmittals as sources', async () => {
     const s = await listDocgenSources(GRACE)
-    expect(s.changeOrder.some((o) => o.source.kind === 'document')).toBe(true)
-    expect(s.changeOrder[0].source).toMatchObject({ kind: 'rfi', label: 'RFI-04 Dedicated circuits for the AV racks' })
+    expect(s.changeOrder[0].source).toMatchObject({ kind: 'changeOrder', label: expect.stringMatching(/^CO-008 /) })
+    // Register documents that belong to a CO in the log are not offered twice
+    expect(s.changeOrder.some((o) => o.source.kind === 'document')).toBe(false)
+    expect(s.changeOrder.find((o) => o.source.kind === 'rfi')?.source.label).toBe('RFI-04 Dedicated circuits for the AV racks')
     expect(s.rfi[0].source.kind).toBe('rfi')
     expect(s.rfi.some((o) => o.source.kind === 'issue')).toBe(true)
     expect(s.transmittal[0].source.kind).toBe('submittal')
@@ -193,6 +201,6 @@ describe('generated documents api', () => {
 
   it('seeds a filed RFI and transmittal and a CO draft on P-1042', () => {
     const docs = read().generatedDocuments.filter((d) => d.projectId === GRACE)
-    expect(docs.map((d) => `${d.number} ${d.status}`).sort()).toEqual(['CO-04 draft', 'RFI-04 filed', 'TR-01 filed'])
+    expect(docs.map((d) => `${d.number} ${d.status}`).sort()).toEqual(['CO-004 draft', 'RFI-04 filed', 'TR-01 filed'])
   })
 })

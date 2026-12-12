@@ -43,7 +43,10 @@ describe('client portal', () => {
     expect(signOff).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Review' }).length).toBeGreaterThanOrEqual(3)
     expect(await screen.findByText('AV Drawing Set')).toBeInTheDocument()
-    expect(screen.queryByText(/Change Order|CO-00/)).not.toBeInTheDocument()
+    // Change orders show once sent, with sell prices only. Internal ones and costs stay out.
+    expect(await screen.findByText('CO-003')).toBeInTheDocument()
+    expect(screen.queryByText('CO-004')).not.toBeInTheDocument()
+    expect(screen.queryByText(/margin|unit cost/i)).not.toBeInTheDocument()
     expect(screen.queryByText(hiddenItem().title)).not.toBeInTheDocument()
   })
 

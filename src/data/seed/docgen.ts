@@ -5,7 +5,7 @@ import type { DemoDatabase } from '../types'
 /**
  * Generated Div documents on the flagship project (fixed values, no random
  * calls): the RFI form for an answered register RFI, a transmittal for a
- * submitted submittal, and a change order draft that follows the RFI answer.
+ * submitted submittal, and the CO in review in the Div template.
  */
 export function seedGeneratedDocuments(db: DemoDatabase, today: string) {
   const project = db.projects.find((p) => p.code === 'P-1042')
@@ -31,17 +31,10 @@ export function seedGeneratedDocuments(db: DemoDatabase, today: string) {
     fileInDb(db, trDoc.id, sub.preparedById, when)
   }
 
-  const coSource = rfi ? { kind: 'rfi' as const, id: rfi.id, label: `RFI-${String(rfi.seq).padStart(2, '0')} ${rfi.subject}` } : null
-  const co = buildChangeOrderDraft(db, project.id, pm, coSource, shiftISO(today, -2))
-  co.title = `Rack power revisions per ${co.rfiRef || 'RFI'}`
-  co.narrative = `This change order covers the rack power changes from the ${co.rfiRef || 'RFI'} response. The two new 20A isolated ground circuits land on rack mounted power distribution in each rack in place of the single power strip sold, with sequenced outlets for the amplifiers.`
-  co.impact = { schedule: false, equipment: true, services: true, other: false }
-  co.reason = 'scopeChange'
-  co.equipment = [
-    { manufacturer: 'Middle Atlantic', model: 'PD-815SC-NS', description: 'Rackmount power strip, as sold', qty: -2, unitCost: 86.52, margin: 0.2, notes: 'Credit' },
-    { manufacturer: 'Middle Atlantic', model: 'RLNK-920R', description: 'Sequenced rack power, 20A, one per rack', qty: 2, unitCost: 612.4, margin: 0.2, notes: '' },
-    { manufacturer: 'Middle Atlantic', model: 'PD-920R-PL', description: 'Rack power strip, 20A, rear rail', qty: 2, unitCost: 142.18, margin: 0.2, notes: '' },
-  ]
-  co.services = co.services.map((s) => (s.model === 'INSTALL TECH' ? { ...s, qty: 4 } : s.model === 'ENG' ? { ...s, qty: 2 } : s))
-  addGeneratedDocument(db, project.id, co, null, pm, at(-2, 16))
+  // The CO in internal review, laid out in the Div template for the director to read
+  const co = db.changeOrders.find((x) => x.projectId === project.id && x.status === 'review')
+  if (co) {
+    const source = { kind: 'changeOrder' as const, id: co.id, label: `${co.number} ${co.title}` }
+    addGeneratedDocument(db, project.id, buildChangeOrderDraft(db, project.id, pm, source, shiftISO(today, -2)), source, co.requestedById, at(-2, 16))
+  }
 }
