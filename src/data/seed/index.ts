@@ -27,7 +27,7 @@ import {
 } from './fixtures'
 import { createRandom } from './random'
 
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -423,7 +423,24 @@ export function buildSeed(): DemoDatabase {
         db.revisions.push({ id: `${coId}-s`, documentId: coId, label: 'Signed', purpose: 'Signed', status: 'current', issuedById: project.pmId, issuedAt: ts(-24 + n * 6), changeSummary: 'Signed by owner', sharePointVersionId: '2.0', value })
     })
 
-    db.transmittals.push({ id: `t-${dwgId}-2`, documentId: dwgId, revisionId: `${dwgId}-2`, sentTo: ['GC project manager', 'Owner rep'], sentById: project.pmId, sentAt: ts(-9, 14), note: 'IFC Rev 2 for coordination' })
+    // Fixed minutes so these rows do not shift the random stream for later seed data
+    const fixedTs = (offset: number, hour: number) => `${iso(offset)}T${String(hour).padStart(2, '0')}:15:00.000Z`
+    // Submittal: equipment cut sheets, resubmitted after architect comments
+    const subId = `d-${pc}-sub1`
+    db.documents.push({ id: subId, projectId: project.id, type: 'Submittal', number: `${project.code}-SUB-01`, title: 'Display and mount cut sheets', sharePointItemId: `sp-${subId}`, currentRevisionId: `${subId}-1` })
+    db.revisions.push(
+      { id: `${subId}-0`, documentId: subId, label: 'Rev 0', purpose: 'For Review', status: 'superseded', issuedById: de, issuedAt: fixedTs(-50, 10), changeSummary: 'Initial submittal to architect', sharePointVersionId: '1.0' },
+      { id: `${subId}-1`, documentId: subId, label: 'Rev 1', purpose: 'For Review', status: 'current', issuedById: de, issuedAt: fixedTs(-33, 10), changeSummary: 'Resubmitted with seismic mount data per architect comments', sharePointVersionId: '2.0' },
+    )
+
+    db.transmittals.push(
+      { id: `t-${dwgId}-1`, documentId: dwgId, revisionId: `${dwgId}-1`, sentTo: ['GC project manager', 'Electrical contractor'], sentById: project.pmId, sentAt: fixedTs(-45, 15), note: 'IFC Rev 1 for rough in' },
+      { id: `t-${dwgId}-2`, documentId: dwgId, revisionId: `${dwgId}-2`, sentTo: ['GC project manager', 'Owner rep'], sentById: project.pmId, sentAt: ts(-9, 14), note: 'IFC Rev 2 for coordination' },
+      { id: `t-${bomId}-c`, documentId: bomId, revisionId: `${bomId}-c`, sentTo: ['Procurement', 'Install lead'], sentById: de, sentAt: fixedTs(-12, 16), note: 'Rev C released for ordering' },
+      { id: `t-${subId}-0`, documentId: subId, revisionId: `${subId}-0`, sentTo: ['Architect', 'Owner rep'], sentById: project.pmId, sentAt: fixedTs(-50, 13), note: 'For review and approval' },
+      { id: `t-${subId}-1`, documentId: subId, revisionId: `${subId}-1`, sentTo: ['Architect'], sentById: project.pmId, sentAt: fixedTs(-33, 11), note: 'Resubmittal addressing comments 1 to 4' },
+      { id: `t-d-${pc}-co1-s`, documentId: `d-${pc}-co1`, revisionId: `d-${pc}-co1-s`, sentTo: ['Owner rep', 'Accounting'], sentById: project.pmId, sentAt: fixedTs(-17, 9), note: 'Signed CO for billing' },
+    )
   })
 
   // Tie a few issues to the drawing revision they were found on
