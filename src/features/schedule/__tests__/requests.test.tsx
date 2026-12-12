@@ -34,7 +34,7 @@ describe('requests page', () => {
   it('edits an unscheduled request while approving: puts dates on it and changes the allocation', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/requests', 'u-dana-whitfield')
-    const card = await screen.findByRole('article', { name: 'P-1057 Change Order request' })
+    const card = await screen.findByRole('article', { name: 'HOWATLAN-0021157 Change Order request' })
     expect(within(card).getByText('No dates yet')).toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: /Approve and book/ }))
     const dialog = await screen.findByRole('dialog')
