@@ -25,9 +25,10 @@ import {
   SYSTEMS,
   VENDORS,
 } from './fixtures'
+import { seedNotifications } from './notifications'
 import { createRandom } from './random'
 
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 const AVATAR_COLORS = ['#001E62', '#0762C8', '#00ABFA', '#00BFB2', '#A5119E', '#FC9630', '#C10016']
 
@@ -540,28 +541,14 @@ export function buildSeed(): DemoDatabase {
     },
   )
 
-  // ---------- Notifications for the demo users ----------
-  const andyIssues = db.issues.filter((i) => db.issuePeople.some((p) => p.issueId === i.id && p.personId === 'u-andy-egan')).slice(0, 4)
-  andyIssues.forEach((i, n) => {
-    const project = db.projects.find((p) => p.id === i.projectId)!
-    db.notifications.push({
-      id: `n-seed-${n}`,
-      userId: 'u-andy-egan',
-      event: n === 0 ? 'issue.closed' : 'issue.changed',
-      title: `${project.code} T-${String(i.seq).padStart(4, '0')} ${n === 0 ? 'closed' : 'updated'}`,
-      body: i.title,
-      link: `/projects/${project.id}/issues/${i.id}`,
-      projectId: project.id,
-      read: n > 1,
-      createdAt: ts(-n, 9 + n),
-    })
-  })
-
   db.users.forEach((u) =>
     (['inApp', 'email', 'teams'] as const).forEach((channel) =>
       db.notificationPrefs.push({ userId: u.id, channel, frequency: channel === 'teams' && u.region === 'GCC India' ? 'daily' : 'instant' }),
     ),
   )
+
+  // ---------- Notifications and outbox, replayed through notify() ----------
+  seedNotifications(db)
 
   return db
 }

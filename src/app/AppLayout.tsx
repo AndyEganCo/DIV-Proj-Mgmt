@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { getCurrentUser, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV } from './nav'
@@ -89,6 +90,7 @@ export function AppLayout() {
             <Menu />
           </Button>
           <div className="flex-1" />
+          <NotificationBell />
           <Button
             variant="ghost"
             size="icon"

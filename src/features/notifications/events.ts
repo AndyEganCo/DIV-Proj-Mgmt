@@ -1,0 +1,72 @@
+import {
+  AlarmClock,
+  AtSign,
+  CalendarCheck,
+  CalendarClock,
+  CalendarX,
+  CircleCheck,
+  CirclePlus,
+  FileStack,
+  MessageSquare,
+  PackageCheck,
+  PackageX,
+  PenLine,
+  TriangleAlert,
+  UserCheck,
+  type LucideIcon,
+} from 'lucide-react'
+import { formatDistanceToNowStrict, isToday, isYesterday, parseISO, format } from 'date-fns'
+import type { NotificationEvent } from '@/data/types'
+
+type Tone = 'info' | 'warn' | 'danger' | 'done'
+
+export const EVENT_META: Record<NotificationEvent, { label: string; icon: LucideIcon; tone: Tone }> = {
+  'issue.created': { label: 'Issue created', icon: CirclePlus, tone: 'info' },
+  'issue.assigned': { label: 'Issue assigned', icon: UserCheck, tone: 'info' },
+  'issue.changed': { label: 'Issue updated', icon: PenLine, tone: 'info' },
+  'issue.commented': { label: 'New update', icon: MessageSquare, tone: 'info' },
+  'issue.mentioned': { label: 'Mention', icon: AtSign, tone: 'info' },
+  'issue.closed': { label: 'Issue closed', icon: CircleCheck, tone: 'done' },
+  'issue.dueSoon': { label: 'Due soon', icon: AlarmClock, tone: 'warn' },
+  'issue.pastDue': { label: 'Past due', icon: TriangleAlert, tone: 'danger' },
+  'assignment.booked': { label: 'Booked', icon: CalendarCheck, tone: 'info' },
+  'assignment.changed': { label: 'Booking changed', icon: CalendarClock, tone: 'info' },
+  'assignment.removed': { label: 'Booking removed', icon: CalendarX, tone: 'warn' },
+  'document.revised': { label: 'New revision', icon: FileStack, tone: 'info' },
+  'shipment.late': { label: 'Shipment late', icon: PackageX, tone: 'danger' },
+  'shipment.delivered': { label: 'Delivered', icon: PackageCheck, tone: 'done' },
+}
+
+/** Status colors carry meaning only: red late, orange soon, capri done. Everything else is brand blue. */
+export const TONE_CLASS: Record<Tone, string> = {
+  info: 'bg-div-blue/15 text-div-blue-deep dark:text-div-blue',
+  warn: 'bg-div-orange/15 text-[#a35a00] dark:text-div-orange',
+  danger: 'bg-div-red/15 text-div-red',
+  done: 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',
+}
+
+/** "5 min ago". A time a little in the future (clock skew, seeded jobs) reads as just now. */
+export function timeAgo(iso: string, ref = new Date()) {
+  const d = parseISO(iso)
+  if (d.getTime() > ref.getTime() - 45_000) return 'just now'
+  return `${formatDistanceToNowStrict(d)} ago`
+}
+
+export function dayLabel(iso: string) {
+  const d = parseISO(iso)
+  if (isToday(d)) return 'Today'
+  if (isYesterday(d)) return 'Yesterday'
+  return format(d, 'EEEE, MMM d')
+}
+
+/** Groups an already sorted list by local calendar day, keeping order. */
+export function groupByDay<T extends { createdAt: string }>(items: T[]) {
+  const groups: { label: string; items: T[] }[] = []
+  for (const item of items) {
+    const label = dayLabel(item.createdAt)
+    const last = groups.at(-1)
+    if (last?.label === label) last.items.push(item)
+    else groups.push({ label, items: [item] })
+  }
+  return groups
+}

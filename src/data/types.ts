@@ -235,6 +235,8 @@ export interface OutboxMessage {
   link: string
   event: NotificationEvent
   createdAt: ISODateTime
+  /** Set on a daily digest: the notices it rolls up */
+  digestItems?: { title: string; link: string }[]
 }
 
 export interface NotificationPref {

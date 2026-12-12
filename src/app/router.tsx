@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ComingSoon } from '@/components/ComingSoon'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { HomePage } from '@/features/home/HomePage'
+import { NotificationsPage } from '@/features/notifications/NotificationsPage'
+import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { AppLayout } from './AppLayout'
@@ -38,8 +40,8 @@ export const routes: RouteObject[] = [
           { path: 'issues', element: <ComingSoon title="All issues">Every issue across your projects with saved filters.</ComingSoon> },
           { path: 'schedule', element: <ComingSoon title="People board">Engineers by sprint, capacity heat map and requests.</ComingSoon> },
           { path: 'shipping', element: <ComingSoon title="Shipping">Inbound email queue, late shipments and tracking.</ComingSoon> },
-          { path: 'notifications', element: <ComingSoon title="Notifications" /> },
-          { path: 'outbox', element: <ComingSoon title="Email and Teams outbox">Every email and Teams post the app would have sent.</ComingSoon> },
+          { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'outbox', element: <OutboxPage /> },
           { path: 'admin', element: <ComingSoon title="Admin">Lists, users and notification defaults.</ComingSoon> },
           { path: '*', element: <Navigate to="/" replace /> },
         ],

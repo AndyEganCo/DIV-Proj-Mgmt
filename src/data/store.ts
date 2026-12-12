@@ -51,6 +51,28 @@ export function write<T>(fn: (db: DemoDatabase) => T): T {
   return result
 }
 
+/**
+ * Another tab (say, a second persona) wrote to the store: pick up its copy so
+ * this tab's bell and lists update live, with no reload.
+ */
+export function receiveExternalChange(raw: string | null) {
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw) as DemoDatabase
+    if (parsed.version !== DB_VERSION) return
+    db = parsed
+    listeners.forEach((l) => l())
+  } catch {
+    // ignore a partial or foreign write
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) receiveExternalChange(e.newValue)
+  })
+}
+
 export function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
