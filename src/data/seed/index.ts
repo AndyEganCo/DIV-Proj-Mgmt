@@ -150,7 +150,8 @@ export function buildSeed(): DemoDatabase {
       installDate: iso(pf.installOffset),
       substantialCompletion: iso(pf.completionOffset),
       pmId: pm.id,
-      sharePointUrl: `https://diversified.sharepoint.example/sites/DPC/Projects/${pf.number}`,
+      // Each project has its own DPC site; the numbered folders live in its Project library
+      sharePointUrl: `https://diversified.sharepoint.example/sites/${pf.number}/Project`,
       color: pf.color,
     })
 
