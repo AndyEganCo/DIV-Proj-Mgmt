@@ -127,6 +127,13 @@ function StartDialog({ projectId, kind, onClose }: { projectId: string; kind: Do
   const [sourceKey, setSourceKey] = useState('')
   const options = kind && sources ? sources[kind.kind] : []
   const guide = kind ? DOC_GUIDES[kind.kind] : null
+  const pickedKind = sourceKey.split(':')[0]
+  const addsToLog =
+    kind?.kind === 'rfi' && pickedKind !== 'rfi'
+      ? 'This adds a draft RFI to the RFI log. It stays a draft until you send it from the RFI page.'
+      : kind?.kind === 'changeOrder' && pickedKind !== 'changeOrder' && pickedKind !== 'document'
+        ? 'This adds a change order to the CO log for pricing. Edits here update it until it goes to review.'
+        : null
 
   const start = async () => {
     if (!kind) return
@@ -171,6 +178,7 @@ function StartDialog({ projectId, kind, onClose }: { projectId: string; kind: Do
                 ))}
               </ul>
             </div>
+            {addsToLog && <p className="text-sm">{addsToLog}</p>}
             <p className="text-xs text-muted-foreground">Template: {kind.template}</p>
           </div>
         )}
