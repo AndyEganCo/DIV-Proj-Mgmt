@@ -17,6 +17,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { getCurrentUser, isAdmin, listMyNotifications, resetDemo, signOut } from '@/data/api'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { NAV } from './nav'
@@ -90,6 +91,7 @@ export function AppLayout() {
             <Menu />
           </Button>
           <div className="flex-1" />
+          <NotificationBell />
           <NewIssueButton compact className="max-sm:size-9 max-sm:px-0" />
           <Button
             variant="ghost"

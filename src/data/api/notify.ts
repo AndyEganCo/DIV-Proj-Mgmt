@@ -1,5 +1,5 @@
 import { newId } from '../store'
-import type { DemoDatabase, Id, NotificationEvent } from '../types'
+import type { DemoDatabase, Id, NotificationChannel, NotificationEvent, NotificationFrequency } from '../types'
 
 export interface NotifyInput {
   event: NotificationEvent
@@ -9,6 +9,13 @@ export interface NotifyInput {
   body: string
   link: string
   projectId: Id | null
+  /** When it happened. Defaults to now. The seed uses this to replay history. */
+  at?: string
+}
+
+/** A person's setting for one channel. Missing settings mean instant. */
+export function prefFor(db: DemoDatabase, userId: Id, channel: NotificationChannel): NotificationFrequency {
+  return db.notificationPrefs.find((p) => p.userId === userId && p.channel === channel)?.frequency ?? 'instant'
 }
 
 /**
@@ -19,7 +26,7 @@ export interface NotifyInput {
  */
 export function notify(db: DemoDatabase, input: NotifyInput) {
   const recipients = [...new Set(input.recipientIds)].filter((id) => id && id !== input.actorId)
-  const createdAt = new Date().toISOString()
+  const createdAt = input.at ?? new Date().toISOString()
   const emailTo: string[] = []
   const teamsTo: string[] = []
 
@@ -32,8 +39,7 @@ export function notify(db: DemoDatabase, input: NotifyInput) {
       continue
     }
     if (!user) continue
-    const pref = (channel: 'inApp' | 'email' | 'teams') =>
-      db.notificationPrefs.find((p) => p.userId === userId && p.channel === channel)?.frequency ?? 'instant'
+    const pref = (channel: NotificationChannel) => prefFor(db, userId, channel)
     if (pref('inApp') !== 'off') {
       db.notifications.unshift({
         id: newId('n'),
@@ -47,6 +53,7 @@ export function notify(db: DemoDatabase, input: NotifyInput) {
         createdAt,
       })
     }
+    // Daily digest people get one rollup a day instead (sendDailyDigest)
     if (pref('email') === 'instant') emailTo.push(user.email)
     if (pref('teams') === 'instant') teamsTo.push(user.name)
   }

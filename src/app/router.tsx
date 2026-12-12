@@ -8,6 +8,8 @@ import { DocumentsTab } from '@/features/documents/DocumentsTab'
 import { HomePage } from '@/features/home/HomePage'
 import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
 import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
+import { NotificationsPage } from '@/features/notifications/NotificationsPage'
+import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
@@ -48,8 +50,8 @@ export const routes: RouteObject[] = [
           { path: 'issues', element: <AllIssuesPage /> },
           { path: 'schedule', element: <SchedulePage /> },
           { path: 'shipping', element: <ShippingPage /> },
-          { path: 'notifications', element: <ComingSoon title="Notifications" /> },
-          { path: 'outbox', element: <ComingSoon title="Email and Teams outbox">Every email and Teams post the app would have sent.</ComingSoon> },
+          { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'outbox', element: <OutboxPage /> },
           { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
