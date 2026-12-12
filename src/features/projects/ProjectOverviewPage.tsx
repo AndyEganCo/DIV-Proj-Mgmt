@@ -24,6 +24,7 @@ import type { IssueStatus, ProjectRole } from '@/data/types'
 import { formatDate, now } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
+import { ClientActionItemsCard, FinancialsCard, KeyPeopleCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
 import { useProjectOverview } from './hooks'
 import { STAGE_LABEL, STAGES } from './stage'
 
@@ -60,16 +61,21 @@ export function ProjectOverviewPage() {
     <div className="space-y-6">
       <Hero data={data} />
       <Stats data={data} base={base} />
+      <ProjectStatusStrip projectId={data.project.id} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <IssuesByStatus data={data} base={base} />
           <PastDueList data={data} base={base} />
+          <ScheduleCard projectId={data.project.id} />
+          <ClientActionItemsCard projectId={data.project.id} />
+          <FinancialsCard projectId={data.project.id} />
           <RecentActivity items={data.recentActivity} base={base} />
           <SlotCards data={data} base={base} />
         </div>
         <div className="min-w-0 space-y-6">
           <ChecklistProgressCard projectId={data.project.id} />
           <Team data={data} base={base} />
+          <KeyPeopleCard projectId={data.project.id} />
           <SharePointCard data={data} />
         </div>
       </div>

@@ -10,6 +10,7 @@ export function actionLabel(link: string, digest = false) {
   if (link.includes('/documents')) return 'Open document'
   if (link.includes('/shipping')) return 'Open shipping'
   if (link.startsWith('/schedule')) return 'Open people board'
+  if (/\/status\/[^/]+$/.test(link)) return 'Open status report'
   return 'Open in Project Hub'
 }
 
