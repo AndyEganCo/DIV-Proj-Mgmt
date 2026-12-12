@@ -142,6 +142,7 @@ export function buildSeed(): DemoDatabase {
     milestones: [],
     billingLines: [],
     statusReports: [],
+    scheduleTasks: [],
     siteLogs: [],
     rfis: [],
     submittals: [],

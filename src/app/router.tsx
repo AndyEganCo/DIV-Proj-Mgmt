@@ -23,6 +23,7 @@ import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { ProjectSchedulePage } from '@/features/project-schedule/ProjectSchedulePage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
 import { RisksTab } from '@/features/risks/RisksTab'
@@ -121,6 +122,7 @@ export const routes: RouteObject[] = [
               { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
+              { path: 'schedule', element: <ProjectSchedulePage /> },
               { path: 'change-orders', element: <ChangeOrdersTab /> },
               { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> },
               { path: 'budget', element: <BudgetTab /> },
