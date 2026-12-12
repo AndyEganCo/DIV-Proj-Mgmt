@@ -1171,6 +1171,7 @@ export interface DemoDatabase {
   serviceTickets: ServiceTicket[]
   lessons: Lesson[]
   projectTemplates: ProjectTemplate[]
+  issuePins: IssuePin[]
 }
 
 // ---------- Risk register ----------
@@ -1418,4 +1419,19 @@ export interface ProjectTemplate {
   lessonIds: Id[]
   createdById: Id
   createdAt: ISODateTime
+}
+
+// ---------- Floor plans and issue pins (extended #63) ----------
+
+/** Where an issue sits on a floor plan sheet. x and y are fractions of the sheet, 0 to 1. */
+export interface IssuePin {
+  id: Id
+  projectId: Id
+  issueId: Id
+  building: string
+  floor: string
+  x: number
+  y: number
+  createdAt: ISODateTime
+  createdById: Id
 }

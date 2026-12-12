@@ -33,6 +33,7 @@ import { ForecastPage } from '@/features/forecast/ForecastPage'
 import { ServiceTab } from '@/features/service/ServiceTab'
 import { LessonsPage } from '@/features/lessons/LessonsPage'
 import { ProjectLessonsTab } from '@/features/lessons/ProjectLessonsTab'
+import { PlansTab } from '@/features/plans/PlansTab'
 import { PunchListPage } from '@/features/punch/PunchListPage'
 import { PunchReportPage } from '@/features/punch/PunchReportPage'
 import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
@@ -123,6 +124,7 @@ export const routes: RouteObject[] = [
               { path: 'labels', element: <LabelsTab /> },
               { path: 'service', element: <ServiceTab /> },
               { path: 'lessons', element: <ProjectLessonsTab /> },
+              { path: 'plans', element: <PlansTab /> },
               { path: 'team', element: <ComingSoon title="Team and schedule">Who is booked on this project and when.</ComingSoon> },
             ],
           },
