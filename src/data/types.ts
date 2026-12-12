@@ -197,7 +197,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'drawings'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'drawings' | 'milestone' | 'statusReport' | 'viewScope' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'service' | 'changeOrder' | 'siteLog' | 'scheduleTask' | 'generatedDocument' | 'purchaseOrder'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -564,6 +564,8 @@ export interface PurchaseOrder {
   vendor: string
   orderedAt: ISODate
   neededBy: ISODate
+  /** Built from the D365 Items Required. Hub only POs (none in production) leave it unset. */
+  fromIr?: boolean
 }
 
 export interface PoLine {
@@ -574,6 +576,8 @@ export interface PoLine {
   qty: number
   receivedQty: number
   room: string
+  /** The Items Required line this PO line buys. Unset when the line is not on the IR. */
+  irLineId?: Id | null
 }
 
 export type ShipmentStatus = 'Ordered' | 'Shipped' | 'In Transit' | 'Delayed' | 'Delivered' | 'Received'
