@@ -19,6 +19,7 @@ const TABS = [
   { to: 'rfis', label: 'RFIs' },
   { to: 'submittals', label: 'Submittals' },
   { to: 'documents', label: 'Documents' },
+  { to: 'equipment', label: 'Equipment' },
   { to: 'shipping', label: 'Shipping' },
   { to: 'status', label: 'Status report' },
   { to: 'risks', label: 'Risks' },

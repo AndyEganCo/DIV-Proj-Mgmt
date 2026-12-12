@@ -10,6 +10,7 @@ import {
   listChecklistAssignees,
   listChecklists,
   logIssueFromChecklistLine,
+  markSectionDone,
   removeChecklistLine,
   signInAs,
   signOffChecklist,
@@ -336,5 +337,28 @@ describe('checklist api', () => {
     expect(s.byChecklist.find((c) => c.name === 'Computer set up')?.where).toBe('Control Booth, ENG PC 1')
     expect(s.progress.percent).toBeGreaterThan(0)
     expect(s.progress.percent).toBeLessThan(100)
+  })
+})
+
+describe('markSectionDone', () => {
+  beforeEach(() => {
+    resetDemo()
+    signInAs('u-wes-harlan')
+  })
+
+  it('marks only the open tasks in one section done, with an audit row each', async () => {
+    const before = read().checklists.find((c) => c.id === 'cl-1042-3')!
+    const sectionId = before.items[14].sectionId
+    const others = before.items.filter((i) => i.sectionId !== sectionId).map((i) => i.result)
+    const open = before.items.filter((i) => i.sectionId === sectionId && !i.result).length
+    const activity = read().activity.length
+    expect(await markSectionDone('cl-1042-3', sectionId)).toBe(open)
+    const after = read().checklists.find((c) => c.id === 'cl-1042-3')!
+    const section = after.items.filter((i) => i.sectionId === sectionId)
+    expect(section.every((i) => i.result)).toBe(true)
+    expect(after.items[14].result).toBe('fail')
+    expect(after.items.filter((i) => i.sectionId !== sectionId).map((i) => i.result)).toEqual(others)
+    expect(read().activity.length).toBe(activity + open)
+    expect(await markSectionDone('cl-1042-3', sectionId)).toBe(0)
   })
 })

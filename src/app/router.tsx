@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { EquipmentTab } from '@/features/equipment/EquipmentTab'
 import { ComingSoon } from '@/components/ComingSoon'
 import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
@@ -107,6 +108,7 @@ export const routes: RouteObject[] = [
               { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
               { path: 'submittals', element: <SubmittalLogPage /> },
               { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
+              { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'status', element: <StatusReportsTab /> },
               { path: 'status/:reportId', element: <StatusReportsTab /> },
