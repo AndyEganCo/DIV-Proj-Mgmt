@@ -44,6 +44,10 @@ import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
+import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
+import { RfiLogPage } from '@/features/workflows/RfiLogPage'
+import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
+import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
 import { ApprovalsPage } from '@/features/timesheets/ApprovalsPage'
 import { TimesheetPage } from '@/features/timesheets/TimesheetPage'
 import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
@@ -106,6 +110,10 @@ export const routes: RouteObject[] = [
               { path: 'meeting/minutes/:minutesId', element: <MinutesPage /> },
               { path: 'documents', element: <DocumentsTab /> },
               { path: 'documents/:documentId', element: <DocumentPage /> },
+              { path: 'rfis', element: <RfiLogPage /> },
+              { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
+              { path: 'submittals', element: <SubmittalLogPage /> },
+              { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
               { path: 'equipment', element: <EquipmentTab /> },
               { path: 'shipping', element: <ProjectShippingPage /> },
               { path: 'change-orders', element: <ChangeOrdersTab /> },
