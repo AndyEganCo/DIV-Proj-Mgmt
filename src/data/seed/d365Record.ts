@@ -334,6 +334,8 @@ function buildHeader(db: DemoDatabase, project: Project, f: HeaderFixture): D365
   }
 }
 
+const isTbd = (l: ItemRequirement) => /^DIV-A5000000[12]$/.test(l.itemNumber)
+
 const RMA_NONE: ItemRequirement['rma'] = { open: false, consumed: false, returnedQty: 0, replacement: false, qtyConsumed: 0, nonConsumed: false, qtyNonConsumed: 0 }
 
 /**
@@ -551,6 +553,21 @@ function buildItems(db: DemoDatabase, project: Project): ItemRequirement[] {
   if (project.code === 'P-1042') {
     const proj = items.find((l) => l.partNumber === 'UDX-4K32' && l.receivedQty > 0)
     if (proj) proj.rma = { ...RMA_NONE, open: true, returnedQty: 1, replacement: true }
+  }
+
+  // Size the gear to the job: equipment sell lands near half the contract, the rest is labor and services
+  const priced2 = items.filter((l) => !isTbd(l) && l.extPrice > 0)
+  const sell = priced2.reduce((n, l) => n + l.extPrice, 0)
+  const target = (project.contractValue ?? 500000) * 0.5
+  if (sell > 0) {
+    const f = target / sell
+    const r2 = (n: number) => Math.round(n * 100) / 100
+    priced2.forEach((l) => {
+      l.unitCost = r2(l.unitCost * f)
+      l.unitPrice = r2(l.unitPrice * f)
+      l.extCost = r2(l.unitCost * l.qty)
+      l.extPrice = r2(l.unitPrice * l.qty)
+    })
   }
 
   // Lines have no modification earlier than the record itself
