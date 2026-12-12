@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'siteLog'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'rfi' | 'submittal' | 'risk' | 'minutes' | 'expense' | 'conversion' | 'siteLog'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -247,6 +247,11 @@ export type NotificationEvent =
   | 'project.roleAssigned'
   | 'statusReport.published'
   | 'siteLog.submitted'
+  | 'rfi.sent'
+  | 'rfi.answered'
+  | 'rfi.closed'
+  | 'submittal.submitted'
+  | 'submittal.returned'
   | 'risk.assigned'
   | 'minutes.published'
   | 'expense.submitted'
@@ -773,7 +778,8 @@ export interface StatusReportSnapshot {
   phaseIndex: number
   phaseEstCompletion: ISODate | null
   milestones: { name: string; start: ISODate; target: ISODate; percentComplete: number; state: MilestoneState }[]
-  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean }[]
+  /** Open client action items and RFIs. issueId holds the RFI id on an RFI row (older snapshots have issues only). */
+  actionItems: { issueId: Id; number: string; title: string; assignedTo: string; dueDate: ISODate | null; pastDue: boolean; kind?: 'issue' | 'rfi'; link?: string }[]
   financials: {
     originalContract: number
     executedDate: ISODate | null
@@ -802,95 +808,117 @@ export interface StatusReport {
   publishedAt: ISODateTime | null
 }
 
-// ---------- Daily site logs ----------
+// ---------- RFIs and submittals ----------
 
-export const SITE_WEATHER = ['Clear', 'Cloudy', 'Rain', 'Snow', 'Hot', 'Cold', 'Windy', 'Indoors only'] as const
-export type SiteWeather = (typeof SITE_WEATHER)[number]
-
-export const DELAY_CAUSES = [
-  'Waiting on GC',
-  'Other trades in the way',
-  'Material not on site',
-  'Site access',
-  'Power or network not ready',
-  'Owner change',
-  'Design question or RFI',
-  'Weather',
-  'Crew short',
-] as const
-export type DelayCause = (typeof DELAY_CAUSES)[number]
-
-/** One person on site. Div staff link a user; subs are typed in with their company. */
-export interface SiteLogCrew {
+/** A Div user or an outside contact (architect, GC, owner rep). */
+export interface PartyRef {
+  kind: 'user' | 'contact'
   id: Id
-  userId: Id | null
-  name: string
-  company: string
-  hours: number
 }
 
-/** Work done in one room or on one system */
-export interface SiteLogWork {
-  id: Id
-  /** Room or system name as the crew calls it */
-  area: string
-  locationId: Id | null
-  description: string
-}
+export const RFI_STATUSES = ['Draft', 'Open', 'Answered', 'Closed', 'Void'] as const
+export type RfiStatus = (typeof RFI_STATUSES)[number]
+export type RfiImpact = 'None' | 'Yes' | 'TBD'
 
-export interface SiteLogDelay {
-  id: Id
-  cause: DelayCause
-  /** Crew hours lost */
-  hoursLost: number
-  description: string
-}
-
-export type DeliveryCondition = 'Good' | 'Damaged' | 'Short'
-
-/** Gear that showed up on site, tied to the PO and shipment where we have one */
-export interface SiteLogDelivery {
-  id: Id
-  shipmentId: Id | null
-  poNumber: string
-  description: string
-  condition: DeliveryCondition
-  note: string
-}
-
-export interface SiteLogPhoto {
-  id: Id
-  name: string
-  /** data: URL or public path in the demo */
-  url: string
-  caption: string
-}
-
-export interface SiteLogSafety {
-  toolboxTalk: string
-  incidents: number
-  notes: string
-}
-
-/** The install lead's report for one project on one day. Signed logs are locked. */
-export interface SiteLog {
+/** A request for information sent to the architect, engineer, GC or owner. Display as RFI-001. */
+export interface Rfi {
   id: Id
   projectId: Id
-  date: ISODate
-  status: 'draft' | 'signed'
-  weather: SiteWeather | ''
-  crew: SiteLogCrew[]
-  work: SiteLogWork[]
-  delays: SiteLogDelay[]
-  deliveries: SiteLogDelivery[]
-  safety: SiteLogSafety
-  photos: SiteLogPhoto[]
-  notes: string
+  /** Permanent per project sequence */
+  seq: number
+  subject: string
+  question: string
+  /** What Div proposes, so the reviewer can just say yes */
+  proposal: string
+  /** CSI spec section, e.g. 27 41 16 */
+  specSection: string
+  /** Sheet or detail, e.g. AV-501 detail 3 */
+  drawingRef: string
+  /** Drawing set and revision the question is about */
+  documentId: Id | null
+  revisionId: Id | null
+  /** Issue the RFI came from, if any */
+  issueId: Id | null
+  status: RfiStatus
+  /** Who has to act next. null when closed or void. */
+  ballInCourt: PartyRef | null
+  /** Who must answer */
+  assignedTo: PartyRef
+  /** Div person who wrote and owns the RFI */
   authorId: Id
-  signedById: Id | null
-  signedAt: ISODateTime | null
+  /** Copied on every send and answer */
+  distribution: PartyRef[]
+  costImpact: RfiImpact
+  scheduleImpact: RfiImpact
+  dueDate: ISODate | null
+  sentAt: ISODateTime | null
+  answeredAt: ISODateTime | null
+  closedAt: ISODateTime | null
+  /** Shown on the client status report RFI log */
+  clientVisible: boolean
   createdAt: ISODateTime
   updatedAt: ISODateTime
+}
+
+export const SUBMITTAL_STATUSES = ['Draft', 'Submitted', 'Returned', 'Closed'] as const
+export type SubmittalStatus = (typeof SUBMITTAL_STATUSES)[number]
+export const SUBMITTAL_ACTIONS = ['Approved', 'Approved as noted', 'Revise and resubmit', 'Rejected'] as const
+export type SubmittalAction = (typeof SUBMITTAL_ACTIONS)[number]
+export const SUBMITTAL_TYPES = ['Product data', 'Shop drawings', 'Samples', 'Mockup', 'O&M manuals', 'Warranty'] as const
+export type SubmittalType = (typeof SUBMITTAL_TYPES)[number]
+
+/** A package sent for review and approval before Div orders or installs. Display as SUB-001 Rev 0. */
+export interface Submittal {
+  id: Id
+  projectId: Id
+  seq: number
+  /** 0 for the first submission, +1 for each resubmittal */
+  revision: number
+  title: string
+  type: SubmittalType
+  specSection: string
+  /** Submittal document in Documents, if the package lives there */
+  documentId: Id | null
+  /** Document revision sent with the current submission */
+  revisionId: Id | null
+  status: SubmittalStatus
+  /** The reviewer's action on the latest return */
+  action: SubmittalAction | null
+  ballInCourt: PartyRef | null
+  /** Architect or engineer who reviews it */
+  reviewer: PartyRef
+  /** Div person who prepares it */
+  preparedById: Id
+  distribution: PartyRef[]
+  dueDate: ISODate | null
+  /** Date the gear has to be on site, which drives the order date */
+  requiredOnSite: ISODate | null
+  leadTimeDays: number | null
+  submittedAt: ISODateTime | null
+  returnedAt: ISODateTime | null
+  closedAt: ISODateTime | null
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
+export type WorkflowMessageKind = 'question' | 'response' | 'answer' | 'submitted' | 'review' | 'note'
+
+/** One entry in an RFI or submittal thread, with any attachments. */
+export interface WorkflowMessage {
+  id: Id
+  itemKind: 'rfi' | 'submittal'
+  itemId: Id
+  author: PartyRef
+  /** Div person who logged it, when it came in by email from an outside party */
+  loggedById: Id | null
+  kind: WorkflowMessageKind
+  body: string
+  /** Reviewer action, on a submittal review */
+  action?: SubmittalAction
+  /** Submittal revision this entry belongs to */
+  revision?: number
+  attachments: { name: string; url: string }[]
+  createdAt: ISODateTime
 }
 
 // ---------- D365 project record (header and Items Required) ----------
@@ -1051,6 +1079,97 @@ export interface ItemRequirement {
   modifiedAt: ISODateTime
 }
 
+// ---------- Daily site logs ----------
+
+export const SITE_WEATHER = ['Clear', 'Cloudy', 'Rain', 'Snow', 'Hot', 'Cold', 'Windy', 'Indoors only'] as const
+export type SiteWeather = (typeof SITE_WEATHER)[number]
+
+export const DELAY_CAUSES = [
+  'Waiting on GC',
+  'Other trades in the way',
+  'Material not on site',
+  'Site access',
+  'Power or network not ready',
+  'Owner change',
+  'Design question or RFI',
+  'Weather',
+  'Crew short',
+] as const
+export type DelayCause = (typeof DELAY_CAUSES)[number]
+
+/** One person on site. Div staff link a user; subs are typed in with their company. */
+export interface SiteLogCrew {
+  id: Id
+  userId: Id | null
+  name: string
+  company: string
+  hours: number
+}
+
+/** Work done in one room or on one system */
+export interface SiteLogWork {
+  id: Id
+  /** Room or system name as the crew calls it */
+  area: string
+  locationId: Id | null
+  description: string
+}
+
+export interface SiteLogDelay {
+  id: Id
+  cause: DelayCause
+  /** Crew hours lost */
+  hoursLost: number
+  description: string
+}
+
+export type DeliveryCondition = 'Good' | 'Damaged' | 'Short'
+
+/** Gear that showed up on site, tied to the PO and shipment where we have one */
+export interface SiteLogDelivery {
+  id: Id
+  shipmentId: Id | null
+  poNumber: string
+  description: string
+  condition: DeliveryCondition
+  note: string
+}
+
+export interface SiteLogPhoto {
+  id: Id
+  name: string
+  /** data: URL or public path in the demo */
+  url: string
+  caption: string
+}
+
+export interface SiteLogSafety {
+  toolboxTalk: string
+  incidents: number
+  notes: string
+}
+
+/** The install lead's report for one project on one day. Signed logs are locked. */
+export interface SiteLog {
+  id: Id
+  projectId: Id
+  date: ISODate
+  status: 'draft' | 'signed'
+  weather: SiteWeather | ''
+  crew: SiteLogCrew[]
+  work: SiteLogWork[]
+  delays: SiteLogDelay[]
+  deliveries: SiteLogDelivery[]
+  safety: SiteLogSafety
+  photos: SiteLogPhoto[]
+  notes: string
+  authorId: Id
+  signedById: Id | null
+  signedAt: ISODateTime | null
+  createdAt: ISODateTime
+  updatedAt: ISODateTime
+}
+
 // ---------- The whole demo database ----------
 
 // ---------- Sales handoff: projects converted in D365 ----------
@@ -1128,7 +1247,9 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
-  siteLogs: SiteLog[]
+  rfis: Rfi[]
+  submittals: Submittal[]
+  workflowMessages: WorkflowMessage[]
   d365Projects: D365ProjectHeader[]
   itemRequirements: ItemRequirement[]
   risks: Risk[]
@@ -1137,6 +1258,7 @@ export interface DemoDatabase {
   timesheets: Timesheet[]
   expenses: Expense[]
   clientUpdates: ClientUpdate[]
+  siteLogs: SiteLog[]
 }
 
 // ---------- Risk register ----------
