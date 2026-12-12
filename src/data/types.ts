@@ -72,7 +72,7 @@ export type ProjectStage =
 
 export interface Project {
   id: Id
-  /** D365 project number, e.g. HOWATLAN-24017 */
+  /** D365 Project ID, e.g. HOWATLAN-0021142: team prefix, a dash, then a 7 digit number. See D365ProjectHeader. */
   number: string
   /** Short code used in issue numbers, e.g. P-1042 */
   code: string
@@ -192,7 +192,7 @@ export interface IssueComment {
 
 export interface ActivityEntry {
   id: Id
-  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'conversion'
+  entity: 'issue' | 'assignment' | 'document' | 'shipment' | 'checklist' | 'milestone' | 'statusReport' | 'timesheet' | 'risk' | 'minutes' | 'expense' | 'conversion'
   entityId: Id
   projectId: Id | null
   actorId: Id
@@ -248,6 +248,10 @@ export type NotificationEvent =
   | 'statusReport.published'
   | 'risk.assigned'
   | 'minutes.published'
+  | 'expense.submitted'
+  | 'expense.approved'
+  | 'expense.rejected'
+  | 'client.weeklyUpdate'
   | 'timesheet.submitted'
   | 'timesheet.approved'
   | 'timesheet.returned'
@@ -795,6 +799,164 @@ export interface StatusReport {
   publishedAt: ISODateTime | null
 }
 
+// ---------- D365 project record (header and Items Required) ----------
+
+/** D365 "Project status" field: where the job is in the delivery lifecycle. */
+export const D365_PROJECT_STATUSES = ['New', 'Planning', 'Integration', 'Close-out', 'Complete', 'Canceled'] as const
+export type D365ProjectStatus = (typeof D365_PROJECT_STATUSES)[number]
+/** D365 "Project stage" field: accounting stage, not the delivery stage. */
+export type D365ProjectStage = 'In process' | 'Cost Complete'
+export type D365ProjectType = 'Fixed-price' | 'Time and material' | 'Internal'
+export type D365WbsStatus = 'Currently published' | 'Draft'
+
+/**
+ * A person named on the D365 record. D365 stores workers by name; userId links
+ * the hub user when one matches (sales, accounting and coordinators have no login).
+ */
+export interface D365Worker {
+  name: string
+  userId: Id | null
+}
+
+/**
+ * The D365 project header (Projects > General). One row per project, keyed by
+ * projectId. Field names follow the D365 labels; docs/d365-mapping.md lists each one.
+ * Read only in the hub: D365 is the source of truth and the sync overwrites it.
+ */
+export interface D365ProjectHeader {
+  projectId: Id
+  // Project
+  /** D365 Project ID, same as Project.number */
+  d365ProjectId: string
+  /** Team and office prefix of the Project ID, e.g. HOWATLAN. See PROJECT_ID_PREFIXES. */
+  idPrefix: string
+  projectName: string
+  projectType: D365ProjectType
+  /** Project group, e.g. FPP (fixed price project) */
+  projectGroup: string
+  legalEntity: string
+  // Customer
+  projectStage: D365ProjectStage
+  /** Customer account, e.g. C009709 */
+  customerAccount: string
+  customerName: string
+  /** Project contract ID, e.g. CNTR-000061541 */
+  contractId: string
+  defaultInvoiceAccount: string | null
+  /** Customer contact email on the record */
+  customerEmail: string | null
+  /** Customer PO number. Often a note such as "Signed Contract" */
+  customerPoNumber: string | null
+  /** Free-form text: risk tier and converted contract value notes */
+  freeFormText: string
+  projectStatus: D365ProjectStatus
+  projectReviewNotes: string | null
+  // Responsible
+  accountExecutive: D365Worker | null
+  projectManager: D365Worker | null
+  projectController: D365Worker | null
+  buyer: D365Worker | null
+  designEngineer: D365Worker | null
+  salesEngineer: D365Worker | null
+  projectCoordinator: D365Worker | null
+  programManager: D365Worker | null
+  // Contract vehicle and dates
+  contractVehicle: string | null
+  createdDate: ISODate
+  projectedStartDate: ISODate
+  projectedEndDate: ISODate
+  extensionDate: ISODate | null
+  actualStartDate: ISODate | null
+  actualEndDate: ISODate | null
+  /** "Date project was set to finished" */
+  finishedDate: ISODate | null
+  integrationSource: string | null
+  // CRM and WBS
+  certifiedPayroll: boolean
+  crmOpportunityId: string
+  crmQuotationId: string
+  crmParentQuotationId: string | null
+  boxSale: boolean
+  overrideWbs: boolean
+  /** WBS version, e.g. 45.00 */
+  versionId: number
+  wbsStatus: D365WbsStatus
+  createdWithProject20: boolean
+  // Money (Projects list view)
+  contractValue: number
+  serviceProjectValue: number
+  // Hypercare and service project
+  hypercareAmbassador: D365Worker | null
+  originalProjectId: string | null
+  serviceProjectId: string | null
+  serviceStartDate: ISODate | null
+  serviceEndDate: ISODate | null
+  /** When the mock sync last pulled this record */
+  lastSyncedAt: ISODateTime
+}
+
+export type ItemLineStatus = 'Open order' | 'Invoiced' | 'Canceled'
+export type ItemPoLineStatus = 'Open order' | 'Received' | 'Invoiced' | 'Canceled'
+export type ItemCategory = 'Equipment' | 'Material' | 'Manufacturer Services' | 'Labor'
+
+/**
+ * One D365 Items Required (IR) line: the project order line that procurement buys
+ * from. Every column of the D365 "Order lines" export is here; docs/d365-mapping.md maps them.
+ * Money is USD. Costs never show in the client portal.
+ */
+export interface ItemRequirement {
+  id: Id
+  projectId: Id
+  lineNumber: number
+  /** WBS task the line is budgeted under, e.g. 3 Video System */
+  wbsId: string
+  task: string
+  /** D365 item number, e.g. DIV-A50536102. DIV-A50000001/2 are the TBD equipment and material buckets. */
+  itemNumber: string
+  /** Owner furnished equipment */
+  ofe: boolean
+  releasedToOrder: boolean
+  notes: string | null
+  engineeringNotes: string | null
+  manufacturer: string
+  partNumber: string
+  description: string
+  qty: number
+  unitCost: number
+  extCost: number
+  unitPrice: number
+  extPrice: number
+  requestedShipDate: ISODate | null
+  vendorQuote: string | null
+  /** D365 PO number, e.g. PO-4501. Links PurchaseOrder.number. */
+  poNumber: string | null
+  eta: ISODate | null
+  poConfirmedDeliveryDate: ISODate | null
+  poTrackingNumber: string | null
+  poReceiptDate: ISODate | null
+  receivedQty: number
+  reservationQty: number
+  deliverRemainder: number
+  wbsNotes: string | null
+  lineStatus: ItemLineStatus
+  poLineStatus: ItemPoLineStatus | null
+  poVendorName: string | null
+  poVendorAccount: string | null
+  vspVendorAccount: string | null
+  rma: { open: boolean; consumed: boolean; returnedQty: number; replacement: boolean; qtyConsumed: number; nonConsumed: boolean; qtyNonConsumed: number }
+  originalQty: number
+  netQty: number
+  /** CRM system (the quote section), or CO-01 for change order lines */
+  crmSystem: string | null
+  lineProperty: string
+  category: ItemCategory
+  activityNumber: string
+  /** Misc. / Freeform */
+  freeform: string | null
+  modifiedBy: string
+  modifiedAt: ISODateTime
+}
+
 // ---------- The whole demo database ----------
 
 // ---------- Sales handoff: projects converted in D365 ----------
@@ -872,10 +1034,14 @@ export interface DemoDatabase {
   milestones: Milestone[]
   billingLines: BillingLine[]
   statusReports: StatusReport[]
+  d365Projects: D365ProjectHeader[]
+  itemRequirements: ItemRequirement[]
   risks: Risk[]
   minutes: MeetingMinutes[]
   racks: Rack[]
   timesheets: Timesheet[]
+  expenses: Expense[]
+  clientUpdates: ClientUpdate[]
 }
 
 // ---------- Risk register ----------
@@ -986,4 +1152,48 @@ export interface Timesheet {
   decidedAt: ISODateTime | null
   /** Why it was returned, or an approver's comment */
   decisionNote: string
+}
+
+// ---------- Travel and expenses ----------
+
+export const EXPENSE_CATEGORIES = ['Airfare', 'Hotel', 'Rental car', 'Mileage', 'Meals', 'Per diem', 'Parking and tolls', 'Materials', 'Other'] as const
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+export type ExpenseStatus = 'Draft' | 'Submitted' | 'Approved' | 'Rejected'
+
+export interface Expense {
+  id: Id
+  userId: Id
+  /** null for overhead, e.g. a training trip */
+  projectId: Id | null
+  date: ISODate
+  category: ExpenseCategory
+  vendor: string
+  /** US dollars. Mileage is miles times the rate. */
+  amount: number
+  miles: number | null
+  note: string
+  /** Receipt photo as a data URL, or null */
+  receiptUrl: string | null
+  /** Fields the receipt reader filled, for the "read from receipt" hint */
+  readFromReceipt: boolean
+  status: ExpenseStatus
+  submittedAt: ISODateTime | null
+  decidedById: Id | null
+  decidedAt: ISODateTime | null
+  decisionNote: string
+  createdAt: ISODateTime
+}
+
+// ---------- Weekly client update email ----------
+
+/** A weekly update email sent to the client, built from a published status report */
+export interface ClientUpdate {
+  id: Id
+  projectId: Id
+  statusReportId: Id | null
+  subject: string
+  body: string
+  toContactIds: Id[]
+  sentById: Id
+  sentAt: ISODateTime
 }
