@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { GATE_COOKIE, gateToken, handleGate, readCookie, safeNext } from './siteGate.ts'
+
+const PW = 'test-password'
+const base = 'https://example.com'
+
+async function signedInCookie() {
+  return `${GATE_COOKIE}=${await gateToken(PW)}`
+}
+
+describe('site gate', () => {
+  it('shows the password page for any path without a cookie', async () => {
+    for (const path of ['/', '/projects/p-1042', '/assets/index.js', '/index.html']) {
+      const res = await handleGate(new Request(base + path), PW)
+      expect(res?.status).toBe(401)
+      const html = await res!.text()
+      expect(html).toContain('name="password"')
+      expect(html).not.toContain(PW)
+    }
+  })
+
+  it('lets requests through with a valid cookie', async () => {
+    const res = await handleGate(new Request(base + '/projects', { headers: { cookie: await signedInCookie() } }), PW)
+    expect(res).toBeNull()
+  })
+
+  it('rejects a cookie made from a different password', async () => {
+    const res = await handleGate(new Request(base + '/', { headers: { cookie: `${GATE_COOKIE}=${await gateToken('old')}` } }), PW)
+    expect(res?.status).toBe(401)
+  })
+
+  it('sets the cookie and redirects on the right password', async () => {
+    const body = new URLSearchParams({ password: PW, next: '/schedule?week=2' })
+    const res = await handleGate(new Request(base + '/__gate', { method: 'POST', body }), PW)
+    expect(res?.status).toBe(303)
+    expect(res?.headers.get('location')).toBe('/schedule?week=2')
+    const cookie = res?.headers.get('set-cookie') ?? ''
+    expect(cookie).toContain('HttpOnly')
+    expect(cookie).toContain('Secure')
+    expect(cookie).not.toContain(PW)
+    expect(readCookie(cookie.split(';')[0], GATE_COOKIE)).toBe(await gateToken(PW))
+  })
+
+  it('shows an error on the wrong password', async () => {
+    const body = new URLSearchParams({ password: 'nope', next: '/' })
+    const res = await handleGate(new Request(base + '/__gate', { method: 'POST', body }), PW)
+    expect(res?.status).toBe(401)
+    expect(res?.headers.get('set-cookie')).toBeNull()
+    expect(await res!.text()).toContain('not right')
+  })
+
+  it('stays locked when no password is configured', async () => {
+    const res = await handleGate(new Request(base + '/'), undefined)
+    expect(res?.status).toBe(503)
+  })
+
+  it('serves a self removing service worker to signed out browsers', async () => {
+    const res = await handleGate(new Request(base + '/sw.js'), PW)
+    expect(res?.status).toBe(200)
+    expect(await res!.text()).toContain('unregister')
+  })
+
+  it('leaves the logo and favicon public', async () => {
+    expect(await handleGate(new Request(base + '/favicon.png'), PW)).toBeNull()
+    expect(await handleGate(new Request(base + '/brand/diversified-circle-d.png'), PW)).toBeNull()
+  })
+
+  it('signs out', async () => {
+    const res = await handleGate(new Request(base + '/__gate/logout', { headers: { cookie: await signedInCookie() } }), PW)
+    expect(res?.status).toBe(303)
+    expect(res?.headers.get('set-cookie')).toContain('Max-Age=0')
+  })
+
+  it('only redirects to same site paths', () => {
+    expect(safeNext('/issues')).toBe('/issues')
+    expect(safeNext('//evil.com')).toBe('/')
+    expect(safeNext('https://evil.com')).toBe('/')
+    expect(safeNext('/\\evil.com')).toBe('/')
+  })
+})

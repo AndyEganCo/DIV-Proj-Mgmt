@@ -50,6 +50,10 @@ src/
 7. **Mocks for things we cannot reach yet**: SharePoint, D365, Teams, Outlook and carrier tracking are faked in the api layer with realistic data and clearly named functions (for example `syncFromD365()` that reads seed data). The UI should look exactly like the real integration will.
 8. **Routes are stable.** Notification links point at them. Add new top level screens to `app/nav.ts` and `app/router.tsx`. Replace a `ComingSoon` placeholder when you build its screen.
 
+### Site password gate
+
+`middleware.ts` (Vercel Routing Middleware) runs `server/siteGate.ts` on every request: without the `div_site_gate` cookie, every path returns a password page. The password lives only in the Vercel env var `SITE_PASSWORD` (production and preview); changing it signs everyone out. With no `SITE_PASSWORD` the site stays locked. `/__gate/logout` clears the cookie. Local `npm run dev` is not gated.
+
 ### Demo sign in
 
 `data/api/session.ts` stores the current user id in localStorage. The sign in screen lists personas (`DEMO_PERSONAS`): Marcus Bell (PM), Jordan Pike (lead DE), Wes Harlan (install lead), Dana Whitfield (director of engineering), Andy Egan (admin). Microsoft sign in replaces this later with the same function names.
