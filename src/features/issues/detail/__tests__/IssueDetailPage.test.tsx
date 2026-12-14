@@ -7,6 +7,26 @@ import { renderApp } from '@/test/render'
 const PATH = '/projects/p-p-1042/issues/i-p-1042-2'
 
 describe('issue detail page', () => {
+  it('is view only for staff off the project team', async () => {
+    const db = read()
+    const issue = db.issues.find((i) => i.projectId === 'p-p-1042')!
+    const outsider = db.users.find(
+      (u) =>
+        u.orgId === 'org-div' && !u.deactivated && u.appRole !== 'admin' && !u.teamId && !/director|vice president|\bvp\b/i.test(u.title) &&
+        !db.teams.some((t) => t.leadId === u.id) && !db.projectMembers.some((m) => m.projectId === 'p-p-1042' && m.userId === u.id),
+    )!
+    await renderApp(`/projects/p-p-1042/issues/${issue.id}`, outsider.id)
+    expect(await screen.findByRole('note')).toHaveTextContent('View only')
+    expect(screen.getByLabelText('Status')).toBeDisabled()
+    expect(screen.getByLabelText('Write an update')).toBeDisabled()
+  })
+
+  it('is editable for the project team', async () => {
+    await renderApp(PATH)
+    expect(await screen.findByLabelText('Status')).toBeEnabled()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('shows the issue with its fields, people and updates', async () => {
     await renderApp(PATH)
     const detail = (await getIssue('i-p-1042-2'))!

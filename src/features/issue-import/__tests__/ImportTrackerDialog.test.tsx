@@ -10,7 +10,7 @@ const sampleFile = () =>
 describe('tracker import dialog', () => {
   it('previews the sample with problem rows flagged, imports it and lists the batch for undo', async () => {
     const user = userEvent.setup()
-    await renderApp('/projects/p-p-1085/issues')
+    await renderApp('/projects/p-p-1085/issues', 'u-andy-egan')
     await user.click(await screen.findByRole('button', { name: /Import from Excel/ }))
     expect(await screen.findByRole('heading', { name: /Import a tracker/ })).toBeInTheDocument()
 
@@ -44,7 +44,7 @@ describe('tracker import dialog', () => {
 
   it('explains when the file is not a workbook', async () => {
     const user = userEvent.setup()
-    await renderApp('/projects/p-p-1085/issues')
+    await renderApp('/projects/p-p-1085/issues', 'u-andy-egan')
     await user.click(await screen.findByRole('button', { name: /Import from Excel/ }))
     await user.upload(screen.getByLabelText('Tracker workbook'), new File(['TASK NUM,SHORT DESC'], 'tracker.xlsx'))
     expect(await screen.findByText('That file did not work')).toBeInTheDocument()

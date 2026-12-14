@@ -19,6 +19,8 @@ import { IssueHeader } from './IssueHeader'
 import { IssueHistory } from './IssueHistory'
 import { IssuePeople } from './IssuePeople'
 import { IssueUpdates } from './IssueUpdates'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '../ViewOnlyNote'
 
 function Description({ detail }: { detail: IssueDetailData }) {
   const { issue } = detail
@@ -84,6 +86,9 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
   const label = `${project?.code ?? ''} ${issueNumber(issue.seq)}`.trim()
   const creator = users.find((u) => u.id === issue.createdById)
   const inTracker = useInTracker()
+  // Staff off the team see everything but change nothing: the database refuses it too
+  const { data: canEdit = true } = useCanEditProject(issue.projectId)
+  const viewOnly = !canEdit
 
   return (
     <div className="grid gap-6">
@@ -94,12 +99,18 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
         <ArrowLeft className="size-4" /> All issues on this project
       </Link>
 
-      <IssueHeader detail={detail} label={label} team={team} users={users} />
+      {viewOnly && <ViewOnlyNote />}
+
+      <fieldset disabled={viewOnly} className="contents">
+        <IssueHeader detail={detail} label={label} team={team} users={users} />
+      </fieldset>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="grid min-w-0 content-start gap-6">
-          <Description detail={detail} />
-          {featureOn('issuePhotos') && <IssuePhotos issueId={issue.id} />}
+          <fieldset disabled={viewOnly} className="contents">
+            <Description detail={detail} />
+            {featureOn('issuePhotos') && <IssuePhotos issueId={issue.id} />}
+          </fieldset>
           <Card className="gap-4 rounded-3xl">
             <Tabs defaultValue="updates">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +126,9 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
               </CardHeader>
               <CardContent className="pt-2">
                 <TabsContent value="updates">
-                  <IssueUpdates issueId={issue.id} comments={detail.comments} team={team} users={users} contacts={contacts} clientVisible={issue.clientVisible} />
+                  <fieldset disabled={viewOnly} className="contents">
+                    <IssueUpdates issueId={issue.id} comments={detail.comments} team={team} users={users} contacts={contacts} clientVisible={issue.clientVisible} />
+                  </fieldset>
                 </TabsContent>
                 <TabsContent value="history">
                   <IssueHistory issueId={issue.id} users={users} contacts={contacts} />
@@ -126,8 +139,10 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
         </div>
         <div className="grid min-w-0 content-start gap-6">
           {featureOn('portal') && <ClientSignOffCard issue={issue} />}
-          <IssueFields detail={detail} team={team} />
-          <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
+          <fieldset disabled={viewOnly} className="contents">
+            <IssueFields detail={detail} team={team} />
+            <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
+          </fieldset>
           {!inTracker && featureOn('changeOrders') && <IssueChangeOrdersCard issue={issue} />}
           {!inTracker && featureOn('plans') && (
             <Link to={`/projects/${issue.projectId}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
