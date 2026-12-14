@@ -1,6 +1,6 @@
-import { latency, read } from '../store'
+import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, Location, Organization, Project, User } from '../types'
-import { getCurrentUser, getCurrentUserId } from './session'
+import { getCurrentUser, getCurrentUserId, requireAdmin } from './session'
 
 export interface ProjectSummary extends Project {
   client: Organization
@@ -65,4 +65,67 @@ export async function getMyProjectFocus(projectId: Id): Promise<ProjectFocus> {
   await latency()
   const me = getCurrentUser()
   return me ? projectFocusFor(me, projectId) : 'general'
+}
+
+/** A D365 Project ID: team and office prefix, a dash, then 7 digits (HOWATLAN-0020648). */
+export const PROJECT_ID_PATTERN = /^[A-Z][A-Z0-9]{1,11}-\d{7}$/
+
+export interface NewProjectInput {
+  /** D365 Project ID */
+  number: string
+  name: string
+  clientName: string
+}
+
+/** Checks a new project before it is saved. Returns the problem, or null when it is fine. */
+export function validateNewProject(db: DemoDatabase, input: NewProjectInput): string | null {
+  const number = input.number.trim().toUpperCase()
+  if (!PROJECT_ID_PATTERN.test(number)) return 'Use the D365 Project ID, for example HOWATLAN-0020648.'
+  if (db.projects.some((p) => p.number.toUpperCase() === number)) return `${number} is already in the hub.`
+  if (!input.name.trim()) return 'Add the project name.'
+  if (input.name.trim().length > 120) return 'Keep the project name under 120 characters.'
+  if (!input.clientName.trim()) return 'Add the client.'
+  if (input.clientName.trim().length > 120) return 'Keep the client name under 120 characters.'
+  return null
+}
+
+/**
+ * Adds a project by its D365 Project ID, so issues can be logged on it. Admins only.
+ * The person who adds it becomes its PM and a member. The rest of the project record
+ * (stage, dates, people) comes from D365 once that sync is approved.
+ */
+export async function createProject(input: NewProjectInput): Promise<Project> {
+  await latency()
+  const me = requireAdmin()
+  return write((db) => {
+    const problem = validateNewProject(db, input)
+    if (problem) throw new Error(problem)
+    const number = input.number.trim().toUpperCase()
+    const clientName = input.clientName.trim()
+    let client = db.organizations.find((o) => o.kind === 'client' && o.name.toLowerCase() === clientName.toLowerCase())
+    if (!client) {
+      client = { id: newId('org'), name: clientName, kind: 'client' }
+      db.organizations.push(client)
+    }
+    const today = new Date().toISOString().slice(0, 10)
+    const project: Project = {
+      id: newId('p'),
+      number,
+      code: number,
+      name: input.name.trim(),
+      clientOrgId: client.id,
+      siteAddress: '',
+      region: me.region,
+      stage: 'engineering',
+      startDate: today,
+      installDate: today,
+      substantialCompletion: today,
+      pmId: me.id,
+      sharePointUrl: '',
+      color: '#141A55',
+    }
+    db.projects.push(project)
+    db.projectMembers.push({ projectId: project.id, userId: me.id, role: 'pm' })
+    return project
+  })
 }

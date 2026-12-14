@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Mic } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -199,7 +200,7 @@ function LoadedForm({
             <DialogTitle className="font-display text-lg">New issue</DialogTitle>
             <DialogDescription>Title is all you need. Add a photo and the rest if you have it.</DialogDescription>
           </div>
-          {!voice && (
+          {!voice && featureOn('voiceIssue') && (
             <Button type="button" variant="outline" size="sm" className="mr-8 shrink-0" onClick={() => setVoice(true)}>
               <Mic /> Speak it
             </Button>

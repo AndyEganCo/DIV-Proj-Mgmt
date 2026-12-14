@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { ArrowLeft, MessageSquare, History } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router'
@@ -124,11 +125,11 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
           </Card>
         </div>
         <div className="grid min-w-0 content-start gap-6">
-          <ClientSignOffCard issue={issue} />
+          {featureOn('portal') && <ClientSignOffCard issue={issue} />}
           <IssueFields detail={detail} team={team} />
           <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
-          {!inTracker && <IssueChangeOrdersCard issue={issue} />}
-          {!inTracker && (
+          {!inTracker && featureOn('changeOrders') && <IssueChangeOrdersCard issue={issue} />}
+          {!inTracker && featureOn('plans') && (
             <Link to={`/projects/${issue.projectId}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
               Show on the floor plan
             </Link>

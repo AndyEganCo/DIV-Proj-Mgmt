@@ -1,3 +1,5 @@
+import { isBeta } from '@/lib/edition'
+import { BETA_OWNER_ID } from '../seed'
 import { read } from '../store'
 import type { Id, User } from '../types'
 
@@ -16,8 +18,12 @@ export function subscribeSession(listener: () => void) {
   }
 }
 
+/**
+ * The beta has no sign in screen until magic link sign in ships: everyone is its owner, working
+ * on data kept in their own browser. Real sign in replaces this before any shared data goes in.
+ */
 export function getCurrentUserId(): Id | null {
-  return localStorage.getItem(KEY)
+  return localStorage.getItem(KEY) ?? (isBeta() ? BETA_OWNER_ID : null)
 }
 
 export function getCurrentUser(): User | null {

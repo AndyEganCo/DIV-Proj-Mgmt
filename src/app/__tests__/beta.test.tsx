@@ -1,0 +1,86 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { FEATURES, featureOnIn, homePathIn } from '@/app/features'
+import { makeQueryClient, Providers } from '@/app/providers'
+import { buildRoutes } from '@/app/router'
+import { signInAs } from '@/data/api'
+import { buildBetaSeed, buildSeed, DB_VERSION } from '@/data/seed'
+import { resetDemo, upgradeBeta } from '@/data/store'
+import { PROJECT_TABS, splitProjectTabs } from '@/features/projects/tabs'
+
+const betaOn = (key: keyof typeof FEATURES) => featureOnIn('beta', key)
+
+async function renderBeta(path: string) {
+  resetDemo()
+  await signInAs('u-andy-egan')
+  const router = createMemoryRouter(buildRoutes('beta'), { initialEntries: [path] })
+  render(
+    <Providers client={makeQueryClient()}>
+      <RouterProvider router={router} />
+    </Providers>,
+  )
+  return router
+}
+
+describe('beta feature switches', () => {
+  it('starts with only the issue tracker on, and every feature on in the demo', () => {
+    const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
+    expect(on.sort()).toEqual(['issueImport', 'issues'])
+    expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
+  })
+
+  it('keeps every Microsoft feature off on the beta', () => {
+    for (const [key, f] of Object.entries(FEATURES)) if ('microsoft' in f && f.microsoft) expect(betaOn(key as keyof typeof FEATURES)).toBe(false)
+  })
+
+  it('opens on issues on the beta and on my work in the demo', () => {
+    expect(homePathIn('beta')).toBe('/issues')
+    expect(homePathIn('demo')).toBe('/home')
+  })
+
+  it('shows only switched on project tabs', () => {
+    const { primary, more } = splitProjectTabs('pm', 'rfis', betaOn)
+    expect(primary.map((t) => t.to)).toEqual(['issues'])
+    expect(more).toEqual([])
+    expect(splitProjectTabs('pm', null, () => true).primary.length + splitProjectTabs('pm', null, () => true).more.length).toBe(PROJECT_TABS.length)
+  })
+
+  it.each(['/', '/home', '/dashboard', '/projects', '/schedule', '/admin', '/portal', '/tracker', '/tracker/projects/x', '/sign-in', '/nope'])(
+    'sends %s to the issue list on the beta',
+    async (path) => {
+      const router = await renderBeta(path)
+      expect(await screen.findByRole('heading', { name: 'All issues' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/issues')
+    },
+  )
+
+  it('sends a switched off project tab to the project issues', async () => {
+    const router = await renderBeta('/projects/p-p-1042/rfis')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/p-p-1042/issues'))
+    expect(await screen.findByRole('navigation', { name: 'Project sections' })).toBeInTheDocument()
+  })
+})
+
+describe('beta data', () => {
+  it('has no demo data: one admin, no projects, people or history', () => {
+    const db = buildBetaSeed()
+    expect(db.users.map((u) => [u.name, u.appRole])).toEqual([['Andy Egan', 'admin']])
+    for (const table of ['projects', 'issues', 'comments', 'contacts', 'notifications', 'outbox', 'documents', 'assignments', 'activity'] as const) expect(db[table]).toEqual([])
+    expect(db.organizations.map((o) => o.name)).toEqual(['Diversified'])
+    expect(db.lookups.length).toBeGreaterThan(0)
+  })
+
+  it('keeps what people entered when a newer build adds tables', () => {
+    const old = { ...buildBetaSeed(), version: DB_VERSION - 1 } as Record<string, unknown>
+    old.issues = [{ id: 'i-keep' }]
+    delete old.closeouts
+    const upgraded = upgradeBeta(old as never)
+    expect(upgraded.version).toBe(DB_VERSION)
+    expect(upgraded.issues).toEqual([{ id: 'i-keep' }])
+    expect(upgraded.closeouts).toEqual([])
+  })
+
+  it('starts from the same empty tables as the demo', () => {
+    expect(Object.keys(buildBetaSeed()).sort()).toEqual(Object.keys(buildSeed()).sort())
+  })
+})

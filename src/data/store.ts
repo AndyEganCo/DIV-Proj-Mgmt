@@ -1,5 +1,6 @@
 import type { DemoDatabase } from './types'
-import { buildSeed, DB_VERSION } from './seed'
+import { isBeta } from '@/lib/edition'
+import { buildBetaSeed, buildSeed, DB_VERSION, emptyDatabase } from './seed'
 
 /**
  * Demo data store. The whole database lives in memory and is saved to
@@ -10,7 +11,11 @@ import { buildSeed, DB_VERSION } from './seed'
  * swapped for Supabase without touching UI code.
  */
 
-const STORAGE_KEY = 'dph.db'
+// The beta keeps its own copy, so demo data never mixes into it
+const STORAGE_KEY = isBeta() ? 'dph.beta.db' : 'dph.db'
+
+/** A fresh database: demo data in the demo, an empty start on the beta. */
+const fresh = () => (isBeta() ? buildBetaSeed() : buildSeed())
 
 let db: DemoDatabase | null = null
 const listeners = new Set<() => void>()
@@ -21,11 +26,18 @@ function load(): DemoDatabase {
     if (raw) {
       const parsed = JSON.parse(raw) as DemoDatabase
       if (parsed.version === DB_VERSION) return parsed
+      // The beta never throws away what people entered: a newer build adds its new tables
+      if (isBeta()) return upgradeBeta(parsed)
     }
   } catch {
     // fall through to a fresh seed
   }
-  return buildSeed()
+  return fresh()
+}
+
+/** Keeps every row from an older beta database and adds any table this build introduced. */
+export function upgradeBeta(old: DemoDatabase): DemoDatabase {
+  return { ...emptyDatabase(), ...old, version: DB_VERSION }
 }
 
 function persist() {
@@ -80,7 +92,7 @@ export function subscribe(listener: () => void) {
 
 /** Throw away all changes and reseed. Used by the demo reset button and tests. */
 export function resetDemo() {
-  db = buildSeed()
+  db = fresh()
   persist()
   listeners.forEach((l) => l())
 }

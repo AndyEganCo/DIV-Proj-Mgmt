@@ -4,6 +4,15 @@ One place to run a Diversified AV project: issues, people scheduling, documents 
 
 Product plan (source of truth for scope): https://claude.ai/artifact/Kjanyqq8bDVADSfhwgQsRc (Overview and Full plan tabs). Product owner: Andy Egan.
 
+## Beta (branch `beta`, beta.divprojmgmt.com)
+
+The beta is the real product, built up one feature at a time. `main` stays the exec demo.
+
+- `src/lib/edition.ts`: the build is `beta` by default, `demo` with `VITE_EDITION=demo` and in tests (so the suite covers every screen).
+- `src/app/features.ts` lists every feature. On the beta only features with `beta: true` exist: routes, nav, project tabs and cross links check `featureOn()`. Turn one on only once it works on real data. Features that need Microsoft stay off until IT approves.
+- The beta starts with no demo data (`buildBetaSeed()`), keeps its data under its own storage key and never wipes it on a `DB_VERSION` bump.
+- Security first: open PRs into `beta` for Andy's review, never auto merge. Every Supabase table has RLS, only the anon key reaches the browser, and the Supabase security advisors must be clean before a PR.
+
 ## Commands
 
 ```bash

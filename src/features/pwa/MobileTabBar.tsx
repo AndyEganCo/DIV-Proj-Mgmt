@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { MOBILE_TABS } from '@/app/nav'
+import { mobileTabs } from '@/app/nav'
 import { cn } from '@/lib/utils'
 
 const tabClass = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium'
@@ -16,7 +16,7 @@ export function MobileTabBar({ onNew, onMore }: { onNew: () => void; onMore: () 
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto flex max-w-md items-stretch px-1">
-        {MOBILE_TABS.map((tab) => {
+        {mobileTabs().map((tab) => {
           const Icon = tab.icon
           if (tab.key === 'new') {
             return (
