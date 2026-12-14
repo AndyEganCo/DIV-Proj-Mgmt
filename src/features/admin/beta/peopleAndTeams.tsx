@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { featureOn } from '@/app/features'
@@ -27,6 +27,7 @@ import {
   setPersonEmail,
   setScheduleSignIn,
   setUserAdmin,
+  setUserDeactivated,
   STAFF_DOMAIN,
   updateSchedulePerson,
   updateTeam,
@@ -114,17 +115,20 @@ export function TeamsCard({ teams, people, onEdit }: { teams: (Team & { members:
   )
 }
 
-export type PeopleFilter = 'all' | 'admins' | 'signInOff' | 'noTeam'
+export type PeopleFilter = 'all' | 'admins' | 'signInOff' | 'noTeam' | 'deactivated'
 const FILTERS: { key: PeopleFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'Active' },
   { key: 'admins', label: 'Admins' },
   { key: 'signInOff', label: 'Sign in off' },
   { key: 'noTeam', label: 'No team' },
+  { key: 'deactivated', label: 'Deactivated' },
 ]
 
 export function filterPeople(people: User[], q: string, filter: PeopleFilter): User[] {
   const s = q.trim().toLowerCase()
   return people.filter((u) => {
+    // People who left show only under Deactivated
+    if ((filter === 'deactivated') !== !!u.deactivated) return false
     if (filter === 'admins' && !isAdmin(u)) return false
     if (filter === 'signInOff' && !u.signInOff) return false
     if (filter === 'noTeam' && u.teamId) return false
@@ -140,14 +144,16 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
   const signIn = useAdminAction(setScheduleSignIn, (u) =>
     u.signInOff ? `${u.name} can no longer sign in` : `${u.name} can sign in now. They enter their email on the sign in page to get a link.`,
   )
-  const shown = useMemo(() => filterPeople(people, q, filter), [people, q, filter])
-  const admins = people.filter((u) => isAdmin(u)).length
+  // Not memoized: the store updates people in place, so the array can keep its identity
+  const shown = filterPeople(people, q, filter)
+  const active = people.filter((u) => !u.deactivated)
+  const admins = active.filter((u) => isAdmin(u)).length
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">People</CardTitle>
         <CardDescription>
-          {people.length} {people.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a team shows on the schedule. Titles
+          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a team shows on the schedule. Titles
           with director or VP can book anyone.
         </CardDescription>
         <CardAction className="col-span-2 col-start-1 row-start-3 w-full sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:w-56">
@@ -217,6 +223,7 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
                     aria-label={`Team for ${u.name}`}
                     size="sm"
                     value={u.teamId ?? NO_TEAM}
+                    disabled={!!u.deactivated}
                     onChange={(e) => setTeam.mutate([u.id, { teamId: e.target.value || null }])}
                     className="w-32 sm:w-40"
                   >
@@ -233,6 +240,8 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
                 <TableCell className="hidden sm:table-cell">
                   {u.id === me ? (
                     <span className="text-sm text-muted-foreground">You</span>
+                  ) : u.deactivated ? (
+                    <span className="text-sm text-muted-foreground">Deactivated</span>
                   ) : !u.email ? (
                     <span className="text-sm text-muted-foreground">Needs email</span>
                   ) : u.signInOff ? (
@@ -416,8 +425,9 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
             </div>
           </div>
         </form>
-        {person && person.id !== getCurrentUserId() && person.email && <AccessSection person={person} />}
-        {person && <EmailSwitch person={person} />}
+        {person && !person.deactivated && person.id !== getCurrentUserId() && person.email && <AccessSection person={person} />}
+        {person && !person.deactivated && <EmailSwitch person={person} />}
+        {person && person.id !== getCurrentUserId() && <LeaveSection person={person} onDone={onClose} />}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
@@ -531,6 +541,53 @@ function EmailSwitch({ person }: { person: User }) {
         <p className="text-xs text-muted-foreground">Off means no issue emails at all, whatever their own settings say.</p>
       </div>
       <Switch id="person-emails" checked={on} disabled={!data || change.isPending} onCheckedChange={(next) => change.mutate(next)} />
+    </section>
+  )
+}
+
+/** For people who quit or were let go. Their history stays; they lose all access at once. */
+function LeaveSection({ person, onDone }: { person: User; onDone: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const change = useAdminAction(setUserDeactivated, (u) =>
+    u.deactivated ? `${u.name} is deactivated` : `${u.name} is active again. Sign in and emails stay off until you turn them on.`,
+  )
+  if (person.deactivated)
+    return (
+      <section aria-label="Deactivated" className="flex items-center justify-between gap-3 rounded-lg border p-3">
+        <p className="text-sm text-muted-foreground">
+          {person.name} is deactivated. Their history stays. Reactivating does not turn sign in or emails back on.
+        </p>
+        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate([person.id, false], { onSuccess: onDone })}>
+          Reactivate
+        </Button>
+      </section>
+    )
+  return (
+    <section aria-label="Leaving" className="space-y-2 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-medium">Left the company</div>
+          <p className="text-xs text-muted-foreground">Ends sign in, emails and admin at once. Keeps their issues, bookings and history.</p>
+        </div>
+        <Button size="sm" variant="outline" disabled={confirming} onClick={() => setConfirming(true)}>
+          Deactivate
+        </Button>
+      </div>
+      {confirming && (
+        <div role="alert" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+          <p>
+            Deactivate {person.name}? They lose access right away, get no more emails and drop off the schedule, project teams and pickers.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate([person.id, true], { onSuccess: onDone })}>
+              Deactivate {person.name.split(' ')[0]}
+            </Button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

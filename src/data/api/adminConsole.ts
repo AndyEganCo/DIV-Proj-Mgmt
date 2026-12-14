@@ -1,5 +1,5 @@
 import { latency, newId, read, write } from '../store'
-import { cloudConfigured, supabase } from '../cloud/sync'
+import { callCloudFunction, cloudConfigured, supabase } from '../cloud/sync'
 import { fetchEmailAllowed, putEmailAllowed } from '../cloud/emailAllowed'
 import type { DemoDatabase, Id, ISODate, TimeOff, User } from '../types'
 import { formatDate } from '@/lib/dates'
@@ -37,6 +37,40 @@ export async function setUserAdmin(userId: Id, admin: boolean): Promise<User> {
   })
 }
 
+// ------------------------------------------------------------------ people who leave
+
+/**
+ * Deactivates someone who quit or was let go, or brings them back. Deactivating stops their
+ * sign in, their emails and admin, and the database refuses them everything at once. Their
+ * issues, bookings and history keep their name. Reactivating leaves sign in and emails off.
+ */
+export async function setUserDeactivated(userId: Id, deactivated: boolean): Promise<User> {
+  await latency()
+  const me = requireAdmin()
+  if (userId === me.id) throw new Error('You cannot deactivate yourself. Ask another admin.')
+  if (!read().users.some((u) => u.id === userId)) throw new Error('Person not found')
+  // The server's copy of their profile data, so the next save does not undo what it stamped
+  const saved = cloudConfigured()
+    ? (await callCloudFunction<{ data: Record<string, unknown> }>('schedule-people', { action: 'deactivate', userId, deactivated })).data
+    : null
+  if (deactivated) localEmailAllowed.delete(userId)
+  return write((db) => {
+    const u = db.users.find((x) => x.id === userId)
+    if (!u) throw new Error('Person not found')
+    if (saved) {
+      const { id: _id, email: _email, appRole: _role, ...data } = saved
+      if (!deactivated) delete (u as unknown as Record<string, unknown>).deactivatedAt
+      Object.assign(u, data)
+    }
+    u.deactivated = deactivated
+    if (deactivated) {
+      u.signInOff = true
+      u.appRole = 'member'
+    }
+    return { ...u }
+  })
+}
+
 // ------------------------------------------------------------------ who gets issue emails
 
 /** Demo and tests: the beta keeps this list on the server only */
@@ -52,7 +86,9 @@ export async function listEmailAllowed(): Promise<Id[]> {
 export async function setEmailAllowed(userId: Id, on: boolean): Promise<void> {
   await latency()
   requireAdmin()
-  if (!read().users.some((u) => u.id === userId)) throw new Error('Person not found')
+  const person = read().users.find((u) => u.id === userId)
+  if (!person) throw new Error('Person not found')
+  if (on && person.deactivated) throw new Error('Reactivate them first')
   if (cloudConfigured()) await putEmailAllowed(userId, on)
   else if (on) localEmailAllowed.add(userId)
   else localEmailAllowed.delete(userId)
@@ -194,9 +230,10 @@ const FIELD_LABEL: Record<string, string> = {
   status: 'Status',
   pmId: 'PM',
   photoPath: 'Photo',
+  deactivated: 'Deactivated',
 }
 /** Fields that change on their own or say nothing to a person reading the log */
-const QUIET = new Set(['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'data', 'avatarColor', 'skills', 'orgId', 'email', 'project_id', 'user_id', 'lead_id'])
+const QUIET = new Set(['changedBy', 'deactivatedAt', 'id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'data', 'avatarColor', 'skills', 'orgId', 'email', 'project_id', 'user_id', 'lead_id'])
 
 function show(field: string, v: unknown, names: Names): string {
   if (v === null || v === undefined || v === '') return 'blank'

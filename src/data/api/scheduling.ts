@@ -134,7 +134,7 @@ export function workingDaysIn(range: DateRange): number {
 /** People who show on the board: everyone on an engineering team, plus anyone else with scheduled work. */
 function schedulablePeople(db: DemoDatabase): User[] {
   const ids = new Set(db.assignments.map((a) => a.userId))
-  return db.users.filter((u) => u.teamId || ids.has(u.id))
+  return db.users.filter((u) => !u.deactivated && (u.teamId || ids.has(u.id)))
 }
 
 /** Projects not loaded in full (the person is not on them) show from the directory */

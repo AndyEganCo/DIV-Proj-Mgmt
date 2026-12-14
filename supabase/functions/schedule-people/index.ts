@@ -1,4 +1,5 @@
-// Adds Diversified people to the team schedule, and turns their sign in on or off.
+// Adds Diversified people to the team schedule, turns their sign in on or off, and deactivates
+// people who leave.
 //
 // Only an admin may call it: the caller's own token is checked, then their profile's app_role.
 // People added here get an Auth account that cannot sign in (banned) until an admin turns sign
@@ -110,8 +111,35 @@ Deno.serve(async (req) => {
     if (error) return reply(500, { error: 'Could not change sign in' })
     // A banned account cannot refresh its session, so turning sign in off locks them out within
     // the access token's lifetime (one hour at most)
-    const data = { ...(profile.data ?? {}), signInOff: !on }
+    // changedBy names the admin in the audit log, since this write runs as the service role
+    const data = { ...(profile.data ?? {}), signInOff: !on, changedBy: caller.user.id }
     await admin.from('profiles').update({ data }).eq('id', userId)
+    return reply(200, { id: userId, data })
+  }
+
+  // Someone quit or was let go. Deactivating bans their account (no sign in, no refresh), takes
+  // them off the email allowlist and drops admin; the database then refuses them everything
+  // (private.is_active). Their history stays. Reactivating clears the flag only: sign in and
+  // emails stay off until an admin turns them on again.
+  if (body.action === 'deactivate') {
+    const userId = text(body.userId, 64)
+    const off = body.deactivated === true
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) return reply(400, { error: 'Bad request' })
+    if (userId === caller.user.id) return reply(400, { error: 'You cannot deactivate yourself' })
+    const { data: profile } = await admin.from('profiles').select('data, app_role').eq('id', userId).single()
+    if (!profile) return reply(404, { error: 'Person not found' })
+    if (off) {
+      const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: NO_SIGN_IN })
+      if (error) return reply(500, { error: 'Could not stop their sign in' })
+      await admin.from('email_allowed').delete().eq('user_id', userId)
+    }
+    const data = { ...(profile.data ?? {}), deactivated: off, changedBy: caller.user.id, ...(off ? { signInOff: true, deactivatedAt: new Date().toISOString() } : {}) }
+    if (!off) delete (data as Record<string, unknown>).deactivatedAt
+    const { error: saveError } = await admin
+      .from('profiles')
+      .update({ data, ...(off ? { app_role: 'member' } : {}) })
+      .eq('id', userId)
+    if (saveError) return reply(500, { error: 'Could not save' })
     return reply(200, { id: userId, data })
   }
 
