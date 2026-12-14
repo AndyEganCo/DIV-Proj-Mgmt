@@ -93,6 +93,43 @@ describe('schedule import from the Smartsheet export', () => {
     expect(read().assignments.find((a) => a.id === edited.id)?.title).toBe('Changed after import')
   })
 
+  it('a newer export swaps moved rows, drops deleted ones and updates status, but never touches app bookings', async () => {
+    const file = (rows: (string | number | null)[][]) => toBuffer(makeXlsx(rows, 'F_P', sheet('').outline.slice(0, rows.length)))
+    const first = sheet('Nobody Known')
+    await importSchedule(await previewScheduleImport('fp.xlsx', file(first.rows)), ['nobody known'])
+    const nora = read().users.find((u) => u.name === 'Nora Quill')!
+    // A booking made in the app inside the file's dates
+    read().assignments.push({ ...read().assignments.find((a) => a.userId === nora.id)!, id: 'as-made-in-app', title: 'Made in the app' })
+
+    // Newer export: on site row moved a day and now 75%, PTO deleted
+    const next = first.rows.map((r) => [...r])
+    next[4][0] = 0.75
+    next[4][3] = d('2026-01-13')
+    next[5] = [null, 'Nora note', '1d', d('2026-01-14'), d('2026-01-14'), null]
+    next[9][0] = 0.5
+    const plan = await previewScheduleImport('fp.xlsx', file(next))
+    expect(plan.removed.map((r) => [r.kind, r.title])).toEqual([
+      ['booking', 'Harbor Church - On Site'],
+      ['timeOff', 'Nora PTO'],
+    ])
+    expect(plan.updates).toEqual([
+      expect.objectContaining({ title: 'Lakeview - FP IFC', percentComplete: 50, was: expect.objectContaining({ percentComplete: 0 }) }),
+      expect.objectContaining({ title: 'Lakeview - FP IFC', percentComplete: 50 }),
+    ])
+    const r = await importSchedule(plan, ['nobody known'], { remove: true, update: true })
+    expect(r).toMatchObject({ bookings: 1, removed: 2, updated: 2 })
+    const mine = read().assignments.filter((a) => a.userId === nora.id)
+    expect(mine.filter((a) => a.title === 'Harbor Church - On Site')).toEqual([expect.objectContaining({ start: '2026-01-13', percentComplete: 75 })])
+    expect(mine.some((a) => a.id === 'as-made-in-app')).toBe(true)
+    expect(read().timeOff.some((t) => t.label === 'Nora PTO')).toBe(false)
+
+    // Unticked, nothing is removed or changed
+    const again = await previewScheduleImport('fp.xlsx', file(first.rows))
+    expect(again.removed.length).toBeGreaterThan(0)
+    const r2 = await importSchedule(again, ['nobody known'])
+    expect(r2).toMatchObject({ removed: 0, updated: 0 })
+  })
+
   it('works out dates, work types, time off and names', () => {
     expect(cellDate(46027)).toBe('2026-01-05')
     expect(cellDate('1/5/26')).toBe('2026-01-05')
