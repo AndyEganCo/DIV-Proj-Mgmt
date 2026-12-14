@@ -3,8 +3,8 @@
  *
  * Email HTML is its own world: Outlook for Windows renders with Word, Gmail strips <style> in some
  * views, phones zoom and dark mode recolors. So every block here is a table with inline styles,
- * the button has a VML version for Outlook, and the dark mode rules are progressive (Apple Mail,
- * Outlook.com and new Outlook honor them; the rest keep the light design, which still reads well).
+ * the button has a VML version for Outlook, and the email asks to stay light in dark
+ * mode (clients that repaint it anyway keep a readable light design).
  *
  * This module has no imports on purpose: the same file runs in the app, in tests, in the build
  * script that writes the Supabase Auth templates, and later in a Supabase Edge Function (Deno).
@@ -148,30 +148,11 @@ export interface LayoutInput {
   reason: Content
 }
 
-// Outlook (new Mac, web and Windows) repaints colors in dark mode by its own rules, which turns
-// navy into purple. It leaves background images alone, so every dark surface is also set as a
-// one color gradient: what we pick is what people see.
-const solid = (c: string) => `background-color: ${c} !important; background-image: linear-gradient(${c}, ${c}) !important;`
+// Light only. Outlook for Mac repaints any email that says it supports dark mode with its own
+// colors, which turned navy purple whatever we set. Saying "light only" keeps the brand colors:
+// a white card on a quiet gray page, with the navy bar, in light and dark mode alike.
 const DARK_CSS = `
-:root { color-scheme: light dark; supported-color-schemes: light dark; }
-@media (prefers-color-scheme: dark) {
-  .em-page { ${solid(EMAIL_BRAND.midnight)} }
-  .em-card { ${solid('#161B45')} border-color: #2A3168 !important; }
-  .em-head { color: #FFFFFF !important; }
-  .em-text { color: #DDE1F2 !important; }
-  .em-muted { color: #A3A9C8 !important; }
-  .em-tile { ${solid('#1E2457')} border-color: #2A3168 !important; }
-  .em-rule { border-color: #2A3168 !important; }
-  .em-link { color: #5CC8FF !important; }
-  .em-quote { ${solid('#1E2457')} }
-}
-[data-ogsc] .em-head { color: #FFFFFF !important; }
-[data-ogsc] .em-text { color: #DDE1F2 !important; }
-[data-ogsc] .em-muted { color: #A3A9C8 !important; }
-[data-ogsb] .em-page { ${solid(EMAIL_BRAND.midnight)} }
-[data-ogsb] .em-card { ${solid('#161B45')} }
-[data-ogsb] .em-tile, [data-ogsb] .em-quote { ${solid('#1E2457')} }
-[data-ogsc] .em-link { color: #5CC8FF !important; }
+:root { color-scheme: light only; supported-color-schemes: light; }
 `
 
 const BASE_CSS = `
@@ -198,8 +179,8 @@ export function emailLayout({ title, preheader, body, reason }: LayoutInput): st
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="x-apple-disable-message-reformatting">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
 <title>${esc(title)}</title>
 <!--[if mso]>
 <noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
