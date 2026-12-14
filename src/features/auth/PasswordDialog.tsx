@@ -41,8 +41,8 @@ export function PasswordDialog({ target, open, onOpenChange }: { target: Passwor
           <DialogTitle>{mine ? 'Change your password' : `Set a password for ${target.name}`}</DialogTitle>
           <DialogDescription>
             {mine
-              ? `At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters and a number.`
-              : `Give it to ${target.name} in person or by phone, not by email. They can change it from their account menu. This does not turn their sign in on. At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters and a number.`}
+              ? `At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters, a number and a symbol.`
+              : `Give it to ${target.name} in person or by phone, not by email. They can change it from their account menu. This does not turn their sign in on. At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters, a number and a symbol.`}
           </DialogDescription>
         </DialogHeader>
         <form

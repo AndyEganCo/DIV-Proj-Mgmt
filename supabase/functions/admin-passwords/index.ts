@@ -21,7 +21,8 @@ function cors(origin: string | null): Record<string, string> {
 function passwordProblem(password: string, email: string): string | null {
   if (password.length < 12) return 'Use at least 12 characters.'
   if (new TextEncoder().encode(password).length > 72) return 'Use at most 72 characters.'
-  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return 'Mix lowercase and uppercase letters with at least one number.'
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9\s]/.test(password))
+    return 'Use lowercase and uppercase letters, a number and a symbol such as ! or #.'
   const lower = password.toLowerCase()
   const local = email.split('@')[0]?.toLowerCase() ?? ''
   if (local.length >= 3 && lower.includes(local)) return 'Leave their email name out of the password.'

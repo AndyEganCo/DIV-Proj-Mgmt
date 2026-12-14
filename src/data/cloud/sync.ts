@@ -311,6 +311,7 @@ export async function changeMyPassword(password: string): Promise<void> {
   if (/weak|pwned|leaked/i.test(error.message)) throw new Error('That password is too easy to guess or has shown up in a data breach. Pick another.')
   if (/reauthentication|recent/i.test(error.message)) throw new Error('For safety, sign out and back in, then change your password.')
   if (/same|different/i.test(error.message)) throw new Error('Pick a password you have not used here before.')
+  if (/should contain|at least|characters/i.test(error.message)) throw new Error(`The server wants a stronger password: ${error.message}`)
   throw new Error('Could not change your password. Try again.')
 }
 

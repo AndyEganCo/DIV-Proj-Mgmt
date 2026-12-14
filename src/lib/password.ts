@@ -1,6 +1,6 @@
 /**
  * Password rules for the beta. They match the Supabase Auth settings (12 characters at least,
- * with lowercase, uppercase and a number) and the admin-passwords Edge Function, so people see
+ * with lowercase, uppercase, a number and a symbol) and the admin-passwords Edge Function, so people see
  * the problem before the server refuses it.
  */
 export const PASSWORD_MIN = 12
@@ -13,7 +13,8 @@ const COMMON = ['password', 'welcome', 'diversified', 'qwerty', '123456', 'letme
 export function passwordProblem(password: string, email = ''): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`
   if (new TextEncoder().encode(password).length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters.`
-  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return 'Mix lowercase and uppercase letters with at least one number.'
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9\s]/.test(password))
+    return 'Use lowercase and uppercase letters, a number and a symbol such as ! or #.'
   const lower = password.toLowerCase()
   const local = email.split('@')[0]?.toLowerCase() ?? ''
   if (local.length >= 3 && lower.includes(local)) return 'Leave your email name out of the password.'
