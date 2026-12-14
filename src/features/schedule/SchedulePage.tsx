@@ -261,6 +261,8 @@ export function SchedulePage() {
     return m
   }, [board])
 
+  // No travel blocks open their booking; setSheet is declared further down
+  const openBookingRef = useRef<(id: string) => void>(() => undefined)
   const timelineGroups = useMemo<TimelineGroup[]>(() => {
     if (!board) return []
     return teamGroups.map((t) => ({
@@ -277,13 +279,12 @@ export function SchedulePage() {
         meta: <UtilPill util={util.get(p.id)} />,
         highlight: p.id === me?.id,
         items: visibleTasks
-          .filter((a) => a.userId === p.id)
+          .filter((a) => a.userId === p.id && !isNoTravel(a))
           .map((a) => ({
             id: a.id,
             start: a.start,
             end: a.end,
             label: a.title,
-            noTravel: isNoTravel(a),
             color:
               colorBy === 'plain'
                 ? 'var(--schedule-bar)'
@@ -297,16 +298,22 @@ export function SchedulePage() {
             faded: a.end < today,
             ariaLabel: `${a.title} for ${p.name}, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`,
           })),
-        off: board.timeOff
-          .filter((x) => x.userId === p.id)
-          .map((x) => ({
-            ...x,
-            holiday: x.type === 'Holiday' ? { set: x.holidaySet, people: holidayPeople.get(x.id.split(':')[0]) ?? [] } : undefined,
-            onOpen:
-              x.type !== 'Holiday' && (canEdit(p.id) || p.id === me?.id)
-                ? () => setTimeOff({ id: x.id.split(':')[0], userId: p.id, start: x.start, end: x.end, type: x.type, label: x.label })
-                : undefined,
-          })),
+        off: [
+          ...board.timeOff
+            .filter((x) => x.userId === p.id)
+            .map((x) => ({
+              ...x,
+              holiday: x.type === 'Holiday' ? { set: x.holidaySet, people: holidayPeople.get(x.id.split(':')[0]) ?? [] } : undefined,
+              onOpen:
+                x.type !== 'Holiday' && (canEdit(p.id) || p.id === me?.id)
+                  ? () => setTimeOff({ id: x.id.split(':')[0], userId: p.id, start: x.start, end: x.end, type: x.type, label: x.label })
+                  : undefined,
+            })),
+          // No travel is a booking in the data but reads like time off: same band, under holidays and PTO
+          ...visibleTasks
+            .filter((a) => a.userId === p.id && isNoTravel(a))
+            .map((a) => ({ id: a.id, start: a.start, end: a.end, label: a.title, type: 'NoTravel' as const, onOpen: () => openBookingRef.current(a.id) })),
+        ],
       })),
     }))
   }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit, hidden, holidayPeople])
@@ -424,6 +431,9 @@ export function SchedulePage() {
     },
     [setParams],
   )
+  useEffect(() => {
+    openBookingRef.current = (id) => setSheet({ kind: 'view', id })
+  }, [setSheet])
 
   const newDraft = useCallback(
     (person: User | undefined, day: ISODate, end?: ISODate): AssignmentDraft | null => {

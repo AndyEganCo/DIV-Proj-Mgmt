@@ -95,6 +95,25 @@ describe('issue detail page', () => {
     expect(reply.parentId).toBe(read().comments.find((c) => c.body.startsWith('Looping in'))!.id)
   })
 
+  it('keeps someone tagged after their last name is deleted, and shows the title under the name', async () => {
+    const user = userEvent.setup()
+    await renderApp(PATH)
+    const box = await screen.findByLabelText('Write an update')
+    await user.type(box, 'Rack check @Sam')
+    const list = await screen.findByRole('listbox', { name: 'Mention someone' })
+    const option = within(list).getByRole('option', { name: /Sam Rivera/ })
+    const sam = read().users.find((u) => u.name === 'Sam Rivera')!
+    if (sam.title) expect(within(option).getByText(sam.title)).toBeInTheDocument()
+    await user.click(option)
+    // "@Sam Rivera " back to "@Sam "
+    await user.type(box, '{Backspace}'.repeat(7) + 'thanks')
+    expect(box).toHaveValue('Rack check @Sam thanks')
+    expect(within(screen.getByTestId('mention-mirror')).getByText('@Sam')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Post update/ }))
+    await waitFor(() => expect(read().comments.some((c) => c.body === 'Rack check @Sam thanks')).toBe(true))
+    expect(read().comments.find((c) => c.body === 'Rack check @Sam thanks')!.mentionIds).toEqual([sam.id])
+  })
+
   it('asks for a note when closing and then shows it in the thread and history', async () => {
     const user = userEvent.setup()
     await renderApp(PATH)

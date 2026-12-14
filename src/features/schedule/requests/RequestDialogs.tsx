@@ -89,7 +89,7 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
           <label className={label}>
             Work type
             <SearchSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType)}>
-              {WORK_TYPES.map((w) => (
+              {WORK_TYPES.filter((w) => w !== 'No Travel').map((w) => (
                 <SearchSelectOption key={w} value={w}>
                   {w}
                 </SearchSelectOption>
@@ -214,7 +214,7 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
           <label className={label}>
             Work type
             <SearchSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType)}>
-              {WORK_TYPES.map((w) => (
+              {WORK_TYPES.filter((w) => w !== 'No Travel').map((w) => (
                 <SearchSelectOption key={w} value={w}>
                   {w}
                 </SearchSelectOption>

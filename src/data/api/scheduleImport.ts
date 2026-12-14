@@ -3,6 +3,7 @@ import { callCloudFunction, cloudConfigured, flushNow, getCloudState } from '../
 import { latency, newId, read, write } from '../store'
 import type { Assignment, AssignmentStatus, DemoDatabase, Id, Team, TimeOff, User, WorkType } from '../types'
 import { requireAdmin } from './session'
+import { saysNoTravel } from './scheduleMath'
 
 /**
  * Importing the FP Engineering schedule from its Smartsheet export (File > Export > Excel).
@@ -162,6 +163,7 @@ const percent = (v: CellValue | undefined): number | null => {
 export function guessWorkType(title: string): WorkType {
   const t = ` ${title.toLowerCase()} `
   const fp = /\bfp\b/.test(t)
+  if (saysNoTravel(title)) return 'No Travel'
   if (/commission/.test(t)) return 'Commissioning'
   if (/punch/.test(t)) return 'Punch List'
   if (/as.?built/.test(t)) return 'As Built'
@@ -366,7 +368,7 @@ export function planScheduleImport(
         allocation: Math.min(100, Math.max(5, alloc ?? 100)),
         status,
         percentComplete,
-        onSite: /on.?site|trip|travel/i.test(task),
+        onSite: !saysNoTravel(task) && /on.?site|trip|travel/i.test(task),
         projectId: (number && projectByNumber.get(number)) || null,
         notes: [comments, pm ? `PM: ${pm}` : ''].filter(Boolean).join('\n').slice(0, 2000),
         exists: assignmentIds.has(id),

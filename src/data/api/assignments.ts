@@ -4,7 +4,7 @@ import { latency, newId, read, write } from '../store'
 import type { ActivityEntry, Assignment, DemoDatabase, Id, ISODate, ProjectRole, TimeOff, User, WorkType } from '../types'
 import { MANAGERS_ONLY, bookingRightsFor, canManageBookingsFor, requireBookingRights } from './bookingRights'
 import { notify } from './notify'
-import { memberSpan, SPRINT_DAYS, taskTitle } from './scheduleMath'
+import { memberSpan, saysNoTravel, SPRINT_DAYS, taskTitle } from './scheduleMath'
 import { computeWeekLoad, projectRef, weeksBetween, type DateRange, type WeekLoad } from './scheduling'
 import { requireCurrentUser } from './session'
 
@@ -151,16 +151,18 @@ export async function createAssignment(input: AssignmentInput): Promise<Assignme
     findUser(db, input.userId)
     requireBookingRights(db, me, [input.userId])
     const project = findProject(db, input.projectId)
+    // Typing "No Travel" in the name makes it a No travel entry
+    const noTravel = input.workType === 'No Travel' || saysNoTravel(input.title)
     const a: Assignment = {
       id: newId('as'),
       userId: input.userId,
       projectId: input.projectId,
       title: input.title?.trim() || taskTitle(project, input.workType),
-      workType: input.workType,
+      workType: noTravel ? 'No Travel' : input.workType,
       start: input.start,
       end: input.end,
       allocation: Math.round(input.allocation),
-      onSite: input.onSite,
+      onSite: noTravel ? false : input.onSite,
       status: 'Planned',
       percentComplete: 0,
       notes: input.notes?.trim() ?? '',
@@ -194,6 +196,8 @@ export async function updateAssignment(id: Id, patch: AssignmentPatch): Promise<
     const before = { ...a }
     const next = { ...a, ...patch }
     if (patch.title !== undefined) next.title = patch.title.trim() || before.title
+    if (patch.title !== undefined && patch.workType === undefined && saysNoTravel(next.title)) next.workType = 'No Travel'
+    if (next.workType === 'No Travel') next.onSite = false
     if (patch.allocation !== undefined) next.allocation = Math.round(patch.allocation)
     validateAssignment(next)
     if (patch.userId) findUser(db, patch.userId)

@@ -8,16 +8,17 @@ import type { Contact, IssueComment, User } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { useAction } from './hooks'
 import { issuePeopleChoices } from '../people'
-import { activeMentionQuery, insertMention, mentionIdsIn, mentionSuggestions, splitMentions } from './mentions'
+import { activeMentionQuery, insertMention, mentionIdsIn, mentionLabels, mentionSuggestions, splitMentions } from './mentions'
 import { PersonAvatar, TimeAgo } from './parts'
 
 function CommentBody({ comment, users }: { comment: IssueComment; users: User[] }) {
-  const names = comment.mentionIds.map((id) => users.find((u) => u.id === id)?.name ?? '')
+  // A mention may have been cut back to the first name, so every shortened form counts
+  const labels = comment.mentionIds.flatMap((id) => mentionLabels(users.find((u) => u.id === id)?.name ?? ''))
   return (
     <p className="text-sm leading-relaxed whitespace-pre-wrap">
-      {splitMentions(comment.body, names).map((part, i) =>
+      {splitMentions(comment.body, labels).map((part, i) =>
         part.mention ? (
-          <span key={i} className="rounded bg-div-blue/10 px-0.5 font-semibold text-link">
+          <span key={i} className="rounded-md bg-div-blue/15 px-1 font-semibold text-link">
             {part.text}
           </span>
         ) : (
@@ -54,6 +55,8 @@ function Composer({
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const [share, setShare] = useState(false)
+  // People picked from the list: they stay tagged even if their name is cut back to "@First"
+  const [picked, setPicked] = useState<User[]>([])
   const ref = useRef<HTMLTextAreaElement>(null)
   const listId = useId()
   const post = useAction(addComment)
@@ -64,6 +67,8 @@ function Composer({
   const q = dismissed ? null : activeMentionQuery(text, caret)
   const matches = q ? mentionSuggestions(teamPeople, otherPeople, q.query) : []
   const open = matches.length > 0
+  // What to color in the box: picked people (full or shortened name) and anyone typed out in full
+  const highlight = [...picked.flatMap((u) => mentionLabels(u.name)), ...[...teamPeople, ...otherPeople].map((u) => u.name)]
 
   useEffect(() => {
     if (autoFocus) ref.current?.focus()
@@ -79,6 +84,7 @@ function Composer({
   const pick = (u: User) => {
     if (!q) return
     const r = insertMention(text, q.start, caret, u)
+    setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u]))
     setText(r.text)
     setCaret(r.caret)
     requestAnimationFrame(() => {
@@ -90,12 +96,13 @@ function Composer({
   const submit = () => {
     const body = text.trim()
     if (!body) return
-    const mentions = mentionIdsIn(body, [...teamPeople, ...otherPeople])
+    const mentions = mentionIdsIn(body, [...teamPeople, ...otherPeople], picked)
     post.mutate([issueId, body, mentions, reply ? { parentId } : { shareWithClient: clientVisible && share }], {
       onSuccess: () => {
         setText('')
         setCaret(0)
         setShare(false)
+        setPicked([])
         onDone?.()
       },
     })
@@ -103,64 +110,88 @@ function Composer({
 
   return (
     <form
-      className={cn(
-        'relative border bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30',
-        reply ? 'rounded-xl p-1.5' : 'rounded-2xl p-2',
-      )}
+      className={cn('relative border bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30', reply ? 'rounded-xl p-1.5' : 'rounded-2xl p-2')}
       onSubmit={(e) => {
         e.preventDefault()
         submit()
       }}
     >
-      <Textarea
-        ref={ref}
-        aria-label={reply ? 'Write a reply' : 'Write an update'}
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={open ? `${listId}-${active}` : undefined}
-        value={text}
-        placeholder={reply ? 'Reply. Type @ to mention anyone.' : 'Write an update. Type @ to mention anyone.'}
-        className={cn('resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent', reply ? 'min-h-14 p-1.5' : 'min-h-20 p-2')}
-        onChange={(e) => sync(e.target)}
-        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-        onKeyDown={(e) => {
-          if (open) {
-            if (e.key === 'ArrowDown') {
+      <div className="relative">
+        {/* The box text is drawn here so tagged names show in color; the textarea above keeps the caret and selection */}
+        <div
+          aria-hidden
+          data-testid="mention-mirror"
+          className={cn('pointer-events-none absolute inset-0 overflow-hidden text-base break-words whitespace-pre-wrap md:text-sm', reply ? 'p-1.5' : 'p-2')}
+        >
+          {splitMentions(text, highlight).map((part, i) =>
+            part.mention ? (
+              <span key={i} className="rounded-sm bg-div-blue/15 text-link">
+                {part.text}
+              </span>
+            ) : (
+              <span key={i}>{part.text}</span>
+            ),
+          )}
+          {'\u200b'}
+        </div>
+        <Textarea
+          ref={ref}
+          aria-label={reply ? 'Write a reply' : 'Write an update'}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open ? `${listId}-${active}` : undefined}
+          value={text}
+          placeholder={reply ? 'Reply. Type @ to mention anyone.' : 'Write an update. Type @ to mention anyone.'}
+          className={cn(
+            'relative resize-none border-0 bg-transparent text-transparent caret-foreground shadow-none selection:bg-div-blue/30 selection:text-transparent focus-visible:ring-0 dark:bg-transparent',
+            reply ? 'min-h-14 p-1.5' : 'min-h-20 p-2',
+          )}
+          onChange={(e) => sync(e.target)}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          onKeyDown={(e) => {
+            if (open) {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setActive((a) => (a + 1) % matches.length)
+                return
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setActive((a) => (a - 1 + matches.length) % matches.length)
+                return
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault()
+                pick(matches[active].person)
+                return
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                setDismissed(true)
+                return
+              }
+            }
+            if (e.key === 'Escape' && reply && !text.trim()) {
               e.preventDefault()
-              setActive((a) => (a + 1) % matches.length)
+              onDone?.()
               return
             }
-            if (e.key === 'ArrowUp') {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault()
-              setActive((a) => (a - 1 + matches.length) % matches.length)
-              return
+              submit()
             }
-            if (e.key === 'Enter' || e.key === 'Tab') {
-              e.preventDefault()
-              pick(matches[active].person)
-              return
-            }
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              setDismissed(true)
-              return
-            }
-          }
-          if (e.key === 'Escape' && reply && !text.trim()) {
-            e.preventDefault()
-            onDone?.()
-            return
-          }
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault()
-            submit()
-          }
-        }}
-      />
+          }}
+        />
+      </div>
       {open && (
-        <ul id={listId} role="listbox" aria-label="Mention someone" className="absolute bottom-full left-2 z-20 mb-1 max-h-72 w-72 max-w-[calc(100%-1rem)] overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Mention someone"
+          className="absolute bottom-full left-2 z-20 mb-1 max-h-72 w-72 max-w-[calc(100%-1rem)] overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
+        >
           {matches.map(({ person: u, onTeam }, i) => (
             <Fragment key={u.id}>
               {(i === 0 || matches[i - 1].onTeam !== onTeam) && (
@@ -179,9 +210,11 @@ function Composer({
                 onMouseEnter={() => setActive(i)}
                 className={cn('flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm', i === active && 'bg-accent text-accent-foreground')}
               >
-                <PersonAvatar person={u} className="size-6 text-[10px]" />
-                <span className="flex-1 truncate font-medium">{u.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{u.title}</span>
+                <PersonAvatar person={u} className="size-7 shrink-0 text-[10px]" />
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium">{u.name}</span>
+                  {u.title && <span className="truncate text-xs text-muted-foreground">{u.title}</span>}
+                </span>
               </li>
             </Fragment>
           ))}
@@ -223,13 +256,7 @@ function UpdateBubble({ comment, users, contacts, reply = false }: { comment: Is
   return (
     <div className="flex gap-3">
       <PersonAvatar person={author} className={reply ? 'size-7 text-[10px]' : undefined} />
-      <div
-        className={cn(
-          'min-w-0 flex-1 rounded-2xl rounded-tl-sm px-4 py-3',
-          reply ? 'bg-muted/40 px-3 py-2' : 'bg-muted/60',
-          completed && 'border-l-4 border-div-capri bg-div-capri/10',
-        )}
-      >
+      <div className={cn('min-w-0 flex-1 rounded-2xl rounded-tl-sm px-4 py-3', reply ? 'bg-muted/40 px-3 py-2' : 'bg-muted/60', completed && 'border-l-4 border-div-capri bg-div-capri/10')}>
         <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
           <span className="text-sm font-semibold">{author?.name ?? 'Unknown'}</span>
           <TimeAgo at={comment.createdAt} />
