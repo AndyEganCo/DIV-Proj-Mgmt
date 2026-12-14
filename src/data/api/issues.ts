@@ -66,7 +66,9 @@ export async function createIssue(input: NewIssue): Promise<Issue> {
   return write((db) => {
     const project = db.projects.find((p) => p.id === input.projectId)
     if (!project) throw new Error('Project not found')
-    const seq = Math.max(0, ...db.issues.filter((i) => i.projectId === input.projectId).map((i) => i.seq)) + 1
+    // Deleted issues keep their numbers, so a restore never clashes
+    const taken = [...db.issues, ...(db.deletedIssues ?? []).map((d) => d.issue)].filter((i) => i.projectId === input.projectId).map((i) => i.seq)
+    const seq = Math.max(0, ...taken) + 1
     const nowIso = new Date().toISOString()
     const { people = [], ...fields } = input
     const issue: Issue = {

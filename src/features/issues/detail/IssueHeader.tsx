@@ -1,13 +1,15 @@
 import { featureOn } from '@/app/features'
-import { Bell, BellOff, Check, CheckCircle2, ClipboardList, Pencil, RotateCcw, X } from 'lucide-react'
-import { Link } from 'react-router'
-import { useInTracker } from '@/features/tracker/base'
+import { Bell, BellOff, Check, CheckCircle2, ClipboardList, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { TRACKER_BASE, useInTracker } from '@/features/tracker/base'
 import { useState } from 'react'
 import { PastDueBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
-import { canCloseIssue, canReopenIssue, getCurrentUser, isClosed, setWatching, updateIssue } from '@/data/api'
+import { canCloseIssue, canDeleteIssue, canReopenIssue, getCurrentUser, isClosed, setWatching, updateIssue } from '@/data/api'
+import { DeleteIssuesDialog } from '../DeleteIssuesDialog'
+import { useDeleteRights } from '../hooks'
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, type IssuePriority, type IssueStatus, type User } from '@/data/types'
 import { daysPast, formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -89,6 +91,11 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
   const watch = useAction(setWatching)
   const [closing, setClosing] = useState<'Complete' | 'Cancelled' | null>(null)
   const [reopening, setReopening] = useState<IssueStatus | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const { data: rights } = useDeleteRights()
+  const canDelete = !!rights && canDeleteIssue(rights, issue)
+  const navigate = useNavigate()
+  const listPath = inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${issue.projectId}/issues`
 
   const closed = isClosed(issue.status)
   const canComplete = canCloseIssue(me, issue, 'Complete', people)
@@ -137,6 +144,11 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
           {!closed && canComplete && (
             <Button size="sm" onClick={() => setClosing('Complete')}>
               <CheckCircle2 /> Mark complete
+            </Button>
+          )}
+          {canDelete && (
+            <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}>
+              <Trash2 /> Delete
             </Button>
           )}
           {closed && canReopen && (
@@ -211,6 +223,14 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
 
       <CloseIssueDialog issueId={issue.id} label={label} status={closing} onOpenChange={(o) => !o && setClosing(null)} />
       <ReopenIssueDialog issueId={issue.id} label={label} open={!!reopening} initialStatus={reopening ?? 'In Progress'} onOpenChange={(o) => !o && setReopening(null)} />
+      {canDelete && (
+        <DeleteIssuesDialog
+          issues={[{ id: issue.id, label, title: issue.title }]}
+          open={deleting}
+          onOpenChange={setDeleting}
+          onDeleted={() => navigate(listPath)}
+        />
+      )}
     </section>
   )
 }

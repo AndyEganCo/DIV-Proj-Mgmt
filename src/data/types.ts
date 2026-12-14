@@ -249,6 +249,16 @@ export interface ActivityEntry {
   at: ISODateTime
 }
 
+/** An issue moved to Deleted issues. It keeps its number until it is deleted for good. */
+export interface DeletedIssue {
+  issue: Issue
+  deletedAt: ISODateTime
+  deletedById: Id
+  people: IssuePerson[]
+  comments: IssueComment[]
+  attachments: Attachment[]
+}
+
 export interface Attachment {
   id: Id
   issueId: Id
@@ -1638,6 +1648,8 @@ export interface DemoDatabase {
   comments: IssueComment[]
   activity: ActivityEntry[]
   attachments: Attachment[]
+  /** Deleted issues, with what hung off them, until restored or deleted for good (demo store; the beta keeps them in Supabase) */
+  deletedIssues: DeletedIssue[]
   notifications: Notification[]
   outbox: OutboxMessage[]
   notificationPrefs: NotificationPref[]

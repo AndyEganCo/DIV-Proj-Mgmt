@@ -1,7 +1,19 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { getCurrentUserId, getIssueColumnPrefs, getIssueListExport, listIssueRows, saveIssueColumnPrefs, type IssueRowScope } from '@/data/api'
+import {
+  deleteIssues,
+  getCurrentUserId,
+  getDeleteRights,
+  getIssueColumnPrefs,
+  getIssueListExport,
+  listDeletedIssues,
+  listIssueRows,
+  purgeIssue,
+  restoreIssues,
+  saveIssueColumnPrefs,
+  type IssueRowScope,
+} from '@/data/api'
 import { downloadTracker } from '@/features/meeting/xlsx'
 import { DEFAULT_COLUMNS, ISSUE_COLUMNS } from './columns'
 import { DEFAULT_QUERY, parseIssueQuery, SORT_KEYS, toSearchParams, type IssueQuery, type SortKey } from './query'
@@ -61,3 +73,11 @@ export const useExportIssues = (scope: IssueRowScope) =>
       return data
     },
   })
+
+// ---------------------------------------------------------------- deleting issues
+
+export const useDeleteRights = () => useQuery({ queryKey: ['issueDeleteRights'], queryFn: getDeleteRights })
+export const useDeletedIssues = () => useQuery({ queryKey: ['deletedIssues'], queryFn: listDeletedIssues })
+export const useDeleteIssues = () => useMutation({ mutationFn: (ids: string[]) => deleteIssues(ids) })
+export const useRestoreIssues = () => useMutation({ mutationFn: (ids: string[]) => restoreIssues(ids) })
+export const usePurgeIssue = () => useMutation({ mutationFn: (id: string) => purgeIssue(id) })
