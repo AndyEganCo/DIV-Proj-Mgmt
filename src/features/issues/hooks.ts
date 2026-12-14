@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { getCurrentUserId, getIssueColumnPrefs, listIssueRows, saveIssueColumnPrefs, type IssueRowScope } from '@/data/api'
+import { getCurrentUserId, getIssueColumnPrefs, getIssueListExport, listIssueRows, saveIssueColumnPrefs, type IssueRowScope } from '@/data/api'
+import { downloadTracker } from '@/features/meeting/xlsx'
 import { DEFAULT_COLUMNS, ISSUE_COLUMNS } from './columns'
 import { DEFAULT_QUERY, parseIssueQuery, SORT_KEYS, toSearchParams, type IssueQuery, type SortKey } from './query'
 
@@ -50,3 +51,13 @@ export function useIssueColumns() {
   }, [userId])
   return { columns, visible, toggle, resetColumns }
 }
+
+/** Builds the workbook for the issues on screen, in their order, and starts the download. Resolves to the export. */
+export const useExportIssues = (scope: IssueRowScope) =>
+  useMutation({
+    mutationFn: async (issueIds: string[]) => {
+      const data = await getIssueListExport(issueIds, scope)
+      await downloadTracker(data)
+      return data
+    },
+  })

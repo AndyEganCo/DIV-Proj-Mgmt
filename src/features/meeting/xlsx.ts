@@ -1,5 +1,5 @@
 import writeXlsxFile, { type Cell, type Row } from 'write-excel-file/universal'
-import { TRACKER_DATE_COLUMNS, TRACKER_HEADERS, type TrackerExport, type TrackerHeader } from '@/data/api'
+import { TRACKER_DATE_COLUMNS, TRACKER_HEADERS, type ExportHeader, type TrackerExport } from '@/data/api'
 
 /*
   Excel export in the tracker's layout: row 1 is the header row with the
@@ -11,7 +11,7 @@ import { TRACKER_DATE_COLUMNS, TRACKER_HEADERS, type TrackerExport, type Tracker
 const NAVY = '#001E62'
 const RED = '#E4002B'
 
-const WIDTHS: Partial<Record<TrackerHeader, number>> = {
+const WIDTHS: Partial<Record<ExportHeader, number>> = {
   'TASK NUM': 11,
   'ACTIVITY-AREA': 26,
   'SHORT DESC': 42,
@@ -33,13 +33,18 @@ const WIDTHS: Partial<Record<TrackerHeader, number>> = {
   'Modified By': 18,
   'ASSIGNED TO EMAIL': 30,
   'INFORM-COMPLETE EMAIL': 34,
+  'PROJECT ID': 18,
+  PROJECT: 30,
 }
+
+const headersOf = (data: TrackerExport) => data.headers ?? TRACKER_HEADERS
 
 /** Date only strings become real Excel dates at UTC midnight, so no time zone shifts the day. */
 const excelDate = (iso: string) => new Date(`${iso}T00:00:00Z`)
 
 export function trackerSheet(data: TrackerExport): Row[] {
-  const header: Row = TRACKER_HEADERS.map((h) => ({
+  const headers = headersOf(data)
+  const header: Row = headers.map((h) => ({
     value: h,
     fontWeight: 'bold',
     textColor: '#FFFFFF',
@@ -49,14 +54,15 @@ export function trackerSheet(data: TrackerExport): Row[] {
     height: 30,
   }))
   const body = data.rows.map((row) =>
-    TRACKER_HEADERS.map((h): Cell => {
-      const v = row[h]
+    headers.map((h): Cell => {
+      const v = row[h] ?? null
       if (v === null || v === '') return null
-      if (TRACKER_DATE_COLUMNS.includes(h) && typeof v === 'string') return { value: excelDate(v), type: Date, format: 'mm/dd/yyyy' }
+      if ((TRACKER_DATE_COLUMNS as readonly ExportHeader[]).includes(h) && typeof v === 'string') return { value: excelDate(v), type: Date, format: 'mm/dd/yyyy' }
       if (h === 'PAST DUE' && typeof v === 'number')
         return v > 0 ? { value: v, type: Number, textColor: RED, fontWeight: 'bold' } : { value: v, type: Number }
       if (h === 'PRIORITY' && v === 'Critical') return { value: v, type: String, textColor: RED, fontWeight: 'bold' }
       if (typeof v === 'number') return { value: v, type: Number }
+      // Always a plain text cell, never a formula, so text like "=HYPERLINK(...)" stays text
       return { value: v, type: String, wrap: h === 'DETAILS' || h === 'UPDATE-NEXT' || h === 'SHORT DESC', alignVertical: 'top' }
     }),
   )
@@ -65,12 +71,13 @@ export function trackerSheet(data: TrackerExport): Row[] {
 
 export function trackerWorkbook(data: TrackerExport) {
   const rows = trackerSheet(data)
+  const headers = headersOf(data)
   return writeXlsxFile(rows, {
     sheet: data.sheetName,
-    columns: TRACKER_HEADERS.map((h) => ({ width: WIDTHS[h] ?? 13 })),
+    columns: headers.map((h) => ({ width: WIDTHS[h] ?? 13 })),
     stickyRowsCount: 1,
     stickyColumnsCount: 1,
-    autoFilter: { from: { row: 1, column: 1 }, to: { row: rows.length, column: TRACKER_HEADERS.length } },
+    autoFilter: { from: { row: 1, column: 1 }, to: { row: rows.length, column: headers.length } },
     orientation: 'landscape',
   })
 }
