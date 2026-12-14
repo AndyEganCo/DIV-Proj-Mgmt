@@ -1,4 +1,6 @@
-import { Columns3, List, SearchX } from 'lucide-react'
+import { Columns3, Download, List, SearchX } from 'lucide-react'
+import { toast } from 'sonner'
+import { featureOn } from '@/app/features'
 import { useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -6,7 +8,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from '@/components/ui/skeleton'
 import { BOARD_GROUPS, getCurrentUserId, type BoardGroupBy, type IssueRowScope } from '@/data/api'
 import { cn } from '@/lib/utils'
-import { useIssueColumns, useIssueQuery, useIssueRows } from './hooks'
+import { useExportIssues, useIssueColumns, useIssueQuery, useIssueRows } from './hooks'
 import { GROUP_LABELS } from './board'
 import { IssueBoard } from './IssueBoard'
 import { IssueFilterBar } from './IssueFilterBar'
@@ -125,6 +127,7 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
                 Clear filters
               </Button>
             )}
+            {featureOn('issueExport') && <ExportButton scope={scope} ids={result.map((r) => r.id)} />}
             {board && <GroupPicker value={query.group} onChange={(group) => update({ group })} />}
             <LayoutToggle value={query.layout} onChange={(layout) => update({ layout })} />
           </div>
@@ -178,5 +181,21 @@ function GroupPicker({ value, onChange }: { value: BoardGroupBy; onChange: (v: B
         ))}
       </NativeSelect>
     </label>
+  )
+}
+
+/** Excel export of exactly the issues on screen: the current view, filters and sort. */
+function ExportButton({ scope, ids }: { scope: IssueRowScope; ids: string[] }) {
+  const exporter = useExportIssues(scope)
+  const run = () =>
+    exporter.mutate(ids, {
+      onSuccess: (data) => toast.success(`Exported ${data.rows.length} ${data.rows.length === 1 ? 'issue' : 'issues'}`, { description: data.fileName }),
+      onError: (e) => toast.error('Export failed', { description: e instanceof Error ? e.message : undefined }),
+    })
+  return (
+    <Button variant="outline" size="sm" onClick={run} disabled={exporter.isPending || ids.length === 0} title="Download these issues as an Excel tracker">
+      <Download aria-hidden />
+      {exporter.isPending ? 'Exporting' : 'Export to Excel'}
+    </Button>
   )
 }
