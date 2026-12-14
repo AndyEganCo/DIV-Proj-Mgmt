@@ -105,7 +105,7 @@ export function AppLayout() {
   const actions = (
     <>
       {featureOn('notifications') && <NotificationBell />}
-      <NewIssueButton compact className={isBeta() ? undefined : 'max-md:hidden'} />
+      {!isBeta() && <NewIssueButton compact className="max-md:hidden" />}
       <Button
         variant="ghost"
         size="icon"
