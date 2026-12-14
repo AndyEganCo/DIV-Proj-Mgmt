@@ -72,7 +72,7 @@ export function ProjectListPage() {
                 {shown.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell className="max-w-0 min-w-48 whitespace-normal">
-                      <Link to={`/projects/${p.id}/issues`} className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
+                      <Link to={`/projects/${p.id}`} className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
                         {p.name}
                       </Link>
                       <div className="font-mono text-xs text-muted-foreground">{p.number}</div>
