@@ -4,6 +4,7 @@ import { latency, read } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
 import { memberSpan, ROLE_VIEW } from './scheduleMath'
 import { personScheduleMode, projectTeamDepartments } from './departments'
+import { INTERNAL_PROJECTS, internalFirst, internalProjectRecord } from '../internalProjects'
 
 /**
  * People scheduling. Replaces the FP Engineering Smartsheet: who is on what,
@@ -161,7 +162,7 @@ type DirectoryDb = Pick<DemoDatabase, 'projects'> & Partial<Pick<DemoDatabase, '
 
 export function projectRef(db: DirectoryDb, id: Id | null): ProjectRef | null {
   if (!id) return null
-  const p = db.projects.find((x) => x.id === id)
+  const p = db.projects.find((x) => x.id === id) ?? internalProjectRecord(id, todayISO())
   if (p) return { id: p.id, code: p.code, name: p.name, number: p.number, color: p.color, pmId: p.pmId }
   const d = (db.projectDirectory ?? []).find((x) => x.id === id)
   return d ? { id: d.id, code: d.number, name: d.name, number: d.number, color: DIRECTORY_COLOR, pmId: '', directoryOnly: true } : null
@@ -171,7 +172,8 @@ export function projectRef(db: DirectoryDb, id: Id | null): ProjectRef | null {
 export function bookableProjects(db: DirectoryDb): ProjectRef[] {
   const ids = new Set(db.projects.map((p) => p.id))
   for (const d of db.projectDirectory ?? []) ids.add(d.id)
-  return [...ids].map((id) => projectRef(db, id)!).sort((a, b) => a.number.localeCompare(b.number))
+  for (const p of INTERNAL_PROJECTS) ids.add(p.id)
+  return internalFirst([...ids].map((id) => projectRef(db, id)!).sort((a, b) => a.number.localeCompare(b.number)))
 }
 
 function applyFilters(db: DemoDatabase, list: Assignment[], range?: DateRange, filters: AssignmentFilters = {}) {

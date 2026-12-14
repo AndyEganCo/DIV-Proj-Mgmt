@@ -517,9 +517,13 @@ export interface AssignmentRequest {
   projectId: Id
   requestedById: Id
   workType: WorkType
-  /** null while the request is unscheduled: the approver puts dates on it */
+  /** The booked dates. null until the approver books it (older requests carried the PM's dates here) */
   start: ISODate | null
   end: ISODate | null
+  /** When the PM needs the work finished, if they said */
+  dueBy?: ISODate | null
+  /** Working days the PM expects the work to take */
+  daysNeeded?: number | null
   allocation: number
   notes: string
   status: AssignmentRequestStatus

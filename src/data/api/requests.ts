@@ -1,23 +1,26 @@
 import { addDays, parseISO } from 'date-fns'
-import { formatDate, isoDate, todayISO } from '@/lib/dates'
+import { formatDate, isoDate, shiftISO, todayISO } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
 import type { Assignment, AssignmentRequest, AssignmentRequestStatus, DemoDatabase, Id, ISODate, Project, User, WorkType } from '../types'
 import { WORK_TYPES } from '../types'
 import { rankFreePeople, type FreePerson } from './capacity'
 import { notify } from './notify'
-import { taskTitle } from './scheduleMath'
-import { projectRef } from './scheduling'
+import { endAfterWorkdays, isWorkday, nextWorkday, taskTitle } from './scheduleMath'
+import { projectRef, workingDaysIn } from './scheduling'
 import { getCurrentUser, requireCurrentUser } from './session'
 
 /**
- * Booking requests. A PM asks for engineering time (project, work type, dates,
- * allocation). A director approves by picking a person, which books the
- * assignment, or declines with a reason.
+ * Booking requests. A PM asks for engineering time (project, work type, how many
+ * working days, when it is due, allocation). A director approves by picking a
+ * person and the dates, which books the assignment, or declines with a reason.
  */
 
 export const REQUESTS_LINK = '/schedule/requests'
 
 export interface RequestView extends AssignmentRequest {
+  /** Filled for every request, worked out from the old dates on older ones */
+  dueBy: ISODate | null
+  daysNeeded: number | null
   project: Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color'>
   requestedBy: Pick<User, 'id' | 'name' | 'avatarColor'>
   decidedBy: Pick<User, 'id' | 'name'> | null
@@ -27,9 +30,10 @@ export interface RequestView extends AssignmentRequest {
 export interface NewRequestInput {
   projectId: Id
   workType: WorkType
-  /** Leave both empty to send an unscheduled request */
-  start: ISODate | null
-  end: ISODate | null
+  /** When the work must be finished. Optional. */
+  dueBy: ISODate | null
+  /** Expected working days */
+  daysNeeded: number
   allocation: number
   notes: string
 }
@@ -54,6 +58,7 @@ function view(db: DemoDatabase, r: AssignmentRequest): RequestView {
   const booked = r.assignedUserId ? db.users.find((u) => u.id === r.assignedUserId) : undefined
   return {
     ...r,
+    ...requestAsk(r),
     project: { id: p.id, code: p.code, name: p.name, number: p.number, color: p.color },
     requestedBy: { id: r.requestedById, name: by?.name ?? 'Unknown', avatarColor: by?.avatarColor ?? '#001E62' },
     decidedBy: decided ? { id: decided.id, name: decided.name } : null,
@@ -85,13 +90,14 @@ export async function countPendingRequests(): Promise<number> {
   return read().assignmentRequests.filter((r) => r.status === 'Pending').length
 }
 
+export const MAX_DAYS_NEEDED = 120
+
 export function validateRequest(input: NewRequestInput, today = todayISO()): string | null {
   if (!input.projectId) return 'Pick a project'
   if (!WORK_TYPES.includes(input.workType)) return 'Pick a work type'
-  if (!input.start !== !input.end) return 'Pick both dates, or leave both empty to send it unscheduled'
-  if (!input.start || !input.end) return validAllocation(input.allocation)
-  if (input.end < input.start) return 'End date is before the start date'
-  if (input.end < today) return 'These dates are in the past'
+  if (!Number.isInteger(input.daysNeeded) || input.daysNeeded < 1 || input.daysNeeded > MAX_DAYS_NEEDED)
+    return `Days needed must be a whole number from 1 to ${MAX_DAYS_NEEDED}`
+  if (input.dueBy && input.dueBy < today) return 'The due date is in the past'
   return validAllocation(input.allocation)
 }
 
@@ -99,11 +105,70 @@ function validAllocation(allocation: number) {
   return allocation > 0 && allocation <= 100 ? null : 'Allocation must be between 1 and 100 percent'
 }
 
-/** "Dec 14 to Dec 18", or "No dates yet" for an unscheduled request */
+/**
+ * What the PM asked for: due date and working days. Older requests carried a start
+ * and end instead, so read those as due on the end date, for the days between.
+ */
+export function requestAsk(r: Pick<AssignmentRequest, 'start' | 'end' | 'dueBy' | 'daysNeeded'>): { dueBy: ISODate | null; daysNeeded: number | null } {
+  const old = r.dueBy === undefined && r.daysNeeded === undefined && r.start && r.end
+  return {
+    dueBy: r.dueBy ?? (old ? r.end : null),
+    daysNeeded: r.daysNeeded ?? (old ? workingDaysIn({ start: r.start!, end: r.end! }) : null),
+  }
+}
+
+/** "5 days, due Dec 18", "5 days, no due date" */
+export function requestAskText(r: Pick<AssignmentRequest, 'start' | 'end' | 'dueBy' | 'daysNeeded'>) {
+  const { dueBy, daysNeeded } = requestAsk(r)
+  const days = daysNeeded ? `${daysNeeded} ${daysNeeded === 1 ? 'day' : 'days'}` : 'Days not set'
+  return `${days}, ${dueBy ? `due ${formatDate(dueBy, 'MMM d')}` : 'no due date'}`
+}
+
+/** "Dec 14 to Dec 18", or "No dates yet" before it is booked */
 export function requestSpan(r: { start: ISODate | null; end: ISODate | null }) {
   return r.start && r.end ? `${formatDate(r.start, 'MMM d')} to ${formatDate(r.end, 'MMM d')}` : 'No dates yet'
 }
 const span = (start: ISODate | null, end: ISODate | null) => requestSpan({ start, end })
+
+function lastWorkdayOnOrBefore(day: ISODate) {
+  let d = day
+  while (!isWorkday(d)) d = shiftISO(d, -1)
+  return d
+}
+function workdaysBefore(end: ISODate, days: number) {
+  let d = end
+  let left = Math.max(1, Math.round(days)) - 1
+  while (left > 0) {
+    d = shiftISO(d, -1)
+    if (isWorkday(d)) left--
+  }
+  return d
+}
+
+/**
+ * Dates the approver starts from. Dates already on the request win. Otherwise the
+ * work ends on the due date (last weekday on or before it) and starts far enough
+ * back to fit the days needed. When that start is already past, it starts on the next
+ * working day and runs late (late: true). No due date: starts next Monday.
+ */
+export function suggestRequestDates(
+  r: Pick<AssignmentRequest, 'start' | 'end' | 'dueBy' | 'daysNeeded'>,
+  today = todayISO(),
+): { start: ISODate; end: ISODate; late: boolean } {
+  const { dueBy, daysNeeded } = requestAsk(r)
+  if (r.start && r.end) return { start: r.start, end: r.end, late: !!dueBy && r.end > dueBy }
+  const days = daysNeeded ?? 5
+  if (dueBy) {
+    const end = lastWorkdayOnOrBefore(dueBy)
+    const start = workdaysBefore(end, days)
+    const first = nextWorkday(shiftISO(today, 1))
+    if (start >= first) return { start, end, late: false }
+    const lateEnd = endAfterWorkdays(first, days)
+    return { start: first, end: lateEnd, late: lateEnd > dueBy }
+  }
+  const start = nextMonday(today)
+  return { start, end: endAfterWorkdays(start, days), late: false }
+}
 
 export async function createAssignmentRequest(input: NewRequestInput): Promise<RequestView> {
   await latency()
@@ -111,15 +176,17 @@ export async function createAssignmentRequest(input: NewRequestInput): Promise<R
   const error = validateRequest(input)
   if (error) throw new Error(error)
   return write((db) => {
-    const project = db.projects.find((p) => p.id === input.projectId)
+    const project = projectRef(db, input.projectId)
     if (!project) throw new Error('Project not found')
     const request: AssignmentRequest = {
       id: newId('ar'),
       projectId: project.id,
       requestedById: me.id,
       workType: input.workType,
-      start: input.start || null,
-      end: input.end || null,
+      start: null,
+      end: null,
+      dueBy: input.dueBy || null,
+      daysNeeded: input.daysNeeded,
       allocation: input.allocation,
       notes: input.notes.trim(),
       status: 'Pending',
@@ -131,7 +198,7 @@ export async function createAssignmentRequest(input: NewRequestInput): Promise<R
       recipientIds: approvers(db),
       actorId: me.id,
       title: `${me.name} requested ${input.workType} for ${project.code}`,
-      body: `${input.allocation}%, ${request.start ? `from ${span(request.start, request.end)}` : 'no dates yet, you pick them'}.${request.notes ? ` ${request.notes}` : ''}`,
+      body: `${requestAskText(request)}, at ${input.allocation}%. You pick the dates.${request.notes ? ` ${request.notes}` : ''}`,
       link: REQUESTS_LINK,
       projectId: project.id,
     })
@@ -152,12 +219,6 @@ function requireApprover() {
   return me
 }
 
-/** The dates to rank people over: the request's own, or the next two working weeks while it has none */
-function rankRange(start: ISODate | null, end: ISODate | null): { start: ISODate; end: ISODate } {
-  if (start && end) return { start, end }
-  const from = nextMonday(todayISO())
-  return { start: from, end: isoDate(addDays(parseISO(from), 11)) }
-}
 function nextMonday(day: ISODate) {
   const d = parseISO(day)
   return isoDate(addDays(d, ((8 - d.getDay()) % 7) || 7))
@@ -176,7 +237,8 @@ export async function getRequestCandidates(id: Id, edits: RequestChanges = {}): 
   const r = { ...base, ...edits }
   const ids = new Set(db.assignments.map((a) => a.userId))
   const people = db.users.filter((u) => ids.has(u.id) || u.skills.includes(r.workType)).sort((a, b) => a.name.localeCompare(b.name))
-  return rankFreePeople(db, { ...rankRange(r.start, r.end), workType: r.workType, allocation: r.allocation }, people)
+  const { start, end } = suggestRequestDates(r)
+  return rankFreePeople(db, { start, end, workType: r.workType, allocation: r.allocation }, people)
 }
 
 /** Plain words for what changed, for the PM and the audit log */
@@ -185,8 +247,11 @@ export function describeRequestChanges(db: Pick<DemoDatabase, 'projects'>, befor
   const code = (id: Id) => projectRef(db, id)?.code ?? id
   if (before.projectId !== after.projectId) out.push(`Project ${code(before.projectId)} to ${code(after.projectId)}`)
   if (before.workType !== after.workType) out.push(`Work type ${before.workType} to ${after.workType}`)
-  if (before.start !== after.start || before.end !== after.end)
-    out.push(before.start ? `Dates ${requestSpan(before)} moved to ${requestSpan(after)}` : `Dates set to ${requestSpan(after)}`)
+  if (before.start !== after.start || before.end !== after.end) {
+    const due = requestAsk(before).dueBy
+    const late = due && after.end && after.end > due ? `, after the ${formatDate(due, 'MMM d')} due date` : ''
+    out.push((before.start ? `Dates ${requestSpan(before)} moved to ${requestSpan(after)}` : `Dates set to ${requestSpan(after)}`) + late)
+  }
   if (before.allocation !== after.allocation) out.push(`Allocation ${before.allocation}% to ${after.allocation}%`)
   if (before.notes.trim() !== after.notes.trim()) out.push('Notes updated')
   return out
@@ -205,18 +270,26 @@ export async function approveAssignmentRequest(
     const r = pendingRequest(db, id)
     const person = db.users.find((u) => u.id === userId)
     if (!person) throw new Error('Pick a person to book')
-    // The approver can change any detail first. Dates are required to book.
+    // The approver can change any detail first. With no dates given, it books the suggested ones.
     const before = { ...r }
-    const next: AssignmentRequest = { ...r, ...edits, start: edits.start !== undefined ? edits.start || null : r.start, end: edits.end !== undefined ? edits.end || null : r.end }
-    if (!next.start || !next.end) throw new Error('Put dates on the request to book it')
-    const error = validateRequest({ ...next, notes: next.notes }, '0000-01-01')
+    const suggested = suggestRequestDates(r)
+    const next: AssignmentRequest = {
+      ...r,
+      ...edits,
+      start: (edits.start !== undefined ? edits.start : r.start) || suggested.start,
+      end: (edits.end !== undefined ? edits.end : r.end) || suggested.end,
+    }
+    if (!next.projectId) throw new Error('Pick a project')
+    if (!WORK_TYPES.includes(next.workType)) throw new Error('Pick a work type')
+    if (next.end! < next.start!) throw new Error('End date is before the start date')
+    const error = validAllocation(next.allocation)
     if (error) throw new Error(error)
     if (!projectRef(db, next.projectId)) throw new Error('Project not found')
     const changes = describeRequestChanges(db, before, next)
     Object.assign(r, { projectId: next.projectId, workType: next.workType, start: next.start, end: next.end, allocation: next.allocation, notes: next.notes.trim() })
     r.changes = changes
-    const start = next.start
-    const end = next.end
+    const start = next.start!
+    const end = next.end!
     const project = projectRef(db, r.projectId)!
     const today = todayISO()
     const at = new Date().toISOString()

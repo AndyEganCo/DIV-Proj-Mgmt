@@ -21,6 +21,7 @@ import {
   type Conflict,
   type ScheduledAssignment,
   type Utilization,
+  projectOptionLabel,
 } from '@/data/api'
 import { WORK_TYPE_GROUP, WORK_TYPES, type ISODate, type Sprint, type User, type ViewScope, type WorkType } from '@/data/types'
 import { addDays, parseISO } from 'date-fns'
@@ -772,7 +773,7 @@ export function SchedulePage() {
                   <SearchSelectOption value="">All projects</SearchSelectOption>
                   {board?.projects.map((p) => (
                     <SearchSelectOption key={p.id} value={p.id}>
-                      {p.code} {p.name}
+                      {projectOptionLabel(p)}
                     </SearchSelectOption>
                   ))}
                 </SearchSelect>
