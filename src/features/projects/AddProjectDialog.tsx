@@ -40,7 +40,7 @@ export function AddProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
       setName('')
       setClientName('')
       setError(null)
-      navigate(`/projects/${project.id}/issues`)
+      navigate(`/projects/${project.id}`)
     },
     onError: (e) => setError(e instanceof Error ? e.message : 'Something went wrong'),
   })

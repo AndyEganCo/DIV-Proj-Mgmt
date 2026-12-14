@@ -3,8 +3,8 @@
  *
  * Email HTML is its own world: Outlook for Windows renders with Word, Gmail strips <style> in some
  * views, phones zoom and dark mode recolors. So every block here is a table with inline styles,
- * the button has a VML version for Outlook, and the email asks to stay light in dark
- * mode (clients that repaint it anyway keep a readable light design).
+ * the button has a VML version for Outlook, and the dark mode rules are progressive (Apple Mail,
+ * Outlook.com and new Outlook honor them; the rest keep the light design, which still reads well).
  *
  * This module has no imports on purpose: the same file runs in the app, in tests, in the build
  * script that writes the Supabase Auth templates, and later in a Supabase Edge Function (Deno).
@@ -16,14 +16,15 @@ export const EMAIL_BRAND = {
   blue: '#00ABFA',
   cobalt: '#0046D0',
   blueDeep: '#0762C8',
-  // Neutral gray, not blue gray: Outlook dark mode turns tinted light grays purple
-  page: '#F4F5F7',
+  page: '#F4F4F5',
   card: '#FFFFFF',
-  border: '#E1E5EE',
-  text: '#2B3148',
-  muted: '#5F6680',
-  faint: '#8A90A6',
-  tile: '#F4F6FB',
+  border: '#E4E4E7',
+  ink: '#18181B',
+  text: '#3F3F46',
+  muted: '#71717A',
+  faint: '#A1A1AA',
+  tile: '#FAFAFA',
+  rule: '#D4D4D8',
 } as const
 
 /** Every link in an email points here. Beta only for now. */
@@ -63,7 +64,7 @@ export function safeHref(href: string): string {
 // ---------------------------------------------------------------- blocks
 
 export function heading(text: Content): string {
-  return `<h1 class="em-head" style="margin:0 0 12px;font-family:${FONT_HEAD};font-size:22px;line-height:30px;font-weight:700;color:${EMAIL_BRAND.navy};">${html(text)}</h1>`
+  return `<h1 class="em-head" style="margin:0 0 12px;font-family:${FONT_HEAD};font-size:22px;line-height:30px;font-weight:700;color:${EMAIL_BRAND.ink};">${html(text)}</h1>`
 }
 
 /** Small line above the heading, such as the project. */
@@ -79,8 +80,8 @@ export function paragraph(text: Content, opts: { muted?: boolean; small?: boolea
 }
 
 /**
- * The one gradient: a pill button in the Circle D gradient. Outlook for Windows gets a VML
- * rounded rectangle with the same gradient; everything else gets CSS with a solid fallback.
+ * A solid navy pill button, the one call to action. Outlook for Windows gets a VML rounded
+ * rectangle; everything else gets CSS. Blue stays in the logo, so the email reads calm.
  */
 export function button(label: string, href: string): string {
   const url = safeHref(href)
@@ -89,14 +90,13 @@ export function button(label: string, href: string): string {
   return `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;">
 <tr><td>
 <!--[if mso]>
-<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${url}" style="height:46px;v-text-anchor:middle;width:${width}px;" arcsize="50%" stroke="f" fillcolor="${EMAIL_BRAND.blueDeep}">
-<v:fill type="gradient" color="${EMAIL_BRAND.cobalt}" color2="${EMAIL_BRAND.blue}" angle="90" />
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${url}" style="height:46px;v-text-anchor:middle;width:${width}px;" arcsize="50%" stroke="f" fillcolor="${EMAIL_BRAND.navy}">
 <w:anchorlock/>
 <center style="color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:bold;">${text}</center>
 </v:roundrect>
 <![endif]-->
 <!--[if !mso]><!-->
-<a href="${url}" target="_blank" class="em-btn" style="display:inline-block;padding:13px 28px;border-radius:999px;background-color:${EMAIL_BRAND.blueDeep};background-image:linear-gradient(90deg,${EMAIL_BRAND.blue} 0%,${EMAIL_BRAND.cobalt} 100%);font-family:${FONT_BODY};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;mso-hide:all;">${text}</a>
+<a href="${url}" target="_blank" class="em-btn" style="display:inline-block;padding:13px 28px;border-radius:999px;background-color:${EMAIL_BRAND.navy};font-family:${FONT_BODY};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;mso-hide:all;">${text}</a>
 <!--<![endif]-->
 </td></tr>
 </table>`
@@ -105,7 +105,7 @@ export function button(label: string, href: string): string {
 /** A one time code in a quiet tile, easy to read and to select on a phone. */
 export function codeBox(code: Content): string {
   return `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border-collapse:separate;">
-<tr><td class="em-tile em-head" style="padding:14px 22px;border:1px solid ${EMAIL_BRAND.border};border-radius:8px;background-color:${EMAIL_BRAND.tile};font-family:${FONT_BODY};font-size:28px;line-height:34px;font-weight:700;letter-spacing:6px;color:${EMAIL_BRAND.navy};">${html(code)}</td></tr>
+<tr><td class="em-tile em-head" style="padding:14px 22px;border:1px solid ${EMAIL_BRAND.border};border-radius:8px;background-color:${EMAIL_BRAND.tile};font-family:${FONT_BODY};font-size:28px;line-height:34px;font-weight:700;letter-spacing:6px;color:${EMAIL_BRAND.ink};">${html(code)}</td></tr>
 </table>`
 }
 
@@ -126,14 +126,14 @@ export function details(rows: [label: string, value: Content][]): string {
 export function quote(text: string, by?: string): string {
   const lines = esc(text).replace(/\r?\n/g, '<br>')
   return `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 20px;">
-<tr><td class="em-quote" style="padding:12px 16px;border-left:3px solid ${EMAIL_BRAND.blue};background-color:${EMAIL_BRAND.tile};font-family:${FONT_BODY};font-size:14px;line-height:22px;color:${EMAIL_BRAND.text};"><span class="em-text">${lines}</span>${by ? `<br><span class="em-muted" style="font-size:12px;line-height:20px;color:${EMAIL_BRAND.muted};">${esc(by)}</span>` : ''}</td></tr>
+<tr><td class="em-quote" style="padding:12px 16px;border-left:3px solid ${EMAIL_BRAND.rule};background-color:${EMAIL_BRAND.tile};font-family:${FONT_BODY};font-size:14px;line-height:22px;color:${EMAIL_BRAND.text};"><span class="em-text">${lines}</span>${by ? `<br><span class="em-muted" style="font-size:12px;line-height:20px;color:${EMAIL_BRAND.muted};">${esc(by)}</span>` : ''}</td></tr>
 </table>`
 }
 
 /** "Button not working?" with the raw link, for clients that break buttons. */
 export function linkFallback(href: string): string {
   const url = safeHref(href)
-  return `<p class="em-muted" style="margin:0 0 16px;font-family:${FONT_BODY};font-size:12px;line-height:18px;color:${EMAIL_BRAND.muted};">If the button does not work, copy this link into your browser:<br><a href="${url}" target="_blank" class="em-link" style="color:${EMAIL_BRAND.blueDeep};text-decoration:underline;word-break:break-all;">${url}</a></p>`
+  return `<p class="em-muted" style="margin:0 0 16px;font-family:${FONT_BODY};font-size:12px;line-height:18px;color:${EMAIL_BRAND.muted};">If the button does not work, copy this link into your browser:<br><a href="${url}" target="_blank" class="em-link" style="color:${EMAIL_BRAND.navy};text-decoration:underline;word-break:break-all;">${url}</a></p>`
 }
 
 export function divider(): string {
@@ -153,11 +153,29 @@ export interface LayoutInput {
   reason: Content
 }
 
-// Light only. Outlook for Mac repaints any email that says it supports dark mode with its own
-// colors, which turned navy purple whatever we set. Saying "light only" keeps the brand colors:
-// a white card on a quiet gray page, with the navy bar, in light and dark mode alike.
+// Neutral grays in dark mode. Outlook for Mac repaints background colors on its own (navy came out
+// purple), so the navy top bar is an image (HEADER_URL), which no client recolors.
 const DARK_CSS = `
-:root { color-scheme: light only; supported-color-schemes: light; }
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+@media (prefers-color-scheme: dark) {
+  .em-page { background-color: #111113 !important; }
+  .em-card { background-color: #1C1C1F !important; border-color: #2E2E33 !important; }
+  .em-head { color: #FAFAFA !important; }
+  .em-text { color: #D4D4D8 !important; }
+  .em-muted { color: #A1A1AA !important; }
+  .em-tile { background-color: #26262B !important; border-color: #2E2E33 !important; }
+  .em-rule { border-color: #2E2E33 !important; }
+  .em-link { color: #E4E4E7 !important; }
+  .em-quote { background-color: #26262B !important; border-left-color: #52525B !important; }
+  .em-btn { background-color: #FFFFFF !important; color: ${EMAIL_BRAND.navy} !important; }
+}
+[data-ogsc] .em-head { color: #FAFAFA !important; }
+[data-ogsc] .em-text { color: #D4D4D8 !important; }
+[data-ogsc] .em-muted { color: #A1A1AA !important; }
+[data-ogsb] .em-page { background-color: #111113 !important; }
+[data-ogsb] .em-card { background-color: #1C1C1F !important; }
+[data-ogsb] .em-tile, [data-ogsb] .em-quote { background-color: #26262B !important; }
+[data-ogsc] .em-link { color: #E4E4E7 !important; }
 `
 
 const BASE_CSS = `
@@ -183,8 +201,8 @@ export function emailLayout({ title, preheader, body, reason }: LayoutInput): st
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="x-apple-disable-message-reformatting">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
-<meta name="color-scheme" content="light only">
-<meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>${esc(title)}</title>
 <!--[if mso]>
 <noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>

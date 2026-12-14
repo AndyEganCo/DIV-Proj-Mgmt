@@ -139,7 +139,7 @@ async function flush(): Promise<void> {
             returned.set(c.table.key, rows)
             continue
           }
-          const q = c.table.appendOnly ? supabase().from(c.table.table).insert(c.upserts) : supabase().from(c.table.table).upsert(c.upserts)
+          const q = c.table.appendOnly || c.table.insertOnly ? supabase().from(c.table.table).insert(c.upserts) : supabase().from(c.table.table).upsert(c.upserts)
           const { data, error } = await q.select('id, data')
           if (error) throw error
           returned.set(c.table.key, data as CloudRow[])
@@ -326,7 +326,58 @@ export async function verifySignInCode(email: string, code: string): Promise<voi
 
 export async function cloudSignOut(): Promise<void> {
   await flushNow().catch(() => undefined)
+  forgetPhotos()
   await supabase().auth.signOut()
+}
+
+// ---------------------------------------------------------------- issue photos (Storage)
+
+/**
+ * Issue photos live in the private bucket `issue-photos` at {project}/{issue}/{attachment}.jpg.
+ * There are no public or shareable links: each photo is downloaded with the signed in person's
+ * session (storage RLS checks project membership) and shown from a blob: URL kept in memory.
+ */
+export const PHOTO_BUCKET = 'issue-photos'
+const photoUrls = new Map<string, Promise<string>>()
+
+export async function uploadIssuePhoto(path: string, blob: Blob): Promise<void> {
+  const { error } = await supabase().storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' })
+  if (error) throw new Error(error.message.includes('row-level security') ? 'You can only add photos to issues on your projects.' : 'The photo was not uploaded. Check your connection, then try again.')
+  // The photo just uploaded shows at once, without downloading it again
+  photoUrls.set(path, Promise.resolve(URL.createObjectURL(blob)))
+}
+
+/** A blob: URL for a stored photo, downloaded once per session. */
+export function issuePhotoUrl(path: string): Promise<string> {
+  let url = photoUrls.get(path)
+  if (!url) {
+    url = supabase()
+      .storage.from(PHOTO_BUCKET)
+      .download(path)
+      .then(({ data, error }) => {
+        if (error || !data) throw new Error('Photo could not be loaded')
+        return URL.createObjectURL(data)
+      })
+    // A failed download is tried again next time
+    url.catch(() => photoUrls.delete(path))
+    photoUrls.set(path, url)
+  }
+  return url
+}
+
+export async function removeIssuePhoto(path: string): Promise<void> {
+  const { data, error } = await supabase().storage.from(PHOTO_BUCKET).remove([path])
+  if (error) throw new Error('The photo was not removed. Check your connection, then try again.')
+  // Storage answers with nothing removed when RLS refuses, rather than an error
+  if (!data?.length) throw new Error('Only the uploader, the PM or an admin can remove this photo.')
+  const url = photoUrls.get(path)
+  photoUrls.delete(path)
+  url?.then((u) => URL.revokeObjectURL(u)).catch(() => undefined)
+}
+
+function forgetPhotos() {
+  for (const url of photoUrls.values()) url.then((u) => URL.revokeObjectURL(u)).catch(() => undefined)
+  photoUrls.clear()
 }
 
 /** Calls one of the project's Edge Functions as the signed in person. */

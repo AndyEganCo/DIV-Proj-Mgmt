@@ -1,5 +1,5 @@
 import { latency, newId, read, write } from '../store'
-import type { Contact, Id, ProjectMember, ProjectRole, Region, User } from '../types'
+import type { Contact, DemoDatabase, Id, Project, ProjectMember, ProjectRole, Region, User } from '../types'
 import { requireAdmin } from './session'
 
 export async function listUsers(): Promise<User[]> {
@@ -103,15 +103,46 @@ export async function updateContact(id: Id, input: ContactInput): Promise<Contac
   })
 }
 
+const sameName = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * The role a person most likely has on a project: PM when D365 names them the program manager,
+ * otherwise read from their title. Admins can still pick another role.
+ */
+export function suggestProjectRole(user: Pick<User, 'name' | 'title'>, project?: Pick<Project, 'd365'> | null): ProjectRole {
+  if (sameName(project?.d365?.programManager, user.name)) return 'pm'
+  const t = (user.title ?? '').toLowerCase()
+  if (/project manager|program manager|\bpm\b/.test(t)) return 'pm'
+  if (/programmer/.test(t)) return 'programmer'
+  if (/install/.test(t) && /lead|super|foreman/.test(t)) return 'lead'
+  if (/install|technician|\btech\b/.test(t)) return 'installer'
+  if (/engineer|\bde\b|design/.test(t)) return 'de'
+  return 'viewer'
+}
+
+/**
+ * When the project's PM is removed from the team or given another role, the PM moves to
+ * another team member with the PM role, or is left empty.
+ */
+function syncProjectPm(db: DemoDatabase, projectId: Id, changedUserId: Id) {
+  const project = db.projects.find((p) => p.id === projectId)
+  if (!project || project.pmId !== changedUserId) return
+  const pms = db.projectMembers.filter((m) => m.projectId === projectId && m.role === 'pm')
+  if (!pms.some((m) => m.userId === changedUserId)) project.pmId = pms[0]?.userId ?? ''
+}
+
 export async function addProjectMember(projectId: Id, userId: Id, role: ProjectRole): Promise<ProjectMember> {
   await latency()
   requireAdmin()
   return write((db) => {
-    if (!db.projects.some((p) => p.id === projectId)) throw new Error('Project not found')
+    const project = db.projects.find((p) => p.id === projectId)
+    if (!project) throw new Error('Project not found')
     if (!db.users.some((u) => u.id === userId)) throw new Error('Person not found')
     if (db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) throw new Error('Already on this team')
     const member: ProjectMember = { projectId, userId, role }
     db.projectMembers.push(member)
+    if (role === 'pm' && !project.pmId) project.pmId = userId
     return member
   })
 }
@@ -123,6 +154,9 @@ export async function setProjectMemberRole(projectId: Id, userId: Id, role: Proj
     const member = db.projectMembers.find((m) => m.projectId === projectId && m.userId === userId)
     if (!member) throw new Error('Not on this team')
     member.role = role
+    const project = db.projects.find((p) => p.id === projectId)
+    if (project && role === 'pm') project.pmId = userId
+    syncProjectPm(db, projectId, userId)
   })
 }
 
@@ -130,8 +164,8 @@ export async function removeProjectMember(projectId: Id, userId: Id): Promise<vo
   await latency()
   requireAdmin()
   write((db) => {
-    if (db.projects.find((p) => p.id === projectId)?.pmId === userId) throw new Error('Change the project PM before removing them')
     db.projectMembers = db.projectMembers.filter((m) => !(m.projectId === projectId && m.userId === userId))
+    syncProjectPm(db, projectId, userId)
   })
 }
 

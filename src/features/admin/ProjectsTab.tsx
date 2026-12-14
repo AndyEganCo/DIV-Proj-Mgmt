@@ -1,6 +1,7 @@
 import { featureOn } from '@/app/features'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { addProjectMember, PROJECT_ROLES, removeProjectMember, setProjectMemberRole, syncTeamFromD365, type ProjectSummary } from '@/data/api'
+import { addProjectMember, PROJECT_ROLES, removeProjectMember, setProjectMemberRole, suggestProjectRole, syncTeamFromD365, type ProjectSummary } from '@/data/api'
 import type { ProjectRole } from '@/data/types'
 import { useAdminAction, useAllProjects, useTeam, useUsers } from './hooks'
 import { SyncNote } from './SyncNote'
@@ -17,7 +18,9 @@ const roleOrder = (r: ProjectRole) => PROJECT_ROLES.findIndex((x) => x.role === 
 
 export function ProjectsTab() {
   const { data: projects = [], isLoading } = useAllProjects()
-  const [picked, setPicked] = useState<string>()
+  // ?project=<id> opens that project's team, for the Manage team link on the project page
+  const [params] = useSearchParams()
+  const [picked, setPicked] = useState<string | undefined>(params.get('project') ?? undefined)
   const project = projects.find((p) => p.id === picked) ?? projects[0]
 
   return (
@@ -59,7 +62,8 @@ function TeamCard({ project }: { project: ProjectSummary }) {
         </div>
         <CardTitle className="font-display text-lg">{project.name}</CardTitle>
         <CardDescription>
-          {project.client.name}. {team.length} people on the team.
+          {project.client.name.replace(/\.$/, '')}. {team.length} {team.length === 1 ? 'person' : 'people'} on the team.
+          {project.d365?.programManager && <> D365 program manager: {project.d365.programManager}.</>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -70,19 +74,18 @@ function TeamCard({ project }: { project: ProjectSummary }) {
             onSync={() => syncTeamFromD365(project.id)}
           />
         )}
-        <ul className="divide-y rounded-2xl border">
+        <ul className={team.length || isLoading ? 'divide-y rounded-2xl border' : 'hidden'}>
           {isLoading && Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="m-3 h-8" />)}
           {sorted.map((m) => {
-            const isPm = m.userId === project.pmId
             return (
               <li key={m.userId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <UserAvatar user={m.user} />
                 <div className="min-w-40 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
                     {m.user.name}
-                    {isPm && <Badge variant="secondary">Project PM</Badge>}
+                    {m.role === 'pm' && <Badge variant="secondary">Project PM</Badge>}
                   </div>
-                  <div className="truncate text-xs text-muted-foreground">{m.user.title}</div>
+                  {m.user.title && <div className="truncate text-xs text-muted-foreground">{m.user.title}</div>}
                 </div>
                 <div className="ml-auto flex items-center gap-1">
                   <NativeSelect
@@ -102,8 +105,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
                     size="icon-sm"
                     variant="ghost"
                     aria-label={`Remove ${m.user.name}`}
-                    title={isPm ? 'Change the project PM in D365 first' : undefined}
-                    disabled={isPm || remove.isPending}
+                    disabled={remove.isPending}
                     onClick={() => remove.mutate([project.id, m.userId])}
                   >
                     <UserMinus />
@@ -122,11 +124,20 @@ function TeamCard({ project }: { project: ProjectSummary }) {
         >
           <div className="grid flex-1 gap-1.5">
             <Label htmlFor="add-person">Add a person</Label>
-            <NativeSelect id="add-person" value={userId} onChange={(e) => setUserId(e.target.value)} className="w-full">
+            <NativeSelect
+              id="add-person"
+              value={userId}
+              onChange={(e) => {
+                setUserId(e.target.value)
+                const person = users.find((u) => u.id === e.target.value)
+                if (person) setRole(suggestProjectRole(person, project))
+              }}
+              className="w-full"
+            >
               <NativeSelectOption value="">Choose someone</NativeSelectOption>
               {available.map((u) => (
                 <NativeSelectOption key={u.id} value={u.id}>
-                  {u.name}, {u.title}
+                  {u.title ? `${u.name}, ${u.title}` : u.name}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
