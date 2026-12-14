@@ -24,6 +24,7 @@ import {
   moveTeam,
   REGIONS,
   setEmailAllowed,
+  setPersonEmail,
   setScheduleSignIn,
   setUserAdmin,
   STAFF_DOMAIN,
@@ -34,6 +35,7 @@ import {
 } from '@/data/api'
 import type { Region, Team, User } from '@/data/types'
 import { useAdminAction } from '@/features/admin/hooks'
+import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { cn } from '@/lib/utils'
 
 /**
@@ -206,7 +208,7 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
                           </Badge>
                         )}
                       </div>
-                      <div className="truncate text-xs text-muted-foreground">{u.title || u.email}</div>
+                      <div className="truncate text-xs text-muted-foreground">{u.title || u.email || 'No email yet'}</div>
                     </div>
                   </div>
                 </TableCell>
@@ -231,6 +233,8 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
                 <TableCell className="hidden sm:table-cell">
                   {u.id === me ? (
                     <span className="text-sm text-muted-foreground">You</span>
+                  ) : !u.email ? (
+                    <span className="text-sm text-muted-foreground">Needs email</span>
                   ) : u.signInOff ? (
                     <Button variant="outline" size="sm" disabled={signIn.isPending} onClick={() => signIn.mutate([u.id, true])}>
                       Turn on
@@ -329,14 +333,16 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
   })
   const add = useAdminAction(addSchedulePerson, (u) => `Added ${u.name}. Sign in stays off until you turn it on.`)
   const save = useAdminAction(updateSchedulePerson, (u) => `Saved ${u.name}`)
-  const pending = add.isPending || save.isPending
+  const saveEmail = useAdminAction(setPersonEmail, (u) => `Saved ${u.name}'s email. Sign in stays off until you turn it on.`)
+  const needsEmail = !!person && !person.email
+  const pending = add.isPending || save.isPending || saveEmail.isPending
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{person ? person.name : 'Add a person'}</DialogTitle>
           <DialogDescription>
-            {person ? person.email : 'They show on the schedule right away. They cannot sign in until you turn sign in on, and nobody gets an email.'}
+            {person ? person.email || 'No email yet. Add it below when you have it. Sign in stays off and nothing is sent.' : 'They show on the schedule right away. They cannot sign in until you turn sign in on, and nobody gets an email.'}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -344,7 +350,11 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (person) save.mutate([person.id, { name: form.name, title: form.title, teamId: form.teamId, holidaySet: form.holidaySet, region: form.region }], { onSuccess: onClose })
+            if (person) {
+              const details = { name: form.name, title: form.title, teamId: form.teamId, holidaySet: form.holidaySet, region: form.region }
+              const email = form.email.trim()
+              save.mutate([person.id, details], { onSuccess: () => (needsEmail && email ? saveEmail.mutate([person.id, email], { onSuccess: onClose }) : onClose()) })
+            }
             else add.mutate([form], { onSuccess: onClose })
           }}
         >
@@ -358,7 +368,7 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
               <Input id="person-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Design Engineer" />
             </div>
           </div>
-          {!person && (
+          {(!person || needsEmail) && (
             <div className="grid gap-1.5">
               <Label htmlFor="person-email">Email</Label>
               <Input
@@ -406,7 +416,7 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
             </div>
           </div>
         </form>
-        {person && person.id !== getCurrentUserId() && <AccessSection person={person} />}
+        {person && person.id !== getCurrentUserId() && person.email && <AccessSection person={person} />}
         {person && <EmailSwitch person={person} />}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -426,6 +436,7 @@ function AccessSection({ person }: { person: User }) {
   const [signInOn, setSignInOn] = useState(!person.signInOff)
   const [admin, setAdmin] = useState(isAdmin(person))
   const [confirming, setConfirming] = useState(false)
+  const [password, setPassword] = useState(false)
   const signIn = useAdminAction(setScheduleSignIn, (u) => (u.signInOff ? `${u.name} can no longer sign in` : `${u.name} can sign in now`))
   const role = useAdminAction(setUserAdmin, (u) => (isAdmin(u) ? `${u.name} is an admin` : `${u.name} is no longer an admin`))
   const first = person.name.split(' ')[0]
@@ -455,6 +466,18 @@ function AccessSection({ person }: { person: User }) {
           onCheckedChange={(on) => (on ? setConfirming(true) : role.mutate([person.id, false], { onSuccess: () => setAdmin(false) }))}
         />
       </div>
+      {person.email.endsWith(STAFF_DOMAIN) && (
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-medium">Password</div>
+            <p className="text-xs text-muted-foreground">For when sign in links get stuck in email filters. Setting one does not turn sign in on.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setPassword(true)}>
+            Set password
+          </Button>
+        </div>
+      )}
+      <PasswordDialog target={{ mode: 'admin', userId: person.id, name: person.name, email: person.email }} open={password} onOpenChange={setPassword} />
       {confirming && (
         <div role="alert" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
           <p>

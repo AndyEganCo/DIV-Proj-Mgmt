@@ -194,3 +194,28 @@ export async function setScheduleSignIn(userId: Id, on: boolean): Promise<User> 
     return { ...u }
   })
 }
+
+/**
+ * Adds the email of someone who came onto the schedule without one (a schedule import). Sign in
+ * stays off, and nothing is sent: the email is written straight to their account.
+ */
+export async function setPersonEmail(userId: Id, email: string): Promise<User> {
+  await latency()
+  requireAdmin()
+  const clean = email.trim().toLowerCase()
+  const db0 = read()
+  const person = db0.users.find((u) => u.id === userId)
+  if (!person) throw new Error('Person not found')
+  if (person.email) throw new Error('This person already has an email')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new Error('Enter a full email address')
+  if (!clean.endsWith(STAFF_DOMAIN)) throw new Error(`Use a ${STAFF_DOMAIN} email`)
+  if (db0.users.some((u) => u.email.toLowerCase() === clean)) throw new Error('Someone already has that email')
+  if (cloudConfigured()) await callCloudFunction('schedule-people', { action: 'setEmail', userId, email: clean })
+  return write((db) => {
+    const u = db.users.find((x) => x.id === userId)
+    if (!u) throw new Error('Person not found')
+    u.email = clean
+    u.signInOff = true
+    return { ...u }
+  })
+}

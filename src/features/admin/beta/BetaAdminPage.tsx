@@ -1,4 +1,4 @@
-import { Upload } from 'lucide-react'
+import { CalendarRange, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -8,6 +8,7 @@ import { useUsers } from '@/features/admin/hooks'
 import { ProjectsTab } from '@/features/admin/ProjectsTab'
 import { ViewsTab } from '@/features/admin/ViewsTab'
 import { ImportPeopleDialog } from '@/features/schedule/setup/ImportPeopleDialog'
+import { ImportScheduleDialog } from '@/features/schedule/setup/ImportScheduleDialog'
 import { useScheduleSetup } from '@/features/schedule/setup/hooks'
 import type { Team, User } from '@/data/types'
 import { cn } from '@/lib/utils'
@@ -86,10 +87,15 @@ function UsersTab() {
   const { data: users } = useUsers()
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
+  const [importingSchedule, setImportingSchedule] = useState(false)
   if (!setup || !users) return <Skeleton className="h-64 rounded-xl" />
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => setImportingSchedule(true)}>
+          <CalendarRange />
+          Import schedule
+        </Button>
         <Button variant="outline" onClick={() => setImporting(true)}>
           <Upload />
           Add from Excel
@@ -98,6 +104,7 @@ function UsersTab() {
       </div>
       <PeopleCard teams={setup.teams} people={users} onEdit={setEditing} />
       <ImportPeopleDialog open={importing} onOpenChange={setImporting} />
+      <ImportScheduleDialog open={importingSchedule} onOpenChange={setImportingSchedule} />
       {editing && <PersonDialog person={editing === 'new' ? null : editing} teams={setup.teams} onClose={() => setEditing(null)} />}
     </div>
   )

@@ -1,4 +1,4 @@
-import { Upload } from 'lucide-react'
+import { CalendarRange, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -10,6 +10,7 @@ import { PeopleCard, PersonDialog, TeamDialog, TeamsCard } from '@/features/admi
 import { ScheduleTabs } from '../ScheduleTabs'
 import { useScheduleSetup } from './hooks'
 import { ImportPeopleDialog } from './ImportPeopleDialog'
+import { ImportScheduleDialog } from './ImportScheduleDialog'
 
 /** Admins set up the team schedule: teams and leads, and who is on the schedule. */
 export function SetupPage() {
@@ -17,6 +18,7 @@ export function SetupPage() {
   const [teamDialog, setTeamDialog] = useState<Team | 'new' | null>(null)
   const [personDialog, setPersonDialog] = useState<User | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
+  const [importingSchedule, setImportingSchedule] = useState(false)
   if (!isAdmin()) return <Navigate to="/schedule" replace />
   return (
     <div className="space-y-4">
@@ -25,6 +27,10 @@ export function SetupPage() {
         description="Teams, leads and the people on the schedule."
         actions={
           <>
+            <Button variant="outline" onClick={() => setImportingSchedule(true)}>
+              <CalendarRange />
+              <span className="max-sm:sr-only">Import schedule</span>
+            </Button>
             <Button variant="outline" onClick={() => setImporting(true)}>
               <Upload />
               <span className="max-sm:sr-only">Add from Excel</span>
@@ -45,6 +51,7 @@ export function SetupPage() {
       )}
       {teamDialog && data && <TeamDialog team={teamDialog === 'new' ? null : teamDialog} people={data.people} onClose={() => setTeamDialog(null)} />}
       <ImportPeopleDialog open={importing} onOpenChange={setImporting} />
+      <ImportScheduleDialog open={importingSchedule} onOpenChange={setImportingSchedule} />
       {personDialog && data && (
         <PersonDialog person={personDialog === 'new' ? null : personDialog} teams={data.teams} onClose={() => setPersonDialog(null)} />
       )}

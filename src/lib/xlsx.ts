@@ -12,6 +12,8 @@ export interface Sheet {
   name: string
   /** rows[r][c], zero based. Row r is Excel row r + 1. */
   rows: CellValue[][]
+  /** Outline (indent) level of each row, as Smartsheet and grouped Excel sheets export it. 0 when not grouped. */
+  outline: number[]
 }
 
 export interface Workbook {
@@ -95,13 +97,14 @@ export function readXlsx(data: ArrayBuffer | Uint8Array): Workbook {
     const name = s.getAttribute('name') ?? `Sheet${i + 1}`
     const target = targets.get(attr(s, 'id') ?? '')
     const doc = xml(files, target ? resolveTarget(target) : `xl/worksheets/sheet${i + 1}.xml`)
-    return { name, rows: doc ? readSheet(doc, shared) : [] }
+    return { name, ...(doc ? readSheet(doc, shared) : { rows: [], outline: [] }) }
   })
   return { sheets, date1904 }
 }
 
-function readSheet(doc: Document, shared: string[]): CellValue[][] {
+function readSheet(doc: Document, shared: string[]): { rows: CellValue[][]; outline: number[] } {
   const rows: CellValue[][] = []
+  const outline: number[] = []
   byTag(doc, 'row').forEach((rowEl, ri) => {
     const r = Number(rowEl.getAttribute('r') ?? ri + 1) - 1
     const row: CellValue[] = []
@@ -122,9 +125,13 @@ function readSheet(doc: Document, shared: string[]): CellValue[][] {
     })
     for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = null
     rows[r] = row
+    outline[r] = Number(rowEl.getAttribute('outlineLevel') ?? 0) || 0
   })
-  for (let i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = []
-  return rows
+  for (let i = 0; i < rows.length; i++) {
+    if (!rows[i]) rows[i] = []
+    if (!outline[i]) outline[i] = 0
+  }
+  return { rows, outline }
 }
 
 /** Excel date serial to YYYY-MM-DD. */

@@ -48,4 +48,38 @@ describe('team schedule setup page', () => {
     expect(screen.queryByRole('heading', { name: 'Team schedule setup' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Schedule views' })).queryByRole('link', { name: 'Setup' })).not.toBeInTheDocument()
   })
+
+  it('imports the Smartsheet schedule after a preview, and lets the admin add an email later', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/setup', 'u-andy-egan')
+    await user.click(await screen.findByRole('button', { name: 'Import schedule' }))
+    const dialog = await screen.findByRole('dialog')
+    const header = ['% Complete', 'Task Name', 'Duration', 'Start', 'Finish', 'Assigned To', 'Status']
+    const file = new File(
+      [
+        makeXlsx(
+          [header, [null, 'Sprint 1', '12d', 46027, 46038], [1, 'Harbor Church - CD DI', '5d', 46027, 46031, 'Nora Quill', 'Complete'], [null, 'Thing', '1d', 46027, 46027, 'Handy Helper']],
+          'Schedule',
+          [0, 0, 1, 1],
+        ),
+      ],
+      'fp.xlsx',
+    )
+    await user.upload(within(dialog).getByLabelText('Schedule file'), file)
+    expect(await within(dialog).findByRole('heading', { name: 'Check the import' })).toBeInTheDocument()
+    await user.click(within(dialog).getByLabelText(/Handy Helper/))
+    await user.click(within(dialog).getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const nora = read().users.find((u) => u.name === 'Nora Quill')!
+    expect(nora).toMatchObject({ email: '', signInOff: true })
+    expect(read().users.some((u) => u.name === 'Handy Helper')).toBe(false)
+    expect(read().assignments.filter((a) => a.userId === nora.id)).toHaveLength(1)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Nora Quill' }))
+    const edit = await screen.findByRole('dialog')
+    await user.type(within(edit).getByLabelText('Email'), 'nora.quill@onediversified.com')
+    await user.click(within(edit).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(read().users.find((u) => u.id === nora.id)?.email).toBe('nora.quill@onediversified.com'))
+    expect(read().users.find((u) => u.id === nora.id)?.signInOff).toBe(true)
+  })
 })
