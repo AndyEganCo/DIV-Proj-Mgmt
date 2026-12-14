@@ -52,7 +52,7 @@ export function AssignmentForm({
   const uid = useId()
   const f = (name: string) => `${uid}-${name}`
 
-  const person = board.people.find((p) => p.id === d.userId)
+  const person = board.bookable.find((p) => p.id === d.userId)
   const project = board.projects.find((p) => p.id === d.projectId)
   const datesValid = !!d.start && !!d.end && d.end >= d.start
   const allocationValid = d.allocation >= 5 && d.allocation <= 100
@@ -74,7 +74,7 @@ export function AssignmentForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormRow label="Person" htmlFor={f('person')} className="sm:col-span-2">
           <SearchSelect id={f('person')} value={d.userId} onChange={(e) => set('userId', e.target.value)} className="w-full">
-            {board.people.map((p) => (
+            {board.bookable.map((p) => (
               <SearchSelectOption key={p.id} value={p.id}>
                 {p.name}, {p.title}
               </SearchSelectOption>

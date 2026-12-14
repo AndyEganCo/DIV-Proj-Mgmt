@@ -27,6 +27,9 @@ import {
   REGIONS,
   removeDepartment,
   renameDepartment,
+  SCHEDULE_MODE_LABEL,
+  setDepartmentProjectTeams,
+  setDepartmentSchedule,
   setEmailAllowed,
   setPersonEmail,
   setScheduleSignIn,
@@ -36,6 +39,7 @@ import {
   updateSchedulePerson,
   updateTeam,
   type Department,
+  type ScheduleMode,
   type NewPersonInput,
   type TeamInput,
 } from '@/data/api'
@@ -175,7 +179,7 @@ export function PeopleCard({
       <CardHeader>
         <CardTitle className="text-base">People</CardTitle>
         <CardDescription>
-          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a schedule team shows on the schedule. Titles
+          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Engineers show on the team schedule, other departments on project teams. Titles
           with director or VP can book anyone.
         </CardDescription>
         <CardAction className="col-span-2 col-start-1 row-start-3 w-full sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:w-56">
@@ -670,11 +674,17 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
   const [editing, setEditing] = useState<Department | 'new' | null>(null)
   const move = useAdminAction(moveDepartment)
   const remove = useAdminAction(removeDepartment, () => 'Department removed')
+  const schedule = useAdminAction(setDepartmentSchedule)
+  const projectTeams = useAdminAction(setDepartmentProjectTeams)
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Departments</CardTitle>
-        <CardDescription>The group each person works in, like Engineers or Project Managers. Separate from schedule teams, and gives no access.</CardDescription>
+        <CardDescription>
+          The group each person works in, like Engineers or Project Managers. Team schedule: always shows its people there, when booked shows them
+          only while they have a booking in view. Project teams tab: its people show there with the projects they are on, start to finish. A department
+          gives no access.
+        </CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
             Add department
@@ -686,6 +696,8 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4 sm:pl-2">Department</TableHead>
+              <TableHead>Team schedule</TableHead>
+              <TableHead className="hidden sm:table-cell">Project teams tab</TableHead>
               <TableHead className="text-right">People</TableHead>
               <TableHead className="w-32">
                 <span className="sr-only">Actions</span>
@@ -696,6 +708,30 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
             {departments.map((d, i) => (
               <TableRow key={d.id}>
                 <TableCell className="pl-4 font-medium sm:pl-2">{d.name}</TableCell>
+                <TableCell>
+                  <SearchSelect
+                    aria-label={`${d.name} on the team schedule`}
+                    size="sm"
+                    value={d.scheduleMode}
+                    disabled={schedule.isPending}
+                    onChange={(e) => schedule.mutate([d.id, e.target.value as ScheduleMode])}
+                    className="w-32 sm:w-36"
+                  >
+                    {(Object.keys(SCHEDULE_MODE_LABEL) as ScheduleMode[]).map((m) => (
+                      <SearchSelectOption key={m} value={m}>
+                        {SCHEDULE_MODE_LABEL[m]}
+                      </SearchSelectOption>
+                    ))}
+                  </SearchSelect>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  <Switch
+                    aria-label={`${d.name} on the Project teams tab`}
+                    checked={d.projectTeams}
+                    disabled={projectTeams.isPending}
+                    onCheckedChange={(on) => projectTeams.mutate([d.id, on])}
+                  />
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{d.people}</TableCell>
                 <TableCell className="pr-4 sm:pr-2">
                   <div className="flex justify-end gap-0.5">
@@ -723,7 +759,7 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
             ))}
             {departments.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
                   No departments yet.
                 </TableCell>
               </TableRow>
