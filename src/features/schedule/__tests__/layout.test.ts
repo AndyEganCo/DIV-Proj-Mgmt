@@ -1,4 +1,4 @@
-import { DAY_PX, nameColumnPx, packLanes, rowHeight, rowSizeOf, spanPx } from '../layout'
+import { DAY_PX, nameColumnPx, nearestScale, packLanes, rowHeight, rowSizeOf, scaleDayPx, spanPx } from '../layout'
 
 describe('board layout', () => {
   it('stacks overlapping assignments into lanes', () => {
@@ -79,5 +79,25 @@ describe('sprint header cells', () => {
     expect(sprintSpan('2026-12-10', 60, '2026-12-21', '2027-01-04', 6)).toEqual({ left: 11 * 6, width: 14 * 6 })
     // Last sprint runs 14 days, cut at the board end
     expect(sprintSpan('2026-12-10', 20, '2026-12-21', undefined, 6)).toEqual({ left: 11 * 6, width: 9 * 6 })
+  })
+})
+
+describe('zoom presets', () => {
+  it('fit a span of days to the width on screen', () => {
+    // A 1120px wide timeline: Day shows 4 weeks, Week 10 weeks, Month a year
+    expect(scaleDayPx('day', 1120)).toBe(40)
+    expect(scaleDayPx('week', 1120)).toBe(16)
+    expect(scaleDayPx('month', 1120)).toBeCloseTo(3.1, 1)
+    // A phone zooms out too, but counts as 600px so labels still fit
+    expect(scaleDayPx('day', 280)).toBe(21.4)
+    expect(scaleDayPx('month', 280)).toBeCloseTo(1.6, 1)
+    // No width yet: the laptop default
+    expect(scaleDayPx('day')).toBe(DAY_PX)
+  })
+
+  it('names the closest preset for the width on screen', () => {
+    expect(nearestScale(21, 280).key).toBe('day')
+    expect(nearestScale(10).key).toBe('week')
+    expect(nearestScale(scaleDayPx('sprint', 900), 900).key).toBe('sprint')
   })
 })

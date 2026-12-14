@@ -26,6 +26,7 @@ import {
   headerMode,
   LANE_GAP,
   nearestScale,
+  viewWidthOf,
   packLanes,
   freeLane,
   ROW_PAD,
@@ -1227,7 +1228,7 @@ export function Timeline({
     left: spanPx(start, days, s.start, s.start, dayPx).left,
   }))
   const [zooming, setZooming] = useState(false)
-  const scale = nearestScale(dayPx)
+  const scale = nearestScale(dayPx, viewWidthOf(scrollerRef.current))
   const zoomLabel = `${scale.label} view`
 
   // Keep one date still on screen while zooming: the picked day, week or sprint,
@@ -1360,9 +1361,9 @@ export function Timeline({
         onPick(range)
         const el = scrollerRef.current
         if (!el) return
-        const nameW = el.querySelector<HTMLElement>('[data-name-col]')?.offsetWidth ?? 0
+        const viewW = viewWidthOf(el)
         const mid = ((dayOffset(start, range.start) + dayOffset(start, range.end) + 1) / 2) * dayPx
-        const left = Math.max(0, Math.round(mid - (el.clientWidth - nameW) / 2))
+        const left = Math.max(0, Math.round(mid - viewW / 2))
         glide(el, left)
       }
     : undefined

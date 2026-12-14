@@ -34,7 +34,7 @@ import { BoardMenu } from './BoardMenu'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
-import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
+import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, scaleDayPx, viewWidthOf, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleHeader } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
@@ -541,7 +541,7 @@ export function SchedulePage() {
           )
       : WORK_TYPES.filter((w) => visibleTasks.some((a) => a.workType === w)).map((w) => ({ key: w, label: w, title: WORK_TYPE_GROUP[w], color: WORK_TYPE_COLOR[w] }))
 
-  const scale = nearestScale(dayPx)
+  const scale = nearestScale(dayPx, viewWidthOf(scrollerRef.current))
   const filtersOn = !!(search || teamId || projectId || workType || conflictsOnly || onlyPerson)
   const activeFilters = [teamId, projectId, workType, conflictsOnly].filter(Boolean).length
   const clearFilters = () => {
@@ -826,7 +826,7 @@ export function SchedulePage() {
                 <Segmented
                   label="Zoom"
                   value={scale.key}
-                  onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
+                  onChange={(k) => setDayPx(scaleDayPx(k, viewWidthOf(scrollerRef.current)))}
                   options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
                 />
                 <Segmented
