@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient, Providers } from '@/app/providers'
 import { buildRoutes } from '@/app/router'
-import { listEmailAllowed, signInAs } from '@/data/api'
+import { createIssue, deleteIssues, listEmailAllowed, signInAs } from '@/data/api'
 import { read, resetDemo } from '@/data/store'
 import { setEditionForTests } from '@/lib/edition'
 import { adminTabFrom } from '../beta/BetaAdminPage'
@@ -137,5 +137,26 @@ describe('beta admin area', () => {
     const router = await renderBetaAdmin('/schedule/setup')
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'))
     expect(router.state.location.search).toBe('?tab=users')
+  })
+
+  it('lists deleted issues and restores one', async () => {
+    resetDemo()
+    await signInAs('u-wes-harlan')
+    const issue = await createIssue({ projectId: 'p-p-1042', title: 'Logged on the wrong project' })
+    await deleteIssues([issue.id])
+    setEditionForTests('beta')
+    await signInAs('u-andy-egan')
+    const router = createMemoryRouter(buildRoutes('beta'), { initialEntries: ['/admin?tab=deleted-issues'] })
+    render(
+      <Providers client={makeQueryClient()}>
+        <RouterProvider router={router} />
+      </Providers>,
+    )
+    const list = await screen.findByRole('list', { name: 'Deleted issues' })
+    expect(within(list).getByText('Logged on the wrong project')).toBeInTheDocument()
+    expect(within(list).getByText(/Deleted by Wes Harlan/)).toBeInTheDocument()
+    await userEvent.setup().click(within(list).getByRole('button', { name: /Restore/ }))
+    await waitFor(() => expect(read().issues.some((i) => i.id === issue.id)).toBe(true))
+    expect(await screen.findByText('No deleted issues.')).toBeInTheDocument()
   })
 })

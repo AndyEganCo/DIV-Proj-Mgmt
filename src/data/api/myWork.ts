@@ -239,6 +239,7 @@ const overlaps = (x: { start: ISODate; end: ISODate }, start: ISODate, end: ISOD
 
 function describe(a: ActivityEntry, ref: string): string {
   if (a.action === 'created') return `logged ${ref}`
+  if (a.action === 'restored') return `restored ${ref}`
   if (a.field === 'status') {
     if (a.newValue === 'Complete') return `closed ${ref}`
     if (a.newValue === 'Cancelled') return `cancelled ${ref}`

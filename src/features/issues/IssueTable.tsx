@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBadge'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { IssueRow } from '@/data/api'
 import { formatDate } from '@/lib/dates'
@@ -11,7 +12,15 @@ import { useTrackerBase } from '../tracker/base'
 
 export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${r.projectId}/issues/${r.id}`
 
+/** Ticking rows for a bulk action. Only rows `can` allows get a box. */
+export interface RowSelection {
+  can: (r: IssueRow) => boolean
+  selected: ReadonlySet<string>
+  onChange: (ids: string[], on: boolean) => void
+}
+
 interface Props {
+  selection?: RowSelection
   rows: IssueRow[]
   columns: IssueColumn[]
   withProject: boolean
@@ -33,14 +42,24 @@ export function IssueTable(props: Props) {
   )
 }
 
-function DesktopTable({ rows, columns, withProject, sort, dir, onSort }: Props) {
+function DesktopTable({ rows, columns, withProject, sort, dir, onSort, selection }: Props) {
   const navigate = useNavigate()
   const base = useTrackerBase()
+  const pickable = selection ? rows.filter(selection.can).map((r) => r.id) : []
+  const picked = pickable.filter((id) => selection?.selected.has(id)).length
+  const allState = picked === 0 ? false : picked === pickable.length ? true : 'indeterminate'
   return (
     <div className="hidden overflow-hidden rounded-2xl border bg-card md:block" data-testid="issue-table">
       <Table>
         <TableHeader className="bg-muted/50">
           <TableRow className="hover:bg-transparent">
+            {selection && (
+              <TableHead className="h-10 w-10 px-3">
+                {pickable.length > 0 && (
+                  <Checkbox aria-label="Select all issues you can delete" checked={allState} onCheckedChange={(on) => selection.onChange(pickable, on === true)} />
+                )}
+              </TableHead>
+            )}
             {columns.map((c) => {
               const active = sort === c.id
               const Icon = !active ? ChevronsUpDown : dir === 'asc' ? ArrowUp : ArrowDown
@@ -64,7 +83,23 @@ function DesktopTable({ rows, columns, withProject, sort, dir, onSort }: Props) 
         </TableHeader>
         <TableBody>
           {rows.map((r) => (
-            <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(base + issueLink(r))}>
+            <TableRow
+              key={r.id}
+              className="cursor-pointer"
+              data-state={selection?.selected.has(r.id) ? 'selected' : undefined}
+              onClick={() => navigate(base + issueLink(r))}
+            >
+              {selection && (
+                <TableCell className="w-10 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                  {selection.can(r) && (
+                    <Checkbox
+                      aria-label={`Select ${r.title}`}
+                      checked={selection.selected.has(r.id)}
+                      onCheckedChange={(on) => selection.onChange([r.id], on === true)}
+                    />
+                  )}
+                </TableCell>
+              )}
               {columns.map((c) => (
                 <TableCell key={c.id} className={cn('px-3 py-2.5 whitespace-normal', c.className)}>
                   {c.id === 'title' ? (
