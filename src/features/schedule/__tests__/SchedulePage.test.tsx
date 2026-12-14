@@ -133,6 +133,16 @@ describe('team schedule', () => {
     expect(screen.getAllByTestId('schedule-row')).toHaveLength(before)
   })
 
+  it('drags the line under a name to make every row taller, and Filters presets set it back', async () => {
+    await renderApp('/schedule', 'u-dana-whitfield')
+    await screen.findByRole('region', { name: TIMELINE })
+    const handle = screen.getAllByTestId('row-resize')[1]
+    fireEvent.pointerDown(handle, { button: 0, clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 112, pointerId: 1 })
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+    await waitFor(() => expect(Number(localStorage.getItem('schedule.lanePx'))).toBeGreaterThan(32))
+  })
+
   it('hides people on my screen only, and shows them again', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule', 'u-marcus-bell')

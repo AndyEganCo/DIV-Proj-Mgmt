@@ -28,8 +28,10 @@ import {
   nearestScale,
   packLanes,
   ROW_PAD,
+  readableBarColor,
   rowHeight,
   rowSizeOf,
+  clampLanePx,
   spanPx,
   zoomFromDrag,
   type RowSize,
@@ -162,9 +164,9 @@ function trackBackground(start: ISODate, dayPx: number): CSSProperties {
   const week = dayPx * 7
   // The board starts on a Monday, so Saturday is day 5
   const offset = (((dayOffset('2026-01-05', start) % 7) + 7) % 7) * dayPx
-  const dayLines = dayPx >= 22 ? `, linear-gradient(to right, color-mix(in oklab, var(--border) 45%, transparent) 1px, transparent 1px)` : ''
+  const dayLines = dayPx >= 22 ? `, linear-gradient(to right, color-mix(in oklab, var(--border) 30%, transparent) 1px, transparent 1px)` : ''
   return {
-    backgroundImage: `linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to right, transparent ${5 * dayPx}px, color-mix(in oklab, var(--muted) 70%, transparent) ${5 * dayPx}px)${dayLines}`,
+    backgroundImage: `linear-gradient(to right, color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px), linear-gradient(to right, transparent ${5 * dayPx}px, color-mix(in oklab, var(--muted) 70%, transparent) ${5 * dayPx}px)${dayLines}`,
     backgroundSize: `${week}px 100%, ${week}px 100%${dayPx >= 22 ? `, ${dayPx}px 100%` : ''}`,
     backgroundPosition: `-${offset}px 0`,
   }
@@ -184,6 +186,21 @@ interface DragState {
   touch?: boolean
 }
 
+/** The line under a name or team: drag it up or down to change the height of every row */
+function RowResizeHandle({ onPointerDown }: { onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void }) {
+  return (
+    <div
+      aria-hidden
+      data-testid="row-resize"
+      title="Drag to make rows taller or shorter"
+      onPointerDown={onPointerDown}
+      className="group/rz absolute inset-x-0 bottom-0 z-20 flex h-1.5 cursor-row-resize items-end touch-none"
+    >
+      <span className="h-0.5 w-full bg-transparent transition-colors group-hover/rz:bg-div-blue" />
+    </div>
+  )
+}
+
 const Row = memo(function Row({
   row,
   geo,
@@ -192,6 +209,7 @@ const Row = memo(function Row({
   onOpenPerson,
   grip,
   hideButton,
+  onResizeStart,
 }: {
   row: TimelineRow
   geo: Geometry
@@ -201,6 +219,8 @@ const Row = memo(function Row({
   /** Arrange mode: drag handle and hide button in the name column */
   grip?: ReactNode
   hideButton?: ReactNode
+  /** Pointer down on the line under the row: vertical zoom */
+  onResizeStart?: (e: ReactPointerEvent<HTMLDivElement>, lanes: number) => void
 }) {
   const { dayPx } = geo
   const { lanes, count } = packLanes(row.items)
@@ -301,11 +321,7 @@ const Row = memo(function Row({
   const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
 
   return (
-    <div
-      className={cn('flex border-b last:border-b-0', row.highlight && 'bg-muted/40')}
-      data-testid="schedule-row"
-      data-reorder-row={row.id}
-    >
+    <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
       <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
         {grip}
         {onOpenPerson ? (
@@ -313,14 +329,17 @@ const Row = memo(function Row({
             type="button"
             onClick={() => onOpenPerson(row.user.id)}
             aria-label={`Open ${row.user.name}`}
-            className={cn('-mx-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue', row.hidden && 'opacity-50')}
+            className={cn(
+              '-mx-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue',
+              row.hidden && 'opacity-50',
+            )}
           >
             <UserAvatar user={row.user} className="size-7" />
             <div className="hidden min-w-0 flex-1 sm:block">
               <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>
                 {row.user.name}
               </div>
-              {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
+              {row.subtitle && <div className="truncate text-[13px] text-muted-foreground">{row.subtitle}</div>}
             </div>
           </button>
         ) : (
@@ -330,12 +349,13 @@ const Row = memo(function Row({
               <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>
                 {row.user.name}
               </div>
-              {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
+              {row.subtitle && <div className="truncate text-[13px] text-muted-foreground">{row.subtitle}</div>}
             </div>
           </>
         )}
         {row.meta && !hideButton && <div className="hidden shrink-0 sm:block">{row.meta}</div>}
         {hideButton}
+        {onResizeStart && <RowResizeHandle onPointerDown={(e) => onResizeStart(e, count)} />}
       </div>
       <div
         className={cn('relative isolate shrink-0', createEdit && 'cursor-cell', row.hidden && 'opacity-40')}
@@ -421,7 +441,7 @@ const Row = memo(function Row({
                   <div
                     role="status"
                     className={cn(
-                      'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-md',
+                      'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-md',
                       warning ? 'bg-div-red text-white' : 'bg-div-navy text-white dark:bg-white dark:text-div-navy',
                       drag?.mode === 'end' && '-translate-x-full',
                     )}
@@ -470,7 +490,7 @@ const Row = memo(function Row({
                   top,
                   height: LANE_PX,
                   fontSize: textPx,
-                  backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : item.color,
+                  backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : readableBarColor(item.color),
                   boxShadow: item.faded && !isDragging ? `inset 0 0 0 1px color-mix(in oklab, ${item.color} 55%, transparent)` : undefined,
                 }}
               >
@@ -611,7 +631,7 @@ function Header({
   })
   const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => isoDate(addDays(parseISO(start), i * 7)))
 
-  const cell = 'absolute inset-y-0 flex items-center overflow-hidden border-l px-1.5 text-[13px] whitespace-nowrap'
+  const cell = 'absolute inset-y-0 flex items-center overflow-hidden border-l px-1.5 text-sm whitespace-nowrap'
 
   return (
     <div className="sticky top-0 z-20 border-b bg-card">
@@ -791,6 +811,7 @@ export function Timeline({
   picked,
   onOpenPerson,
   rowSize,
+  onRowZoom,
   arrange,
 }: {
   start: ISODate
@@ -814,7 +835,9 @@ export function Timeline({
   /** Click a name to open the person */
   onOpenPerson?: (userId: string) => void
   /** Vertical zoom: bar height and text size */
-  rowSize?: RowSize
+  rowSize?: RowSize | number
+  /** Drag the line under a name or team to make every row taller or shorter */
+  onRowZoom?: (lanePx: number) => void
   /** Arrange mode */
   arrange?: TimelineArrange
 }) {
@@ -1027,6 +1050,46 @@ export function Timeline({
     e.stopPropagation()
   }
 
+  const startRowZoom = (e: ReactPointerEvent<HTMLDivElement>, lanes: number) => {
+    if (!onRowZoom || e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const target = e.currentTarget
+    try {
+      target.setPointerCapture(e.pointerId)
+    } catch {
+      // test DOMs
+    }
+    const originY = e.clientY
+    const from = lanePx
+    const per = Math.max(1, lanes)
+    const move = (ev: PointerEvent) => onRowZoom(clampLanePx(from + (ev.clientY - originY) / per))
+    const up = () => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', up)
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', up)
+  }
+
+  const headRef = useRef<HTMLDivElement>(null)
+  const syncing = useRef(false)
+  const syncScroll = (from: HTMLDivElement, to: HTMLDivElement | null) => {
+    if (!to || syncing.current) return
+    if (to.scrollLeft === from.scrollLeft) return
+    syncing.current = true
+    to.scrollLeft = from.scrollLeft
+    requestAnimationFrame(() => (syncing.current = false))
+  }
+  // Zooming or a jump sets the body's scrollLeft; keep the header in step
+  useLayoutEffect(() => {
+    const head = headRef.current
+    const body = scrollerRef.current
+    if (head && body && head.scrollLeft !== body.scrollLeft) head.scrollLeft = body.scrollLeft
+  })
+
   // Ctrl or Cmd and the wheel, and trackpad pinch (which browsers send as ctrl+wheel)
   useEffect(() => {
     const el = scrollerRef.current
@@ -1038,17 +1101,18 @@ export function Timeline({
       const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
       zoomAround(pxRef.current * Math.exp(-e.deltaY / 300), e.clientX - rect.left - nameW)
     }
+    const head = headRef.current
     el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
+    head?.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      head?.removeEventListener('wheel', onWheel)
+    }
   }, [scrollerRef, zoomAround])
 
   return (
     <div
-      ref={scrollerRef}
-      className={cn(
-        'relative max-h-[calc(100dvh-16rem)] min-h-96 overflow-auto rounded-3xl border bg-card [--name-w:3.25rem] sm:[--name-w:17rem]',
-        zooming && 'cursor-col-resize select-none',
-      )}
+      className={cn('relative rounded-xl border bg-card [--name-w:3.25rem] sm:[--name-w:17rem]', zooming && 'cursor-col-resize select-none')}
       role="region"
       aria-label={ariaLabel}
       tabIndex={0}
@@ -1062,97 +1126,117 @@ export function Timeline({
         }
       }}
     >
-      <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
-        <Header
-          geo={geo}
-          sprints={sprints}
-          focus={focus}
-          nameLabel={nameLabel}
-          onZoomDrag={onZoomDrag}
-          onLineDrag={onLineDrag}
-          onZoomKey={onZoomKey}
-          zoomLabel={zoomLabel}
-          dragging={zooming}
-          onPick={onPick}
-          picked={picked}
-        />
-        <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
+      {/* The page is the only vertical scroller. The header sticks under the top bar and
+          follows the body's horizontal scroll; only the body scrolls sideways. */}
+      <div
+        ref={headRef}
+        data-testid="timeline-head"
+        className="sticky top-14 z-20 overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-width:none] print:static [&::-webkit-scrollbar]:hidden"
+        onScroll={(e) => syncScroll(e.currentTarget, scrollerRef.current)}
+      >
+        <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
+          <Header
+            geo={geo}
+            sprints={sprints}
+            focus={focus}
+            nameLabel={nameLabel}
+            onZoomDrag={onZoomDrag}
+            onLineDrag={onLineDrag}
+            onZoomKey={onZoomKey}
+            zoomLabel={zoomLabel}
+            dragging={zooming}
+            onPick={onPick}
+            picked={picked}
+          />
+        </div>
+      </div>
+      <div ref={scrollerRef} className="overflow-x-auto overflow-y-hidden rounded-b-xl" onScroll={(e) => syncScroll(e.currentTarget, headRef.current)}>
+        <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
+          <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
 
-        <div className="relative" ref={listRef}>
-          {reorder && (
-            <div aria-hidden className="pointer-events-none sticky left-0 z-30 h-0 w-(--name-w)">
-              <div className="absolute inset-x-1 h-0.5 -translate-y-px rounded-full bg-div-blue" style={{ top: reorder.line }} />
-            </div>
-          )}
-          {groups.map((g) => {
-            const isCollapsed = collapsed.has(g.id)
-            const rowIds = g.rows.map((r) => r.id)
-            const canMoveRows = !!arrange?.onReorderRows && g.movable && g.rows.length > 1
-            return (
-              <section key={g.id} aria-label={g.title} data-group-id={g.id} {...(g.movable && arrange?.onReorderGroups ? { 'data-reorder-group': g.id } : {})}>
-                <div className="flex border-b bg-muted/60">
-                  <div className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center">
-                    {arrange?.onReorderGroups && g.movable && movableGroups.length > 1 && (
-                      <div className="flex items-center pl-2 sm:pl-3">{gripFor('group', '', g.id, movableGroups, g.title)}</div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onToggleGroup(g.id)}
-                      aria-expanded={!isCollapsed}
-                      className="flex w-max items-center gap-2 px-2 py-1.5 text-left sm:px-3"
-                    >
-                      <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isCollapsed && '-rotate-90')} />
-                      <span className="font-display text-sm font-bold whitespace-nowrap text-div-navy dark:text-white">{g.title}</span>
-                      <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
-                        {g.rows.length} {g.rows.length === 1 ? 'person' : 'people'}
-                        {g.subtitle ? ` · ${g.subtitle}` : ''}
-                      </span>
-                      {g.badge}
-                    </button>
-                  </div>
-                </div>
-                {!isCollapsed &&
-                  g.rows.map((row) => (
-                    <Row
-                      key={row.id}
-                      row={row}
-                      geo={geo}
-                      onSelect={onSelect}
-                      edit={arrange ? undefined : edit}
-                      onOpenPerson={onOpenPerson}
-                      grip={canMoveRows ? gripFor('row', g.id, row.id, rowIds, row.user.name) : undefined}
-                      hideButton={
-                        arrange ? (
-                          <button
-                            type="button"
-                            onClick={() => arrange.onToggleHidden(row.user.id)}
-                            aria-label={row.hidden ? `Show ${row.user.name}` : `Hide ${row.user.name}`}
-                            title={row.hidden ? 'Show on my schedule' : 'Hide on my schedule'}
-                            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-div-blue"
-                          >
-                            {row.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                          </button>
-                        ) : undefined
-                      }
-                    />
-                  ))}
-              </section>
-            )
-          })}
-
-          <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: 'var(--name-w)' }} aria-hidden>
-            {sprintLines.map((s) => (
-              <div key={s.id} className="absolute inset-y-0 w-px bg-div-blue/25" style={{ left: s.left }} />
-            ))}
-            {focus && <div className="absolute inset-y-0 border-x-2 border-foreground/15" style={spanPx(start, days, focus.start, focus.end, dayPx)} />}
-            {picked && !picked.sprint && (
-              <div
-                data-testid="picked-range"
-                className="absolute inset-y-0 border-x-2 border-div-blue/70 bg-foreground/[0.04]"
-                style={spanPx(start, days, picked.start, picked.end, dayPx)}
-              />
+          <div className="relative" ref={listRef}>
+            {reorder && (
+              <div aria-hidden className="pointer-events-none sticky left-0 z-30 h-0 w-(--name-w)">
+                <div className="absolute inset-x-1 h-0.5 -translate-y-px rounded-full bg-div-blue" style={{ top: reorder.line }} />
+              </div>
             )}
-            {showToday && <div className="absolute inset-y-0 z-[2] w-0.5 bg-div-blue" style={{ left: todayIdx * dayPx + dayPx / 2 - 1 }} />}
+            {groups.map((g) => {
+              const isCollapsed = collapsed.has(g.id)
+              const rowIds = g.rows.map((r) => r.id)
+              const canMoveRows = !!arrange?.onReorderRows && g.movable && g.rows.length > 1
+              return (
+                <section
+                  key={g.id}
+                  aria-label={g.title}
+                  data-group-id={g.id}
+                  {...(g.movable && arrange?.onReorderGroups ? { 'data-reorder-group': g.id } : {})}
+                >
+                  <div className="relative flex border-b bg-muted/60">
+                    {onRowZoom && <RowResizeHandle onPointerDown={(e) => startRowZoom(e, 1)} />}
+                    <div className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center">
+                      {arrange?.onReorderGroups && g.movable && movableGroups.length > 1 && (
+                        <div className="flex items-center pl-2 sm:pl-3">{gripFor('group', '', g.id, movableGroups, g.title)}</div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onToggleGroup(g.id)}
+                        aria-expanded={!isCollapsed}
+                        className="flex w-max items-center gap-2 px-2 py-1.5 text-left sm:px-3"
+                      >
+                        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isCollapsed && '-rotate-90')} />
+                        <span className="font-display text-base font-bold whitespace-nowrap text-div-navy dark:text-white">{g.title}</span>
+                        <span className="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:inline">
+                          {g.rows.length} {g.rows.length === 1 ? 'person' : 'people'}
+                          {g.subtitle ? ` · ${g.subtitle}` : ''}
+                        </span>
+                        {g.badge}
+                      </button>
+                    </div>
+                  </div>
+                  {!isCollapsed &&
+                    g.rows.map((row) => (
+                      <Row
+                        key={row.id}
+                        row={row}
+                        geo={geo}
+                        onSelect={onSelect}
+                        edit={arrange ? undefined : edit}
+                        onOpenPerson={onOpenPerson}
+                        grip={canMoveRows ? gripFor('row', g.id, row.id, rowIds, row.user.name) : undefined}
+                        onResizeStart={onRowZoom ? startRowZoom : undefined}
+                        hideButton={
+                          arrange ? (
+                            <button
+                              type="button"
+                              onClick={() => arrange.onToggleHidden(row.user.id)}
+                              aria-label={row.hidden ? `Show ${row.user.name}` : `Hide ${row.user.name}`}
+                              title={row.hidden ? 'Show on my schedule' : 'Hide on my schedule'}
+                              className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-div-blue"
+                            >
+                              {row.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                            </button>
+                          ) : undefined
+                        }
+                      />
+                    ))}
+                </section>
+              )
+            })}
+
+            <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: 'var(--name-w)' }} aria-hidden>
+              {sprintLines.map((s) => (
+                <div key={s.id} className="absolute inset-y-0 w-px bg-div-blue/25" style={{ left: s.left }} />
+              ))}
+              {focus && <div className="absolute inset-y-0 border-x-2 border-foreground/15" style={spanPx(start, days, focus.start, focus.end, dayPx)} />}
+              {picked && !picked.sprint && (
+                <div
+                  data-testid="picked-range"
+                  className="absolute inset-y-0 border-x-2 border-div-blue/70 bg-foreground/[0.04]"
+                  style={spanPx(start, days, picked.start, picked.end, dayPx)}
+                />
+              )}
+              {showToday && <div className="absolute inset-y-0 z-[2] w-0.5 bg-div-blue" style={{ left: todayIdx * dayPx + dayPx / 2 - 1 }} />}
+            </div>
           </div>
         </div>
       </div>

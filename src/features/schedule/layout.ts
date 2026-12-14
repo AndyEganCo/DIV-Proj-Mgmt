@@ -105,8 +105,31 @@ export function rowHeight(lanes: number, lanePx = LANE_PX) {
 /** Row height on the timeline: the vertical zoom. Bigger rows get bigger text. */
 export type RowSize = 'compact' | 'comfortable' | 'large'
 export const ROW_SIZES: { key: RowSize; label: string; lanePx: number; textPx: number }[] = [
-  { key: 'compact', label: 'Compact', lanePx: 22, textPx: 11 },
-  { key: 'comfortable', label: 'Comfortable', lanePx: 28, textPx: 13 },
-  { key: 'large', label: 'Large', lanePx: 36, textPx: 15 },
+  { key: 'compact', label: 'Compact', lanePx: 24, textPx: 12 },
+  { key: 'comfortable', label: 'Comfortable', lanePx: 32, textPx: 14 },
+  { key: 'large', label: 'Large', lanePx: 40, textPx: 16 },
 ]
-export const rowSizeOf = (key: RowSize | undefined) => ROW_SIZES.find((r) => r.key === key) ?? ROW_SIZES[1]
+export const LANE_MIN = 20
+export const LANE_MAX = 56
+export const clampLanePx = (px: number) => Math.round(Math.min(LANE_MAX, Math.max(LANE_MIN, px)))
+/** Bar height and text size for a preset or a dragged bar height. Text grows with the bar: 24 to 12px, 32 to 14px, 40 to 16px. */
+export function rowSizeOf(size: RowSize | number | undefined): { lanePx: number; textPx: number } {
+  if (typeof size === 'number') {
+    const lanePx = clampLanePx(size)
+    return { lanePx, textPx: Math.round(lanePx / 4 + 6) }
+  }
+  return ROW_SIZES.find((r) => r.key === size) ?? ROW_SIZES[1]
+}
+
+/** Very dark bar colors (navy and the like) get lifted so they read on the dark theme too */
+export function readableBarColor(color: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(color)
+  if (!m) return color
+  const n = parseInt(m[1], 16)
+  const lin = (c: number) => {
+    const v = c / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
+  return lum < 0.06 ? `color-mix(in oklab, ${color} 62%, white)` : color
+}

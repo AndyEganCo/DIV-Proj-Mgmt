@@ -32,7 +32,7 @@ import { AssignmentSheet, type SheetState } from './AssignmentSheet'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
-import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES, type RowSize } from './layout'
+import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
@@ -84,7 +84,8 @@ export function SchedulePage() {
   const setMemberOrder = useSetTeamMemberOrder()
   const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
-  const [rowSize, setRowSize] = useStoredState<RowSize>('schedule.rowSize', 'comfortable')
+  // Bar height in px: the Filters presets set it, and so does dragging the line under a name or team
+  const [lanePx, setLanePx] = useStoredState<number>('schedule.lanePx', 32)
   const [collapsedList, setCollapsedList] = useStoredState<string[]>('schedule.collapsed', [])
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList])
   const toggleGroup = useCallback(
@@ -257,7 +258,7 @@ export function SchedulePage() {
             start: a.start,
             end: a.end,
             label: a.title,
-            color: colorBy === 'project' ? (a.project?.color ?? '#6B7A99') : WORK_TYPE_COLOR[a.workType],
+            color: colorBy === 'project' ? (a.project?.color ?? WORK_TYPE_COLOR[a.workType]) : WORK_TYPE_COLOR[a.workType],
             progress: a.percentComplete,
             allocation: a.allocation,
             onSite: a.onSite,
@@ -483,7 +484,15 @@ export function SchedulePage() {
       ? (board?.projects ?? [])
           .filter((p) => visibleTasks.some((a) => a.projectId === p.id))
           .map((p) => ({ key: p.id, label: p.code, title: p.name, color: p.color }))
-          .concat(visibleTasks.some((a) => !a.projectId) ? [{ key: 'internal', label: 'Internal', title: 'Training, bids and support', color: '#6B7A99' }] : [])
+          // Bookings with no project yet take their work type color
+          .concat(
+            WORK_TYPES.filter((w) => visibleTasks.some((a) => !a.projectId && a.workType === w)).map((w) => ({
+              key: `wt-${w}`,
+              label: w,
+              title: 'No project linked',
+              color: WORK_TYPE_COLOR[w],
+            })),
+          )
       : WORK_TYPES.filter((w) => visibleTasks.some((a) => a.workType === w)).map((w) => ({ key: w, label: w, title: WORK_TYPE_GROUP[w], color: WORK_TYPE_COLOR[w] }))
 
   const scale = nearestScale(dayPx)
@@ -771,7 +780,12 @@ export function SchedulePage() {
                   onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
                   options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
                 />
-                <Segmented label="Row height" value={rowSize} onChange={setRowSize} options={ROW_SIZES.map((r) => ({ value: r.key, label: r.label }))} />
+                <Segmented
+                  label="Row height"
+                  value={ROW_SIZES.find((r) => r.lanePx === lanePx)?.key ?? ''}
+                  onChange={(key) => setLanePx(ROW_SIZES.find((r) => r.key === key)?.lanePx ?? 32)}
+                  options={ROW_SIZES.map((r) => ({ value: r.key, label: r.label }))}
+                />
                 <Segmented
                   label="Color bars by"
                   value={colorBy}
@@ -832,7 +846,8 @@ export function SchedulePage() {
           ariaLabel="Team schedule timeline"
           onPick={pick}
           onOpenPerson={setPersonOpen}
-          rowSize={rowSize}
+          rowSize={lanePx}
+          onRowZoom={setLanePx}
           arrange={arrange}
           picked={picked ?? (focus ? { start: focus.start, end: focus.end, sprint: focus.start } : null)}
         />
