@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { DivLogo } from '@/components/DivMark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/PasswordInput'
 import { Spinner } from '@/components/ui/spinner'
 import {
   clearCloudError,
@@ -122,9 +123,8 @@ export function SignInForm() {
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
           Password
         </label>
-        <Input
+        <PasswordInput
           id={`${id}-password`}
-          type="password"
           autoComplete="current-password"
           maxLength={200}
           value={password}

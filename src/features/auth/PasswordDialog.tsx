@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/PasswordInput'
 import { Label } from '@/components/ui/label'
 import { adminSetPassword, changeMyPassword, PASSWORD_MIN, passwordProblem } from '@/data/api'
 
@@ -41,8 +41,8 @@ export function PasswordDialog({ target, open, onOpenChange }: { target: Passwor
           <DialogTitle>{mine ? 'Change your password' : `Set a password for ${target.name}`}</DialogTitle>
           <DialogDescription>
             {mine
-              ? `At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters and a number.`
-              : `Give it to ${target.name} in person or by phone, not by email. They can change it from their account menu. This does not turn their sign in on. At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters and a number.`}
+              ? `At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters, a number and a symbol.`
+              : `Give it to ${target.name} in person or by phone, not by email. They can change it from their account menu. This does not turn their sign in on. At least ${PASSWORD_MIN} characters, with lowercase and uppercase letters, a number and a symbol.`}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -57,11 +57,11 @@ export function PasswordDialog({ target, open, onOpenChange }: { target: Passwor
           <input type="email" autoComplete="username" value={target.email} readOnly hidden />
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-new`}>New password</Label>
-            <Input id={`${id}-new`} type="password" autoComplete="new-password" maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <PasswordInput id={`${id}-new`} autoComplete="new-password" maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-again`}>Type it again</Label>
-            <Input id={`${id}-again`} type="password" autoComplete="new-password" maxLength={72} value={again} onChange={(e) => setAgain(e.target.value)} required />
+            <PasswordInput id={`${id}-again`} autoComplete="new-password" maxLength={72} value={again} onChange={(e) => setAgain(e.target.value)} required />
           </div>
           {error && (
             <p role="alert" className="text-sm text-div-red">
