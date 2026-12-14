@@ -66,6 +66,59 @@ describe('team schedule', () => {
     expect(within(rows[0]).getByText('Jordan Pike')).toBeInTheDocument()
   })
 
+  it('shows capacity for a day, week or sprint picked in the header, and jumps to today', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-dana-whitfield')
+    await screen.findByRole('region', { name: TIMELINE })
+    const sprint = currentSprint()
+    expect(screen.getByText(`Engineer · Sprint ${sprint.number}`)).toBeInTheDocument()
+    const day = shiftISO(sprint.start, 1)
+    await user.click(screen.getByRole('button', { name: `Capacity on ${formatDate(day, 'EEEE, MMM d')}` }))
+    const label = formatDate(day, 'EEE MMM d')
+    expect(screen.getByText(`Engineer · ${label}`)).toBeInTheDocument()
+    // Back to the sprint
+    await user.click(screen.getByRole('button', { name: new RegExp(`^Showing ${label}`) }))
+    expect(screen.getByText(`Engineer · Sprint ${sprint.number}`)).toBeInTheDocument()
+    // Another sprint from its header
+    const next = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).find((s) => s.start > sprint.start)!
+    await user.click(screen.getAllByRole('button', { name: `Capacity for Sprint ${next.number}` })[0])
+    expect(screen.getByText(`Engineer · Sprint ${next.number}`)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Today' }))
+    expect(screen.getByText(`Engineer · Sprint ${sprint.number}`)).toBeInTheDocument()
+  })
+
+  it('opens PTO on the timeline to change or remove it', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-dana-whitfield')
+    await screen.findByRole('region', { name: TIMELINE })
+    const block = screen.getAllByRole('button', { name: /Change or remove$/ })[0]
+    await user.click(block)
+    const dialog = await screen.findByRole('dialog', { name: 'Change time off' })
+    const last = within(dialog).getByLabelText('Last day off') as HTMLInputElement
+    const end = shiftISO(last.value, 1)
+    fireEvent.change(last, { target: { value: end } })
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      const changed = read().activity.find((x) => x.entity === 'timeOff' && x.action === 'updated')
+      expect(read().timeOff.find((t) => t.id === changed?.entityId)?.end).toBe(end)
+    })
+  })
+
+  it('opens a person from their name with capacity, bookings and time off', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-dana-whitfield')
+    await screen.findByRole('region', { name: TIMELINE })
+    const row = screen.getAllByTestId('schedule-row')[0]
+    const open = within(row).getByRole('button', { name: /^Open / })
+    const name = open.getAttribute('aria-label')!.replace(/^Open /, '')
+    await user.click(open)
+    const sheet = await screen.findByRole('dialog', { name })
+    expect(within(sheet).getByText(`Capacity, Sprint ${currentSprint().number}`)).toBeInTheDocument()
+    expect(within(sheet).getByRole('region', { name: 'Bookings' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('region', { name: 'Time off' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Add time off' })).toBeInTheDocument()
+  })
+
   it('collapses a team', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')

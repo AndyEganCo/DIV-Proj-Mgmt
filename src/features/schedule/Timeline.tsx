@@ -54,6 +54,8 @@ export interface TimelineOff {
   start: ISODate
   end: ISODate
   label: string
+  /** Clicking it opens it to change or remove */
+  onOpen?: () => void
 }
 
 export interface TimelineRow {
@@ -143,11 +145,13 @@ const Row = memo(function Row({
   geo,
   onSelect,
   edit,
+  onOpenPerson,
 }: {
   row: TimelineRow
   geo: Geometry
   onSelect: (id: string) => void
   edit?: TimelineEditHandlers
+  onOpenPerson?: (userId: string) => void
 }) {
   const { dayPx } = geo
   const { lanes, count } = packLanes(row.items)
@@ -238,15 +242,32 @@ const Row = memo(function Row({
   return (
     <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-div-blue/5')} data-testid="schedule-row">
       <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
-        <UserAvatar user={row.user} className="size-7" />
-        <div className="hidden min-w-0 flex-1 sm:block">
-          <div className="truncate text-sm font-semibold">{row.user.name}</div>
-          {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
-        </div>
+        {onOpenPerson ? (
+          <button
+            type="button"
+            onClick={() => onOpenPerson(row.user.id)}
+            aria-label={`Open ${row.user.name}`}
+            className="-mx-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue"
+          >
+            <UserAvatar user={row.user} className="size-7" />
+            <div className="hidden min-w-0 flex-1 sm:block">
+              <div className="truncate text-sm font-semibold">{row.user.name}</div>
+              {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
+            </div>
+          </button>
+        ) : (
+          <>
+            <UserAvatar user={row.user} className="size-7" />
+            <div className="hidden min-w-0 flex-1 sm:block">
+              <div className="truncate text-sm font-semibold">{row.user.name}</div>
+              {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
+            </div>
+          </>
+        )}
         {row.meta && <div className="hidden shrink-0 sm:block">{row.meta}</div>}
       </div>
       <div
-        className={cn('relative shrink-0', createEdit && 'cursor-cell')}
+        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell')}
         style={{ ...trackBackground(geo.start, dayPx), width: geo.days * dayPx, height }}
         data-testid="schedule-track"
         onClick={(e) => {
@@ -264,15 +285,21 @@ const Row = memo(function Row({
         {row.off.map((t) => {
           const { left, width } = spanPx(geo.start, geo.days, t.start, t.end, dayPx)
           if (!width) return null
+          const title = `${t.label}, ${formatDate(t.start, 'MMM d')}${t.end !== t.start ? ` to ${formatDate(t.end, 'MMM d')}` : ''}`
+          const Tag = t.onOpen ? 'button' : 'div'
           return (
-            <div
+            <Tag
               key={t.id}
-              title={`${t.label}, ${formatDate(t.start, 'MMM d')}${t.end !== t.start ? ` to ${formatDate(t.end, 'MMM d')}` : ''}`}
-              className="absolute inset-y-1 flex items-start overflow-hidden rounded-md border border-dashed border-muted-foreground/30 px-1 pt-0.5"
+              {...(t.onOpen ? { type: 'button' as const, onClick: t.onOpen, 'aria-label': `${title}. Change or remove` } : {})}
+              title={title}
+              className={cn(
+                'absolute inset-y-1 flex items-start overflow-hidden rounded-md border border-dashed border-muted-foreground/30 px-1 pt-0.5 text-left',
+                t.onOpen && 'cursor-pointer outline-none hover:border-div-blue hover:border-solid focus-visible:ring-2 focus-visible:ring-div-blue',
+              )}
               style={{ ...OFF_BG, left, width }}
             >
               {width >= 44 && <span className="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">{t.label}</span>}
-            </div>
+            </Tag>
           )
         })}
         {hoverDay != null && !drag && (
@@ -308,7 +335,11 @@ const Row = memo(function Row({
                       'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-md',
                       warning ? 'bg-div-red text-white' : 'bg-div-navy text-white dark:bg-white dark:text-div-navy',
                     )}
-                    style={{ left: left + 1, top: Math.max(0, top - 4) }}
+                    style={{
+                      // Dragging the end: just past that edge. Otherwise at the start, kept in view when the bar starts off screen.
+                      left: drag?.mode === 'end' ? left + width + 4 : Math.max(left + 1, geo.viewLeft + 24),
+                      top: Math.max(0, top - 4),
+                    }}
                   >
                     {formatDate(span.start, 'MMM d')} to {formatDate(span.end, 'MMM d')}
                     {warning && <span className="font-normal">, {warning.charAt(0).toLowerCase() + warning.slice(1)}</span>}
@@ -381,6 +412,24 @@ const Row = memo(function Row({
   )
 })
 
+/** A time frame picked in the header: the % next to each name shows capacity for it */
+export interface PickedRange {
+  start: ISODate
+  end: ISODate
+  /** Set when a whole sprint was picked */
+  sprint?: ISODate
+}
+
+/** A header cell. With onPick it is a button that shows capacity for its day, week or sprint. */
+function PickCell({ onPick, label, className, style, children }: { onPick?: () => void; label: string; className: string; style: CSSProperties; children: ReactNode }) {
+  if (!onPick) return <div className={className} style={style}>{children}</div>
+  return (
+    <button type="button" onClick={onPick} aria-label={label} title={label} className={cn(className, 'cursor-pointer hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue focus-visible:outline-none focus-visible:ring-inset')} style={style}>
+      {children}
+    </button>
+  )
+}
+
 function Header({
   geo,
   sprints,
@@ -391,11 +440,15 @@ function Header({
   onZoomKey,
   zoomLabel,
   dragging,
+  onPick,
+  picked,
 }: {
   geo: Geometry
   sprints: Sprint[]
   focus?: { start: ISODate; end: ISODate } | null
   nameLabel: string
+  onPick?: (range: PickedRange) => void
+  picked?: PickedRange | null
   onZoomDrag: (e: ReactPointerEvent<HTMLDivElement>) => void
   onLineDrag: (e: ReactPointerEvent<HTMLDivElement>, anchorLeft: number, spanDays: number) => void
   onZoomKey: (e: ReactKeyboardEvent<HTMLDivElement>) => void
@@ -490,8 +543,10 @@ function Header({
           })}
           {mode.top === 'sprints'
             ? sprintCells.map((s) => (
-                <div
+                <PickCell
                   key={s.id}
+                  onPick={onPick && (() => onPick({ start: s.start, end: s.end, sprint: s.start }))}
+                  label={`Capacity for Sprint ${s.number}`}
                   className={cn(cell, 'gap-2 border-l-2 border-div-blue/40', s.current && 'bg-div-blue/10', s.focused && !s.current && 'bg-muted')}
                   style={{ left: s.left, width: s.width }}
                 >
@@ -503,7 +558,7 @@ function Header({
                       {formatDate(s.start, 'MMM d')} to {formatDate(s.end, 'MMM d')}
                     </span>
                   )}
-                </div>
+                </PickCell>
               ))
             : months.map((m) => (
                 <div key={m.key} className={cn(cell, 'font-display font-bold')} style={{ left: m.left, width: m.width }}>
@@ -521,36 +576,52 @@ function Header({
             Array.from({ length: days }, (_, i) => {
               const d = isoDate(addDays(parseISO(start), i))
               const weekend = i % 7 >= 5
+              const on = !!picked && !picked.sprint && picked.start <= d && d <= picked.end
               return (
-                <div
+                <PickCell
                   key={d}
+                  onPick={onPick && (() => onPick({ start: d, end: d }))}
+                  label={`Capacity on ${formatDate(d, 'EEEE, MMM d')}`}
                   className={cn(
                     cell,
                     'justify-center px-0 tabular-nums text-muted-foreground',
                     weekend && 'bg-muted/70',
                     d === today && 'bg-div-blue/15 font-bold text-div-blue-deep dark:text-div-blue',
+                    on && 'bg-div-blue font-bold text-white hover:bg-div-blue dark:text-white',
                   )}
                   style={{ left: i * dayPx, width: dayPx }}
                 >
                   {dayPx >= 34 ? formatDate(d, 'EEEEE d') : formatDate(d, 'd')}
-                </div>
+                </PickCell>
               )
             })}
           {mode.bottom === 'weeks' &&
-            weeks.map((w, i) => (
-              <div key={w} className={cn(cell, 'tabular-nums text-muted-foreground')} style={{ left: i * 7 * dayPx, width: 7 * dayPx }}>
-                {7 * dayPx >= 44 ? formatDate(w, 'MMM d') : ''}
-              </div>
-            ))}
+            weeks.map((w, i) => {
+              const friday = isoDate(addDays(parseISO(w), 4))
+              const on = !!picked && !picked.sprint && picked.start === w && picked.end === friday
+              return (
+                <PickCell
+                  key={w}
+                  onPick={onPick && (() => onPick({ start: w, end: friday }))}
+                  label={`Capacity for the week of ${formatDate(w, 'MMM d')}`}
+                  className={cn(cell, 'tabular-nums text-muted-foreground', on && 'bg-div-blue font-bold text-white hover:bg-div-blue dark:text-white')}
+                  style={{ left: i * 7 * dayPx, width: 7 * dayPx }}
+                >
+                  {7 * dayPx >= 44 ? formatDate(w, 'MMM d') : ''}
+                </PickCell>
+              )
+            })}
           {mode.bottom === 'sprints' &&
             sprintCells.map((s) => (
-              <div
+              <PickCell
                 key={s.id}
+                onPick={onPick && (() => onPick({ start: s.start, end: s.end, sprint: s.start }))}
+                label={`Capacity for Sprint ${s.number}`}
                 className={cn(cell, 'border-div-blue/30 text-muted-foreground', s.current && 'bg-div-blue/10 font-bold text-div-blue-deep dark:text-div-blue')}
                 style={{ left: s.left, width: s.width }}
               >
                 {s.width >= 22 ? s.number : ''}
-              </div>
+              </PickCell>
             ))}
           {todayIdx >= 0 && todayIdx < days && mode.bottom !== 'days' && (
             <span
@@ -582,6 +653,9 @@ export function Timeline({
   scrollerRef,
   nameLabel,
   ariaLabel,
+  onPick,
+  picked,
+  onOpenPerson,
 }: {
   start: ISODate
   days: number
@@ -598,6 +672,11 @@ export function Timeline({
   scrollerRef: RefObject<HTMLDivElement | null>
   nameLabel: string
   ariaLabel: string
+  /** Click a day, week or sprint in the header */
+  onPick?: (range: PickedRange) => void
+  picked?: PickedRange | null
+  /** Click a name to open the person */
+  onOpenPerson?: (userId: string) => void
 }) {
   const [viewLeft, setViewLeft] = useState(0)
   const geo = useMemo<Geometry>(() => ({ start, days, dayPx, today, viewLeft }), [start, days, dayPx, today, viewLeft])
@@ -750,7 +829,7 @@ export function Timeline({
       }}
     >
       <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
-        <Header geo={geo} sprints={sprints} focus={focus} nameLabel={nameLabel} onZoomDrag={onZoomDrag} onLineDrag={onLineDrag} onZoomKey={onZoomKey} zoomLabel={zoomLabel} dragging={zooming} />
+        <Header geo={geo} sprints={sprints} focus={focus} nameLabel={nameLabel} onZoomDrag={onZoomDrag} onLineDrag={onLineDrag} onZoomKey={onZoomKey} zoomLabel={zoomLabel} dragging={zooming} onPick={onPick} picked={picked} />
         <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
 
         <div className="relative">
@@ -774,7 +853,7 @@ export function Timeline({
                     {g.badge}
                   </button>
                 </div>
-                {!isCollapsed && g.rows.map((row) => <Row key={row.id} row={row} geo={geo} onSelect={onSelect} edit={edit} />)}
+                {!isCollapsed && g.rows.map((row) => <Row key={row.id} row={row} geo={geo} onSelect={onSelect} edit={edit} onOpenPerson={onOpenPerson} />)}
               </section>
             )
           })}
@@ -787,6 +866,13 @@ export function Timeline({
               <div
                 className="absolute inset-y-0 border-x border-div-blue/30 bg-div-blue/[0.03]"
                 style={spanPx(start, days, focus.start, focus.end, dayPx)}
+              />
+            )}
+            {picked && !picked.sprint && (
+              <div
+                data-testid="picked-range"
+                className="absolute inset-y-0 border-x border-div-blue/60 bg-div-blue/10"
+                style={spanPx(start, days, picked.start, picked.end, dayPx)}
               />
             )}
             {showToday && <div className="absolute inset-y-0 z-[2] w-0.5 bg-div-blue" style={{ left: todayIdx * dayPx + dayPx / 2 - 1 }} />}
