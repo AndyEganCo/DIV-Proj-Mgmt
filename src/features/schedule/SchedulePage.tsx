@@ -2,7 +2,6 @@ import { featureOn } from '@/app/features'
 import { AlertTriangle, ArrowUpDown, CalendarClock, EyeOff, CalendarMinus, ChevronDown, SlidersHorizontal, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -34,7 +33,7 @@ import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, use
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
 import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
-import { ScheduleTabs } from './ScheduleTabs'
+import { ScheduleHeader } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
 import { Timeline, type PickedRange, type TimelineArrange, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
@@ -240,6 +239,24 @@ export function SchedulePage() {
   }, [board, visiblePeople, util])
 
   // ---------- Timeline ----------
+  // Who each holiday applies to on this board, for the holiday details popover
+  const holidayPeople = useMemo(() => {
+    const m = new Map<string, string[]>()
+    if (!board) return m
+    const names = new Map(board.people.map((p) => [p.id, p.name]))
+    for (const t of board.timeOff) {
+      if (t.type !== 'Holiday') continue
+      const id = t.id.split(':')[0]
+      const name = names.get(t.userId)
+      if (!name) continue
+      const list = m.get(id) ?? []
+      if (!list.includes(name)) list.push(name)
+      m.set(id, list)
+    }
+    for (const list of m.values()) list.sort((a, b) => a.localeCompare(b))
+    return m
+  }, [board])
+
   const timelineGroups = useMemo<TimelineGroup[]>(() => {
     if (!board) return []
     return teamGroups.map((t) => ({
@@ -279,6 +296,7 @@ export function SchedulePage() {
           .filter((x) => x.userId === p.id)
           .map((x) => ({
             ...x,
+            holiday: x.type === 'Holiday' ? { set: x.holidaySet, people: holidayPeople.get(x.id.split(':')[0]) ?? [] } : undefined,
             onOpen:
               x.type !== 'Holiday' && (canEdit(p.id) || p.id === me?.id)
                 ? () => setTimeOff({ id: x.id.split(':')[0], userId: p.id, start: x.start, end: x.end, type: x.type, label: x.label })
@@ -286,7 +304,7 @@ export function SchedulePage() {
           })),
       })),
     }))
-  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit, hidden])
+  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit, hidden, holidayPeople])
 
   // ---------- Grid ----------
   const tableGroups = useMemo<TableGroup[]>(() => {
@@ -523,8 +541,7 @@ export function SchedulePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Team schedule"
+      <ScheduleHeader
         actions={
           <>
             {featureOn('calendarSync') && (
@@ -552,7 +569,6 @@ export function SchedulePage() {
           </>
         }
       />
-      <ScheduleTabs />
 
       {/* One compact toolbar: sprint, search, filters, view. Everything else lives in the Filters sheet. */}
       <div className="flex flex-wrap items-center gap-2">
@@ -818,7 +834,10 @@ export function SchedulePage() {
                     </span>
                   ))}
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                    <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO or holiday
+                    <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-4 rounded-sm border border-l-2 border-muted-foreground/40 border-l-muted-foreground bg-muted" /> Holiday, click for details
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict

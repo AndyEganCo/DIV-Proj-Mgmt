@@ -54,6 +54,14 @@
   --sidebar: var(--div-navy);
   /* Team schedule bars in one calm color (Andy: project colors were too much) */
   --schedule-bar: #52648f;
+  /* Holiday blocks on the team schedule: muted festive accents, decoration for holidays only */
+  --holiday-winter: #2f7559;
+  --holiday-gold: #a77a1f;
+  --holiday-harvest: #a85d2a;
+  --holiday-flag: #3a55a8;
+  --holiday-lights: #b9741c;
+  --holiday-color: #8a4fae;
+  --holiday-spring: #5f8a3a;
   --sidebar-foreground: #ffffff;
   --sidebar-accent: rgba(255, 255, 255, 0.08);
   --sidebar-border: rgba(255, 255, 255, 0.08);
@@ -95,6 +103,13 @@
   --link: #4cb8fb;
   --sidebar: #161618;
   --schedule-bar: #5a6c99;
+  --holiday-winter: #5fae8c;
+  --holiday-gold: #d6ac55;
+  --holiday-harvest: #d48a57;
+  --holiday-flag: #7f97e0;
+  --holiday-lights: #e0a14c;
+  --holiday-color: #b88ad6;
+  --holiday-spring: #92bd6c;
 
   --chart-opened: #5b8cff;
   --chart-closed: #00b3a7;

@@ -4,7 +4,6 @@ import { AlertTriangle, CalendarClock, ChevronDown, GanttChart, Search, Table2 }
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { PageHeader } from '@/components/PageHeader'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,10 +15,10 @@ import type { ISODate, ProjectRole, Sprint } from '@/data/types'
 import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useRoleTimeline, useScheduleBoard } from './hooks'
-import { dayOffset, nearestScale, ZOOM_SCALES } from './layout'
+import { DAY_PX, dayOffset } from './layout'
 import { featureOn } from '@/app/features'
 import { EditCell, Segmented } from './parts'
-import { ScheduleTabs } from './ScheduleTabs'
+import { ScheduleHeader } from './ScheduleTabs'
 import { Timeline, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
 
@@ -80,7 +79,9 @@ export function TeamsPage() {
   const [projectId, setProjectId] = useState('')
   const [search, setSearch] = useState('')
   const [hideDone, setHideDone] = useStoredState('teams.hideDone', true)
-  const [dayPx, setDayPx] = useStoredState('teams.dayPx', 4)
+  // Same zoom and row height as the Schedule tab, so both timelines look the same
+  const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
+  const [lanePx, setLanePx] = useStoredState<number>('schedule.lanePx', 32)
   const [collapsedList, setCollapsedList] = useStoredState<string[]>('teams.collapsed', [])
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList])
   const toggleGroup = useCallback(
@@ -172,10 +173,9 @@ export function TeamsPage() {
     const el = scrollerRef.current
     if (!range || !el || opened.current || view !== 'timeline') return
     opened.current = true
-    el.scrollTo?.({ left: Math.max(0, (dayOffset(range.start, today) - 60) * dayPx) })
+    el.scrollTo?.({ left: Math.max(0, (dayOffset(range.start, today) - 3) * dayPx) })
   }, [range, today, dayPx, view])
 
-  const scale = nearestScale(dayPx)
   const totals = useMemo(() => {
     const active = (data?.bookings ?? []).filter((b) => phaseOf(b, today) === 'Active')
     const count = (r: ProjectRole) => new Set(active.filter((b) => b.role === r).map((b) => b.userId)).size
@@ -184,76 +184,67 @@ export function TeamsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Project teams"
-        description="Who is on which project, by role, with the dates they are expected on it. Drag the divider by the timeline header to zoom."
-      />
-      <ScheduleTabs />
+      <ScheduleHeader />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { label: 'PMs on active jobs', value: totals.pm },
-          { label: 'Onsite leads on a job', value: totals.lead },
-          { label: 'Installers on a job', value: totals.installer },
-          { label: 'Field people on two jobs', value: totals.overlaps, tone: totals.overlaps ? 'text-div-red' : undefined },
-        ].map((s) => (
-          <Card key={s.label} className="gap-0 rounded-xl py-0">
-            <CardContent className="px-4 py-2.5 sm:py-3">
-              <div className={cn('font-display text-xl font-bold tabular-nums sm:text-2xl', s.tone)}>{s.value}</div>
-              <div className="text-xs text-muted-foreground">{s.label}</div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 [&>[data-slot=search-select]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=search-select]]:w-fit">
-        <div className="relative w-full sm:w-52">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
-        </div>
-        <SearchSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
-          <SearchSelectOption value="">All roles</SearchSelectOption>
-          {data?.roles.map((r) => (
-            <SearchSelectOption key={r.key} value={r.key}>
-              {r.plural}
-            </SearchSelectOption>
-          ))}
-        </SearchSelect>
-        <SearchSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
-          <SearchSelectOption value="">All projects</SearchSelectOption>
-          {data?.projects.map((p) => (
-            <SearchSelectOption key={p.id} value={p.id}>
-              {p.code} {p.name}
-            </SearchSelectOption>
-          ))}
-        </SearchSelect>
-        <Button variant={hideDone ? 'secondary' : 'outline'} aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>
-          Hide finished
-        </Button>
-      </div>
-
+      {/* Same toolbar as the Schedule tab: Today and the view on the left, search and filters on the right */}
       <div className="flex flex-wrap items-center gap-2">
+        {view === 'timeline' && range && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={() => scrollerRef.current?.scrollTo?.({ left: Math.max(0, (dayOffset(range.start, today) - 3) * dayPx), behavior: 'smooth' })}
+          >
+            <CalendarClock /> Today
+          </Button>
+        )}
         <Segmented
           label="View"
           value={view}
           onChange={setView}
           options={[
-            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> Timeline</>) },
-            { value: 'grid', label: (<><Table2 className="size-3.5" /> Grid</>) },
+            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> <span className="max-sm:sr-only">Timeline</span></>) },
+            { value: 'grid', label: (<><Table2 className="size-3.5" /> <span className="max-sm:sr-only">Grid</span></>) },
           ]}
         />
-        {view === 'timeline' && (
-          <Segmented label="Zoom" value={scale.key} onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)} options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))} />
-        )}
-        {view === 'timeline' && range && (
-          <Button
-            variant="outline"
-            className="ml-auto"
-            onClick={() => scrollerRef.current?.scrollTo?.({ left: Math.max(0, (dayOffset(range.start, today) - 30) * dayPx), behavior: 'smooth' })}
-          >
-            <CalendarClock /> Today
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto [&>[data-slot=search-select]]:h-9">
+          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
+          </div>
+          <SearchSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
+            <SearchSelectOption value="">All roles</SearchSelectOption>
+            {data?.roles.map((r) => (
+              <SearchSelectOption key={r.key} value={r.key}>
+                {r.plural}
+              </SearchSelectOption>
+            ))}
+          </SearchSelect>
+          <SearchSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
+            <SearchSelectOption value="">All projects</SearchSelectOption>
+            {data?.projects.map((p) => (
+              <SearchSelectOption key={p.id} value={p.id}>
+                {p.code} {p.name}
+              </SearchSelectOption>
+            ))}
+          </SearchSelect>
+          <Button variant={hideDone ? 'secondary' : 'outline'} className="h-9" aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>
+            Hide finished
           </Button>
-        )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Project teams summary">
+        {[
+          { label: 'PMs on active jobs', value: totals.pm },
+          { label: 'onsite leads on a job', value: totals.lead },
+          { label: 'installers on a job', value: totals.installer },
+          { label: 'field people on two jobs', value: totals.overlaps, tone: totals.overlaps ? 'text-div-red' : undefined },
+        ].map((s) => (
+          <span key={s.label}>
+            <span className={cn('font-semibold text-foreground tabular-nums', s.tone)}>{s.value}</span> {s.label}
+          </span>
+        ))}
       </div>
 
       {isLoading || !data || !range ? (
@@ -275,6 +266,8 @@ export function TeamsPage() {
           onToggleGroup={toggleGroup}
           onSelect={(id) => featureOn('projects') && navigate(`/projects/${id.split(':')[0]}`)}
           scrollerRef={scrollerRef}
+          rowSize={lanePx}
+          onRowZoom={setLanePx}
           nameLabel="Person"
           ariaLabel="Project teams timeline"
         />

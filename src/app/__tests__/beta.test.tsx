@@ -87,8 +87,9 @@ describe('beta feature switches', () => {
 
   it('opens the team schedule, without the views that need switched off features', async () => {
     await renderBeta('/schedule/capacity')
-    expect(await screen.findByRole('heading', { name: 'Team capacity' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Team schedule' })).toBeInTheDocument()
     const tabs = screen.getByRole('navigation', { name: 'Schedule views' })
+    expect(within(tabs).getByRole('link', { name: 'Capacity' })).toHaveAttribute('aria-current', 'page')
     // Setup lives in Admin on the beta
     expect(within(tabs).queryByRole('link', { name: 'Setup' })).toBeNull()
     expect(within(tabs).queryByRole('link', { name: 'Utilization' })).toBeNull()

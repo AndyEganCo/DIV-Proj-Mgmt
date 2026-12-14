@@ -1,6 +1,6 @@
 import { emptyDatabase } from '@/data/seed'
 import type { DemoDatabase, Issue, Project, User } from '@/data/types'
-import { buildMyWork, mondayOf } from '../api/myWork'
+import { buildMyWork, calendarWeeks, mondayOf } from '../api/myWork'
 
 const TODAY = '2026-12-14'
 
@@ -162,7 +162,7 @@ describe('buildMyWork', () => {
     expect(w.projects[0].code).toBe('HOWATLAN-0000009')
   })
 
-  it('builds a three week weekday calendar of my bookings, time off and holidays', () => {
+  it('builds a three week calendar of my bookings, time off and holidays', () => {
     const d = db()
     d.assignments = [
       booking('b1', { projectId: 'p1', title: 'DI drawings', start: '2026-12-08', end: '2026-12-16', allocation: 60 }),
@@ -178,9 +178,9 @@ describe('buildMyWork', () => {
     ]
     const { calendar } = buildMyWork(d, d.users[0], '2026-12-16')
     expect(calendar.start).toBe('2026-12-14')
-    expect(calendar.end).toBe('2027-01-01')
-    expect(calendar.days).toHaveLength(15)
-    expect(calendar.days.map((x) => x.date)).not.toContain('2026-12-19')
+    expect(calendar.end).toBe('2027-01-03')
+    expect(calendar.days).toHaveLength(21)
+    expect(calendar.days.map((x) => x.date)).toContain('2026-12-19')
     expect(calendar.items.map((i) => [i.id, i.kind])).toEqual([
       ['b1', 'booking'],
       ['h1', 'holiday'],
@@ -196,5 +196,26 @@ describe('buildMyWork', () => {
     expect(mondayOf('2026-12-14')).toBe('2026-12-14')
     expect(mondayOf('2026-12-20')).toBe('2026-12-14')
     expect(mondayOf('2027-01-01')).toBe('2026-12-28')
+  })
+
+  it('lays the calendar out as week rows with bars across days and +N more past the lanes', () => {
+    const d = db()
+    d.assignments = [
+      booking('long', { start: '2026-12-10', end: '2026-12-22' }),
+      booking('a', { start: '2026-12-15', end: '2026-12-15' }),
+      booking('b', { start: '2026-12-15', end: '2026-12-16' }),
+      booking('c', { start: '2026-12-15', end: '2026-12-15' }),
+      booking('d', { start: '2026-12-17', end: '2026-12-17' }),
+    ]
+    const weeks = calendarWeeks(buildMyWork(d, d.users[0], TODAY).calendar, 3)
+    expect(weeks).toHaveLength(3)
+    const bar = (w: number, id: string) => weeks[w].bars.find((b) => b.item.id === id)
+    expect(bar(0, 'long')).toMatchObject({ col: 0, span: 7, lane: 0, startsHere: false, endsHere: false })
+    expect(bar(1, 'long')).toMatchObject({ col: 0, span: 2, lane: 0, startsHere: false, endsHere: true })
+    expect(bar(0, 'b')).toMatchObject({ col: 1, span: 2, lane: 1 })
+    expect(bar(0, 'd')).toMatchObject({ col: 3, lane: 1 })
+    // Tuesday holds long, b, and two one day items: one fits in lane 2, one goes to +1 more
+    expect(weeks[0].bars.filter((b) => b.col === 1).map((b) => b.lane)).toEqual([1, 2])
+    expect(weeks[0].more).toEqual([0, 1, 0, 0, 0, 0, 0])
   })
 })

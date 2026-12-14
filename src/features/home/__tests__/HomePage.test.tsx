@@ -1,4 +1,6 @@
 import { screen, within } from '@testing-library/react'
+import { setEditionForTests } from '@/lib/edition'
+import { projectPagesOn } from '@/features/schedule/parts'
 import { renderApp } from '@/test/render'
 
 describe('My work', () => {
@@ -12,11 +14,19 @@ describe('My work', () => {
     expect(projectLinks[0].textContent).toMatch(/HOWATLAN-\d{7}/)
 
     const calendar = screen.getByText('Next 3 weeks').closest('[data-slot="card"]') as HTMLElement
-    const grid = within(calendar).getByRole('grid', { name: /next 3 weeks/i })
-    const days = within(grid).getAllByRole('link')
-    expect(days).toHaveLength(15)
+    const days = within(calendar).getAllByRole('link', { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) / })
+    expect(days).toHaveLength(21)
     for (const d of days) expect(d.getAttribute('href')).toMatch(/^\/schedule\?sprint=\d{4}-\d{2}-\d{2}&person=u-jordan-pike$/)
-    const agenda = within(calendar).getAllByRole('link').filter((a) => !days.includes(a))
-    expect(agenda.every((a) => a.getAttribute('href')?.startsWith('/schedule'))).toBe(true)
+    const bars = within(calendar).getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/schedule?assignment='))
+    expect(bars.length).toBeGreaterThan(0)
+  })
+
+  it('links projects on the beta too, where the project pages are the list and Overview', () => {
+    setEditionForTests('beta')
+    try {
+      expect(projectPagesOn()).toBe(true)
+    } finally {
+      setEditionForTests('demo')
+    }
   })
 })

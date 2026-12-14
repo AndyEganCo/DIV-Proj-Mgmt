@@ -4,11 +4,12 @@ import { PageHeader } from '@/components/PageHeader'
 import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { featureOn } from '@/app/features'
-import type { MyCalendarItem, MyIssue, MyIssueReason, MyWork } from '@/data/api'
+import { calendarWeeks, type MyCalendarItem, type MyIssue, type MyIssueReason, type MyWork } from '@/data/api'
 import { formatDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { TodayLogsCard } from '@/features/site-logs/TodayLogsCard'
 import { TimeAgo } from '@/features/issues/detail/parts'
+import { projectPagesOn } from '@/features/schedule/parts'
 import { useMyWork } from './hooks'
 
 type Segment = MyIssueReason | 'pastDue'
@@ -74,12 +75,12 @@ function MyWorkView({ work }: { work: MyWork }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
         <div className="contents lg:block lg:space-y-4">
           <IssuesCard work={work} className="order-1" />
+          {schedule && <CalendarCard work={work} className="order-3" />}
           <ActivityCard work={work} className="order-5" />
         </div>
         <div className="contents lg:block lg:space-y-4">
           {waiting && <WaitingCard waiting={waiting} className="order-0" />}
           <ProjectsCard work={work} className="order-2" />
-          {schedule && <CalendarCard work={work} className="order-3" />}
         </div>
       </div>
     </div>
@@ -208,98 +209,111 @@ function WaitingCard({ waiting, className }: { waiting: NonNullable<MyWork['wait
   )
 }
 
-/** "Dec 11 to 18" inside one month, "Dec 29 to Jan 8" across two */
-const shortSpan = (start: string, end: string) =>
-  start === end ? formatDate(start, 'MMM d') : `${formatDate(start, 'MMM d')} to ${formatDate(end, start.slice(0, 7) === end.slice(0, 7) ? 'd' : 'MMM d')}`
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const LANES = 3
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
-const AGENDA_LIMIT = 6
+const BAR_TONE: Record<MyCalendarItem['kind'], string> = {
+  booking: 'bg-div-blue/15 text-div-blue-deep hover:bg-div-blue/25 dark:text-div-blue',
+  timeOff: 'bg-muted-foreground/15 text-foreground hover:bg-muted-foreground/25',
+  holiday: 'bg-muted-foreground/15 text-foreground hover:bg-muted-foreground/25',
+}
 
-/** This week and the next two at a glance: a weekday grid, then the list. Everything opens the team schedule. */
+/** This week and the next two as a month view: week rows, each booking or day off a bar across its days. Everything opens the team schedule. */
 function CalendarCard({ work, className }: { work: MyWork; className?: string }) {
   const { calendar, user } = work
   const today = todayISO()
-  const byId = new Map(calendar.items.map((i) => [i.id, i]))
-  const sprintOf = (date: string) => (calendar.days.find((d) => d.date >= date) ?? calendar.days[calendar.days.length - 1]).sprintStart
+  const weeks = calendarWeeks(calendar, LANES)
   const dayHref = (sprintStart: string) => `/schedule?sprint=${sprintStart}&person=${encodeURIComponent(user.id)}`
+  const sprintOf = (date: string) => (calendar.days.find((d) => d.date >= date) ?? calendar.days[calendar.days.length - 1]).sprintStart
   const itemHref = (i: MyCalendarItem) =>
-    i.kind === 'booking' ? `/schedule?assignment=${encodeURIComponent(i.id)}` : dayHref(sprintOf(i.start < today ? today : i.start))
-  const agenda = calendar.items.slice(0, AGENDA_LIMIT)
+    i.kind === 'booking' ? `/schedule?assignment=${encodeURIComponent(i.id)}` : dayHref(sprintOf(i.start < calendar.start ? calendar.start : i.start))
+  const describe = (i: MyCalendarItem) =>
+    [i.label, i.detail, span(i.start, i.end), i.kind === 'booking' ? `${i.allocation}%` : i.kind === 'holiday' ? 'Holiday' : 'Off', i.onSite && 'On site']
+      .filter(Boolean)
+      .join(', ')
 
   return (
     <Card className={cn('gap-3', className)}>
       <CardHeader className="flex items-baseline justify-between gap-2">
-        <CardTitle>Next 3 weeks</CardTitle>
+        <div className="flex items-baseline gap-2">
+          <CardTitle>Next 3 weeks</CardTitle>
+          <span className="text-xs text-muted-foreground">{span(calendar.start, calendar.end)}</span>
+        </div>
         <Link to="/schedule" className="text-sm text-div-blue-deep hover:underline dark:text-div-blue">
           Team schedule
         </Link>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="grid grid-cols-5 gap-1" role="grid" aria-label="My calendar, next 3 weeks">
-          {WEEKDAYS.map((d) => (
-            <div key={d} className="text-center text-[11px] font-medium text-muted-foreground">
-              {d}
+      <CardContent>
+        <div className="overflow-hidden rounded-lg border" aria-label="My calendar, next 3 weeks">
+          <div className="grid grid-cols-7 border-b bg-muted/40">
+            {WEEKDAYS.map((d) => (
+              <div key={d} className="px-1.5 py-1 text-[11px] font-medium text-muted-foreground">
+                {d}
+              </div>
+            ))}
+          </div>
+          {weeks.map((week, w) => (
+            <div key={week.days[0].date} className={cn('grid grid-cols-7 grid-rows-[1.5rem_repeat(3,1.25rem)_1.25rem] gap-y-0.5 pb-1', w > 0 && 'border-t')}>
+              {week.days.map((d, c) => (
+                <Link
+                  key={d.date}
+                  to={dayHref(d.sprintStart)}
+                  aria-label={formatDate(d.date, 'EEEE MMM d')}
+                  style={{ gridColumn: c + 1, gridRow: '1 / -1' }}
+                  className={cn('-mb-1 hover:bg-muted/60', c > 0 && 'border-l', c > 4 && 'bg-muted/30')}
+                />
+              ))}
+              {week.days.map((d, c) => {
+                const isToday = d.date === today
+                return (
+                  <span
+                    key={d.date}
+                    style={{ gridColumn: c + 1, gridRow: 1 }}
+                    className={cn('pointer-events-none flex items-center px-1 text-xs tabular-nums', d.date < today ? 'text-muted-foreground/60' : 'text-muted-foreground')}
+                  >
+                    <span
+                      className={cn(
+                        'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 whitespace-nowrap',
+                        isToday && 'bg-div-blue-deep font-semibold text-white dark:bg-div-blue dark:text-div-midnight',
+                      )}
+                    >
+                      {d.date.endsWith('-01') ? formatDate(d.date, 'MMM d') : formatDate(d.date, 'd')}
+                    </span>
+                  </span>
+                )
+              })}
+              {week.bars.map((b) => (
+                <Link
+                  key={`${b.item.id}-${w}`}
+                  to={itemHref(b.item)}
+                  title={describe(b.item)}
+                  aria-label={describe(b.item)}
+                  style={{ gridColumn: `${b.col + 1} / span ${b.span}`, gridRow: b.lane + 2 }}
+                  className={cn(
+                    'relative z-10 overflow-hidden rounded-md bg-card',
+                    b.startsHere ? 'ml-0.5' : 'rounded-l-none',
+                    b.endsHere ? 'mr-0.5' : 'rounded-r-none',
+                  )}
+                >
+                  <span className={cn('block truncate px-1.5 text-[11px] leading-5 font-medium', BAR_TONE[b.item.kind])}>{b.item.label}</span>
+                </Link>
+              ))}
+              {week.more.map((n, c) =>
+                n > 0 ? (
+                  <Link
+                    key={`more-${c}`}
+                    to={dayHref(week.days[c].sprintStart)}
+                    style={{ gridColumn: c + 1, gridRow: LANES + 2 }}
+                    className="relative z-10 truncate px-1.5 text-[11px] leading-5 text-muted-foreground hover:text-foreground"
+                  >
+                    +{n} more
+                  </Link>
+                ) : null,
+              )}
             </div>
           ))}
-          {calendar.days.map((d, idx) => {
-            const on = d.itemIds.map((id) => byId.get(id)).filter((x): x is MyCalendarItem => !!x)
-            const off = on.some((x) => x.kind !== 'booking')
-            const isToday = d.date === today
-            const label = idx === 0 || d.date.endsWith('-01') ? formatDate(d.date, 'MMM d') : formatDate(d.date, 'd')
-            const what = on.length ? on.map((x) => (x.kind === 'booking' ? x.label : `${x.label} (off)`)).join(', ') : 'Nothing booked'
-            return (
-              <Link
-                key={d.date}
-                to={dayHref(d.sprintStart)}
-                aria-label={`${formatDate(d.date, 'EEE MMM d')}: ${what}`}
-                title={`${formatDate(d.date, 'EEE MMM d')}: ${what}`}
-                className={cn(
-                  'flex h-11 flex-col rounded-md border px-1 pt-0.5 pb-1 hover:border-div-blue',
-                  off && 'bg-muted',
-                  d.date < today && 'opacity-50',
-                  isToday && 'border-div-blue ring-1 ring-div-blue',
-                )}
-              >
-                <span className={cn('text-[11px] tabular-nums', isToday ? 'font-semibold text-div-blue-deep dark:text-div-blue' : 'text-muted-foreground')}>
-                  {label}
-                </span>
-                <span className="mt-auto flex flex-col gap-0.5" aria-hidden>
-                  {on.slice(0, 3).map((x) => (
-                    <span key={x.id} className={cn('h-1 rounded-full', x.kind === 'booking' ? 'bg-div-blue/70' : 'bg-muted-foreground/50')} />
-                  ))}
-                </span>
-              </Link>
-            )
-          })}
         </div>
-
-        {agenda.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing booked and no time off in the next 3 weeks.</p>
-        ) : (
-          <ul className="divide-y">
-            {agenda.map((i) => (
-              <li key={i.id}>
-                <Link to={itemHref(i)} className="-mx-2 flex items-baseline gap-3 rounded-lg px-2 py-1.5 hover:bg-muted">
-                  <span className="w-24 shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{shortSpan(i.start, i.end)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{i.label}</span>
-                    {(i.detail || i.onSite) && (
-                      <span className="block truncate text-xs text-muted-foreground">{[i.detail, i.onSite && 'On site'].filter(Boolean).join(' · ')}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-xs font-semibold tabular-nums">
-                    {i.kind === 'booking' ? `${i.allocation}%` : <span className="font-medium text-muted-foreground">{i.kind === 'holiday' ? 'Holiday' : 'Off'}</span>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {calendar.items.length > AGENDA_LIMIT && (
-          <Link to={dayHref(calendar.days[0].sprintStart)} className="inline-block text-sm text-div-blue-deep hover:underline dark:text-div-blue">
-            {calendar.items.length - AGENDA_LIMIT} more on the schedule
-          </Link>
-        )}
+        {calendar.items.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nothing booked and no time off in the next 3 weeks.</p>}
       </CardContent>
     </Card>
   )
@@ -344,7 +358,7 @@ function ProjectsCard({ work, className }: { work: MyWork; className?: string })
               )
               return (
                 <li key={p.id}>
-                  {p.canOpen && featureOn('projects') ? (
+                  {p.canOpen && projectPagesOn() ? (
                     <Link to={`/projects/${p.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted">
                       {body}
                     </Link>
@@ -358,7 +372,7 @@ function ProjectsCard({ work, className }: { work: MyWork; className?: string })
             })}
           </ul>
         )}
-        {work.projects.length > PROJECT_LIMIT && featureOn('projects') && (
+        {work.projects.length > PROJECT_LIMIT && projectPagesOn() && (
           <Link to="/projects" className="mt-2 inline-block text-sm text-div-blue-deep hover:underline dark:text-div-blue">
             All projects
           </Link>
