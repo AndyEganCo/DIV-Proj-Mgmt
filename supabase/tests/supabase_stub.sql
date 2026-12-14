@@ -31,3 +31,26 @@ create or replace function storage.foldername(name text) returns text[] language
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
 $$;
 grant execute on function storage.foldername(text) to authenticated;
+
+-- Auth columns and roles the people-without-email functions use
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
+end $$;
+grant usage on schema public to service_role;
+grant usage on schema auth to service_role;
+alter table auth.users
+  add column if not exists instance_id uuid, add column if not exists aud text, add column if not exists role text,
+  add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
+  add column if not exists banned_until timestamptz, add column if not exists raw_app_meta_data jsonb,
+  add column if not exists raw_user_meta_data jsonb, add column if not exists created_at timestamptz,
+  add column if not exists updated_at timestamptz, add column if not exists confirmation_token text,
+  add column if not exists recovery_token text, add column if not exists email_change_token_new text,
+  add column if not exists email_change text, add column if not exists email_change_token_current text,
+  add column if not exists phone_change text, add column if not exists phone_change_token text,
+  add column if not exists reauthentication_token text, add column if not exists is_sso_user boolean default false,
+  add column if not exists is_anonymous boolean default false;
+create table if not exists auth.identities (
+  id uuid primary key default gen_random_uuid(), provider_id text not null, user_id uuid not null,
+  identity_data jsonb not null, provider text not null, last_sign_in_at timestamptz,
+  created_at timestamptz, updated_at timestamptz
+);

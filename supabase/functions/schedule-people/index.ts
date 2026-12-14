@@ -115,5 +115,48 @@ Deno.serve(async (req) => {
     return reply(200, { id: userId, data })
   }
 
+  // People with no email yet (from a schedule import). Their account has no email and sign in
+  // off, so nothing can be sent to them. The database functions run only for the service role.
+  if (body.action === 'addNoEmail') {
+    const people = Array.isArray(body.people) ? body.people : null
+    if (!people || !people.length) return reply(400, { error: 'No people to add' })
+    if (people.length > MAX_BATCH) return reply(400, { error: `Add at most ${MAX_BATCH} people at a time` })
+    const results: { name: string; id?: string; error?: string }[] = []
+    for (const p of people) {
+      const input = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>
+      const name = text(input.name, 120)
+      if (!name) {
+        results.push({ name, error: 'Enter a name' })
+        continue
+      }
+      const holidaySet = HOLIDAY_SETS.has(String(input.holidaySet)) ? String(input.holidaySet) : 'US'
+      const { data: id, error } = await admin.rpc('add_person_without_email', { p_name: name })
+      if (error || typeof id !== 'string') {
+        results.push({ name, error: 'Could not add this person' })
+        continue
+      }
+      const { data: profile } = await admin.from('profiles').select('data').eq('id', id).single()
+      const region = holidaySet === 'IN' ? 'GCC India' : 'Faith & Performance'
+      await admin.from('profiles').update({ data: { ...(profile?.data ?? {}), name, holidaySet, region, signInOff: true } }).eq('id', id)
+      results.push({ name, id })
+    }
+    return reply(200, { results })
+  }
+
+  // Gives a person who has no email their Diversified email. Sign in stays off and no email is sent.
+  if (body.action === 'setEmail') {
+    const userId = text(body.userId, 64)
+    const email = text(body.email, 254).toLowerCase()
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) return reply(400, { error: 'Bad request' })
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !email.endsWith(STAFF_DOMAIN)) return reply(400, { error: `Use a ${STAFF_DOMAIN} email` })
+    const { error } = await admin.rpc('set_person_email', { p_id: userId, p_email: email })
+    if (error) {
+      const m = error.message ?? ''
+      const reason = /already has an email/.test(m) ? 'This person already has an email' : /already has that email/.test(m) ? 'Someone already has that email' : 'Could not save the email'
+      return reply(400, { error: reason })
+    }
+    return reply(200, { id: userId, email })
+  }
+
   return reply(400, { error: 'Unknown action' })
 })

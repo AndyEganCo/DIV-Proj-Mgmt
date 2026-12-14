@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil, Search, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarRange, Pencil, Search, Trash2, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -19,6 +19,7 @@ import {
   isAdmin,
   moveTeam,
   REGIONS,
+  setPersonEmail,
   setScheduleSignIn,
   STAFF_DOMAIN,
   updateSchedulePerson,
@@ -32,6 +33,7 @@ import { featureOn } from '@/app/features'
 import { ScheduleTabs } from '../ScheduleTabs'
 import { useScheduleSetup } from './hooks'
 import { ImportPeopleDialog } from './ImportPeopleDialog'
+import { ImportScheduleDialog } from './ImportScheduleDialog'
 
 const NO_TEAM = ''
 
@@ -41,6 +43,7 @@ export function SetupPage() {
   const [teamDialog, setTeamDialog] = useState<Team | 'new' | null>(null)
   const [personDialog, setPersonDialog] = useState<User | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
+  const [importingSchedule, setImportingSchedule] = useState(false)
   if (!isAdmin()) return <Navigate to="/schedule" replace />
   return (
     <div className="space-y-4">
@@ -49,6 +52,10 @@ export function SetupPage() {
         description="Teams, leads and the people on the schedule."
         actions={
           <>
+            <Button variant="outline" onClick={() => setImportingSchedule(true)}>
+              <CalendarRange />
+              <span className="max-sm:sr-only">Import schedule</span>
+            </Button>
             <Button variant="outline" onClick={() => setImporting(true)}>
               <Upload />
               <span className="max-sm:sr-only">Add from Excel</span>
@@ -69,6 +76,7 @@ export function SetupPage() {
       )}
       {teamDialog && data && <TeamDialog team={teamDialog === 'new' ? null : teamDialog} people={data.people} onClose={() => setTeamDialog(null)} />}
       <ImportPeopleDialog open={importing} onOpenChange={setImporting} />
+      <ImportScheduleDialog open={importingSchedule} onOpenChange={setImportingSchedule} />
       {personDialog && data && (
         <PersonDialog person={personDialog === 'new' ? null : personDialog} teams={data.teams} onClose={() => setPersonDialog(null)} />
       )}
@@ -198,7 +206,7 @@ function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: User[]; 
                           u.name
                         )}
                       </div>
-                      <div className="truncate text-xs text-muted-foreground">{u.title || u.email}</div>
+                      <div className="truncate text-xs text-muted-foreground">{u.title || u.email || 'No email yet'}</div>
                     </div>
                   </div>
                 </TableCell>
@@ -220,7 +228,9 @@ function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: User[]; 
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{u.holidaySet === 'IN' ? 'India' : 'US'}</TableCell>
                 <TableCell className="hidden sm:table-cell">
-                  {u.signInOff ? (
+                  {!u.email ? (
+                    <span className="text-sm text-muted-foreground">Needs email</span>
+                  ) : u.signInOff ? (
                     <Button variant="outline" size="sm" disabled={signIn.isPending} onClick={() => signIn.mutate([u.id, true])}>
                       Turn on
                     </Button>
@@ -320,14 +330,16 @@ function PersonDialog({ person, teams, onClose }: { person: User | null; teams: 
   })
   const add = useAdminAction(addSchedulePerson, (u) => `Added ${u.name}. Sign in stays off until you turn it on.`)
   const save = useAdminAction(updateSchedulePerson, (u) => `Saved ${u.name}`)
-  const pending = add.isPending || save.isPending
+  const saveEmail = useAdminAction(setPersonEmail, (u) => `Saved ${u.name}'s email. Sign in stays off until you turn it on.`)
+  const needsEmail = !!person && !person.email
+  const pending = add.isPending || save.isPending || saveEmail.isPending
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{person ? person.name : 'Add a person'}</DialogTitle>
           <DialogDescription>
-            {person ? person.email : 'They show on the schedule right away. They cannot sign in until you turn sign in on, and nobody gets an email.'}
+            {person ? person.email || 'No email yet. Add it below when you have it. Sign in stays off and nothing is sent.' : 'They show on the schedule right away. They cannot sign in until you turn sign in on, and nobody gets an email.'}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -335,7 +347,11 @@ function PersonDialog({ person, teams, onClose }: { person: User | null; teams: 
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (person) save.mutate([person.id, { name: form.name, title: form.title, teamId: form.teamId, holidaySet: form.holidaySet, region: form.region }], { onSuccess: onClose })
+            if (person) {
+              const details = { name: form.name, title: form.title, teamId: form.teamId, holidaySet: form.holidaySet, region: form.region }
+              const email = form.email.trim()
+              save.mutate([person.id, details], { onSuccess: () => (needsEmail && email ? saveEmail.mutate([person.id, email], { onSuccess: onClose }) : onClose()) })
+            }
             else add.mutate([form], { onSuccess: onClose })
           }}
         >
@@ -349,7 +365,7 @@ function PersonDialog({ person, teams, onClose }: { person: User | null; teams: 
               <Input id="person-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Design Engineer" />
             </div>
           </div>
-          {!person && (
+          {(!person || needsEmail) && (
             <div className="grid gap-1.5">
               <Label htmlFor="person-email">Email</Label>
               <Input

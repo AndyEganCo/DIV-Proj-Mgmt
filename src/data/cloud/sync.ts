@@ -105,6 +105,7 @@ export async function loadFromCloud(): Promise<DemoDatabase> {
 
 // ---------------------------------------------------------------- saving
 
+const UPSERT_CHUNK = 500
 let snapshot: Snapshot = new Map()
 let flushing: Promise<void> | null = null
 let again = false
@@ -140,10 +141,16 @@ async function flush(): Promise<void> {
             returned.set(c.table.key, rows)
             continue
           }
-          const q = c.table.appendOnly || c.table.insertOnly ? supabase().from(c.table.table).insert(c.upserts) : supabase().from(c.table.table).upsert(c.upserts)
-          const { data, error } = await q.select('id, data')
-          if (error) throw error
-          returned.set(c.table.key, data as CloudRow[])
+          // Large changes (a schedule import) go in parts, so no single request gets too big
+          const rows: CloudRow[] = []
+          for (let i = 0; i < c.upserts.length; i += UPSERT_CHUNK) {
+            const part = c.upserts.slice(i, i + UPSERT_CHUNK)
+            const q = c.table.appendOnly || c.table.insertOnly ? supabase().from(c.table.table).insert(part) : supabase().from(c.table.table).upsert(part)
+            const { data, error } = await q.select('id, data')
+            if (error) throw error
+            rows.push(...(data as CloudRow[]))
+          }
+          returned.set(c.table.key, rows)
         }
         for (const c of [...changes].reverse()) {
           if (!c.deletes.length) continue
