@@ -108,13 +108,13 @@ export function prefillRows(db: Pick<DemoDatabase, 'assignments' | 'timeOff' | '
   const keyed = new Map<string, TimesheetRow>()
 
   const bookings = db.assignments
-    .filter((a) => a.userId === userId && a.start <= days[6] && days[0] <= a.end)
+    .filter((a) => a.userId === userId && a.start <= days[6] && days[0] <= a.end && a.workType !== 'No Travel')
     .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
   for (const a of bookings) {
     const key = `${a.projectId}|${a.workType}`
     let row = keyed.get(key)
     if (!row) {
-      row = { id: `row-${a.id}-${days[0]}`, projectId: a.projectId, category: a.workType, hours: [0, 0, 0, 0, 0, 0, 0], note: '', assignmentId: a.id }
+      row = { id: `row-${a.id}-${days[0]}`, projectId: a.projectId, category: a.workType as TimeCategory, hours: [0, 0, 0, 0, 0, 0, 0], note: '', assignmentId: a.id }
       keyed.set(key, row)
       rows.push(row)
     }

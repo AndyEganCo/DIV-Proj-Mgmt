@@ -32,7 +32,7 @@ describe('team schedule', () => {
     const start = weekStartOf(todayISO())
     await write((db) => {
       db.assignments.push({
-        id: 'nt-1', userId: 'u-jordan-pike', projectId: null, title: 'Jordan - No Travel', workType: 'On Site',
+        id: 'nt-1', userId: 'u-jordan-pike', projectId: null, title: 'Jordan - No Travel', workType: 'No Travel',
         start, end: shiftISO(start, 4), allocation: 100, onSite: true, status: 'Planned', percentComplete: 0, notes: '', requestedById: null, approvedById: null,
       })
     })

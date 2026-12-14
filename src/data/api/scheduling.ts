@@ -92,7 +92,7 @@ export function timeOffFor(user: Pick<User, 'id' | 'holidaySet'>, timeOff: TimeO
 export function computeWeekLoad(
   user: Pick<User, 'id' | 'holidaySet'>,
   weekStart: ISODate,
-  assignments: (Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'> & { title?: string; projectId?: Id | null })[],
+  assignments: (Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'> & { workType?: WorkType })[],
   timeOff: TimeOff[],
 ): WeekLoad {
   const monday = weekStartOf(weekStart)

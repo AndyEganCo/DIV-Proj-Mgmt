@@ -77,7 +77,7 @@ export function FindFree({ defaultRange }: { defaultRange: { start: ISODate; end
             Skill
             <SearchSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
               <SearchSelectOption value="">Any skill</SearchSelectOption>
-              {WORK_TYPES.map((w) => (
+              {WORK_TYPES.filter((w) => w !== 'No Travel').map((w) => (
                 <SearchSelectOption key={w} value={w}>
                   {w}
                 </SearchSelectOption>

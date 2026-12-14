@@ -117,6 +117,8 @@ export const WORK_TYPE_COLOR: Record<WorkType, string> = {
   Training: '#6B7A99',
   Support: '#8A6D3B',
   'Sales Support': '#5E6B7D',
+  // Drawn as a hatched time off block; this only shows in legends and chips
+  'No Travel': '#7C8494',
 }
 
 export function dayOffset(boardStart: ISODate, date: ISODate) {

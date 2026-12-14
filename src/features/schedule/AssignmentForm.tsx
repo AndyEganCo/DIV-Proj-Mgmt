@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { overbookedWeeks, overbookingMessage, projectOptionLabel, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
+import { overbookedWeeks, overbookingMessage, projectOptionLabel, saysNoTravel, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
 import { WORK_TYPES, type Id, type WorkType } from '@/data/types'
 import { cn } from '@/lib/utils'
 
@@ -101,7 +101,11 @@ export function AssignmentForm({
           </SearchSelect>
         </FormRow>
         <FormRow label="Task name" htmlFor={f('title')}>
-          <Input id={f('title')} value={d.title} onChange={(e) => set('title', e.target.value)} placeholder={taskTitle(project, d.workType)} />
+          <Input id={f('title')} value={d.title} onChange={(e) => {
+              const title = e.target.value
+              // Typing "No Travel" makes it a No travel entry
+              setD((x) => (saysNoTravel(title) ? { ...x, title, workType: 'No Travel', onSite: false } : { ...x, title }))
+            }} placeholder={taskTitle(project, d.workType)} />
         </FormRow>
         <FormRow label="Start" htmlFor={f('start')}>
           <Input id={f('start')} type="date" value={d.start} onChange={(e) => set('start', e.target.value)} />

@@ -428,6 +428,7 @@ export const WORK_TYPES = [
   'Training',
   'Support',
   'Sales Support',
+  'No Travel',
 ] as const
 export type WorkType = (typeof WORK_TYPES)[number]
 
@@ -451,7 +452,14 @@ export const WORK_TYPE_GROUP: Record<WorkType, WorkTypeGroup> = {
   Training: 'Internal',
   Support: 'Internal',
   'Sales Support': 'Internal',
+  'No Travel': 'Internal',
 }
+
+/**
+ * "No Travel" is a marker, not work: the person is around but can't go on
+ * site. It draws like time off and never counts toward % booked.
+ */
+export const NO_TRAVEL: WorkType = 'No Travel'
 
 /** Engineering teams, the way the schedule groups people inside a sprint. */
 /** A project as the schedule knows it when the person is not on the project */
@@ -1801,8 +1809,13 @@ export interface Rack {
 // ---------- Time entry (Phase 2) ----------
 
 /** What an hour was spent on: the board's work types plus PM, travel and internal time. */
-export const TIME_CATEGORIES = [...WORK_TYPES, 'Project management', 'Travel', 'Internal'] as const
-export type TimeCategory = (typeof TIME_CATEGORIES)[number]
+export type TimeCategory = Exclude<WorkType, 'No Travel'> | 'Project management' | 'Travel' | 'Internal'
+export const TIME_CATEGORIES: readonly TimeCategory[] = [
+  ...WORK_TYPES.filter((w): w is Exclude<WorkType, 'No Travel'> => w !== 'No Travel'),
+  'Project management',
+  'Travel',
+  'Internal',
+]
 
 export type TimesheetStatus = 'Draft' | 'Submitted' | 'Approved' | 'Returned'
 
