@@ -5,7 +5,18 @@ import { DivLogo } from '@/components/DivMark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { clearCloudError, cloudConfigured, getCloudState, sendSignInLink, startCloud, subscribeCloud } from '@/data/api'
+import {
+  clearCloudError,
+  cloudConfigured,
+  confirmEmailLink,
+  getCloudState,
+  readConfirmLink,
+  sendSignInLink,
+  startCloud,
+  subscribeCloud,
+  verifySignInCode,
+  type ConfirmType,
+} from '@/data/api'
 
 /**
  * On the beta with Supabase, nothing of the app renders until the person has signed in with an
@@ -26,10 +37,13 @@ function Gate({ children }: { children: ReactNode }) {
       clearCloudError()
     }
   }, [state.status, state.error])
+  const [confirmLink] = useState(() => readConfirmLink(window.location.href))
   if (state.status === 'ready') return <>{children}</>
   return (
     <Shell>
-      {state.status === 'signed-out' ? (
+      {state.status === 'signed-out' && confirmLink ? (
+        <ConfirmLink {...confirmLink} />
+      ) : state.status === 'signed-out' ? (
         <SignInForm />
       ) : state.status === 'error' ? (
         <div className="grid gap-3">
@@ -69,18 +83,7 @@ function SignInForm() {
     mutationFn: () => sendSignInLink(email),
     onSuccess: () => setSentTo(email.trim().toLowerCase()),
   })
-  if (sentTo)
-    return (
-      <div className="grid gap-3">
-        <h1 className="font-display text-2xl font-bold">Check your email</h1>
-        <p className="text-sm text-white/70">
-          If {sentTo} has access, a sign in link is on its way. Open it on this device and in this browser. The link works once and expires within the hour.
-        </p>
-        <Button variant="outline" className="w-fit border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={() => setSentTo(null)}>
-          Use another address
-        </Button>
-      </div>
-    )
+  if (sentTo) return <CheckEmail email={sentTo} onBack={() => setSentTo(null)} />
   return (
     <form
       className="grid gap-4"
@@ -119,5 +122,102 @@ function SignInForm() {
         Email me a sign in link
       </Button>
     </form>
+  )
+}
+
+const outlineOnDark = 'w-fit border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white'
+
+const CONFIRM_COPY: Record<ConfirmType, { title: string; body: string; action: string }> = {
+  email: { title: 'Sign in to Project Hub', body: 'Press the button to finish signing in on this device.', action: 'Sign in' },
+  invite: { title: 'Accept your invite', body: 'Press the button to accept your invite and sign in. There is no password to set.', action: 'Accept invite' },
+  email_change: { title: 'Confirm your new email', body: 'Press the button to confirm your new sign in email address.', action: 'Confirm email' },
+}
+
+/**
+ * The page links in our emails open. It signs in only when the person presses the button, so a
+ * mail scanner that opens the link (Outlook Safe Links does) cannot use it up.
+ */
+export function ConfirmLink({ tokenHash, type }: { tokenHash: string; type: ConfirmType }) {
+  const copy = CONFIRM_COPY[type]
+  const confirm = useMutation({
+    mutationFn: () => confirmEmailLink(tokenHash, type),
+    onSuccess: () => window.history.replaceState(null, '', '/'),
+  })
+  return (
+    <div className="grid gap-4">
+      <div>
+        <h1 className="font-display text-2xl font-bold">{copy.title}</h1>
+        <p className="mt-1 text-sm text-white/70">{copy.body}</p>
+      </div>
+      {confirm.error && (
+        <p role="alert" className="text-sm text-div-orange">
+          {confirm.error.message}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button className="w-fit" disabled={confirm.isPending || confirm.isSuccess} onClick={() => confirm.mutate()}>
+          {confirm.isPending || confirm.isSuccess ? <Spinner /> : null}
+          {copy.action}
+        </Button>
+        {confirm.error && (
+          <Button variant="outline" className={outlineOnDark} onClick={() => window.location.assign('/')}>
+            Send a new link
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** After the email is sent: open the link, or type the code (handy when the email is on a phone). */
+export function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
+  const id = useId()
+  const [code, setCode] = useState('')
+  const verify = useMutation({ mutationFn: () => verifySignInCode(email, code) })
+  return (
+    <div className="grid gap-4">
+      <div>
+        <h1 className="font-display text-2xl font-bold">Check your email</h1>
+        <p className="mt-1 text-sm text-white/70">
+          If {email} has access, a sign in email is on its way. Press the button in it, or enter its code here. Both work once and expire within the hour.
+        </p>
+      </div>
+      <form
+        className="grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          verify.mutate()
+        }}
+      >
+        <div className="grid gap-1.5">
+          <label htmlFor={`${id}-code`} className="text-sm font-medium">
+            Code
+          </label>
+          <Input
+            id={`${id}-code`}
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={12}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="w-40 border-white/20 bg-white/[0.06] font-mono text-lg tracking-[0.3em] text-white placeholder:text-white/40"
+            placeholder="000000"
+          />
+        </div>
+        {verify.error && (
+          <p role="alert" className="text-sm text-div-orange">
+            {verify.error.message}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" className="w-fit" disabled={verify.isPending || verify.isSuccess || !code.trim()}>
+            Sign in with code
+          </Button>
+          <Button type="button" variant="outline" className={outlineOnDark} onClick={onBack}>
+            Use another address
+          </Button>
+        </div>
+      </form>
+    </div>
   )
 }

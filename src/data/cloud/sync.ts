@@ -259,6 +259,54 @@ export async function sendSignInLink(email: string): Promise<void> {
   if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
 }
 
+/** The kinds of link our Supabase email templates send to /auth/confirm. */
+export const CONFIRM_TYPES = ['email', 'invite', 'email_change'] as const
+export type ConfirmType = (typeof CONFIRM_TYPES)[number]
+
+/**
+ * Reads a /auth/confirm link from an email. Returns null for anything else, so a made up
+ * type or a missing hash never reaches Supabase.
+ */
+export function readConfirmLink(href: string): { tokenHash: string; type: ConfirmType } | null {
+  let u: URL
+  try {
+    u = new URL(href)
+  } catch {
+    return null
+  }
+  if (u.pathname !== '/auth/confirm') return null
+  const tokenHash = u.searchParams.get('token_hash') ?? ''
+  const type = u.searchParams.get('type') as ConfirmType | null
+  if (!/^[A-Za-z0-9_-]{6,200}$/.test(tokenHash) || !type || !CONFIRM_TYPES.includes(type)) return null
+  return { tokenHash, type }
+}
+
+const LINK_EXPIRED = 'This link has expired or was already used. Ask for a new sign in email.'
+
+/**
+ * Signs in from an email link. The email points at our own page instead of Supabase's verify
+ * address, and this runs only when the person presses the button there: mail scanners such as
+ * Outlook Safe Links open every link to check it, which would otherwise use up the one time link.
+ */
+export async function confirmEmailLink(tokenHash: string, type: ConfirmType): Promise<void> {
+  const { error } = await supabase().auth.verifyOtp({ token_hash: tokenHash, type })
+  if (!error) return
+  if (error.status === 429) throw new Error('Too many tries. Wait a minute, then try again.')
+  if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+  throw new Error(LINK_EXPIRED)
+}
+
+/** Signs in with the code from the sign in email. Works on any device, unlike the link. */
+export async function verifySignInCode(email: string, code: string): Promise<void> {
+  const clean = code.replace(/\s+/g, '')
+  if (!/^\d{6,10}$/.test(clean)) throw new Error('Enter the code from the email.')
+  const { error } = await supabase().auth.verifyOtp({ email: email.trim().toLowerCase(), token: clean, type: 'email' })
+  if (!error) return
+  if (error.status === 429) throw new Error('Too many tries. Wait a minute, then try again.')
+  if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+  throw new Error('That code is wrong or has expired. Check the latest email, or send a new one.')
+}
+
 export async function cloudSignOut(): Promise<void> {
   await flushNow().catch(() => undefined)
   await supabase().auth.signOut()
