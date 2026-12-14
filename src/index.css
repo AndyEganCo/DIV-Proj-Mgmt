@@ -10,6 +10,7 @@
   Look: flat surfaces, thin borders, modest radius, one gradient (the logo's) for the main action.
 */
 :root {
+  color-scheme: light;
   --radius: 0.5rem;
 
   /* Brand */
@@ -71,24 +72,26 @@
 }
 
 .dark {
-  --background: var(--div-midnight);
-  --foreground: #e6e9f7;
-  --card: #161a3f;
-  --card-foreground: #e6e9f7;
-  --popover: #1a1f49;
-  --popover-foreground: #e6e9f7;
+  /* Neutral charcoal, so the Div blue reads as the accent instead of the whole screen */
+  color-scheme: dark;
+  --background: #121316;
+  --foreground: #ececef;
+  --card: #1b1c20;
+  --card-foreground: #ececef;
+  --popover: #212227;
+  --popover-foreground: #ececef;
   --primary: #2f8cf5;
   --primary-foreground: #ffffff;
-  --secondary: #1d2250;
-  --secondary-foreground: #e6e9f7;
-  --muted: #1b2048;
-  --muted-foreground: #9ba3c9;
-  --accent: #1f2a62;
-  --accent-foreground: #e6e9f7;
-  --border: #262b58;
-  --input: #303668;
+  --secondary: #26272c;
+  --secondary-foreground: #ececef;
+  --muted: #232428;
+  --muted-foreground: #a2a4ad;
+  --accent: #2a2c32;
+  --accent-foreground: #ececef;
+  --border: #2d2f35;
+  --input: #3a3c43;
   --link: #4cb8fb;
-  --sidebar: #0b0e27;
+  --sidebar: #0c0d0f;
 
   --chart-opened: #5b8cff;
   --chart-closed: #00b3a7;
