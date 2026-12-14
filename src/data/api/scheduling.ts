@@ -3,6 +3,7 @@ import { isoDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
 import { memberSpan, ROLE_VIEW } from './scheduleMath'
+import { onTeamSchedule } from './departments'
 
 /**
  * People scheduling. Replaces the FP Engineering Smartsheet: who is on what,
@@ -131,10 +132,13 @@ export function workingDaysIn(range: DateRange): number {
   return count
 }
 
-/** People who show on the board: everyone on an engineering team, plus anyone else with scheduled work. */
+/**
+ * People who show on the board: everyone in a department that is on the team schedule
+ * (Engineers). People with no department yet: everyone on a team, plus anyone with scheduled work.
+ */
 function schedulablePeople(db: DemoDatabase): User[] {
   const ids = new Set(db.assignments.map((a) => a.userId))
-  return db.users.filter((u) => !u.deactivated && (u.teamId || ids.has(u.id)))
+  return db.users.filter((u) => onTeamSchedule(db, u, ids.has(u.id)))
 }
 
 /** Projects not loaded in full (the person is not on them) show from the directory */

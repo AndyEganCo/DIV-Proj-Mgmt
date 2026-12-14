@@ -1,5 +1,5 @@
 import { latency, newId, read, write } from '../store'
-import type { DemoDatabase, Id, LookupValue } from '../types'
+import type { DemoDatabase, Id, LookupValue, User as DemoUser } from '../types'
 import { requireAdmin } from './session'
 
 /**
@@ -13,6 +13,8 @@ export interface Department {
   id: Id
   name: string
   sortOrder: number
+  /** Its people show on the engineering team schedule. Others (PMs, PCs) show on project teams only. */
+  onSchedule: boolean
   /** Active people in it */
   people: number
 }
@@ -22,10 +24,29 @@ const rows = (db: DemoDatabase) =>
 
 const peopleIn = (db: DemoDatabase, id: Id) => db.users.filter((u) => u.departmentId === id && !u.deactivated).length
 
+const toDepartment = (db: DemoDatabase) => (l: LookupValue): Department => ({
+  id: l.id,
+  name: l.value,
+  sortOrder: l.sortOrder,
+  onSchedule: !!l.onSchedule,
+  people: peopleIn(db, l.id),
+})
+
+/**
+ * Whether a person shows on the engineering team schedule. With a department, the department
+ * decides (Engineers yes, Project Managers no). With none yet, the old rule: on a schedule team
+ * or has bookings, so nobody drops off before an admin sets their department.
+ */
+export function onTeamSchedule(db: Pick<DemoDatabase, 'lookups'>, u: Pick<DemoUser, 'deactivated' | 'departmentId' | 'teamId'>, hasWork: boolean): boolean {
+  if (u.deactivated) return false
+  if (u.departmentId) return !!db.lookups.find((l) => l.id === u.departmentId && l.list === 'department')?.onSchedule
+  return !!u.teamId || hasWork
+}
+
 export async function listDepartments(): Promise<Department[]> {
   await latency()
   const db = read()
-  return rows(db).map((l) => ({ id: l.id, name: l.value, sortOrder: l.sortOrder, people: peopleIn(db, l.id) }))
+  return rows(db).map(toDepartment(db))
 }
 
 /** The department's name, or null when it is unset or was removed */
@@ -58,11 +79,11 @@ export async function addDepartment(name: string): Promise<Department> {
       old.hidden = false
       old.value = value
       old.sortOrder = max + 1
-      return { id: old.id, name: value, sortOrder: old.sortOrder, people: peopleIn(db, old.id) }
+      return toDepartment(db)(old)
     }
     const row: LookupValue = { id: newId('lk-dept'), list: 'department', value, sortOrder: max + 1, projectId: null }
     db.lookups.push(row)
-    return { id: row.id, name: value, sortOrder: row.sortOrder, people: 0 }
+    return toDepartment(db)(row)
   })
 }
 
@@ -100,5 +121,16 @@ export async function removeDepartment(id: Id): Promise<void> {
     if (!row) throw new Error('Department not found')
     if (db.users.some((u) => u.departmentId === id)) throw new Error('Move its people to another department first')
     row.hidden = true
+  })
+}
+
+/** Whether the department's people show on the engineering team schedule */
+export async function setDepartmentOnSchedule(id: Id, onSchedule: boolean): Promise<void> {
+  await latency()
+  requireAdmin()
+  write((db) => {
+    const row = rows(db).find((l) => l.id === id)
+    if (!row) throw new Error('Department not found')
+    row.onSchedule = onSchedule
   })
 }

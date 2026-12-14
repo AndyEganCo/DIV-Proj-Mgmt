@@ -27,6 +27,7 @@ import {
   REGIONS,
   removeDepartment,
   renameDepartment,
+  setDepartmentOnSchedule,
   setEmailAllowed,
   setPersonEmail,
   setScheduleSignIn,
@@ -175,7 +176,7 @@ export function PeopleCard({
       <CardHeader>
         <CardTitle className="text-base">People</CardTitle>
         <CardDescription>
-          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a schedule team shows on the schedule. Titles
+          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Engineers show on the team schedule, other departments on project teams. Titles
           with director or VP can book anyone.
         </CardDescription>
         <CardAction className="col-span-2 col-start-1 row-start-3 w-full sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:w-56">
@@ -670,11 +671,15 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
   const [editing, setEditing] = useState<Department | 'new' | null>(null)
   const move = useAdminAction(moveDepartment)
   const remove = useAdminAction(removeDepartment, () => 'Department removed')
+  const schedule = useAdminAction(setDepartmentOnSchedule)
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Departments</CardTitle>
-        <CardDescription>The group each person works in, like Engineers or Project Managers. Separate from schedule teams, and gives no access.</CardDescription>
+        <CardDescription>
+          The group each person works in, like Engineers or Project Managers. Only departments on the team schedule show there; everyone else shows on
+          project teams. A department gives no access.
+        </CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
             Add department
@@ -686,6 +691,7 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4 sm:pl-2">Department</TableHead>
+              <TableHead>Team schedule</TableHead>
               <TableHead className="text-right">People</TableHead>
               <TableHead className="w-32">
                 <span className="sr-only">Actions</span>
@@ -696,6 +702,14 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
             {departments.map((d, i) => (
               <TableRow key={d.id}>
                 <TableCell className="pl-4 font-medium sm:pl-2">{d.name}</TableCell>
+                <TableCell>
+                  <Switch
+                    aria-label={`${d.name} on the team schedule`}
+                    checked={d.onSchedule}
+                    disabled={schedule.isPending}
+                    onCheckedChange={(on) => schedule.mutate([d.id, on])}
+                  />
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{d.people}</TableCell>
                 <TableCell className="pr-4 sm:pr-2">
                   <div className="flex justify-end gap-0.5">
@@ -723,7 +737,7 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
             ))}
             {departments.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
                   No departments yet.
                 </TableCell>
               </TableRow>

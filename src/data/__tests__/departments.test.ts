@@ -74,3 +74,25 @@ describe('departments', () => {
     expect(entry.changes).toEqual(['Department: blank to Project Managers'])
   })
 })
+
+describe('who shows on the team schedule', () => {
+  it('follows the department, and keeps the old rule for people with none', async () => {
+    const { getScheduleBoard, setDepartmentOnSchedule } = await import('@/data/api')
+    const board = async () => (await getScheduleBoard()).people.map((p) => p.id)
+    const engineer = read().users.find((u) => u.teamId && !u.deactivated)!
+    expect(await board()).toContain(engineer.id)
+
+    const eng = await addDepartment('Engineers')
+    await setDepartmentOnSchedule(eng.id, true)
+    const pms = await addDepartment('Project Managers')
+    await updateSchedulePerson(engineer.id, { departmentId: eng.id })
+    await updateSchedulePerson('u-marcus-bell', { departmentId: pms.id })
+    expect(await board()).toContain(engineer.id)
+    expect(await board()).not.toContain('u-marcus-bell')
+
+    // A department off the schedule takes its people off, even with a team and bookings
+    await setDepartmentOnSchedule(eng.id, false)
+    expect(await board()).not.toContain(engineer.id)
+    expect((await listDepartments()).find((d) => d.id === eng.id)?.onSchedule).toBe(false)
+  })
+})
