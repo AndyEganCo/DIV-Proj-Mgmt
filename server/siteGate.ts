@@ -11,11 +11,16 @@ const TOKEN_MESSAGE = 'div-site-gate-v1'
 // Served without the cookie so the sign in page can show the logo and favicon.
 const PUBLIC_PATHS = new Set(['/favicon.ico', '/favicon.png', '/brand/diversified-circle-d.png'])
 
+// Hosts that skip the gate. The beta runs open until real sign in ships (Andy, Dec 14), and
+// sign in will then be its lock. Exact host match only, so the demo and preview URLs stay gated.
+export const OPEN_HOSTS = new Set(['beta.divprojmgmt.com'])
+
 /** What the middleware should do with a request. `null` means let it through. */
 export async function handleGate(request: Request, password: string | undefined): Promise<Response | null> {
   const url = new URL(request.url)
   const path = url.pathname
 
+  if (OPEN_HOSTS.has(url.hostname.toLowerCase())) return null
   if (PUBLIC_PATHS.has(path) || path.startsWith('/_vercel/')) return null
 
   if (!password) return htmlResponse(gatePage({ error: 'This site is locked and has no password set yet.', next: '/' }), 503)

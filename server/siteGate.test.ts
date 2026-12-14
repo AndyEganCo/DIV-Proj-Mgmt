@@ -19,6 +19,14 @@ describe('site gate', () => {
     }
   })
 
+  it('lets the beta host through without a cookie, and only that exact host', async () => {
+    expect(await handleGate(new Request('https://beta.divprojmgmt.com/tracker'), PW)).toBeNull()
+    expect(await handleGate(new Request('https://beta.divprojmgmt.com/'), undefined)).toBeNull()
+    for (const host of ['divprojmgmt.com', 'div-proj-mgmt.vercel.app', 'beta.divprojmgmt.com.evil.test', 'xbeta.divprojmgmt.com']) {
+      expect((await handleGate(new Request(`https://${host}/tracker`), PW))?.status).toBe(401)
+    }
+  })
+
   it('lets requests through with a valid cookie', async () => {
     const res = await handleGate(new Request(base + '/projects', { headers: { cookie: await signedInCookie() } }), PW)
     expect(res).toBeNull()
