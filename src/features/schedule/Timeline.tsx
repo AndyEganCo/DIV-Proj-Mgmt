@@ -20,7 +20,7 @@ import { resizeRange, shiftRange } from '@/data/api'
 import type { ISODate, Sprint, User } from '@/data/types'
 import { formatDate, isoDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { clampDayPx, dayOffset, headerMode, LANE_GAP, LANE_PX, nearestScale, packLanes, ROW_PAD, rowHeight, spanPx, zoomFromDrag } from './layout'
+import { clampDayPx, dayOffset, headerMode, LANE_GAP, nearestScale, packLanes, ROW_PAD, rowHeight, rowSizeOf, spanPx, zoomFromDrag, type RowSize } from './layout'
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
@@ -101,6 +101,9 @@ interface Geometry {
   today: ISODate
   /** Scroll position of the track, so labels of long bars stay readable */
   viewLeft: number
+  /** Bar height and text size, from the row size setting */
+  lanePx: number
+  textPx: number
 }
 
 const DRAG_SLOP = 4
@@ -155,7 +158,8 @@ const Row = memo(function Row({
 }) {
   const { dayPx } = geo
   const { lanes, count } = packLanes(row.items)
-  const height = rowHeight(count)
+  const { lanePx: LANE_PX, textPx } = geo
+  const height = rowHeight(count, LANE_PX)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
   const justDragged = useRef(false)
@@ -240,7 +244,7 @@ const Row = memo(function Row({
   const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
 
   return (
-    <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-div-blue/5')} data-testid="schedule-row">
+    <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row">
       <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
         {onOpenPerson ? (
           <button
@@ -251,7 +255,7 @@ const Row = memo(function Row({
           >
             <UserAvatar user={row.user} className="size-7" />
             <div className="hidden min-w-0 flex-1 sm:block">
-              <div className="truncate text-sm font-semibold">{row.user.name}</div>
+              <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>{row.user.name}</div>
               {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
             </div>
           </button>
@@ -259,7 +263,7 @@ const Row = memo(function Row({
           <>
             <UserAvatar user={row.user} className="size-7" />
             <div className="hidden min-w-0 flex-1 sm:block">
-              <div className="truncate text-sm font-semibold">{row.user.name}</div>
+              <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>{row.user.name}</div>
               {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
             </div>
           </>
@@ -298,7 +302,7 @@ const Row = memo(function Row({
               )}
               style={{ ...OFF_BG, left, width }}
             >
-              {width >= 44 && <span className="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">{t.label}</span>}
+              {width >= 44 && <span className="truncate font-semibold tracking-wide text-muted-foreground uppercase" style={{ fontSize: textPx - 2 }}>{t.label}</span>}
             </Tag>
           )
         })}
@@ -364,16 +368,25 @@ const Row = memo(function Row({
                 aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
                 title={item.flag ? `${item.label}\n${item.flag}` : item.label}
                 className={cn(
-                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left text-[11px] font-semibold whitespace-nowrap text-white ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left font-semibold whitespace-nowrap ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
                   roomy ? 'px-2' : 'px-0.5',
                   dragEdit && 'cursor-grab select-none [-webkit-touch-callout:none] pointer-fine:touch-none',
                   drag?.touch && drag.id === item.id && !drag.moved && 'z-20 shadow-lg ring-2 ring-div-blue',
-                  item.faded && !isDragging && 'opacity-55',
+                  // Finished work: a light tint of its color with dark text, so it stays readable
+                  item.faded && !isDragging ? 'text-foreground' : 'text-white',
                   item.flag && 'ring-2 ring-div-red ring-offset-0',
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
                   isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
                 )}
-                style={{ left: left + 1, width: Math.max(2, width - 2), top, height: LANE_PX, backgroundColor: item.color }}
+                style={{
+                  left: left + 1,
+                  width: Math.max(2, width - 2),
+                  top,
+                  height: LANE_PX,
+                  fontSize: textPx,
+                  backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : item.color,
+                  boxShadow: item.faded && !isDragging ? `inset 0 0 0 1px color-mix(in oklab, ${item.color} 55%, transparent)` : undefined,
+                }}
               >
                 {dragEdit &&
                   (['start', 'end'] as const).map((edge) => (
@@ -477,7 +490,7 @@ function Header({
   })
   const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => isoDate(addDays(parseISO(start), i * 7)))
 
-  const cell = 'absolute inset-y-0 flex items-center overflow-hidden border-l px-1.5 text-xs whitespace-nowrap'
+  const cell = 'absolute inset-y-0 flex items-center overflow-hidden border-l px-1.5 text-[13px] whitespace-nowrap'
 
   return (
     <div className="sticky top-0 z-20 border-b bg-card">
@@ -547,7 +560,7 @@ function Header({
                   key={s.id}
                   onPick={onPick && (() => onPick({ start: s.start, end: s.end, sprint: s.start }))}
                   label={`Capacity for Sprint ${s.number}`}
-                  className={cn(cell, 'gap-2 border-l-2 border-div-blue/40', s.current && 'bg-div-blue/10', s.focused && !s.current && 'bg-muted')}
+                  className={cn(cell, 'gap-2 border-l-2 border-div-blue/40', s.focused && 'bg-muted')}
                   style={{ left: s.left, width: s.width }}
                 >
                   <span className={cn('font-display font-bold', s.current ? 'text-div-blue-deep dark:text-div-blue' : 'text-foreground')}>
@@ -586,7 +599,7 @@ function Header({
                     cell,
                     'justify-center px-0 tabular-nums text-muted-foreground',
                     weekend && 'bg-muted/70',
-                    d === today && 'bg-div-blue/15 font-bold text-div-blue-deep dark:text-div-blue',
+                    d === today && 'font-bold text-div-blue-deep dark:text-div-blue',
                     on && 'bg-div-blue font-bold text-white hover:bg-div-blue dark:text-white',
                   )}
                   style={{ left: i * dayPx, width: dayPx }}
@@ -617,7 +630,7 @@ function Header({
                 key={s.id}
                 onPick={onPick && (() => onPick({ start: s.start, end: s.end, sprint: s.start }))}
                 label={`Capacity for Sprint ${s.number}`}
-                className={cn(cell, 'border-div-blue/30 text-muted-foreground', s.current && 'bg-div-blue/10 font-bold text-div-blue-deep dark:text-div-blue')}
+                className={cn(cell, 'border-div-blue/30 text-muted-foreground', s.current && 'font-bold text-div-blue-deep dark:text-div-blue')}
                 style={{ left: s.left, width: s.width }}
               >
                 {s.width >= 22 ? s.number : ''}
@@ -656,6 +669,7 @@ export function Timeline({
   onPick,
   picked,
   onOpenPerson,
+  rowSize,
 }: {
   start: ISODate
   days: number
@@ -677,9 +691,12 @@ export function Timeline({
   picked?: PickedRange | null
   /** Click a name to open the person */
   onOpenPerson?: (userId: string) => void
+  /** Vertical zoom: bar height and text size */
+  rowSize?: RowSize
 }) {
   const [viewLeft, setViewLeft] = useState(0)
-  const geo = useMemo<Geometry>(() => ({ start, days, dayPx, today, viewLeft }), [start, days, dayPx, today, viewLeft])
+  const { lanePx, textPx } = rowSizeOf(rowSize)
+  const geo = useMemo<Geometry>(() => ({ start, days, dayPx, today, viewLeft, lanePx, textPx }), [start, days, dayPx, today, viewLeft, lanePx, textPx])
   useEffect(() => {
     const el = scrollerRef.current
     if (!el) return
@@ -864,14 +881,14 @@ export function Timeline({
             ))}
             {focus && (
               <div
-                className="absolute inset-y-0 border-x border-div-blue/30 bg-div-blue/[0.03]"
+                className="absolute inset-y-0 border-x-2 border-foreground/15"
                 style={spanPx(start, days, focus.start, focus.end, dayPx)}
               />
             )}
             {picked && !picked.sprint && (
               <div
                 data-testid="picked-range"
-                className="absolute inset-y-0 border-x border-div-blue/60 bg-div-blue/10"
+                className="absolute inset-y-0 border-x-2 border-div-blue/70 bg-foreground/[0.04]"
                 style={spanPx(start, days, picked.start, picked.end, dayPx)}
               />
             )}

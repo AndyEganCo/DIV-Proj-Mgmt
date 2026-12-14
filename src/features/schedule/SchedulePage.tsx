@@ -31,7 +31,7 @@ import { AssignmentSheet, type SheetState } from './AssignmentSheet'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useScheduleBoard } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
-import { dayOffset, DAY_PX, nearestScale, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
+import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES, type RowSize } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
@@ -76,6 +76,7 @@ export function SchedulePage() {
   const [conflictsOnly, setConflictsOnly] = useState(false)
   const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
+  const [rowSize, setRowSize] = useStoredState<RowSize>('schedule.rowSize', 'comfortable')
   const [collapsedList, setCollapsedList] = useStoredState<string[]>('schedule.collapsed', [])
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList])
   const toggleGroup = useCallback(
@@ -668,6 +669,7 @@ export function SchedulePage() {
                   onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
                   options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
                 />
+                <Segmented label="Row height" value={rowSize} onChange={setRowSize} options={ROW_SIZES.map((r) => ({ value: r.key, label: r.label }))} />
                 <Segmented
                   label="Color bars by"
                   value={colorBy}
@@ -728,6 +730,7 @@ export function SchedulePage() {
           ariaLabel="Team schedule timeline"
           onPick={pick}
           onOpenPerson={setPersonOpen}
+          rowSize={rowSize}
           picked={picked ?? (focus ? { start: focus.start, end: focus.end, sprint: focus.start } : null)}
         />
       ) : (
