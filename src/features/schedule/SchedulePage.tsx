@@ -573,7 +573,8 @@ export function SchedulePage() {
             )}
             {manager ? (
               <Button onClick={() => create(undefined, focus && focus.start > today ? focus.start : today)} disabled={!board}>
-                <Plus /> New task
+                {/* Icon only on phones, so Undo fits on the title row */}
+                <Plus /> <span className="max-sm:sr-only">New task</span>
               </Button>
             ) : (
               <Button onClick={() => me && setTimeOff({ userId: me.id, start: focus && focus.start > today ? focus.start : today })} disabled={!me}>

@@ -1,6 +1,7 @@
 import { Redo2, Undo2 } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { redoLast, undoLast, useUndoHistory } from './undoHistory'
 
@@ -34,7 +35,8 @@ export function useUndoShortcuts() {
   }, [])
 }
 
-function HistoryButton({ label, fallback, keys, disabled, onClick, children }: {
+function HistoryButton({ label, fallback, keys, disabled, onClick, children, className }: {
+  className?: string
   label: string | null
   fallback: string
   keys: string
@@ -46,8 +48,8 @@ function HistoryButton({ label, fallback, keys, disabled, onClick, children }: {
     <Tooltip>
       <TooltipTrigger asChild>
         {/* The span keeps the hint on a disabled button */}
-        <span className="inline-flex">
-          <Button type="button" variant="ghost" size="icon" className="rounded-md" aria-label={label ?? fallback} disabled={disabled} onClick={onClick}>
+        <span className={cn('inline-flex', className)}>
+          <Button type="button" variant="ghost" size="icon" className="size-8 rounded-md sm:size-9" aria-label={label ?? fallback} disabled={disabled} onClick={onClick}>
             {children}
           </Button>
         </span>
@@ -61,18 +63,19 @@ function HistoryButton({ label, fallback, keys, disabled, onClick, children }: {
 
 /**
  * Undo and redo for every schedule edit this session, pinned at the top of
- * every Team schedule tab. Hover says what will be undone.
+ * every Team schedule tab. Hover says what will be undone. Phones show Undo
+ * only, to keep the title row on one line; redo is on the Undone toast.
  */
 export function UndoButtons() {
   const h = useUndoHistory()
   useUndoShortcuts()
   const mod = isMac() ? 'Cmd' : 'Ctrl'
   return (
-    <div role="group" aria-label="Undo and redo" className="inline-flex items-center rounded-lg border bg-card p-0.5">
+    <div role="group" aria-label="Undo and redo" className="inline-flex shrink-0 items-center rounded-lg sm:border sm:bg-card sm:p-0.5">
       <HistoryButton label={h.undoLabel} fallback="Nothing to undo" keys={`${mod}+Z`} disabled={!h.canUndo} onClick={() => void undoLast()}>
         <Undo2 />
       </HistoryButton>
-      <HistoryButton label={h.redoLabel} fallback="Nothing to redo" keys={`Shift+${mod}+Z`} disabled={!h.canRedo} onClick={() => void redoLast()}>
+      <HistoryButton className="max-sm:hidden" label={h.redoLabel} fallback="Nothing to redo" keys={`Shift+${mod}+Z`} disabled={!h.canRedo} onClick={() => void redoLast()}>
         <Redo2 />
       </HistoryButton>
     </div>
