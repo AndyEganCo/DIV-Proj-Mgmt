@@ -101,7 +101,7 @@ function Sheet({
           aria-pressed={selectedId === p.issueId}
           title={`${p.number} ${p.title}`}
           className={cn(
-            'absolute flex h-6 min-w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white px-1 font-mono text-[10px] font-semibold shadow-sm dark:border-div-midnight',
+            'absolute flex h-6 min-w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white px-1 font-mono text-[10px] font-semibold shadow-sm dark:border-background',
             TONE[p.tone],
             p.closed && 'opacity-70',
             selectedId === p.issueId && 'z-10 ring-2 ring-div-blue ring-offset-2 ring-offset-background',

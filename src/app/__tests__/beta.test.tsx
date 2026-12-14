@@ -116,6 +116,13 @@ describe('beta top bar', () => {
     expect(within(nav).getByRole('link', { name: 'Issues' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull()
     expect(screen.queryByText(/Demo build/)).toBeNull()
+    expect(within(banner).queryByRole('button', { name: /New issue/ })).toBeNull()
+  })
+
+  it('puts New issue on the project issue list instead of the top bar', async () => {
+    await renderBeta('/projects/p-p-1042/issues')
+    expect(await screen.findByRole('button', { name: /New issue/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: /New issue/ })).toBeNull()
   })
 
   it('opens the same links from the hamburger menu', async () => {

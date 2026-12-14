@@ -72,7 +72,7 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
           )
         })}
       </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
 
       <IssueFilterBar
