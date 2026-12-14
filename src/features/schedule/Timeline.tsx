@@ -36,6 +36,7 @@ import {
   spanPx,
   zoomFromDrag,
   zoomAnchorDay,
+  sprintSpan,
   dayLabelFormat,
   MIN_DAY_PX,
   MAX_DAY_PX,
@@ -586,8 +587,7 @@ function Header({
   const todayIdx = dayOffset(start, today)
   const sprintCells = sprints.map((s, i) => {
     const next = sprints[i + 1]
-    const { left } = spanPx(start, days, s.start, s.start, dayPx)
-    const w = (next ? dayOffset(s.start, next.start) : 14) * dayPx
+    const { left, width: w } = sprintSpan(start, days, s.start, next?.start, dayPx)
     const current = s.start <= today && today <= (next ? isoDate(addDays(parseISO(next.start), -1)) : s.end)
     const focused = !!focus && focus.start === s.start
     return { ...s, left, width: w, current, focused }
@@ -666,7 +666,7 @@ function Header({
                 aria-hidden
                 title="Drag to zoom"
                 data-testid="sprint-line"
-                onPointerDown={(e) => onLineDrag(e, prev.left, dayOffset(prev.start, s.start))}
+                onPointerDown={(e) => onLineDrag(e, prev.left, Math.max(1, (s.left - prev.left) / dayPx))}
                 className="group/line absolute top-0 z-20 flex h-[3.75rem] w-3 -translate-x-1/2 cursor-col-resize touch-none justify-center"
                 style={{ left: s.left }}
               >
