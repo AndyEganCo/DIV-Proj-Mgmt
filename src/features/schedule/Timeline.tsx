@@ -41,6 +41,7 @@ import {
   MAX_DAY_PX,
   type RowSize,
 } from './layout'
+import { OffBlocks } from './OffBlocks'
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
@@ -74,6 +75,10 @@ export interface TimelineOff {
   start: ISODate
   end: ISODate
   label: string
+  /** PTO, Comp or Holiday. Holidays draw on top with their own look. */
+  type?: 'PTO' | 'Comp' | 'Holiday'
+  /** For holidays: the holiday set and the people here it applies to, for the details popover */
+  holiday?: { set: 'US' | 'IN' | null; people: string[] }
   /** Clicking it opens it to change or remove */
   onOpen?: () => void
 }
@@ -160,11 +165,6 @@ export const HOLD_MS = 400
 
 /** Hard edge between the names column and the timeline: a solid line plus a soft shadow the bars slide under */
 const NAME_EDGE = 'border-r border-r-foreground/35 shadow-[5px_0_6px_-4px_rgb(0_0_0/0.28)]'
-
-const OFF_BG: CSSProperties = {
-  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
-  backgroundColor: 'color-mix(in oklab, var(--card) 70%, transparent)',
-}
 
 /** Week lines and shaded weekends at day and week scales, nothing at month scale. */
 function trackBackground(start: ISODate, dayPx: number): CSSProperties {
@@ -385,36 +385,7 @@ const Row = memo(function Row({
         }}
         onPointerLeave={() => setHoverDay(null)}
       >
-        {row.off.map((t) => {
-          const { left, width } = spanPx(geo.start, geo.days, t.start, t.end, dayPx)
-          if (!width) return null
-          const title = `${t.label}, ${formatDate(t.start, 'MMM d')}${t.end !== t.start ? ` to ${formatDate(t.end, 'MMM d')}` : ''}`
-          const Tag = t.onOpen ? 'button' : 'div'
-          return (
-            <Tag
-              key={t.id}
-              {...(t.onOpen
-                ? {
-                    type: 'button' as const,
-                    onClick: t.onOpen,
-                    'aria-label': `${title}. Change or remove`,
-                  }
-                : {})}
-              title={title}
-              className={cn(
-                'absolute inset-y-1 flex items-start overflow-hidden rounded-md border border-dashed border-muted-foreground/30 px-1 pt-0.5 text-left',
-                t.onOpen && 'cursor-pointer outline-none hover:border-div-blue hover:border-solid focus-visible:ring-2 focus-visible:ring-div-blue',
-              )}
-              style={{ ...OFF_BG, left, width }}
-            >
-              {width >= 44 && (
-                <span className="truncate font-semibold tracking-wide text-muted-foreground uppercase" style={{ fontSize: textPx - 2 }}>
-                  {t.label}
-                </span>
-              )}
-            </Tag>
-          )
-        })}
+        <OffBlocks off={row.off} start={geo.start} days={geo.days} dayPx={dayPx} textPx={textPx} height={height} />
         {hoverDay != null && !drag && (
           <div
             aria-hidden

@@ -240,6 +240,24 @@ export function SchedulePage() {
   }, [board, visiblePeople, util])
 
   // ---------- Timeline ----------
+  // Who each holiday applies to on this board, for the holiday details popover
+  const holidayPeople = useMemo(() => {
+    const m = new Map<string, string[]>()
+    if (!board) return m
+    const names = new Map(board.people.map((p) => [p.id, p.name]))
+    for (const t of board.timeOff) {
+      if (t.type !== 'Holiday') continue
+      const id = t.id.split(':')[0]
+      const name = names.get(t.userId)
+      if (!name) continue
+      const list = m.get(id) ?? []
+      if (!list.includes(name)) list.push(name)
+      m.set(id, list)
+    }
+    for (const list of m.values()) list.sort((a, b) => a.localeCompare(b))
+    return m
+  }, [board])
+
   const timelineGroups = useMemo<TimelineGroup[]>(() => {
     if (!board) return []
     return teamGroups.map((t) => ({
@@ -279,6 +297,7 @@ export function SchedulePage() {
           .filter((x) => x.userId === p.id)
           .map((x) => ({
             ...x,
+            holiday: x.type === 'Holiday' ? { set: x.holidaySet, people: holidayPeople.get(x.id.split(':')[0]) ?? [] } : undefined,
             onOpen:
               x.type !== 'Holiday' && (canEdit(p.id) || p.id === me?.id)
                 ? () => setTimeOff({ id: x.id.split(':')[0], userId: p.id, start: x.start, end: x.end, type: x.type, label: x.label })
@@ -286,7 +305,7 @@ export function SchedulePage() {
           })),
       })),
     }))
-  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit, hidden])
+  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit, hidden, holidayPeople])
 
   // ---------- Grid ----------
   const tableGroups = useMemo<TableGroup[]>(() => {
@@ -818,7 +837,10 @@ export function SchedulePage() {
                     </span>
                   ))}
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                    <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO or holiday
+                    <span className="h-2.5 w-4 rounded-sm border border-dashed border-muted-foreground/50" /> PTO
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-4 rounded-sm border border-l-2 border-muted-foreground/40 border-l-muted-foreground bg-muted" /> Holiday, click for details
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <span className="h-2.5 w-4 rounded-full ring-2 ring-div-red" /> Conflict
