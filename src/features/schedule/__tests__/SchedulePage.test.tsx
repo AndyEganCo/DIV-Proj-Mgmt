@@ -267,6 +267,56 @@ describe('zoom', () => {
   })
 })
 
+describe('zoom anchor', () => {
+  /** jsdom has no layout: give the body scroller a width and a real scrollLeft */
+  function fakeScroller() {
+    const body = document.querySelector('[data-name-col]')!.parentElement!.parentElement as HTMLDivElement
+    let left = 0
+    Object.defineProperty(body, 'clientWidth', { configurable: true, value: 600 })
+    Object.defineProperty(body, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => (left = v) })
+    return body
+  }
+  const dayLeft = (d: string) => parseFloat((screen.getByRole('button', { name: `Capacity on ${formatDate(d, 'EEEE, MMM d')}` }) as HTMLElement).style.left)
+
+  it('keeps today still when nothing is picked, and a picked day when one is', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    const body = fakeScroller()
+    const today = todayISO()
+    // Put today 200px into the view
+    body.scrollLeft = dayLeft(today) + DAY_PX / 2 - 200
+    fireEvent.scroll(body)
+    const slider = () => screen.getByRole('slider', { name: /Zoom the timeline/ })
+    slider().focus()
+    await user.keyboard('{ArrowRight}')
+    expect(Number(slider().getAttribute('aria-valuenow'))).toBeGreaterThan(DAY_PX)
+    expect(dayLeft(today) + parseFloat(slider().getAttribute('aria-valuenow')!) / 2 - body.scrollLeft).toBeCloseTo(200, 0)
+
+    // Pick the day after tomorrow: it stays put instead
+    const picked = shiftISO(today, 2)
+    await user.click(screen.getByRole('button', { name: `Capacity on ${formatDate(picked, 'EEEE, MMM d')}` }))
+    fireEvent.scroll(body)
+    const px = () => parseFloat(slider().getAttribute('aria-valuenow')!)
+    const before = dayLeft(picked) + px() / 2 - body.scrollLeft
+    slider().focus()
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(dayLeft(picked) + px() / 2 - body.scrollLeft).toBeCloseTo(before, 0)
+  })
+
+  it('zooms in far past the old cap and spells out the day', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    const slider = () => screen.getByRole('slider', { name: /Zoom the timeline/ })
+    slider().focus()
+    for (let i = 0; i < 12; i++) await user.keyboard('{ArrowRight}')
+    expect(Number(slider().getAttribute('aria-valuenow'))).toBeGreaterThan(300)
+    const today = todayISO()
+    expect(screen.getByRole('button', { name: `Capacity on ${formatDate(today, 'EEEE, MMM d')}` })).toHaveTextContent(formatDate(today, 'EEEE, MMMM d'))
+  })
+})
+
 describe('editing on the timeline', () => {
   const DAY = DAY_PX
 

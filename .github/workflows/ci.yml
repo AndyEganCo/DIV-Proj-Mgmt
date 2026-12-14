@@ -10,9 +10,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  static:
+    # Type check, lint and build: about a minute
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,16 +25,44 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
-      - name: Test
-        run: npm test
       - name: Build
         run: npx vite build
 
+  test:
+    # The unit and screen tests are the slow part, so they run in parallel shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test shard ${{ matrix.shard }} of 6
+        run: npx vitest run --shard=${{ matrix.shard }}/6
+
   rls:
-    # Runs every Supabase migration and the row level security tests on a throwaway Postgres
+    # Runs every Supabase migration and the row level security tests on a throwaway Postgres.
+    # Takes seconds, so it runs on every PR.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Row level security tests
         run: bash scripts/test-rls.sh
+
+  check:
+    # One result to watch: passes only when every job above passed
+    if: always()
+    needs: [static, test, rls]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          [ "${{ needs.static.result }}" = success ] && [ "${{ needs.test.result }}" = success ] && [ "${{ needs.rls.result }}" = success ]
