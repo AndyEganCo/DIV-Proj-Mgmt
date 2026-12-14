@@ -9,6 +9,7 @@ import { PROJECT_ROLES } from './people'
 import { canApproveRequests } from './requests'
 import { projectRef, timeOffFor, type ProjectRef } from './scheduling'
 import { getCurrentUser } from './session'
+import { sprintStartFor } from './scheduleMath'
 import { viewRoleOf } from './viewScope'
 
 /**
@@ -37,15 +38,57 @@ export interface MyIssue {
 
 export interface MyProject {
   id: Id
+  /** The D365 Project ID people see, e.g. HOWATLAN-0021142 */
   code: string
   name: string
-  stage: ProjectStage
-  role: ProjectRole
+  client: string | null
+  /** Null when I am only booked on it and the project is not loaded for me */
+  stage: ProjectStage | null
+  /** My role on the project team. Null when I am only booked on it on the schedule. */
+  role: ProjectRole | null
   roleLabel: string
+  /** My booking on it that is on now, or the next one coming up */
+  booking: { start: ISODate; end: ISODate; title: string } | null
+  /** I can open the project page. False for a project I am booked on but not on the team of. */
+  canOpen: boolean
   openIssues: number
   pastDueIssues: number
   /** Open issues on this project assigned to me */
   mine: number
+}
+
+export type MyCalendarKind = 'booking' | 'timeOff' | 'holiday'
+
+export interface MyCalendarItem {
+  id: Id
+  kind: MyCalendarKind
+  /** Project name for a booking, the label for time off */
+  label: string
+  /** Booking title or the time off type */
+  detail: string
+  start: ISODate
+  end: ISODate
+  allocation: number | null
+  onSite: boolean
+}
+
+export interface MyCalendarDay {
+  date: ISODate
+  /** Start of the sprint the day is in, for a link to the schedule */
+  sprintStart: ISODate
+  /** Ids of the items on this day, time off first */
+  itemIds: Id[]
+}
+
+export interface MyCalendar {
+  /** Monday of this week */
+  start: ISODate
+  /** Friday, three weeks on */
+  end: ISODate
+  /** Weekdays only, Monday to Friday, in order */
+  days: MyCalendarDay[]
+  /** Everything that touches the window, from today on, by start date */
+  items: MyCalendarItem[]
 }
 
 export interface MyBooking {
@@ -100,6 +143,8 @@ export interface MyWork {
   onSchedule: boolean
   /** My own time off and holidays in the next 60 days */
   timeOff: MyTimeOff[]
+  /** This week and the next two: my bookings, time off and holidays */
+  calendar: MyCalendar
   /** Schedule decisions waiting on me. Null when I decide nothing. */
   waiting: { bookingRequests: number; moveRequests: number } | null
   activity: MyActivity[]
@@ -110,6 +155,16 @@ const ACTIVITY_DAYS = 14
 const ACTIVITY_LIMIT = 10
 const TIME_OFF_DAYS = 60
 const NEXT_BOOKING_DAYS = 42
+/** A booking puts me on a project when it ran in the last week or starts in the next six */
+const PROJECT_BOOKING_BACK = 7
+const PROJECT_BOOKING_AHEAD = 42
+const CALENDAR_WEEKS = 3
+
+/** Monday of the week the date falls in */
+export function mondayOf(date: ISODate): ISODate {
+  const dow = new Date(`${date}T12:00:00Z`).getUTCDay()
+  return shiftISO(date, dow === 0 ? -6 : 1 - dow)
+}
 
 const PRIORITY_ORDER: Record<Issue['priority'], number> = { Critical: 0, High: 1, Medium: 2, Low: 3 }
 
@@ -196,26 +251,76 @@ export function buildMyWork(db: DemoDatabase, me: User, today: ISODate = todayIS
     dueSoon: issues.filter((i) => i.dueDate && i.dueDate >= today && i.dueDate <= soon).length,
   }
 
-  // ---- Projects I am on
+  // ---- Projects I am on: my project teams, plus projects my bookings point at.
+  // A booked project I am not on the team of comes from the schedule's read only directory, so it
+  // shows its number, name and client but cannot be opened: the schedule never widens access.
   const roleLabel = new Map(PROJECT_ROLES.map((r) => [r.role, r.label]))
-  const myProjects: MyProject[] = db.projectMembers
-    .filter((m) => m.userId === me.id && projects.has(m.projectId))
-    .map((m) => {
-      const p = projects.get(m.projectId)!
-      const open = openIssues.filter((i) => i.projectId === p.id)
-      return {
-        id: p.id,
-        code: p.code,
-        name: p.name,
-        stage: p.stage,
-        role: m.role,
-        roleLabel: roleLabel.get(m.role) ?? m.role,
-        openIssues: open.length,
-        pastDueIssues: open.filter((i) => (pastDueDays(i, today) ?? 0) > 0).length,
-        mine: open.filter((i) => i.assigneeId === me.id).length,
-      }
+  const orgName = new Map(db.organizations.map((o) => [o.id, o.name]))
+  const directory = new Map((db.projectDirectory ?? []).map((d) => [d.id, d]))
+  const clientOf = (p: (typeof db.projects)[number]) => p.d365?.customerName || orgName.get(p.clientOrgId) || null
+  const bookingFrom = shiftISO(today, -PROJECT_BOOKING_BACK)
+  const bookingTo = shiftISO(today, PROJECT_BOOKING_AHEAD)
+  const bookedOn = new Map<Id, { start: ISODate; end: ISODate; title: string }>()
+  for (const a of db.assignments
+    .filter((a) => a.userId === me.id && a.projectId && a.end >= bookingFrom && a.start <= bookingTo)
+    .sort((a, b) => Number(b.end >= today) - Number(a.end >= today) || a.start.localeCompare(b.start))) {
+    if (!bookedOn.has(a.projectId!)) bookedOn.set(a.projectId!, { start: a.start, end: a.end, title: a.title })
+  }
+  const issueCounts = (projectId: Id) => {
+    const open = openIssues.filter((i) => i.projectId === projectId)
+    return {
+      openIssues: open.length,
+      pastDueIssues: open.filter((i) => (pastDueDays(i, today) ?? 0) > 0).length,
+      mine: open.filter((i) => i.assigneeId === me.id).length,
+    }
+  }
+  const myProjects: MyProject[] = []
+  const seen = new Set<Id>()
+  for (const m of db.projectMembers) {
+    const p = projects.get(m.projectId)
+    if (m.userId !== me.id || !p || seen.has(p.id)) continue
+    seen.add(p.id)
+    myProjects.push({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      client: clientOf(p),
+      stage: p.stage,
+      role: m.role,
+      roleLabel: roleLabel.get(m.role) ?? m.role,
+      booking: bookedOn.get(p.id) ?? null,
+      canOpen: true,
+      ...issueCounts(p.id),
     })
-    .sort((a, b) => b.pastDueIssues - a.pastDueIssues || b.mine - a.mine || a.name.localeCompare(b.name))
+  }
+  for (const [projectId, booking] of bookedOn) {
+    if (seen.has(projectId)) continue
+    const p = projects.get(projectId)
+    const d = directory.get(projectId)
+    if (!p && !d) continue
+    seen.add(projectId)
+    myProjects.push({
+      id: projectId,
+      code: p ? p.code : d!.number,
+      name: p ? p.name : d!.name,
+      client: p ? clientOf(p) : d!.clientName,
+      stage: p?.stage ?? null,
+      role: null,
+      roleLabel: 'Booked',
+      booking,
+      canOpen: !!p,
+      ...(p ? issueCounts(p.id) : { openIssues: 0, pastDueIssues: 0, mine: 0 }),
+    })
+  }
+  const bookedNow = (p: MyProject) => (p.booking && p.booking.start <= today && p.booking.end >= today ? 1 : 0)
+  myProjects.sort(
+    (a, b) =>
+      b.pastDueIssues - a.pastDueIssues ||
+      b.mine - a.mine ||
+      bookedNow(b) - bookedNow(a) ||
+      (a.booking?.start ?? '9999').localeCompare(b.booking?.start ?? '9999') ||
+      a.name.localeCompare(b.name),
+  )
 
   // ---- Schedule
   const sprint = db.sprints.find((s) => s.start <= today && today <= s.end) ?? null
@@ -254,6 +359,48 @@ export function buildMyWork(db: DemoDatabase, me: User, today: ISODate = todayIS
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((t) => ({ id: t.id, label: t.label, type: t.type, start: t.start, end: t.end, holiday: t.userId === null }))
 
+  // ---- Calendar: this week and the next two, weekdays only
+  const calStart = mondayOf(today)
+  const calEnd = shiftISO(calStart, CALENDAR_WEEKS * 7 - 3)
+  const calendarItems: MyCalendarItem[] = [
+    ...timeOffFor(me, db.timeOff)
+      .filter((t) => overlaps(t, today, calEnd))
+      .map((t) => ({
+        id: t.id,
+        kind: (t.userId === null ? 'holiday' : 'timeOff') as MyCalendarKind,
+        label: t.label || t.type,
+        detail: t.userId === null || !t.label || t.label === t.type ? '' : t.type,
+        start: t.start,
+        end: t.end,
+        allocation: null,
+        onSite: false,
+      })),
+    ...mineBooked
+      .filter((a) => overlaps(a, today, calEnd))
+      .map((a) => {
+        const p = projectRef(db, a.projectId)
+        return {
+          id: a.id,
+          kind: 'booking' as const,
+          label: p ? p.name : a.title,
+          detail: p && a.title !== p.name ? a.title : (p?.code ?? ''),
+          start: a.start,
+          end: a.end,
+          allocation: a.allocation,
+          onSite: a.onSite,
+        }
+      }),
+  ].sort((a, b) => a.start.localeCompare(b.start) || (a.kind === 'booking' ? 1 : 0) - (b.kind === 'booking' ? 1 : 0) || a.label.localeCompare(b.label))
+  const calendarDays: MyCalendarDay[] = []
+  for (let i = 0; i < CALENDAR_WEEKS * 7; i++) {
+    if (i % 7 > 4) continue
+    const date = shiftISO(calStart, i)
+    const on = calendarItems.filter((x) => x.start <= date && date <= x.end)
+    const sprintStart = db.sprints.find((sp) => sp.start <= date && date <= sp.end)?.start ?? sprintStartFor(date)
+    calendarDays.push({ date, sprintStart, itemIds: [...on.filter((x) => x.kind !== 'booking'), ...on.filter((x) => x.kind === 'booking')].map((x) => x.id) })
+  }
+  const calendar: MyCalendar = { start: calStart, end: calEnd, days: calendarDays, items: calendarItems }
+
   const rights = bookingRightsFor(db, me)
   const decidesRequests = canApproveRequests(me)
   const managesMoves = isScheduleManager(rights)
@@ -267,7 +414,7 @@ export function buildMyWork(db: DemoDatabase, me: User, today: ISODate = todayIS
 
   // ---- Recent activity by other people, on my issues and my projects
   const since = shiftISO(today, -ACTIVITY_DAYS)
-  const myProjectIds = new Set(myProjects.map((p) => p.id))
+  const myProjectIds = new Set(myProjects.filter((p) => p.role).map((p) => p.id))
   const issueById = new Map(db.issues.map((i) => [i.id, i]))
   const relevant = (issue: Issue | undefined): issue is Issue => !!issue && (reasons.has(issue.id) || myProjectIds.has(issue.projectId))
   const activity: MyActivity[] = []
@@ -319,6 +466,7 @@ export function buildMyWork(db: DemoDatabase, me: User, today: ISODate = todayIS
     nextBookings,
     onSchedule: !!me.teamId || mineBooked.length > 0,
     timeOff,
+    calendar,
     waiting,
     activity: activity.slice(0, ACTIVITY_LIMIT),
   }

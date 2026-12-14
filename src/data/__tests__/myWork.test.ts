@@ -1,6 +1,6 @@
 import { emptyDatabase } from '@/data/seed'
 import type { DemoDatabase, Issue, Project, User } from '@/data/types'
-import { buildMyWork } from '../api/myWork'
+import { buildMyWork, mondayOf } from '../api/myWork'
 
 const TODAY = '2026-12-14'
 
@@ -133,5 +133,68 @@ describe('buildMyWork', () => {
       ['1', 'closed T-0001'],
       ['5', 'assigned T-0001 to you'],
     ])
+  })
+
+  const booking = (id: string, extra: Record<string, unknown>) =>
+    ({ workType: 'Engineering', onSite: false, status: 'Planned', percentComplete: 0, notes: '', requestedById: null, approvedById: null, id, userId: 'me', projectId: null, title: id, allocation: 50, ...extra }) as unknown as DemoDatabase['assignments'][number]
+
+  it('adds projects I am booked on, with the client, and only opens ones I can read', () => {
+    const d = db()
+    d.organizations = [{ id: 'org-div', name: 'Diversified', kind: 'diversified' }] as DemoDatabase['organizations']
+    d.projects[1].d365 = { customerName: 'Grace Church' } as Project['d365']
+    d.projectDirectory = [{ id: 'p9', number: 'HOWATLAN-0000009', name: 'Directory only', clientName: 'Arena Co' }]
+    d.assignments = [
+      booking('b1', { projectId: 'p2', start: '2026-12-21', end: '2026-12-23' }),
+      booking('b2', { projectId: 'p9', start: '2026-12-10', end: '2026-12-16' }),
+      booking('b3', { projectId: 'p1', start: '2026-12-14', end: '2026-12-15' }),
+      booking('old', { projectId: 'p3', start: '2026-10-01', end: '2026-10-05' }),
+      booking('far', { projectId: 'p3', start: '2027-06-01', end: '2027-06-05' }),
+      booking('other', { userId: 'pm', projectId: 'p2', start: '2026-12-14', end: '2026-12-15' }),
+    ]
+    d.projects.push(project('p3'))
+    const w = buildMyWork(d, d.users[0], TODAY)
+    expect(w.projects.map((p) => [p.id, p.roleLabel, p.client, p.canOpen])).toEqual([
+      ['p9', 'Booked', 'Arena Co', false],
+      ['p1', 'DE', 'Diversified', true],
+      ['p2', 'Booked', 'Grace Church', true],
+    ])
+    expect(w.projects[1].booking).toEqual({ start: '2026-12-14', end: '2026-12-15', title: 'b3' })
+    expect(w.projects[0].code).toBe('HOWATLAN-0000009')
+  })
+
+  it('builds a three week weekday calendar of my bookings, time off and holidays', () => {
+    const d = db()
+    d.assignments = [
+      booking('b1', { projectId: 'p1', title: 'DI drawings', start: '2026-12-08', end: '2026-12-16', allocation: 60 }),
+      booking('b2', { start: '2026-12-29', end: '2027-01-08' }),
+      booking('done', { start: '2026-12-01', end: '2026-12-11' }),
+      booking('later', { start: '2027-01-05', end: '2027-01-06' }),
+      booking('other', { userId: 'pm', start: '2026-12-14', end: '2026-12-15' }),
+    ]
+    d.timeOff = [
+      { id: 't1', userId: 'me', holidaySet: null, type: 'PTO', label: 'Vacation', start: '2026-12-28', end: '2026-12-31' },
+      { id: 'h1', userId: null, holidaySet: 'US', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
+      { id: 'h2', userId: null, holidaySet: 'IN', type: 'Holiday', label: 'Other set', start: '2026-12-21', end: '2026-12-21' },
+    ]
+    const { calendar } = buildMyWork(d, d.users[0], '2026-12-16')
+    expect(calendar.start).toBe('2026-12-14')
+    expect(calendar.end).toBe('2027-01-01')
+    expect(calendar.days).toHaveLength(15)
+    expect(calendar.days.map((x) => x.date)).not.toContain('2026-12-19')
+    expect(calendar.items.map((i) => [i.id, i.kind])).toEqual([
+      ['b1', 'booking'],
+      ['h1', 'holiday'],
+      ['t1', 'timeOff'],
+      ['b2', 'booking'],
+    ])
+    expect(calendar.items[0]).toMatchObject({ label: 'Project p1', detail: 'DI drawings', allocation: 60 })
+    expect(calendar.days.find((x) => x.date === '2026-12-29')?.itemIds).toEqual(['t1', 'b2'])
+    expect(calendar.days.find((x) => x.date === '2026-12-15')?.sprintStart).toBe('2026-12-07')
+  })
+
+  it('finds the Monday of a week', () => {
+    expect(mondayOf('2026-12-14')).toBe('2026-12-14')
+    expect(mondayOf('2026-12-20')).toBe('2026-12-14')
+    expect(mondayOf('2027-01-01')).toBe('2026-12-28')
   })
 })
