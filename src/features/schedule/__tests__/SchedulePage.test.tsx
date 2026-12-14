@@ -119,6 +119,20 @@ describe('team schedule', () => {
     expect(within(sheet).getByRole('button', { name: 'Add time off' })).toBeInTheDocument()
   })
 
+  it('shows just me from the person button, and everyone again', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-jordan-pike')
+    await screen.findByRole('region', { name: TIMELINE })
+    const before = screen.getAllByTestId('schedule-row').length
+    const button = screen.getByRole('button', { name: 'Just me' })
+    await user.click(button)
+    expect(screen.getAllByTestId('schedule-row')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Open Jordan Pike' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Just me' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Just me' }))
+    expect(screen.getAllByTestId('schedule-row')).toHaveLength(before)
+  })
+
   it('hides people on my screen only, and shows them again', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule', 'u-marcus-bell')

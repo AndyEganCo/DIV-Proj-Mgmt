@@ -165,6 +165,19 @@ export function SchedulePage() {
       ),
     [setParams],
   )
+  const meOnBoard = !!me && people.some((p) => p.id === me.id)
+  const justMe = !!me && onlyPerson?.id === me.id
+  const toggleJustMe = () => {
+    if (justMe || !me) return showEveryone()
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p)
+        q.set('person', me.id)
+        return q
+      },
+      { replace: true },
+    )
+  }
 
   // What the admin set this person to see by default. They can switch between their choices.
   const scope: ViewScope | null = myScope ? (scopePick && myScope.choices.includes(scopePick) ? scopePick : myScope.scope) : null
@@ -563,6 +576,19 @@ export function SchedulePage() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
           </div>
+          {meOnBoard && (
+            <Button
+              size="icon"
+              variant={justMe ? 'secondary' : 'outline'}
+              className={cn('size-9 shrink-0', justMe && 'border-div-blue text-div-blue-deep dark:text-div-blue')}
+              aria-pressed={justMe}
+              aria-label="Just me"
+              title={justMe ? 'Show everyone' : 'Show just me'}
+              onClick={toggleJustMe}
+            >
+              <UserRound />
+            </Button>
+          )}
           <Button variant={activeFilters ? 'secondary' : 'outline'} onClick={() => setControlsOpen(true)} aria-label={activeFilters ? `Filters, ${activeFilters} on` : 'Filters'}>
             <SlidersHorizontal /> <span className="max-sm:sr-only">Filters</span>
             {activeFilters > 0 && (
