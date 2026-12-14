@@ -2,7 +2,7 @@ import { selectOption } from '@/test/selectOption'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { durationDays, weekStartOf } from '@/data/api'
-import { read } from '@/data/store'
+import { read, write } from '@/data/store'
 import { formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { DAY_PX, dayOffset } from '../layout'
 import { HOLD_MS } from '../Timeline'
@@ -22,6 +22,23 @@ describe('team schedule', () => {
       expect(screen.getByRole('region', { name: team })).toBeInTheDocument()
     expect(screen.getAllByText(`Sprint ${currentSprint().number}`).length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText(/^Utilization /).length).toBeGreaterThan(onTeams.length)
+  })
+
+  it('draws No travel like time off and leaves it out of % booked', async () => {
+    await renderApp('/schedule', 'u-dana-whitfield')
+    await screen.findByRole('region', { name: TIMELINE })
+    const row = () => screen.getAllByTestId('schedule-row').find((r) => r.textContent?.includes('Jordan Pike'))!
+    const before = within(row()).getByLabelText(/^Utilization /).getAttribute('aria-label')
+    const start = weekStartOf(todayISO())
+    await write((db) => {
+      db.assignments.push({
+        id: 'nt-1', userId: 'u-jordan-pike', projectId: null, title: 'Jordan - No Travel', workType: 'On Site',
+        start, end: shiftISO(start, 4), allocation: 100, onSite: true, status: 'Planned', percentComplete: 0, notes: '', requestedById: null, approvedById: null,
+      })
+    })
+    const bar = await screen.findByRole('button', { name: /^Jordan - No Travel for Jordan Pike/ })
+    expect(bar).toHaveAttribute('data-no-travel', 'true')
+    expect(within(row()).getByLabelText(/^Utilization /).getAttribute('aria-label')).toBe(before)
   })
 
   it('opens on the view the admin set, and widens or narrows it', async () => {

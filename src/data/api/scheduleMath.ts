@@ -84,7 +84,25 @@ export function taskTitle(project: Pick<Project, 'name'> | null | undefined, wor
 
 // ---------- Utilization ----------
 
-type Booking = Pick<Assignment, 'id' | 'userId' | 'start' | 'end' | 'allocation'>
+type Booking = Pick<Assignment, 'id' | 'userId' | 'start' | 'end' | 'allocation'> & NoTravelFields
+
+type NoTravelFields = { title?: string; projectId?: string | null }
+
+/**
+ * A "No travel" entry: the person is around but can't go on site, so they
+ * can still be booked for remote work. The Smartsheet import brings them in
+ * as unlinked bookings titled "No Travel", "Andy - No Travel", "Can't travel".
+ * They draw like time off and never count toward % booked or conflicts.
+ */
+export function isNoTravel(b: NoTravelFields): boolean {
+  if (b.projectId) return false
+  return /\b(no|can['\u2019]?t|cannot|can not|unable to)\s+travel/i.test(b.title ?? '')
+}
+
+/** Bookings that use up someone's time: everything except No travel entries. */
+export function loadBookings<T extends NoTravelFields>(bookings: T[]): T[] {
+  return bookings.filter((b) => !isNoTravel(b))
+}
 type Person = Pick<User, 'id' | 'holidaySet'>
 
 /** Time off that applies to one person: their own PTO plus their holiday set. */
@@ -114,7 +132,7 @@ export interface Utilization {
  */
 export function utilizationFor(user: Person, range: { start: ISODate; end: ISODate }, bookings: Booking[], timeOff: TimeOff[]): Utilization {
   const off = offFor(user, timeOff)
-  const mine = bookings.filter((b) => b.userId === user.id && b.start <= range.end && range.start <= b.end)
+  const mine = loadBookings(bookings).filter((b) => b.userId === user.id && b.start <= range.end && range.start <= b.end)
   let available = 0
   let booked = 0
   let open = 0
@@ -198,7 +216,7 @@ export function findConflicts(
 ): Conflict[] {
   const out: Conflict[] = []
   for (const user of people) {
-    const mine = bookings.filter((b) => b.userId === user.id && b.start <= range.end && range.start <= b.end)
+    const mine = loadBookings(bookings).filter((b) => b.userId === user.id && b.start <= range.end && range.start <= b.end)
     if (!mine.length) continue
     const pto = timeOff.filter((t) => t.userId === user.id && t.type !== 'Holiday')
     const holidays = offFor(user, timeOff).filter((t) => t.type === 'Holiday')

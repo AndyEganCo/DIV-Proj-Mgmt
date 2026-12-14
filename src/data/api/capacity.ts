@@ -4,6 +4,7 @@ import { latency, newId, read, write } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Region, Sprint, TimeOff, User, WorkType } from '../types'
 import { computeWeekLoad, projectRef, timeOffFor, weekStartOf, weeksBetween, type DateRange } from './scheduling'
 import { requireCurrentUser } from './session'
+import { loadBookings } from './scheduleMath'
 
 /**
  * Capacity: the heat map (person by sprint), find who is free, and the Monday
@@ -26,7 +27,7 @@ export interface RangeLoad {
 
 export type LoadTone = 'out' | 'free' | 'light' | 'busy' | 'over'
 
-type Booking = Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'>
+type Booking = Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'> & { title?: string; projectId?: Id | null }
 
 function weekdaysIn(range: DateRange): ISODate[] {
   const out: ISODate[] = []
@@ -45,7 +46,7 @@ export function computeRangeLoad(user: Pick<User, 'id' | 'holidaySet'>, range: D
   const days = weekdaysIn(range)
   const off = timeOffFor(user, timeOff)
   const working = days.filter((d) => !off.some((t) => t.start <= d && d <= t.end))
-  const mine = assignments.filter((a) => a.userId === user.id && a.start <= range.end && range.start <= a.end)
+  const mine = loadBookings(assignments).filter((a) => a.userId === user.id && a.start <= range.end && range.start <= a.end)
   let booked = 0
   for (const d of working) for (const a of mine) if (a.start <= d && d <= a.end) booked += a.allocation / 100
   const availableDays = working.length

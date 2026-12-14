@@ -1,5 +1,5 @@
 import { addDays, eachMonthOfInterval, parseISO } from 'date-fns'
-import { AlertTriangle, ChevronDown, Eye, EyeOff, GripVertical, MapPin, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Eye, EyeOff, GripVertical, MapPin, PlaneOff, Plus } from 'lucide-react'
 import {
   Fragment,
   memo,
@@ -68,6 +68,12 @@ export interface TimelineItem {
   flag?: string | null
   /** Dim finished work */
   faded?: boolean
+  /**
+   * A "No travel" entry: drawn like time off (hatched, muted) instead of a
+   * work bar, and it does not count toward % booked. It keeps its own lane so
+   * work booked the same days stays visible beside it.
+   */
+  noTravel?: boolean
   ariaLabel: string
 }
 
@@ -161,6 +167,11 @@ interface Geometry {
 }
 
 const DRAG_SLOP = 4
+/** No travel reads like PTO: the same hatch, muted text, no work color */
+const NO_TRAVEL_STYLE: CSSProperties = {
+  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
+  backgroundColor: 'var(--card)',
+}
 /** On touch screens a bar has to be held this long before it moves, so a swipe scrolls the board instead */
 export const HOLD_MS = 400
 
@@ -562,7 +573,7 @@ const Row = memo(function Row({
                   dragEdit && 'cursor-grab select-none [-webkit-touch-callout:none] pointer-fine:touch-none',
                   drag?.touch && drag.id === item.id && !drag.moved && 'z-20 shadow-lg ring-2 ring-div-blue',
                   // Finished work: a light tint of its color with dark text, so it stays readable
-                  item.faded && !isDragging ? 'text-foreground' : 'text-white',
+                  item.noTravel ? 'rounded-md border border-muted-foreground/30 font-medium text-muted-foreground' : item.faded && !isDragging ? 'text-foreground' : 'text-white',
                   item.flag && 'ring-2 ring-div-red ring-offset-0',
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
                   isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
@@ -573,9 +584,14 @@ const Row = memo(function Row({
                   top,
                   height: LANE_PX,
                   fontSize: textPx,
-                  backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : readableBarColor(item.color),
-                  boxShadow: item.faded && !isDragging ? `inset 0 0 0 1px color-mix(in oklab, ${item.color} 55%, transparent)` : undefined,
+                  ...(item.noTravel
+                    ? NO_TRAVEL_STYLE
+                    : {
+                        backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : readableBarColor(item.color),
+                        boxShadow: item.faded && !isDragging ? `inset 0 0 0 1px color-mix(in oklab, ${item.color} 55%, transparent)` : undefined,
+                      }),
                 }}
+                data-no-travel={item.noTravel || undefined}
               >
                 {dragEdit &&
                   (['start', 'end'] as const).map((edge) => (
@@ -592,17 +608,18 @@ const Row = memo(function Row({
                       )}
                     />
                   ))}
-                {item.progress != null && item.progress > 0 && item.progress < 100 && (
+                {!item.noTravel && item.progress != null && item.progress > 0 && item.progress < 100 && (
                   <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-black/20" style={{ width: `${item.progress}%` }} />
                 )}
                 {roomy && item.flag && <AlertTriangle className="size-3 shrink-0" aria-hidden />}
-                {roomy && item.onSite && <MapPin className="size-3 shrink-0" aria-hidden />}
+                {roomy && item.noTravel && <PlaneOff className="size-3 shrink-0" aria-hidden />}
+                {roomy && item.onSite && !item.noTravel && <MapPin className="size-3 shrink-0" aria-hidden />}
                 {roomy && (
                   <span className="relative truncate" style={labelShift > 0 ? { paddingLeft: labelShift } : undefined}>
                     {item.label}
                   </span>
                 )}
-                {roomy && item.allocation != null && item.allocation < 100 && width >= 90 && (
+                {roomy && !item.noTravel && item.allocation != null && item.allocation < 100 && width >= 90 && (
                   <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 text-[10px]">{item.allocation}%</span>
                 )}
               </button>
