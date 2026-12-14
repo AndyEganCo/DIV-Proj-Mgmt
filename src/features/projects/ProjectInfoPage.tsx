@@ -1,0 +1,112 @@
+import { Link, useParams } from 'react-router'
+import { UserAvatar } from '@/components/UserAvatar'
+import { Badge } from '@/components/ui/badge'
+import { isAdmin, PROJECT_ROLES, type ProjectOverview } from '@/data/api'
+import { formatDate } from '@/lib/dates'
+import { useProjectOverview } from './hooks'
+import { IssuesByStatus, OverviewSkeleton, PastDueList, RecentActivity, SectionCard, Stats } from './ProjectOverviewPage'
+
+const roleLabel = (role: string) => PROJECT_ROLES.find((r) => r.role === role)?.label ?? role
+
+/**
+ * The beta's project page: issue health, the D365 header fields from the last export,
+ * the team and recent activity. Only real data, nothing mocked.
+ */
+export function ProjectInfoPage() {
+  const { projectId } = useParams()
+  const { data, isLoading } = useProjectOverview(projectId)
+  if (isLoading) return <OverviewSkeleton />
+  if (!data) return <p className="text-sm text-muted-foreground">Project not found.</p>
+  const base = `/projects/${data.project.id}`
+  return (
+    <div className="space-y-6">
+      <Stats data={data} base={base} />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <IssuesByStatus data={data} base={base} />
+          <PastDueList data={data} base={base} />
+          <RecentActivity items={data.recentActivity} base={base} />
+        </div>
+        <div className="space-y-6">
+          <D365Details data={data} />
+          <Team data={data} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function D365Details({ data }: { data: ProjectOverview }) {
+  const d = data.project.d365
+  const rows: [string, string | null | undefined][] = [
+    ['Project ID', data.project.number],
+    ['Client', data.client.name],
+    ['Status', d?.status],
+    ['Stage', d?.stage],
+    ['Project type', d?.projectType],
+    ['Contract ID', d?.contractId],
+    ['Legal entity', d?.legalEntity],
+    ['Program manager', d?.programManager],
+    ['Coordinator', d?.coordinator],
+    ['Sales engineer', d?.salesEngineer],
+    ['Actual start', d?.actualStart ? formatDate(d.actualStart) : null],
+    ['Actual end', d?.actualEnd ? formatDate(d.actualEnd) : null],
+  ]
+  return (
+    <SectionCard title="Project details">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        {rows
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 break-words">{v}</dd>
+            </div>
+          ))}
+      </dl>
+      <p className="mt-4 text-xs text-muted-foreground">
+        {d ? `From the D365 export imported ${formatDate(d.importedAt.slice(0, 10))}.` : 'Not imported from D365 yet.'}
+        {isAdmin() && (
+          <>
+            {' '}
+            <Link to="/projects" className="text-link hover:underline">
+              Import a newer export
+            </Link>
+          </>
+        )}
+      </p>
+    </SectionCard>
+  )
+}
+
+function Team({ data }: { data: ProjectOverview }) {
+  return (
+    <SectionCard
+      title="Team"
+      action={
+        isAdmin() ? (
+          <Link to={`/admin?project=${data.project.id}`} className="text-xs font-semibold text-link hover:underline">
+            Manage team
+          </Link>
+        ) : undefined
+      }
+    >
+      {data.team.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No one is on this team yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {data.team.map((m) => (
+            <li key={m.user.id} className="flex items-center gap-3">
+              <UserAvatar user={m.user} className="size-8" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{m.user.name}</div>
+                {m.user.title && <div className="truncate text-xs text-muted-foreground">{m.user.title}</div>}
+              </div>
+              <Badge variant="secondary">{roleLabel(m.role)}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  )
+}

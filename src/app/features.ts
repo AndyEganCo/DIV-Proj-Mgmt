@@ -13,8 +13,8 @@ export const FEATURES = {
   // Hub screens
   issues: { label: 'Issues', beta: true },
   issueImport: { label: 'Excel tracker import', beta: true },
-  // Photos move to Supabase Storage next, with per project access
-  issuePhotos: { label: 'Issue photos', beta: false },
+  // Photos live in the private Supabase Storage bucket issue-photos, readable by project members only
+  issuePhotos: { label: 'Issue photos', beta: true },
   // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
   voiceIssue: { label: 'Speak an issue', beta: false },
   myWork: { label: 'My work', beta: false },

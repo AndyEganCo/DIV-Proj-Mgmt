@@ -3,14 +3,15 @@ import type { ProjectFocus } from '@/data/api'
 
 export interface ProjectTab {
   to: string
-  feature: FeatureKey
+  /** The tab shows when this feature, or any of these features, is on */
+  feature: FeatureKey | FeatureKey[]
   label: string
   end?: boolean
 }
 
 /** Every project tab, in the order they appear under More. Routes are stable: notifications link to them. */
 export const PROJECT_TABS: ProjectTab[] = [
-  { to: '', feature: 'projects', label: 'Overview', end: true },
+  { to: '', feature: ['projects', 'projectList'], label: 'Overview', end: true },
   { to: 'issues', feature: 'issues', label: 'Issues' },
   { to: 'punch', feature: 'punch', label: 'Punch list' },
   { to: 'checklists', feature: 'checklists', label: 'Checklists' },
@@ -55,7 +56,7 @@ export function splitProjectTabs(
   on: (key: FeatureKey) => boolean = featureOn,
 ): { primary: ProjectTab[]; more: ProjectTab[] } {
   // Switched off features have no tab at all
-  const tabs = PROJECT_TABS.filter((t) => on(t.feature))
+  const tabs = PROJECT_TABS.filter((t) => (Array.isArray(t.feature) ? t.feature.some(on) : on(t.feature)))
   const keys = PRIMARY[focus].filter((k) => tabs.some((t) => t.to === k))
   if (activeTo !== null && !keys.includes(activeTo) && tabs.some((t) => t.to === activeTo)) keys.push(activeTo)
   const primary = keys.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
