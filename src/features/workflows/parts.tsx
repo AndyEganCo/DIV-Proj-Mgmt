@@ -2,7 +2,7 @@ import { Paperclip, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectGroup, SearchSelectOption } from '@/components/SearchSelect'
 import { MAX_INLINE_ATTACHMENT, type MessageView, type PartyInfo } from '@/data/api'
 import type { PartyRef, RfiImpact, RfiStatus, SubmittalAction, SubmittalStatus, WorkflowMessage } from '@/data/types'
 import { formatDate } from '@/lib/dates'
@@ -87,23 +87,23 @@ export function PartySelect({ id, value, onChange, parties, placeholder = 'Choos
   const team = parties.filter((p) => p.internal)
   const outside = parties.filter((p) => !p.internal)
   return (
-    <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cn('h-9 w-full text-sm', className)}>
-      <NativeSelectOption value="">{placeholder}</NativeSelectOption>
-      <NativeSelectOptGroup label="Outside parties">
+    <SearchSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cn('h-9 w-full text-sm', className)}>
+      <SearchSelectOption value="">{placeholder}</SearchSelectOption>
+      <SearchSelectGroup label="Outside parties">
         {outside.map((p) => (
-          <NativeSelectOption key={refKey(p)} value={refKey(p)}>
+          <SearchSelectOption key={refKey(p)} value={refKey(p)}>
             {p.name}, {p.company}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelectOptGroup>
-      <NativeSelectOptGroup label="Project team">
+      </SearchSelectGroup>
+      <SearchSelectGroup label="Project team">
         {team.map((p) => (
-          <NativeSelectOption key={refKey(p)} value={refKey(p)}>
+          <SearchSelectOption key={refKey(p)} value={refKey(p)}>
             {p.name}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelectOptGroup>
-    </NativeSelect>
+      </SearchSelectGroup>
+    </SearchSelect>
   )
 }
 

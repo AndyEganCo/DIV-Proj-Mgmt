@@ -9,7 +9,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { projectShortName, updateMemberDates, type RoleBooking, type RoleTimeline } from '@/data/api'
 import type { ISODate, ProjectRole, Sprint } from '@/data/types'
@@ -206,27 +206,27 @@ export function TeamsPage() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 [&>[data-slot=native-select-wrapper]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=native-select-wrapper]]:w-fit">
+      <div className="flex flex-wrap items-center gap-2 [&>[data-slot=search-select]]:w-[calc(50%-0.25rem)] sm:[&>[data-slot=search-select]]:w-fit">
         <div className="relative w-full sm:w-52">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
         </div>
-        <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole | '')}>
-          <NativeSelectOption value="">All roles</NativeSelectOption>
+        <SearchSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole | '')}>
+          <SearchSelectOption value="">All roles</SearchSelectOption>
           {data?.roles.map((r) => (
-            <NativeSelectOption key={r.role} value={r.role}>
+            <SearchSelectOption key={r.role} value={r.role}>
               {r.plural}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
-          <NativeSelectOption value="">All projects</NativeSelectOption>
+        </SearchSelect>
+        <SearchSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="sm:max-w-56">
+          <SearchSelectOption value="">All projects</SearchSelectOption>
           {data?.projects.map((p) => (
-            <NativeSelectOption key={p.id} value={p.id}>
+            <SearchSelectOption key={p.id} value={p.id}>
               {p.code} {p.name}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
         <Button variant={hideDone ? 'secondary' : 'outline'} aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>
           Hide finished
         </Button>

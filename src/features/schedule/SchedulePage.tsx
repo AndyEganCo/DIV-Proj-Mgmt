@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -545,48 +545,48 @@ export function SchedulePage() {
               {myScope && myScope.choices.length > 1 && (
                 <label className={fieldLabel}>
                   Show
-                  <NativeSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setScopePick(e.target.value as ViewScope)} className="w-full">
+                  <SearchSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setScopePick(e.target.value as ViewScope)} className="w-full">
                     {myScope.choices.map((c) => (
-                      <NativeSelectOption key={c} value={c}>
+                      <SearchSelectOption key={c} value={c}>
                         {VIEW_SCOPE_MINE[c]}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                 </label>
               )}
               <label className={fieldLabel}>
                 Team
-                <NativeSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="w-full">
-                  <NativeSelectOption value="">All teams</NativeSelectOption>
+                <SearchSelect aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="w-full">
+                  <SearchSelectOption value="">All teams</SearchSelectOption>
                   {board?.teams.map((t) => (
-                    <NativeSelectOption key={t.id} value={t.id}>
+                    <SearchSelectOption key={t.id} value={t.id}>
                       {t.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                  <NativeSelectOption value={OTHER}>Not on a team</NativeSelectOption>
-                </NativeSelect>
+                  <SearchSelectOption value={OTHER}>Not on a team</SearchSelectOption>
+                </SearchSelect>
               </label>
               <label className={fieldLabel}>
                 Project
-                <NativeSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="w-full">
-                  <NativeSelectOption value="">All projects</NativeSelectOption>
+                <SearchSelect aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="w-full">
+                  <SearchSelectOption value="">All projects</SearchSelectOption>
                   {board?.projects.map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
+                    <SearchSelectOption key={p.id} value={p.id}>
                       {p.code} {p.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </label>
               <label className={fieldLabel}>
                 Work type
-                <NativeSelect aria-label="Work type" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="w-full">
-                  <NativeSelectOption value="">All work types</NativeSelectOption>
+                <SearchSelect aria-label="Work type" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="w-full">
+                  <SearchSelectOption value="">All work types</SearchSelectOption>
                   {WORK_TYPES.map((w) => (
-                    <NativeSelectOption key={w} value={w}>
+                    <SearchSelectOption key={w} value={w}>
                       {w}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button variant={conflictsOnly ? 'secondary' : 'outline'} size="sm" aria-pressed={conflictsOnly} onClick={() => setConflictsOnly(!conflictsOnly)}>

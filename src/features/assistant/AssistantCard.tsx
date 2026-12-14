@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -198,14 +198,14 @@ function RfiView({ projectId, onSaved }: { projectId: string; onSaved: () => voi
     <div className="grid gap-3 text-sm">
       <div className="grid gap-1.5">
         <Label htmlFor="rfi-issue">From issue</Label>
-        <NativeSelect id="rfi-issue" value={issueId ?? ''} onChange={(e) => setPicked(e.target.value)}>
+        <SearchSelect id="rfi-issue" value={issueId ?? ''} onChange={(e) => setPicked(e.target.value)}>
           {candidates.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
+            <SearchSelectOption key={c.id} value={c.id}>
               {c.label}
               {c.waiting ? ' (waiting on info)' : ''}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       </div>
       {draft && draft.issueId === issueId ? (
         <RfiEditor key={draft.issueId} projectId={projectId} draft={draft} onSaved={onSaved} />

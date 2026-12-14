@@ -40,6 +40,11 @@ export interface User {
   signInOff?: boolean
   /** Demo only: which issue emails they get. The beta keeps this in notification_prefs. */
   emailPrefs?: { email: Record<string, boolean> }
+  /**
+   * Profile photo. On the beta with Supabase, a file in the private avatars bucket at
+   * "{user id}/{file}.jpg"; in the demo and local beta, a small JPEG data URL.
+   */
+  photoPath?: string | null
 }
 
 /** Outside people with no login yet: owner rep, GC PM, facilities. */

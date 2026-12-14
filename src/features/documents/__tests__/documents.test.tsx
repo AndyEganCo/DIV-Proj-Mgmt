@@ -1,3 +1,4 @@
+import { selectOptionSync } from '@/test/selectOption'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 
@@ -35,7 +36,7 @@ describe('documents screens', () => {
     await renderApp('/projects/p-p-1042/documents/d-p-1042-bom')
     expect(await screen.findByText('BOM compare')).toBeInTheDocument()
     expect(await screen.findByText('Lines added')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: 'd-p-1042-bom-a' } })
+    await selectOptionSync(screen.getByLabelText('From'), 'd-p-1042-bom-a')
     expect((await screen.findAllByText('Removed')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Added').length).toBeGreaterThan(0)
   })

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router'
 import { EquipmentTab } from '@/features/equipment/EquipmentTab'
+import { ProfilePage } from '@/features/profile/ProfilePage'
 import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
@@ -163,6 +164,8 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['timesheets', { path: 'timesheets/approvals', element: <ApprovalsPage /> }],
     ['shipping', { path: 'shipping', element: <ShippingPage /> }],
     ['notifications', { path: 'notifications', element: <NotificationsPage /> }],
+    ['profile', { path: 'profile', element: <ProfilePage /> }],
+    ['profile', { path: 'profile/:userId', element: <ProfilePage /> }],
     ['calendarSync', { path: 'settings/calendars', element: <CalendarSyncPage /> }],
     ['emailSettings', { path: 'settings/email', element: <EmailSettingsPage /> }],
     ['outbox', { path: 'outbox', element: <OutboxPage /> }],

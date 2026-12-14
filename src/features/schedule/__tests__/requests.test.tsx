@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read, write } from '@/data/store'
@@ -46,7 +47,7 @@ describe('requests page', () => {
       .sort((a, b) => a.start.localeCompare(b.start))[0]
     await user.type(within(dialog).getByLabelText('Start'), sprint.start)
     await user.type(within(dialog).getByLabelText('End'), sprint.end)
-    await user.selectOptions(within(dialog).getByLabelText('Allocation'), '100')
+    await selectOption(user, within(dialog).getByLabelText('Allocation'), '100')
     expect(within(dialog).getByText(/Dates set to .*Allocation 50% to 100%/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: /Show everyone/ }))
     const options = await within(dialog).findAllByRole('radio')
@@ -64,7 +65,7 @@ describe('requests page', () => {
     await screen.findAllByTestId('request-card')
     await user.click(screen.getByRole('button', { name: /New request/ }))
     const dialog = await screen.findByRole('dialog')
-    await user.selectOptions(within(dialog).getByLabelText('Project'), 'p-p-1071')
+    await selectOption(user, within(dialog).getByLabelText('Project'), 'p-p-1071')
     await user.click(within(dialog).getByRole('checkbox', { name: 'No dates yet' }))
     expect(within(dialog).queryByLabelText('Start')).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
@@ -81,8 +82,8 @@ describe('requests page', () => {
     const mine = screen.getAllByTestId('request-card').length
     await user.click(screen.getByRole('button', { name: /New request/ }))
     const dialog = await screen.findByRole('dialog')
-    await user.selectOptions(within(dialog).getByLabelText('Project'), 'p-p-1071')
-    await user.selectOptions(within(dialog).getByLabelText('Work type'), 'Programming')
+    await selectOption(user, within(dialog).getByLabelText('Project'), 'p-p-1071')
+    await selectOption(user, within(dialog).getByLabelText('Work type'), 'Programming')
     await user.type(within(dialog).getByLabelText('Note for the director'), 'Q-SYS UCI for the lobby')
     await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
     await waitFor(() => expect(screen.getAllByTestId('request-card')).toHaveLength(mine + 1))

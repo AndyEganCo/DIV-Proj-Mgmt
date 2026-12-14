@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { DRAWING_PHASE_LABEL, type DrawingLineInput } from '@/data/api'
 import { DRAWING_PHASES, type DesignCategory, type DesignListKind, type DrawingPhase } from '@/data/types'
 
@@ -89,24 +89,24 @@ function LineForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="line-category">Category</Label>
-          <NativeSelect id="line-category" value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
+          <SearchSelect id="line-category" value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
             {cats.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
+              <SearchSelectOption key={c.id} value={c.id}>
                 {c.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         {kind === 'check' && (
           <div className="grid gap-1.5">
             <Label htmlFor="line-phase">Phase</Label>
-            <NativeSelect id="line-phase" value={draft.phase ?? ''} onChange={(e) => setDraft({ ...draft, phase: e.target.value as DrawingPhase })}>
+            <SearchSelect id="line-phase" value={draft.phase ?? ''} onChange={(e) => setDraft({ ...draft, phase: e.target.value as DrawingPhase })}>
               {DRAWING_PHASES.map((p) => (
-                <NativeSelectOption key={p} value={p}>
+                <SearchSelectOption key={p} value={p}>
                   {DRAWING_PHASE_LABEL[p]}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
         )}
       </div>

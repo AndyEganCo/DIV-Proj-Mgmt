@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { PastDueBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { canCloseIssue, canReopenIssue, getCurrentUser, isClosed, setWatching, updateIssue } from '@/data/api'
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, type IssuePriority, type IssueStatus, type User } from '@/data/types'
 import { daysPast, formatDate } from '@/lib/dates'
@@ -109,7 +109,7 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
   const assigneeOptions = team.some((u) => u.id === issue.assigneeId) || !issue.assigneeId ? team : [...team, { id: issue.assigneeId, name: 'Former team member' } as User]
 
   return (
-    <section aria-label="Issue summary" className="rounded-3xl border bg-card p-5 shadow-sm md:p-6 [&_[data-slot=native-select-wrapper]]:w-full">
+    <section aria-label="Issue summary" className="rounded-3xl border bg-card p-5 shadow-sm md:p-6 [&_[data-slot=search-select]]:w-full">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-xs font-semibold text-muted-foreground">{label}</span>
         {pastDue > 0 && <PastDueBadge days={pastDue} />}
@@ -156,7 +156,7 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
           <FieldLabel htmlFor="issue-status">Status</FieldLabel>
           <div className="relative">
             <span className={cn('pointer-events-none absolute top-1/2 left-3 z-10 size-2 -translate-y-1/2 rounded-full', STATUS_DOT[issue.status])} />
-            <NativeSelect
+            <SearchSelect
               id="issue-status"
               value={issue.status}
               disabled={closed && !canReopen}
@@ -164,24 +164,24 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
               className="w-full pl-7 font-medium"
             >
               {ISSUE_STATUSES.map((s) => (
-                <NativeSelectOption key={s} value={s} disabled={(s === 'Complete' && !canComplete && !closed) || (s === 'Cancelled' && !canCancel && !closed)}>
+                <SearchSelectOption key={s} value={s} disabled={(s === 'Complete' && !canComplete && !closed) || (s === 'Cancelled' && !canCancel && !closed)}>
                   {s}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
         </div>
         <div>
           <FieldLabel htmlFor="issue-priority">Priority</FieldLabel>
           <div className="relative">
             <span className={cn('pointer-events-none absolute top-1/2 left-3 z-10 size-2 -translate-y-1/2 rounded-full', PRIORITY_DOT[issue.priority])} />
-            <NativeSelect id="issue-priority" value={issue.priority} onChange={(e) => patch({ priority: e.target.value as IssuePriority })} className="w-full pl-7 font-medium">
+            <SearchSelect id="issue-priority" value={issue.priority} onChange={(e) => patch({ priority: e.target.value as IssuePriority })} className="w-full pl-7 font-medium">
               {ISSUE_PRIORITIES.map((p) => (
-                <NativeSelectOption key={p} value={p}>
+                <SearchSelectOption key={p} value={p}>
                   {p}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
         </div>
         <div>
@@ -196,14 +196,14 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
         </div>
         <div>
           <FieldLabel htmlFor="issue-assignee">Assignee</FieldLabel>
-          <NativeSelect id="issue-assignee" value={issue.assigneeId ?? ''} onChange={(e) => patch({ assigneeId: e.target.value || null })} className="w-full">
-            <NativeSelectOption value="">Unassigned</NativeSelectOption>
+          <SearchSelect id="issue-assignee" value={issue.assigneeId ?? ''} onChange={(e) => patch({ assigneeId: e.target.value || null })} className="w-full">
+            <SearchSelectOption value="">Unassigned</SearchSelectOption>
             {assigneeOptions.map((u) => (
-              <NativeSelectOption key={u.id} value={u.id}>
+              <SearchSelectOption key={u.id} value={u.id}>
                 {u.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
       </div>
 

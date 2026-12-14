@@ -84,7 +84,7 @@ select pg_temp.expect((select data ->> 'action' from public.activity where id = 
 -- Members cannot manage projects, members or roles
 select pg_temp.expect_fail($$insert into public.projects (id, data) values ('p-m', '{"number":"HOWATLAN-0000009"}')$$, 'member adds a project');
 select pg_temp.expect_fail($$insert into public.project_members (id, data) values ('p-b:b', '{"projectId":"p-b","userId":"00000000-0000-0000-0000-00000000000b","role":"pm"}')$$, 'member adds themself to project B');
-update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.expect_fail($$update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-00000000000b'$$, 'member makes themself admin');
 select pg_temp.expect((select app_role from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'member', 'member cannot make themself admin');
 select pg_temp.expect_fail($$insert into public.lookups (id, data) values ('lk-x', '{"list":"system","value":"x"}')$$, 'member edits company pick lists');
 reset role;

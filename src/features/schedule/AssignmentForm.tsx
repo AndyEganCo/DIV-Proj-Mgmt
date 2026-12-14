@@ -3,7 +3,7 @@ import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { overbookedWeeks, overbookingMessage, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
@@ -16,7 +16,7 @@ const QUICK_ALLOCATIONS = [25, 50, 75, 100]
 
 function FormRow({ label, htmlFor, children, className }: { label: string; htmlFor?: string; children: ReactNode; className?: string }) {
   return (
-    <div className={cn('space-y-1.5 [&>[data-slot=native-select-wrapper]]:w-full', className)}>
+    <div className={cn('space-y-1.5 [&>[data-slot=search-select]]:w-full', className)}>
       <Label htmlFor={htmlFor} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {label}
       </Label>
@@ -73,32 +73,32 @@ export function AssignmentForm({
     <form onSubmit={submit} className="space-y-4" aria-label="Assignment">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormRow label="Person" htmlFor={f('person')} className="sm:col-span-2">
-          <NativeSelect id={f('person')} value={d.userId} onChange={(e) => set('userId', e.target.value)} className="w-full">
+          <SearchSelect id={f('person')} value={d.userId} onChange={(e) => set('userId', e.target.value)} className="w-full">
             {board.people.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
+              <SearchSelectOption key={p.id} value={p.id}>
                 {p.name}, {p.title}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </FormRow>
         <FormRow label="Project" htmlFor={f('project')} className="sm:col-span-2">
-          <NativeSelect id={f('project')} value={d.projectId ?? ''} onChange={(e) => set('projectId', e.target.value || null)} className="w-full">
-            <NativeSelectOption value="">Internal work, no project</NativeSelectOption>
+          <SearchSelect id={f('project')} value={d.projectId ?? ''} onChange={(e) => set('projectId', e.target.value || null)} className="w-full">
+            <SearchSelectOption value="">Internal work, no project</SearchSelectOption>
             {board.projects.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
+              <SearchSelectOption key={p.id} value={p.id}>
                 {p.code} {p.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </FormRow>
         <FormRow label="Work type" htmlFor={f('type')}>
-          <NativeSelect id={f('type')} value={d.workType} onChange={(e) => set('workType', e.target.value as WorkType)} className="w-full">
+          <SearchSelect id={f('type')} value={d.workType} onChange={(e) => set('workType', e.target.value as WorkType)} className="w-full">
             {WORK_TYPES.map((w) => (
-              <NativeSelectOption key={w} value={w}>
+              <SearchSelectOption key={w} value={w}>
                 {w}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </FormRow>
         <FormRow label="Task name" htmlFor={f('title')}>
           <Input id={f('title')} value={d.title} onChange={(e) => set('title', e.target.value)} placeholder={taskTitle(project, d.workType)} />
