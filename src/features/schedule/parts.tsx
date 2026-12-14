@@ -130,5 +130,10 @@ export function Segmented<T extends string>({
 
 /** A project page exists for this project, and this person can open it */
 export function canOpenProject(p: { directoryOnly?: boolean } | null | undefined): boolean {
-  return !!p && !p.directoryOnly && featureOn('projects')
+  return !!p && !p.directoryOnly && projectPagesOn()
+}
+
+/** Project pages exist: the demo's full hub, or the beta's list and Overview */
+export function projectPagesOn(): boolean {
+  return featureOn('projects') || featureOn('projectList')
 }

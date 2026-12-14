@@ -83,9 +83,9 @@ export interface MyCalendarDay {
 export interface MyCalendar {
   /** Monday of this week */
   start: ISODate
-  /** Friday, three weeks on */
+  /** Sunday, three weeks on */
   end: ISODate
-  /** Weekdays only, Monday to Friday, in order */
+  /** Every day, Monday to Sunday, in order */
   days: MyCalendarDay[]
   /** Everything that touches the window, from today on, by start date */
   items: MyCalendarItem[]
@@ -159,6 +159,65 @@ const NEXT_BOOKING_DAYS = 42
 const PROJECT_BOOKING_BACK = 7
 const PROJECT_BOOKING_AHEAD = 42
 const CALENDAR_WEEKS = 3
+
+/** One item drawn as a bar across the days it covers inside one week row */
+export interface CalendarBar {
+  item: MyCalendarItem
+  /** 0 = Monday */
+  col: number
+  span: number
+  lane: number
+  /** False when the item began in an earlier week (the bar runs on from the left edge) */
+  startsHere: boolean
+  /** False when the item runs on into the next week */
+  endsHere: boolean
+}
+
+export interface CalendarWeek {
+  days: MyCalendarDay[]
+  /** Bars that fit in the lanes shown */
+  bars: CalendarBar[]
+  /** Per day, how many items did not fit */
+  more: number[]
+}
+
+/**
+ * Lays the calendar out like a month view: one row per week, each item a bar across its days.
+ * Longer items take the top lanes so multi day bars stay straight; anything past maxLanes is
+ * counted in that day's "+N more".
+ */
+export function calendarWeeks(cal: MyCalendar, maxLanes = 3): CalendarWeek[] {
+  const weeks: CalendarWeek[] = []
+  for (let w = 0; w * 7 < cal.days.length; w++) {
+    const days = cal.days.slice(w * 7, w * 7 + 7)
+    const first = days[0].date
+    const last = days[days.length - 1].date
+    const segments = cal.items
+      .filter((i) => i.start <= last && i.end >= first)
+      .map((item) => {
+        const from = item.start < first ? first : item.start
+        const to = item.end > last ? last : item.end
+        const col = days.findIndex((d) => d.date === from)
+        return { item, col, span: days.findIndex((d) => d.date === to) - col + 1, startsHere: item.start >= first, endsHere: item.end <= last }
+      })
+      .sort((a, b) => a.col - b.col || b.span - a.span || (a.item.kind === 'booking' ? 1 : 0) - (b.item.kind === 'booking' ? 1 : 0))
+    const lanes: boolean[][] = []
+    const bars: CalendarBar[] = []
+    const more = days.map(() => 0)
+    for (const s of segments) {
+      let lane = lanes.findIndex((used) => !used.slice(s.col, s.col + s.span).some(Boolean))
+      if (lane < 0) {
+        lane = lanes.length
+        lanes.push(days.map(() => false))
+      }
+      for (let c = s.col; c < s.col + s.span; c++) lanes[lane][c] = true
+      if (lane < maxLanes) bars.push({ ...s, lane })
+      else for (let c = s.col; c < s.col + s.span; c++) more[c]++
+    }
+    weeks.push({ days, bars, more })
+  }
+  return weeks
+}
 
 /** Monday of the week the date falls in */
 export function mondayOf(date: ISODate): ISODate {
@@ -359,9 +418,9 @@ export function buildMyWork(db: DemoDatabase, me: User, today: ISODate = todayIS
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((t) => ({ id: t.id, label: t.label, type: t.type, start: t.start, end: t.end, holiday: t.userId === null }))
 
-  // ---- Calendar: this week and the next two, weekdays only
+  // ---- Calendar: this week and the next two, Monday to Sunday
   const calStart = mondayOf(today)
-  const calEnd = shiftISO(calStart, CALENDAR_WEEKS * 7 - 3)
+  const calEnd = shiftISO(calStart, CALENDAR_WEEKS * 7 - 1)
   const calendarItems: MyCalendarItem[] = [
     ...timeOffFor(me, db.timeOff)
       .filter((t) => overlaps(t, today, calEnd))
@@ -393,7 +452,6 @@ export function buildMyWork(db: DemoDatabase, me: User, today: ISODate = todayIS
   ].sort((a, b) => a.start.localeCompare(b.start) || (a.kind === 'booking' ? 1 : 0) - (b.kind === 'booking' ? 1 : 0) || a.label.localeCompare(b.label))
   const calendarDays: MyCalendarDay[] = []
   for (let i = 0; i < CALENDAR_WEEKS * 7; i++) {
-    if (i % 7 > 4) continue
     const date = shiftISO(calStart, i)
     const on = calendarItems.filter((x) => x.start <= date && date <= x.end)
     const sprintStart = db.sprints.find((sp) => sp.start <= date && date <= sp.end)?.start ?? sprintStartFor(date)
