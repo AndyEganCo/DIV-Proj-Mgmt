@@ -1,6 +1,7 @@
 import { daysPast, formatDate, now, shiftISO, todayISO } from '@/lib/dates'
 import { runDailyJobsIn } from '../api/jobs'
 import { notify } from '../api/notify'
+import { requestAskText } from '../api/requests'
 import type { DemoDatabase, Issue } from '../types'
 
 const WINDOW_DAYS = 10
@@ -149,14 +150,14 @@ export function seedNotifications(db: DemoDatabase) {
   // Booking requests waiting on Dana, and decisions sent back to PMs
   for (const r of db.assignmentRequests) {
     const p = project(r.projectId)
-    const span = r.start && r.end ? `${formatDate(r.start, 'MMM d')} to ${formatDate(r.end, 'MMM d')}` : 'no dates yet'
+    const ask = requestAskText(r)
     if (inWindow(r.createdAt))
       notify(db, {
         event: 'request.created',
         recipientIds: ['u-dana-whitfield'],
         actorId: r.requestedById,
         title: `${name(r.requestedById)} requested ${r.workType} for ${p.code}`,
-        body: `${r.allocation}% from ${span}. ${r.notes}`,
+        body: `${ask}, at ${r.allocation}%. ${r.notes}`,
         link: '/schedule/requests',
         projectId: r.projectId,
         at: r.createdAt,
@@ -170,7 +171,7 @@ export function seedNotifications(db: DemoDatabase) {
           r.status === 'Approved'
             ? `${name(r.assignedUserId ?? '')} booked for ${p.code} ${r.workType}`
             : `${name(r.decidedById ?? '')} declined ${r.workType} for ${p.code}`,
-        body: r.status === 'Approved' ? `${name(r.decidedById ?? '')} approved your request. ${r.allocation}% from ${span}.` : (r.decisionNote ?? ''),
+        body: r.status === 'Approved' ? `${name(r.decidedById ?? '')} approved your request. ${r.allocation}% from ${formatDate(r.start ?? '', 'MMM d')} to ${formatDate(r.end ?? '', 'MMM d')}.` : (r.decisionNote ?? ''),
         link: '/schedule/requests',
         projectId: r.projectId,
         at: r.decidedAt,

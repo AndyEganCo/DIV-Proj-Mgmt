@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { overbookedWeeks, overbookingMessage, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
+import { overbookedWeeks, overbookingMessage, projectOptionLabel, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
 import { WORK_TYPES, type Id, type WorkType } from '@/data/types'
 import { cn } from '@/lib/utils'
 
@@ -86,7 +86,7 @@ export function AssignmentForm({
             <SearchSelectOption value="">Internal work, no project</SearchSelectOption>
             {board.projects.map((p) => (
               <SearchSelectOption key={p.id} value={p.id}>
-                {p.code} {p.name}
+                {projectOptionLabel(p)}
               </SearchSelectOption>
             ))}
           </SearchSelect>

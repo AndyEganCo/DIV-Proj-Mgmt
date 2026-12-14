@@ -6,12 +6,16 @@ import {
   declineAssignmentRequest,
   getRequestCandidates,
   listAssignmentRequests,
+  listProjects,
+  requestAsk,
+  suggestRequestDates,
   signInAs,
   validateRequest,
 } from '../api'
 import { read, resetDemo } from '../store'
 
 const nextWeek = { start: shiftISO(todayISO(), 7), end: shiftISO(todayISO(), 11) }
+const ask = { dueBy: shiftISO(todayISO(), 21), daysNeeded: 5 }
 
 describe('booking requests', () => {
   beforeEach(() => resetDemo())
@@ -39,18 +43,21 @@ describe('booking requests', () => {
   })
 
   it('validates the request', () => {
-    const ok = { projectId: 'p-p-1042', workType: 'CD DI' as const, ...nextWeek, allocation: 50, notes: '' }
+    const ok = { projectId: 'p-p-1042', workType: 'CD DI' as const, ...ask, allocation: 50, notes: '' }
     expect(validateRequest(ok)).toBeNull()
+    expect(validateRequest({ ...ok, dueBy: null })).toBeNull()
     expect(validateRequest({ ...ok, projectId: '' })).toBe('Pick a project')
-    expect(validateRequest({ ...ok, end: shiftISO(ok.start, -1) })).toBe('End date is before the start date')
-    expect(validateRequest({ ...ok, start: '2020-01-01', end: '2020-01-02' })).toBe('These dates are in the past')
+    expect(validateRequest({ ...ok, daysNeeded: 0 })).toMatch(/Days needed/)
+    expect(validateRequest({ ...ok, daysNeeded: 2.5 })).toMatch(/Days needed/)
+    expect(validateRequest({ ...ok, daysNeeded: Number('') })).toMatch(/Days needed/)
+    expect(validateRequest({ ...ok, dueBy: '2020-01-02' })).toBe('The due date is in the past')
     expect(validateRequest({ ...ok, allocation: 0 })).toMatch(/Allocation/)
   })
 
   it('a PM request notifies the director, not the PM', async () => {
     await signInAs('u-marcus-bell')
     const before = read().notifications.length
-    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'CD IFC', ...nextWeek, allocation: 50, notes: ' Rack elevations ' })
+    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'CD IFC', ...ask, allocation: 50, notes: ' Rack elevations ' })
     expect(r).toMatchObject({ status: 'Pending', requestedById: 'u-marcus-bell', notes: 'Rack elevations' })
     const added = read().notifications.slice(0, read().notifications.length - before)
     expect(added.map((n) => n.userId)).toEqual(['u-dana-whitfield'])
@@ -91,14 +98,43 @@ describe('booking requests', () => {
     await expect(approveAssignmentRequest('ar-1', pick.user.id)).rejects.toThrow('already approved')
   })
 
-  it('takes a request with no dates, and needs both dates or neither', async () => {
-    expect(validateRequest({ projectId: 'p-p-1042', workType: 'CD DI', start: null, end: null, allocation: 50, notes: '' })).toBeNull()
-    expect(validateRequest({ projectId: 'p-p-1042', workType: 'CD DI', start: nextWeek.start, end: null, allocation: 50, notes: '' })).toMatch(/both dates/)
+  it('a request carries a due date and days needed, never dates', async () => {
     await signInAs('u-marcus-bell')
-    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'Change Order', start: null, end: null, allocation: 50, notes: 'Scope letter pending' })
-    expect(r).toMatchObject({ start: null, end: null, status: 'Pending' })
+    const r = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'Change Order', dueBy: null, daysNeeded: 3, allocation: 50, notes: 'Scope letter pending' })
+    expect(r).toMatchObject({ start: null, end: null, dueBy: null, daysNeeded: 3, status: 'Pending' })
     const dana = read().notifications.find((n) => n.userId === 'u-dana-whitfield' && n.event === 'request.created' && n.body.includes('Scope letter pending'))!
-    expect(dana.body).toMatch(/no dates yet/)
+    expect(dana.body).toMatch(/^3 days, no due date, at 50%/)
+    const due = await createAssignmentRequest({ projectId: 'p-p-1042', workType: 'CD DI', ...ask, allocation: 100, notes: '' })
+    expect(due).toMatchObject({ start: null, end: null, ...ask })
+  })
+
+  it('suggests dates that finish by the due date, using the days needed', () => {
+    const today = '2026-12-14' // a Monday
+    const none = { start: null, end: null }
+    expect(suggestRequestDates({ ...none, dueBy: '2027-01-08', daysNeeded: 5 }, today)).toEqual({ start: '2027-01-04', end: '2027-01-08', late: false })
+    // Due on a Sunday: finish the Friday before
+    expect(suggestRequestDates({ ...none, dueBy: '2027-01-10', daysNeeded: 2 }, today)).toEqual({ start: '2027-01-07', end: '2027-01-08', late: false })
+    // Too little time: start tomorrow and run past the due date
+    expect(suggestRequestDates({ ...none, dueBy: '2026-12-16', daysNeeded: 5 }, today)).toEqual({ start: '2026-12-15', end: '2026-12-21', late: true })
+    // No due date: next Monday
+    expect(suggestRequestDates({ ...none, dueBy: null, daysNeeded: 3 }, today)).toEqual({ start: '2026-12-21', end: '2026-12-23', late: false })
+    // Dates already on the request win
+    expect(suggestRequestDates({ start: '2026-12-21', end: '2026-12-22', dueBy: null, daysNeeded: 9 }, today)).toMatchObject({ start: '2026-12-21', end: '2026-12-22' })
+  })
+
+  it('reads older requests that carried start and end as a due date and days', () => {
+    expect(requestAsk({ start: '2026-12-21', end: '2027-01-01' })).toEqual({ dueBy: '2027-01-01', daysNeeded: 10 })
+    expect(requestAsk({ start: null, end: null })).toEqual({ dueBy: null, daysNeeded: null })
+    expect(requestAsk({ start: null, end: null, dueBy: '2027-01-01', daysNeeded: 4 })).toEqual({ dueBy: '2027-01-01', daysNeeded: 4 })
+  })
+
+  it('offers Presales, Internal, Training and Other as projects to request on', async () => {
+    const all = await listProjects({ internal: true })
+    expect(all.slice(0, 4).map((p) => p.name)).toEqual(['Presales', 'Internal', 'Training', 'Other'])
+    expect((await listProjects()).some((p) => p.name === 'Presales')).toBe(false)
+    await signInAs('u-marcus-bell')
+    const r = await createAssignmentRequest({ projectId: 'p-internal-training', workType: 'Training', dueBy: null, daysNeeded: 2, allocation: 50, notes: '' })
+    expect(r.project.name).toBe('Training')
   })
 
   it('the approver can change any detail, puts dates on an unscheduled request, and the PM hears what changed', async () => {
@@ -107,7 +143,6 @@ describe('booking requests', () => {
     expect(undated.start).toBeNull()
     // Ranking works with no dates (next two weeks)
     expect((await getRequestCandidates('ar-6')).length).toBeGreaterThan(0)
-    await expect(approveAssignmentRequest('ar-6', 'u-sam-rivera')).rejects.toThrow(/Put dates/)
 
     const since = new Date().toISOString()
     const { request, assignment } = await approveAssignmentRequest('ar-6', 'u-sam-rivera', '', {
