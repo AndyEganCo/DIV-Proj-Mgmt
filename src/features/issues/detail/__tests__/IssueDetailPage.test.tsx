@@ -7,6 +7,26 @@ import { renderApp } from '@/test/render'
 const PATH = '/projects/p-p-1042/issues/i-p-1042-2'
 
 describe('issue detail page', () => {
+  it('is view only for staff off the project team', async () => {
+    const db = read()
+    const issue = db.issues.find((i) => i.projectId === 'p-p-1042')!
+    const outsider = db.users.find(
+      (u) =>
+        u.orgId === 'org-div' && !u.deactivated && u.appRole !== 'admin' && !u.teamId && !/director|vice president|\bvp\b/i.test(u.title) &&
+        !db.teams.some((t) => t.leadId === u.id) && !db.projectMembers.some((m) => m.projectId === 'p-p-1042' && m.userId === u.id),
+    )!
+    await renderApp(`/projects/p-p-1042/issues/${issue.id}`, outsider.id)
+    expect(await screen.findByRole('note')).toHaveTextContent('View only')
+    expect(screen.getByLabelText('Status')).toBeDisabled()
+    expect(screen.getByLabelText('Write an update')).toBeDisabled()
+  })
+
+  it('is editable for the project team', async () => {
+    await renderApp(PATH)
+    expect(await screen.findByLabelText('Status')).toBeEnabled()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('shows the issue with its fields, people and updates', async () => {
     await renderApp(PATH)
     const detail = (await getIssue('i-p-1042-2'))!
@@ -73,6 +93,25 @@ describe('issue detail page', () => {
     await waitFor(() => expect(within(posted).getByRole('list', { name: 'Replies' })).toHaveTextContent('On it'))
     const reply = read().comments.find((c) => c.body === 'On it')!
     expect(reply.parentId).toBe(read().comments.find((c) => c.body.startsWith('Looping in'))!.id)
+  })
+
+  it('keeps someone tagged after their last name is deleted, and shows the title under the name', async () => {
+    const user = userEvent.setup()
+    await renderApp(PATH)
+    const box = await screen.findByLabelText('Write an update')
+    await user.type(box, 'Rack check @Sam')
+    const list = await screen.findByRole('listbox', { name: 'Mention someone' })
+    const option = within(list).getByRole('option', { name: /Sam Rivera/ })
+    const sam = read().users.find((u) => u.name === 'Sam Rivera')!
+    if (sam.title) expect(within(option).getByText(sam.title)).toBeInTheDocument()
+    await user.click(option)
+    // "@Sam Rivera " back to "@Sam "
+    await user.type(box, '{Backspace}'.repeat(7) + 'thanks')
+    expect(box).toHaveValue('Rack check @Sam thanks')
+    expect(within(screen.getByTestId('mention-mirror')).getByText('@Sam')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Post update/ }))
+    await waitFor(() => expect(read().comments.some((c) => c.body === 'Rack check @Sam thanks')).toBe(true))
+    expect(read().comments.find((c) => c.body === 'Rack check @Sam thanks')!.mentionIds).toEqual([sam.id])
   })
 
   it('asks for a note when closing and then shows it in the thread and history', async () => {

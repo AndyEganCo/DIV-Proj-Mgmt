@@ -193,7 +193,9 @@ function mergeServerRows(returned: Map<string, CloudRow[]>) {
 
 /** A save failed: tell the person and reload what the server has, so the screen shows the truth. */
 async function recover(e: unknown) {
-  const message = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : 'Save failed'
+  const raw = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : 'Save failed'
+  // Staff see every project but only the team and leads change it: say so plainly
+  const message = raw.includes('row-level security') ? 'only the project team and leads can change this project.' : raw
   set({ error: `That change was not saved: ${message}` })
   try {
     const db = await loadFromCloud()

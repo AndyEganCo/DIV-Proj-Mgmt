@@ -26,7 +26,9 @@ import {
   headerMode,
   LANE_GAP,
   nearestScale,
-  packLanes,
+  packLanesInView,
+  viewDays,
+  type DayRange,
   freeLane,
   ROW_PAD,
   readableBarColor,
@@ -168,6 +170,12 @@ interface Geometry {
   /** Bar height and text size, from the row size setting */
   lanePx: number
   textPx: number
+  /** Days on screen once scrolling settled: rows size to the bars in it (null packs the whole board) */
+  view: DayRange | null
+  /** Days on screen right now, so a stack scrolling in grows the row at once */
+  live: DayRange | null
+  /** Ease row height and bar position changes (off while the row height is dragged) */
+  animate: boolean
 }
 
 const DRAG_SLOP = 4
@@ -176,6 +184,8 @@ const NO_TRAVEL_STYLE: CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
   backgroundColor: 'var(--card)',
 }
+/** How long the board has to sit still before rows shrink to what is on screen */
+export const SETTLE_MS = 250
 /** On touch screens a bar has to be held this long before it moves, so a swipe scrolls the board instead */
 export const HOLD_MS = 400
 
@@ -297,8 +307,9 @@ const Row = memo(function Row({
   ghost?: CrossDrop
 }) {
   const { dayPx } = geo
-  const { lanes, count } = packLanes(row.items)
+  const { lanes, count } = useMemo(() => packLanesInView(row.items, geo.view, geo.live), [row.items, geo.view, geo.live])
   const { lanePx: LANE_PX, textPx } = geo
+  const ease = geo.animate && 'transition-[height] duration-200 ease-out motion-reduce:transition-none'
   const height = rowHeight(count, LANE_PX)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
@@ -484,7 +495,7 @@ const Row = memo(function Row({
 
   return (
     <div className={cn('flex border-b border-foreground/15 last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
-      <div className={`sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 ${NAME_EDGE} bg-card px-2 sm:px-3`} style={{ height }}>
+      <div className={cn(`sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 ${NAME_EDGE} bg-card px-2 sm:px-3`, ease)} style={{ height }}>
         {grip}
         {onOpenPerson ? (
           <button
@@ -520,7 +531,7 @@ const Row = memo(function Row({
         {onResizeStart && <RowResizeHandle onPointerDown={(e) => onResizeStart(e, count)} />}
       </div>
       <div
-        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell select-none', row.hidden && 'opacity-40', ghost && (ghost.allowed ? 'bg-div-blue/5' : 'bg-div-red/5'))}
+        className={cn('relative isolate shrink-0', ease, createEdit && 'cursor-cell select-none', row.hidden && 'opacity-40', ghost && (ghost.allowed ? 'bg-div-blue/5' : 'bg-div-red/5'))}
         style={{
           ...trackBackground(geo.start, dayPx),
           width: geo.days * dayPx,
@@ -653,8 +664,10 @@ const Row = memo(function Row({
                 aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
                 title={item.flag ? `${item.label}\n${item.flag}` : item.label}
                 className={cn(
-                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left font-semibold whitespace-nowrap ring-offset-1 ring-offset-card transition-[box-shadow,opacity] outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
+                  'group/bar absolute z-[1] flex items-center gap-1 overflow-hidden rounded-full text-left font-semibold whitespace-nowrap ring-offset-1 ring-offset-card outline-none hover:ring-2 hover:ring-div-blue focus-visible:ring-2 focus-visible:ring-div-blue',
                   roomy ? 'px-2' : 'px-0.5',
+                  // Bars glide to a new lane when the row repacks for what is on screen
+                  geo.animate ? 'transition-[box-shadow,opacity,top] duration-200 ease-out motion-reduce:transition-[box-shadow,opacity]' : 'transition-[box-shadow,opacity]',
                   dragEdit && 'cursor-grab select-none [-webkit-touch-callout:none] pointer-fine:touch-none',
                   drag?.touch && drag.id === item.id && !drag.moved && 'z-20 shadow-lg ring-2 ring-div-blue',
                   // Finished work: a light tint of its color with dark text, so it stays readable
@@ -1078,8 +1091,24 @@ export function Timeline({
   // The body's scroll before the browser clamps it to a narrower board, for zoom anchoring
   const lastScroll = useRef(0)
   const { lanePx, textPx } = rowSizeOf(rowSize)
-  const geo = useMemo<Geometry>(() => ({ start, days, dayPx, today, viewLeft, lanePx, textPx }), [start, days, dayPx, today, viewLeft, lanePx, textPx])
+  // Width of the bars area, so rows can size to what is on screen
+  const [viewWidth, setViewWidth] = useState(0)
+  const [rowZooming, setRowZooming] = useState(false)
+  const live = useMemo(() => (viewWidth > 0 ? viewDays(start, days, viewLeft, viewWidth, dayPx) : null), [start, days, viewLeft, viewWidth, dayPx])
+  // Rows shrink only once scrolling stops, so they do not bob up and down while the board moves
+  const [view, setView] = useState<DayRange | null>(live)
   useEffect(() => {
+    if (!live) return
+    const t = setTimeout(() => setView(live), SETTLE_MS)
+    return () => clearTimeout(t)
+  }, [live])
+  const geo = useMemo<Geometry>(
+    // Before the first settle, size to what is on screen now
+    () => ({ start, days, dayPx, today, viewLeft, lanePx, textPx, view: live && (view ?? live), live, animate: !rowZooming }),
+    [start, days, dayPx, today, viewLeft, lanePx, textPx, view, live, rowZooming],
+  )
+  // Layout effect: the first paint already knows the view width, so rows start at the right height
+  useLayoutEffect(() => {
     const el = scrollerRef.current
     if (!el) return
     let frame = 0
@@ -1089,11 +1118,19 @@ export function Timeline({
       // Round to a few days so rows only re-render when it matters
       frame = requestAnimationFrame(() => setViewLeft(Math.round(el.scrollLeft / 40) * 40))
     }
+    const measure = () => {
+      const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
+      setViewWidth(Math.max(0, el.clientWidth - nameW))
+    }
     el.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
+    measure()
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    resize?.observe(el)
     return () => {
       cancelAnimationFrame(frame)
       el.removeEventListener('scroll', onScroll)
+      resize?.disconnect()
     }
   }, [scrollerRef])
   // ---------- Arrange: drag handles reorder teams and people ----------
@@ -1311,7 +1348,9 @@ export function Timeline({
     const from = lanePx
     const per = Math.max(1, lanes)
     const move = (ev: PointerEvent) => onRowZoom(clampLanePx(from + (ev.clientY - originY) / per))
+    setRowZooming(true)
     const up = () => {
+      setRowZooming(false)
       target.removeEventListener('pointermove', move)
       target.removeEventListener('pointerup', up)
       target.removeEventListener('pointercancel', up)

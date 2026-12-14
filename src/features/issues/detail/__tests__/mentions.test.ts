@@ -1,4 +1,4 @@
-import { activeMentionQuery, filterMentionables, insertMention, mentionIdsIn, mentionSuggestions, splitMentions } from '../mentions'
+import { activeMentionQuery, filterMentionables, insertMention, mentionIdsIn, mentionLabels, mentionSuggestions, splitMentions } from '../mentions'
 
 const people = [
   { id: 'u1', name: 'Jordan Pike' },
@@ -54,5 +54,27 @@ describe('mentions', () => {
       { person: others[0], onTeam: false },
     ])
     expect(mentionSuggestions(people, others, 'sam').map((m) => m.onTeam)).toEqual([false])
+  })
+
+  it('keeps a picked person tagged when their name is cut back to the first name', () => {
+    expect(mentionLabels('Adrian De La Cruz')).toEqual(['Adrian De La Cruz', 'Adrian De La', 'Adrian De', 'Adrian'])
+    expect(mentionIdsIn('@Jordan please', people, [people[0]])).toEqual(['u1'])
+    expect(mentionIdsIn('@Jordan Pike please', people, [people[0]])).toEqual(['u1'])
+    // Deleting the whole name, or leaving only part of the first name, drops the tag
+    expect(mentionIdsIn('please check', people, [people[0]])).toEqual([])
+    expect(mentionIdsIn('@Jord please', people, [people[0]])).toEqual([])
+    expect(mentionIdsIn('@Jordanna please', people, [people[0]])).toEqual([])
+    expect(mentionIdsIn('mail x@Jordan', people, [people[0]])).toEqual([])
+  })
+
+  it('colors shortened mentions and prefers the full name', () => {
+    const labels = mentionLabels('Wes Harlan')
+    expect(splitMentions('@Wes, can you check. @Wes Harlan too', labels)).toEqual([
+      { text: '@Wes', mention: true },
+      { text: ', can you check. ', mention: false },
+      { text: '@Wes Harlan', mention: true },
+      { text: ' too', mention: false },
+    ])
+    expect(splitMentions('@Wesley', labels)).toEqual([{ text: '@Wesley', mention: false }])
   })
 })

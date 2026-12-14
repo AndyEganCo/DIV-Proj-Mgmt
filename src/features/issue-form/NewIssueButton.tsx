@@ -3,16 +3,20 @@ import { useState } from 'react'
 import { useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useCanEditProject } from './hooks'
 import { NewIssueDialog } from './NewIssueDialog'
 
 /**
- * The gradient New issue button. Inside a project it preselects that project.
+ * The gradient New issue button. Inside a project it preselects that project, and it is hidden
+ * on projects the person can only see (staff off the team).
  * <NewIssueButton /> or <NewIssueButton projectId={id} compact />
  */
 export function NewIssueButton({ projectId, compact = false, className }: { projectId?: string; compact?: boolean; className?: string }) {
   const [open, setOpen] = useState(false)
   const match = useMatch('/projects/:projectId/*')
   const inProject = projectId ?? match?.params.projectId
+  const { data: canEdit = true } = useCanEditProject(inProject)
+  if (inProject && !canEdit) return null
   return (
     <>
       <Button onClick={() => setOpen(true)} className={className}>
