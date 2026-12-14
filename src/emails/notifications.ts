@@ -36,26 +36,26 @@ export const issueUrl = (i: Pick<IssueEmailData, 'projectId' | 'issueId'>) =>
 
 // Status colors from the app, used only to mark status (red blocking, orange waiting, capri done, plum on hold).
 const STATUS_TONE: Record<string, [fg: string, bg: string]> = {
-  'Not Started': ['#4A5068', '#EEF0F5'],
-  'In Progress': ['#0762C8', '#E6F1FC'],
+  'Not Started': ['#52525B', '#F4F4F5'],
+  'In Progress': ['#3F3F46', '#F4F4F5'],
   'Waiting on Info': ['#A85A00', '#FFF1E2'],
   'On Hold': ['#A5119E', '#F8E8F7'],
   Complete: ['#00796F', '#E0F6F4'],
-  Cancelled: ['#4A5068', '#EEF0F5'],
+  Cancelled: ['#52525B', '#F4F4F5'],
   Critical: ['#C10016', '#FDE7EA'],
   High: ['#A85A00', '#FFF1E2'],
 }
 
 /** A small rounded label, like StatusBadge in the app. */
 export function badge(text: string): Content {
-  const [fg, bg] = STATUS_TONE[text] ?? ['#4A5068', '#EEF0F5']
+  const [fg, bg] = STATUS_TONE[text] ?? ['#52525B', '#F4F4F5']
   return raw(
     `<span style="display:inline-block;padding:2px 8px;border-radius:6px;background-color:${bg};color:${fg};font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;">${esc(text)}</span>`,
   )
 }
 
 function issueTitle(i: IssueEmailData): string {
-  return `<p class="em-text" style="margin:0 0 16px;font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:24px;font-weight:600;color:#141A55;"><span class="em-muted" style="color:#5F6680;font-weight:600;">${esc(i.key)}</span>&nbsp; <span class="em-head" style="color:#141A55;">${esc(i.title)}</span></p>`
+  return `<p class="em-text" style="margin:0 0 16px;font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:24px;font-weight:600;color:#18181B;"><span class="em-muted" style="color:#71717A;font-weight:600;">${esc(i.key)}</span>&nbsp; <span class="em-head" style="color:#18181B;">${esc(i.title)}</span></p>`
 }
 
 function issueDetails(i: IssueEmailData, extra: [string, Content][] = []): string {
