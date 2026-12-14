@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { DAY_LABELS, dayTotals, rowTotal, sheetTotal, validateRows, weekStartOf, type TimesheetRowInput, type TimesheetView } from '@/data/api'
@@ -127,24 +127,24 @@ function TimesheetEditor({ sheet }: { sheet: TimesheetView }) {
               className="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(8.5rem,1fr)_repeat(7,3.25rem)_3.5rem_2rem] md:items-center md:gap-1.5 md:py-2"
               aria-label={`Row ${idx + 1}`}
             >
-              <div className="[&>[data-slot=native-select-wrapper]]:w-full">
-                <NativeSelect
+              <div className="[&>[data-slot=search-select]]:w-full">
+                <SearchSelect
                   size="sm"
                   aria-label={`Project for row ${idx + 1}`}
                   disabled={!editable}
                   value={r.projectId ?? ''}
                   onChange={(e) => update(r.key, { projectId: e.target.value || null })}
                 >
-                  <NativeSelectOption value="">No project (internal)</NativeSelectOption>
+                  <SearchSelectOption value="">No project (internal)</SearchSelectOption>
                   {sheet.projects.map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
+                    <SearchSelectOption key={p.id} value={p.id}>
                       {p.code} {p.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </div>
-              <div className="[&>[data-slot=native-select-wrapper]]:w-full">
-                <NativeSelect
+              <div className="[&>[data-slot=search-select]]:w-full">
+                <SearchSelect
                   size="sm"
                   aria-label={`Work type for row ${idx + 1}`}
                   disabled={!editable}
@@ -152,11 +152,11 @@ function TimesheetEditor({ sheet }: { sheet: TimesheetView }) {
                   onChange={(e) => update(r.key, { category: e.target.value as TimeCategory })}
                 >
                   {TIME_CATEGORIES.map((c) => (
-                    <NativeSelectOption key={c} value={c}>
+                    <SearchSelectOption key={c} value={c}>
                       {c}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </div>
               <div className="grid grid-cols-7 gap-1 md:contents">
                 {r.hours.map((h, i) => (

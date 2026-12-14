@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { submittalNumber } from '@/data/api'
 import { SUBMITTAL_TYPES, type SubmittalType, type WorkflowMessage } from '@/data/types'
@@ -85,13 +85,13 @@ export function NewSubmittalDialog({ projectId, open, onOpenChange, sharePointBa
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="sub-type">Type</Label>
-              <NativeSelect id="sub-type" className="h-9 w-full text-sm" value={type} onChange={(e) => setType(e.target.value as SubmittalType)}>
+              <SearchSelect id="sub-type" className="h-9 w-full text-sm" value={type} onChange={(e) => setType(e.target.value as SubmittalType)}>
                 {SUBMITTAL_TYPES.map((t) => (
-                  <NativeSelectOption key={t} value={t}>
+                  <SearchSelectOption key={t} value={t}>
                     {t}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="sub-spec">Spec section</Label>

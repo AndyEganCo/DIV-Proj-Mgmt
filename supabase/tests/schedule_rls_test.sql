@@ -180,7 +180,7 @@ update public.teams set data = data || '{"leadId":"00000000-0000-0000-0000-00000
 reset role;
 select pg_temp.expect((select lead_id from public.teams where id = 't-1') = '00000000-0000-0000-0000-00000000000e', 'director cannot change team leads');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
-update public.profiles set data = data || '{"title":"Director"}' where id = '00000000-0000-0000-0000-00000000000f';
+select pg_temp.expect_fail($$update public.profiles set data = data || '{"title":"Director"}' where id = '00000000-0000-0000-0000-00000000000f'$$, 'engineer edits own title');
 reset role;
 select pg_temp.expect((select data ->> 'title' from public.profiles where id = '00000000-0000-0000-0000-00000000000f') = 'Design Engineer', 'engineer cannot make themself a director');
 

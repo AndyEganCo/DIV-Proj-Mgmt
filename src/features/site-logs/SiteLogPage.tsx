@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { crewHours, delayHours, DIV_COMPANY, signOffProblems, type SiteLogPatch, type SiteLogView } from '@/data/api'
@@ -236,8 +236,8 @@ function SiteLogEditor({ view }: { view: SiteLogView }) {
           {d.work.map((w, i) => (
             <div key={w.id} className="space-y-1.5 rounded-lg border p-2.5">
               <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1 [&>[data-slot=native-select-wrapper]]:w-full">
-                  <NativeSelect
+                <div className="min-w-0 flex-1 [&>[data-slot=search-select]]:w-full">
+                  <SearchSelect
                     aria-label="Room or system"
                     className="h-10"
                     value={w.area}
@@ -249,14 +249,14 @@ function SiteLogEditor({ view }: { view: SiteLogView }) {
                       )
                     }}
                   >
-                    <NativeSelectOption value="">Room or system</NativeSelectOption>
-                    {!areaNames.includes(w.area) && w.area && <NativeSelectOption value={w.area}>{w.area}</NativeSelectOption>}
+                    <SearchSelectOption value="">Room or system</SearchSelectOption>
+                    {!areaNames.includes(w.area) && w.area && <SearchSelectOption value={w.area}>{w.area}</SearchSelectOption>}
                     {view.areas.map((a) => (
-                      <NativeSelectOption key={a.name} value={a.name}>
+                      <SearchSelectOption key={a.name} value={a.name}>
                         {a.name}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                 </div>
                 <Button
                   variant="ghost"
@@ -302,8 +302,8 @@ function SiteLogEditor({ view }: { view: SiteLogView }) {
           {d.delays.map((x, i) => (
             <div key={x.id} className="space-y-1.5 rounded-lg border p-2.5">
               <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1 [&>[data-slot=native-select-wrapper]]:w-full">
-                  <NativeSelect
+                <div className="min-w-0 flex-1 [&>[data-slot=search-select]]:w-full">
+                  <SearchSelect
                     aria-label="Cause"
                     className="h-10"
                     value={x.cause}
@@ -315,11 +315,11 @@ function SiteLogEditor({ view }: { view: SiteLogView }) {
                     }
                   >
                     {DELAY_CAUSES.map((c) => (
-                      <NativeSelectOption key={c} value={c}>
+                      <SearchSelectOption key={c} value={c}>
                         {c}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                 </div>
                 <Button
                   variant="ghost"

@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
@@ -18,8 +19,7 @@ describe('generate documents', () => {
     await renderApp('/projects/p-p-1042/generate')
     await user.click(await screen.findByRole('button', { name: /Generate RFI/ }))
     const source = await screen.findByLabelText('Start from')
-    const issueOption = within(source).getAllByRole<HTMLOptionElement>('option').find((o) => o.value.startsWith('issue:'))!
-    await user.selectOptions(source, issueOption)
+    await selectOption(user, source, (o) => o.value.startsWith('issue:'))
     await user.click(screen.getByRole('button', { name: 'Generate draft' }))
     expect(await screen.findByRole('heading', { name: 'RFI-08' })).toBeInTheDocument()
     expect(screen.getAllByText('REQUEST FOR INFORMATION (RFI)').length).toBeGreaterThan(0)

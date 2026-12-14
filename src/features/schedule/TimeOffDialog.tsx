@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { validateTimeOff } from '@/data/api'
 import type { ISODate, TimeOffType, User } from '@/data/types'
 import { formatDate, todayISO } from '@/lib/dates'
@@ -69,22 +69,22 @@ function TimeOffForm({ draft, people, onClose }: { draft: TimeOffDraft; people: 
       {people.length > 1 && (
         <label className={label}>
           Person
-          <NativeSelect value={userId} onChange={(e) => setUserId(e.target.value)} className="w-full">
+          <SearchSelect value={userId} onChange={(e) => setUserId(e.target.value)} className="w-full">
             {people.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
+              <SearchSelectOption key={p.id} value={p.id}>
                 {p.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </label>
       )}
       <div className="grid grid-cols-2 gap-3">
         <label className={label}>
           Type
-          <NativeSelect value={type} onChange={(e) => setType(e.target.value as TimeOffType)} className="w-full">
-            <NativeSelectOption value="PTO">PTO</NativeSelectOption>
-            <NativeSelectOption value="Comp">Comp time</NativeSelectOption>
-          </NativeSelect>
+          <SearchSelect value={type} onChange={(e) => setType(e.target.value as TimeOffType)} className="w-full">
+            <SearchSelectOption value="PTO">PTO</SearchSelectOption>
+            <SearchSelectOption value="Comp">Comp time</SearchSelectOption>
+          </SearchSelect>
         </label>
         <label className={label}>
           Label (optional)

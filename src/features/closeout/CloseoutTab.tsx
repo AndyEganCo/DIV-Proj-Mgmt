@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
@@ -103,13 +103,13 @@ function SignDialog({ view, sign, onClose }: { view: CloseoutView; sign: SignMod
             {sign.mode === 'request' ? (
               <div className="grid gap-1.5">
                 <Label htmlFor="co-signer">Who signs for the owner</Label>
-                <NativeSelect id="co-signer" value={fromId || view.signers[0]?.id || ''} onChange={(e) => setFromId(e.target.value)}>
+                <SearchSelect id="co-signer" value={fromId || view.signers[0]?.id || ''} onChange={(e) => setFromId(e.target.value)}>
                   {view.signers.map((s) => (
-                    <NativeSelectOption key={s.id} value={s.id}>
+                    <SearchSelectOption key={s.id} value={s.id}>
                       {s.name}, {s.detail}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </div>
             ) : (
               <>
@@ -351,19 +351,19 @@ function PackageCard({ view }: { view: CloseoutView }) {
             {p.fileName && <div className="truncate font-mono text-xs text-muted-foreground">{p.fileName}</div>}
             {!locked && (
               <div className="flex flex-wrap items-center gap-2">
-                <NativeSelect
+                <SearchSelect
                   size="sm"
                   aria-label={`${p.label} owner`}
                   value={p.ownerId ?? ''}
                   onChange={(e) => setOwner.mutate({ projectId: view.project.id, key: p.key, userId: e.target.value || null })}
                 >
-                  <NativeSelectOption value="">No owner</NativeSelectOption>
+                  <SearchSelectOption value="">No owner</SearchSelectOption>
                   {staff.map((m) => (
-                    <NativeSelectOption key={m.userId} value={m.userId}>
+                    <SearchSelectOption key={m.userId} value={m.userId}>
                       {m.user.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
                 {(p.status === 'Not started' || p.status === 'In progress') && (
                   <Button
                     size="sm"
@@ -435,13 +435,13 @@ function TrainingDialog({ view, open, onOpenChange }: { view: CloseoutView; open
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="trn-trainer">Trainer</Label>
-              <NativeSelect id="trn-trainer" value={trainerId || staff[0]?.userId || ''} onChange={(e) => setTrainerId(e.target.value)}>
+              <SearchSelect id="trn-trainer" value={trainerId || staff[0]?.userId || ''} onChange={(e) => setTrainerId(e.target.value)}>
                 {staff.map((m) => (
-                  <NativeSelectOption key={m.userId} value={m.userId}>
+                  <SearchSelectOption key={m.userId} value={m.userId}>
                     {m.user.name}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="trn-date">Date</Label>

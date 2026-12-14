@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { SearchSelect } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -40,12 +40,12 @@ function RequestForm({ projectId, systems }: { projectId: string; systems: strin
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="svc-system">System</Label>
-        <NativeSelect id="svc-system" value={system} onChange={(e) => setSystem(e.target.value)} className="w-full">
+        <SearchSelect id="svc-system" value={system} onChange={(e) => setSystem(e.target.value)} className="w-full">
           <option value="">Not sure</option>
           {systems.map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="svc-details">Details</Label>

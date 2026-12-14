@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, Download, KeyRound, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, CircleUser, Download, KeyRound, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
 import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
@@ -129,6 +129,11 @@ export function AppLayout() {
             <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {featureOn('profile') && (
+            <DropdownMenuItem onClick={() => navigate('/profile')}>
+              <CircleUser /> My profile
+            </DropdownMenuItem>
+          )}
           {featureOn('demoTools') && (
             <DropdownMenuItem onClick={() => navigate('/tracker')}>
               <ListChecks /> Open the issue tracker

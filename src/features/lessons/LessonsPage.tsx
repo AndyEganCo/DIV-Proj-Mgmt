@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { TemplateRow } from '@/data/api'
 import { LESSON_PHASES, type LessonPhase } from '@/data/types'
@@ -31,14 +31,14 @@ function Library() {
             placeholder="Search lessons, systems"
           />
         </div>
-        <NativeSelect aria-label="Phase" value={phase} onChange={(e) => setPhase(e.target.value as LessonPhase | '')}>
-          <NativeSelectOption value="">All phases</NativeSelectOption>
+        <SearchSelect aria-label="Phase" value={phase} onChange={(e) => setPhase(e.target.value as LessonPhase | '')}>
+          <SearchSelectOption value="">All phases</SearchSelectOption>
           {LESSON_PHASES.map((p) => (
-            <NativeSelectOption key={p} value={p}>
+            <SearchSelectOption key={p} value={p}>
               {p}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       </div>
       {isLoading || !data ? (
         <Skeleton className="h-64 rounded-xl" />

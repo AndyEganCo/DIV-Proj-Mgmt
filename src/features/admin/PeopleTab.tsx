@@ -7,7 +7,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { createContact, REGIONS, syncUsersFromEntra, updateContact, updateUser, type ContactInput } from '@/data/api'
 import type { AppRole, Contact, Region, User } from '@/data/types'
@@ -122,20 +122,20 @@ function UserDialog({ user, onClose }: { user: User; onClose: () => void }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="user-region">Region</Label>
-              <NativeSelect id="user-region" value={region} onChange={(e) => setRegion(e.target.value as Region)} className="w-full">
+              <SearchSelect id="user-region" value={region} onChange={(e) => setRegion(e.target.value as Region)} className="w-full">
                 {REGIONS.map((r) => (
-                  <NativeSelectOption key={r} value={r}>
+                  <SearchSelectOption key={r} value={r}>
                     {r}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="user-role">App role</Label>
-              <NativeSelect id="user-role" value={appRole} onChange={(e) => setAppRole(e.target.value as AppRole)} className="w-full">
-                <NativeSelectOption value="member">Member</NativeSelectOption>
-                <NativeSelectOption value="admin">Admin</NativeSelectOption>
-              </NativeSelect>
+              <SearchSelect id="user-role" value={appRole} onChange={(e) => setAppRole(e.target.value as AppRole)} className="w-full">
+                <SearchSelectOption value="member">Member</SearchSelectOption>
+                <SearchSelectOption value="admin">Admin</SearchSelectOption>
+              </SearchSelect>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">Admins manage lists, people and project teams.</p>
