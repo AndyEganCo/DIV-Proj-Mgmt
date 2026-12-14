@@ -19,6 +19,9 @@ import { todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
 import { PhotoStrip } from '../issue-photos/IssuePhotos'
+import { assigneeOptions } from '@/features/issues/assigneeOptions'
+import { useUsers } from '@/features/issues/detail/hooks'
+import { issuePeopleChoices } from '@/features/issues/people'
 import { useCreateIssueWithPhotos, useFormProjects, useLocations, useLookup, useProjectMembers } from './hooks'
 import { VoiceCapture } from './VoiceCapture'
 import { emptyIssueForm, issueFormSchema, toNewIssue, type IssueFormValues } from './schema'
@@ -140,6 +143,7 @@ function LoadedForm({
   }, [titleRef])
 
   const { data: members = [] } = useProjectMembers(selectedProject)
+  const { data: users = [] } = useUsers()
   const { data: locations = [] } = useLocations(selectedProject)
   const { data: systems = [] } = useLookup('system', selectedProject)
   const { data: areas = [] } = useLookup('activityArea', selectedProject)
@@ -200,7 +204,7 @@ function LoadedForm({
       after?.()
     },
   })
-  const members_ = [...members].sort((a, b) => a.user.name.localeCompare(b.user.name))
+  const choices = issuePeopleChoices(members.map((m) => m.user), users)
 
   return (
     <>
@@ -349,11 +353,7 @@ function LoadedForm({
             <Field label="Assignee" htmlFor="ni-assignee">
               <SearchSelect id="ni-assignee" className={selectClass} disabled={!selectedProject} {...pick('assigneeId')}>
                 <SearchSelectOption value="">Unassigned</SearchSelectOption>
-                {members_.map((m) => (
-                  <SearchSelectOption key={m.userId} value={m.userId}>
-                    {m.user.name}
-                  </SearchSelectOption>
-                ))}
+                {assigneeOptions(choices.team, choices.others)}
               </SearchSelect>
             </Field>
             <Field label="Due date" htmlFor="ni-due" error={errors.dueDate?.message}>

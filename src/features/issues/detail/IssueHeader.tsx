@@ -7,6 +7,8 @@ import { PastDueBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
+import { assigneeOptions } from '../assigneeOptions'
+import { issuePeopleChoices } from '../people'
 import { canCloseIssue, canReopenIssue, getCurrentUser, isClosed, setWatching, updateIssue } from '@/data/api'
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, type IssuePriority, type IssueStatus, type User } from '@/data/types'
 import { daysPast, formatDate } from '@/lib/dates'
@@ -80,7 +82,7 @@ function InlineTitle({ value, onSave }: { value: string; onSave: (v: string) => 
   )
 }
 
-export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; label: string; team: User[] }) {
+export function IssueHeader({ detail, label, team, users = [] }: { detail: IssueDetailData; label: string; team: User[]; users?: User[] }) {
   const { issue, people } = detail
   const me = getCurrentUser()!
   const inTracker = useInTracker()
@@ -106,7 +108,10 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
     patch({ status: next })
   }
 
-  const assigneeOptions = team.some((u) => u.id === issue.assigneeId) || !issue.assigneeId ? team : [...team, { id: issue.assigneeId, name: 'Former team member' } as User]
+  const choices = issuePeopleChoices(team, users)
+  // Someone assigned who is no longer anywhere in the lists still shows by name
+  const known = [...choices.team, ...choices.others].some((u) => u.id === issue.assigneeId)
+  const current = !issue.assigneeId || known ? null : (users.find((u) => u.id === issue.assigneeId) ?? ({ id: issue.assigneeId, name: 'Former team member' } as User))
 
   return (
     <section aria-label="Issue summary" className="rounded-3xl border bg-card p-5 shadow-sm md:p-6 [&_[data-slot=search-select]]:w-full">
@@ -198,11 +203,8 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
           <FieldLabel htmlFor="issue-assignee">Assignee</FieldLabel>
           <SearchSelect id="issue-assignee" value={issue.assigneeId ?? ''} onChange={(e) => patch({ assigneeId: e.target.value || null })} className="w-full">
             <SearchSelectOption value="">Unassigned</SearchSelectOption>
-            {assigneeOptions.map((u) => (
-              <SearchSelectOption key={u.id} value={u.id}>
-                {u.name}
-              </SearchSelectOption>
-            ))}
+            {current && <SearchSelectOption value={current.id}>{current.name}</SearchSelectOption>}
+            {assigneeOptions(choices.team, choices.others)}
           </SearchSelect>
         </div>
       </div>
