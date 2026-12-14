@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, Download, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, Download, KeyRound, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -83,6 +84,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   useDailyJobsOnLoad(featureOn('notifications'))
   const canInstall = useCanInstall()
   // ?new=issue opens the new issue form: the tab bar's New button and the home screen shortcut use it
@@ -148,6 +150,11 @@ export function AppLayout() {
             </DropdownMenuItem>
           )}
           {cloudConfigured() && (
+            <DropdownMenuItem onClick={() => setPasswordOpen(true)}>
+              <KeyRound /> Change password
+            </DropdownMenuItem>
+          )}
+          {cloudConfigured() && (
             <DropdownMenuItem onClick={() => void cloudSignOut()}>
               <LogOut /> Sign out
             </DropdownMenuItem>
@@ -173,6 +180,7 @@ export function AppLayout() {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {cloudConfigured() && <PasswordDialog target={{ mode: 'mine', email: user.email }} open={passwordOpen} onOpenChange={setPasswordOpen} />}
     </>
   )
   const main = (
