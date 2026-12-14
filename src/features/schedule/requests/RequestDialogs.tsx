@@ -2,14 +2,24 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { describeRequestChanges, requestSpan, validateRequest, workingDaysIn, type RequestChanges, type RequestView } from '@/data/api'
+import {
+  describeRequestChanges,
+  MAX_DAYS_NEEDED,
+  projectOptionLabel,
+  requestAskText,
+  suggestRequestDates,
+  validateRequest,
+  workingDaysIn,
+  type RequestChanges,
+  type RequestView,
+} from '@/data/api'
 import { WORK_TYPES, type ISODate, type WorkType } from '@/data/types'
+import { formatDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { BookingSuggestion } from '@/features/assistant/BookingSuggestion'
 import { ALLOCATIONS, LoadBar, loadSummary } from '../capacity/FindFree'
@@ -20,34 +30,30 @@ const label = 'grid gap-1 text-xs font-semibold text-muted-foreground [&>div]:w-
 export function NewRequestDialog({
   open,
   onOpenChange,
-  defaultRange,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  defaultRange: { start: ISODate; end: ISODate }
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-xl sm:max-w-lg">
-        {open && <NewRequestForm defaultRange={defaultRange} onDone={() => onOpenChange(false)} />}
+        {open && <NewRequestForm onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function NewRequestForm({ defaultRange, onDone }: { defaultRange: { start: ISODate; end: ISODate }; onDone: () => void }) {
+function NewRequestForm({ onDone }: { onDone: () => void }) {
   const { data: projects = [] } = useRequestProjects()
   const create = useCreateRequest()
   const [projectId, setProjectId] = useState('')
   const [workType, setWorkType] = useState<WorkType>('CD DI')
-  const [start, setStart] = useState(defaultRange.start)
-  const [end, setEnd] = useState(defaultRange.end)
-  const [undated, setUndated] = useState(false)
+  const [dueBy, setDueBy] = useState<ISODate>('')
+  const [days, setDays] = useState('5')
   const [allocation, setAllocation] = useState(100)
   const [notes, setNotes] = useState('')
-  const input = { projectId, workType, start: undated ? null : start, end: undated ? null : end, allocation, notes }
+  const input = { projectId, workType, dueBy: dueBy || null, daysNeeded: Number(days), allocation, notes }
   const error = validateRequest(input)
-  const days = !undated && start && end && end >= start ? workingDaysIn({ start, end }) : 0
 
   return (
     <>
@@ -74,7 +80,7 @@ function NewRequestForm({ defaultRange, onDone }: { defaultRange: { start: ISODa
             <SearchSelectOption value="">Pick a project</SearchSelectOption>
             {projects.map((p) => (
               <SearchSelectOption key={p.id} value={p.id} keywords={p.client?.name}>
-                {p.code} {p.name}
+                {projectOptionLabel(p)}
               </SearchSelectOption>
             ))}
           </SearchSelect>
@@ -100,29 +106,25 @@ function NewRequestForm({ defaultRange, onDone }: { defaultRange: { start: ISODa
               ))}
             </SearchSelect>
           </label>
-          {!undated && (
-            <>
-              <label className={label}>
-                Start
-                <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-              </label>
-              <label className={label}>
-                End
-                <Input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
-              </label>
-            </>
-          )}
+          <label className={label}>
+            Due by
+            <Input type="date" value={dueBy} min={todayISO()} onChange={(e) => setDueBy(e.target.value)} />
+          </label>
+          <label className={label}>
+            Expected days needed
+            <Input type="number" inputMode="numeric" min={1} max={MAX_DAYS_NEEDED} step={1} value={days} onChange={(e) => setDays(e.target.value)} />
+          </label>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={undated} onCheckedChange={(v) => setUndated(v === true)} aria-label="No dates yet" />
-          No dates yet. The director puts it on the schedule.
-        </label>
         <label className={label}>
           Note for the director
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="DI package for the main room after the handoff meeting" rows={3} />
         </label>
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {projectId && error ? error : undated ? `Unscheduled, ${allocation}% when it lands` : days ? `${days} working days at ${allocation}%` : ''}
+          {projectId && error
+            ? error
+            : !error
+              ? `${input.daysNeeded} working ${input.daysNeeded === 1 ? 'day' : 'days'} at ${allocation}%, ${dueBy ? `done by ${formatDate(dueBy, 'EEE, MMM d')}` : 'no due date'}. The director picks the dates.`
+              : ''}
         </p>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onDone}>
@@ -152,8 +154,10 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
   // Every detail of the request can change before booking
   const [projectId, setProjectId] = useState(r.projectId)
   const [workType, setWorkType] = useState<WorkType>(r.workType)
-  const [start, setStart] = useState<ISODate>(r.start ?? '')
-  const [end, setEnd] = useState<ISODate>(r.end ?? '')
+  // Start from dates that finish by the due date, using the days needed
+  const suggested = useMemo(() => suggestRequestDates(r), [r])
+  const [start, setStart] = useState<ISODate>(suggested.start)
+  const [end, setEnd] = useState<ISODate>(suggested.end)
   const [allocation, setAllocation] = useState(r.allocation)
   const [notes, setNotes] = useState(r.notes)
   const edits = useMemo<RequestChanges>(() => {
@@ -179,6 +183,7 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
   const picked = data.find((p) => p.user.id === userId)
   const next = { ...r, ...edits, start: start || null, end: end || null, notes }
   const changes = describeRequestChanges({ projects }, r, next)
+  const late = !!r.dueBy && !!end && end > r.dueBy
   const dateError = !start || !end ? 'Put dates on it to book' : end < start ? 'End date is before the start date' : null
   const code = projects.find((p) => p.id === projectId)?.code ?? r.project.code
 
@@ -189,7 +194,7 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
           Book {workType} for {code}
         </DialogTitle>
         <DialogDescription>
-          {r.requestedBy.name} asked for {r.allocation}%, {r.start ? requestSpan(r) : 'with no dates yet'}. Change anything below, then pick who to book.
+          {r.requestedBy.name} asked for {requestAskText(r).toLowerCase()}, at {r.allocation}%. Change anything below, then pick who to book.
         </DialogDescription>
       </DialogHeader>
       <fieldset className="grid gap-3 rounded-lg border p-3" aria-label="Request details">
@@ -197,10 +202,10 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
         <label className={label}>
           Project
           <SearchSelect value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            {!projects.some((p) => p.id === r.projectId) && <SearchSelectOption value={r.projectId}>{r.project.code} {r.project.name}</SearchSelectOption>}
+            {!projects.some((p) => p.id === r.projectId) && <SearchSelectOption value={r.projectId}>{projectOptionLabel(r.project)}</SearchSelectOption>}
             {projects.map((p) => (
               <SearchSelectOption key={p.id} value={p.id} keywords={p.client?.name}>
-                {p.code} {p.name}
+                {projectOptionLabel(p)}
               </SearchSelectOption>
             ))}
           </SearchSelect>
@@ -237,6 +242,13 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
             <Input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
           </label>
         </div>
+        {start && end && end >= start && (
+          <p className={cn('text-xs', late ? 'text-div-red' : 'text-muted-foreground')} aria-live="polite">
+            {workingDaysIn({ start, end })} working days
+            {r.daysNeeded ? ` of ${r.daysNeeded} asked` : ''}
+            {r.dueBy ? (late ? `, ends after the ${formatDate(r.dueBy, 'MMM d')} due date` : `, done by the ${formatDate(r.dueBy, 'MMM d')} due date`) : ''}
+          </p>
+        )}
         <label className={label}>
           Notes
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
@@ -248,7 +260,6 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
           </div>
         )}
       </fieldset>
-      {!start || !end ? <p className="text-xs text-muted-foreground">No dates yet, so load shows the next two weeks.</p> : null}
       <BookingSuggestion
         requestId={r.id}
         selectedId={userId}

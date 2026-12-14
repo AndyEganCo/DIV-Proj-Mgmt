@@ -1,4 +1,4 @@
-import { daysPast, formatDate, shiftISO, todayISO } from '@/lib/dates'
+import { daysPast, formatDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { DemoDatabase, Id, Issue, PartyRef } from '../types'
 import { rankFreePeople, type FreePerson } from './capacity'
@@ -7,6 +7,7 @@ import { isClosed, issueNumber } from './issues'
 import { highOpenRisks } from './risks'
 import { createRfi, isRfiOpen } from './rfis'
 import { isArrived, shipmentLateness } from './shipping'
+import { suggestRequestDates } from './requests'
 import { milestoneState } from './statusReports'
 
 /**
@@ -291,7 +292,8 @@ export function buildBookingSuggestion(db: DemoDatabase, requestId: Id): Booking
   if (!r) return null
   const ids = new Set(db.assignments.map((a) => a.userId))
   const people = db.users.filter((u) => ids.has(u.id) || u.skills.includes(r.workType))
-  const ranked = rankFreePeople(db, { start: r.start ?? todayISO(), end: r.end ?? shiftISO(todayISO(), 13), workType: r.workType, allocation: r.allocation }, people)
+  const { start, end } = suggestRequestDates(r)
+  const ranked = rankFreePeople(db, { start, end, workType: r.workType, allocation: r.allocation }, people)
   const known = new Set(db.assignments.filter((a) => a.projectId === r.projectId).map((a) => a.userId))
   return pickBooking(ranked, (id) => known.has(id))
 }

@@ -1,6 +1,8 @@
 import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, Location, Organization, Project, User } from '../types'
 import { getCurrentUser, getCurrentUserId, requireAdmin } from './session'
+import { todayISO } from '@/lib/dates'
+import { isInternalProject, withInternalProjects } from '../internalProjects'
 
 export interface ProjectSummary extends Project {
   client: Organization
@@ -20,12 +22,15 @@ function summarize(p: Project): ProjectSummary {
   }
 }
 
-export async function listProjects(opts: { mine?: boolean } = {}): Promise<ProjectSummary[]> {
+/** Projects for lists. The Presales, Internal, Training and Other placeholders only come with internal: true, first. */
+export async function listProjects(opts: { mine?: boolean; internal?: boolean } = {}): Promise<ProjectSummary[]> {
   await latency()
   const db = read()
   const me = getCurrentUserId()
-  const projects = opts.mine && me ? db.projects.filter((p) => db.projectMembers.some((m) => m.projectId === p.id && m.userId === me)) : db.projects
-  return projects.map(summarize)
+  const real = db.projects.filter((p) => !isInternalProject(p.id))
+  const projects = opts.mine && me ? real.filter((p) => db.projectMembers.some((m) => m.projectId === p.id && m.userId === me)) : real
+  const internal = opts.internal ? withInternalProjects(db.projects.filter((p) => isInternalProject(p.id)), (p) => p, todayISO()) : []
+  return [...internal, ...projects].map(summarize)
 }
 
 export async function getProject(id: Id): Promise<ProjectSummary | null> {

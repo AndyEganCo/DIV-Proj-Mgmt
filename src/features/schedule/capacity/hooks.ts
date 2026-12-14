@@ -39,7 +39,7 @@ export const useCandidates = (requestId: Id | null, edits: RequestChanges = {}) 
     placeholderData: (prev) => prev,
   })
 
-export const useRequestProjects = () => useQuery({ queryKey: ['projects', { mine: false }], queryFn: () => listProjects() })
+export const useRequestProjects = () => useQuery({ queryKey: ['projects', { mine: false, internal: true }], queryFn: () => listProjects({ internal: true }) })
 
 const onError = (e: Error) => toast.error(e.message)
 

@@ -33,15 +33,18 @@ describe('requests page', () => {
     expect(read().assignments.some((a) => a.id === booked?.assignmentId)).toBe(true)
   })
 
-  it('edits an unscheduled request while approving: puts dates on it and changes the allocation', async () => {
+  it('edits a request while approving: starts from suggested dates, changes them and the allocation', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/requests', 'u-dana-whitfield')
     const code = read().projects.find((p) => p.id === 'p-p-1057')!.code
     const card = await screen.findByRole('article', { name: `${code} Change Order request` })
-    expect(within(card).getByText('No dates yet')).toBeInTheDocument()
+    expect(within(card).getByText('No date')).toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: /Approve and book/ }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Put dates on it to book')).toBeInTheDocument()
+    // No due date: suggested to start next Monday
+    expect((within(dialog).getByLabelText('Start') as HTMLInputElement).value).not.toBe('')
+    await user.clear(within(dialog).getByLabelText('Start'))
+    await user.clear(within(dialog).getByLabelText('End'))
     const sprint = read()
       .sprints.filter((s) => s.start > new Date().toISOString().slice(0, 10))
       .sort((a, b) => a.start.localeCompare(b.start))[0]
@@ -59,18 +62,28 @@ describe('requests page', () => {
     expect(read().assignments.find((a) => a.id === done.assignmentId)).toMatchObject({ start: sprint.start, end: sprint.end, allocation: 100 })
   })
 
-  it('a PM can send a request with no dates', async () => {
+  it('a PM asks with a due date and days needed, not start and end', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/requests', 'u-marcus-bell')
     await screen.findAllByTestId('request-card')
     await user.click(screen.getByRole('button', { name: /New request/ }))
     const dialog = await screen.findByRole('dialog')
     await selectOption(user, within(dialog).getByLabelText('Project'), 'p-p-1071')
-    await user.click(within(dialog).getByRole('checkbox', { name: 'No dates yet' }))
     expect(within(dialog).queryByLabelText('Start')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('End')).not.toBeInTheDocument()
+    const due = shiftISO(todayISO(), 30)
+    await user.type(within(dialog).getByLabelText('Due by'), due)
+    await user.clear(within(dialog).getByLabelText('Expected days needed'))
+    await user.type(within(dialog).getByLabelText('Expected days needed'), '8')
+    expect(within(dialog).getByText(/^8 working days at 100%, done by/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Send request' }))
     await waitFor(() =>
-      expect(read().assignmentRequests.some((r) => r.projectId === 'p-p-1071' && r.start === null && r.requestedById === 'u-marcus-bell')).toBe(true),
+      expect(read().assignmentRequests.find((r) => r.projectId === 'p-p-1071' && r.daysNeeded === 8)).toMatchObject({
+        start: null,
+        end: null,
+        dueBy: due,
+        daysNeeded: 8,
+      }),
     )
   })
 
