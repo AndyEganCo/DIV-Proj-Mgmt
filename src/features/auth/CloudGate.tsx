@@ -1,0 +1,123 @@
+import { useMutation } from '@tanstack/react-query'
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { DivLogo } from '@/components/DivMark'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
+import { clearCloudError, cloudConfigured, getCloudState, sendSignInLink, startCloud, subscribeCloud } from '@/data/api'
+
+/**
+ * On the beta with Supabase, nothing of the app renders until the person has signed in with an
+ * email link and their projects have loaded. Everywhere else (demo, tests, local beta) it is a
+ * plain pass through.
+ */
+export function CloudGate({ children }: { children: ReactNode }) {
+  if (!cloudConfigured()) return <>{children}</>
+  return <Gate>{children}</Gate>
+}
+
+function Gate({ children }: { children: ReactNode }) {
+  useEffect(() => startCloud(), [])
+  const state = useSyncExternalStore(subscribeCloud, getCloudState)
+  useEffect(() => {
+    if (state.status === 'ready' && state.error) {
+      toast.error(state.error)
+      clearCloudError()
+    }
+  }, [state.status, state.error])
+  if (state.status === 'ready') return <>{children}</>
+  return (
+    <Shell>
+      {state.status === 'signed-out' ? (
+        <SignInForm />
+      ) : state.status === 'error' ? (
+        <div className="grid gap-3">
+          <h1 className="font-display text-2xl font-bold">Could not load your projects</h1>
+          <p className="text-sm text-white/70">{state.error ?? 'Check your connection, then try again.'}</p>
+          <Button className="w-fit" onClick={() => window.location.reload()}>
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 text-white/80" role="status">
+          <Spinner /> Loading your projects
+        </div>
+      )}
+    </Shell>
+  )
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-div-midnight text-white">
+      <header className="flex h-14 shrink-0 items-center bg-div-navy px-4 md:px-8">
+        <DivLogo product="Project Hub" />
+      </header>
+      <main className="flex flex-1 justify-center px-4 py-10 md:py-16">
+        <div className="w-full max-w-md">{children}</div>
+      </main>
+    </div>
+  )
+}
+
+function SignInForm() {
+  const id = useId()
+  const [email, setEmail] = useState('')
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const send = useMutation({
+    mutationFn: () => sendSignInLink(email),
+    onSuccess: () => setSentTo(email.trim().toLowerCase()),
+  })
+  if (sentTo)
+    return (
+      <div className="grid gap-3">
+        <h1 className="font-display text-2xl font-bold">Check your email</h1>
+        <p className="text-sm text-white/70">
+          If {sentTo} has access, a sign in link is on its way. Open it on this device and in this browser. The link works once and expires within the hour.
+        </p>
+        <Button variant="outline" className="w-fit border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={() => setSentTo(null)}>
+          Use another address
+        </Button>
+      </div>
+    )
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        send.mutate()
+      }}
+    >
+      <div>
+        <h1 className="font-display text-2xl font-bold">Sign in</h1>
+        <p className="mt-1 text-sm text-white/70">Enter your work email. We send you a link, no password needed. Ask your admin if you need access.</p>
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-email`} className="text-sm font-medium">
+          Email
+        </label>
+        <Input
+          id={`${id}-email`}
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="border-white/20 bg-white/[0.06] text-white placeholder:text-white/40"
+          placeholder="name@onediversified.com"
+        />
+      </div>
+      {send.error && (
+        <p role="alert" className="text-sm text-div-orange">
+          {send.error.message}
+        </p>
+      )}
+      <Button type="submit" className="w-fit" disabled={send.isPending}>
+        Email me a sign in link
+      </Button>
+    </form>
+  )
+}

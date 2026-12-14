@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -62,11 +63,13 @@ function TeamCard({ project }: { project: ProjectSummary }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <SyncNote
-          source="D365"
-          detail={`Project ${project.number} and its PM come from D365. Team roles are set here.`}
-          onSync={() => syncTeamFromD365(project.id)}
-        />
+        {featureOn('d365Sync') && (
+          <SyncNote
+            source="D365"
+            detail={`Project ${project.number} and its PM come from D365. Team roles are set here.`}
+            onSync={() => syncTeamFromD365(project.id)}
+          />
+        )}
         <ul className="divide-y rounded-2xl border">
           {isLoading && Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="m-3 h-8" />)}
           {sorted.map((m) => {

@@ -7,11 +7,16 @@ import { signInAs } from '@/data/api'
 import { buildBetaSeed, buildSeed, DB_VERSION } from '@/data/seed'
 import { resetDemo, upgradeBeta } from '@/data/store'
 import { PROJECT_TABS, splitProjectTabs } from '@/features/projects/tabs'
+import { setEditionForTests } from '@/lib/edition'
 
 const betaOn = (key: keyof typeof FEATURES) => featureOnIn('beta', key)
 
+afterEach(() => setEditionForTests('demo'))
+
+/** The app as the beta builds it: its routes, and its screens with switched off features hidden. */
 async function renderBeta(path: string) {
   resetDemo()
+  setEditionForTests('beta')
   await signInAs('u-andy-egan')
   const router = createMemoryRouter(buildRoutes('beta'), { initialEntries: [path] })
   render(
@@ -25,7 +30,7 @@ async function renderBeta(path: string) {
 describe('beta feature switches', () => {
   it('starts with only the issue tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
-    expect(on.sort()).toEqual(['issueImport', 'issues'])
+    expect(on.sort()).toEqual(['admin', 'issueImport', 'issues'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
   })
 
@@ -45,7 +50,7 @@ describe('beta feature switches', () => {
     expect(splitProjectTabs('pm', null, () => true).primary.length + splitProjectTabs('pm', null, () => true).more.length).toBe(PROJECT_TABS.length)
   })
 
-  it.each(['/', '/home', '/dashboard', '/projects', '/schedule', '/admin', '/portal', '/tracker', '/tracker/projects/x', '/sign-in', '/nope'])(
+  it.each(['/', '/home', '/dashboard', '/projects', '/schedule', '/portal', '/timesheets', '/outbox', '/about', '/tracker', '/tracker/projects/x', '/sign-in', '/nope'])(
     'sends %s to the issue list on the beta',
     async (path) => {
       const router = await renderBeta(path)
@@ -53,6 +58,13 @@ describe('beta feature switches', () => {
       expect(router.state.location.pathname).toBe('/issues')
     },
   )
+
+  it('gives admins project teams only, with no D365 sync', async () => {
+    await renderBeta('/admin?tab=lists')
+    expect(await screen.findByRole('heading', { name: 'Project teams' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Lists/ })).toBeNull()
+    expect(screen.queryByText(/Sync from D365/i)).toBeNull()
+  })
 
   it('sends a switched off project tab to the project issues', async () => {
     const router = await renderBeta('/projects/p-p-1042/rfis')

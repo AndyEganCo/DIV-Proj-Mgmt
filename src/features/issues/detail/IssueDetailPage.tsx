@@ -99,7 +99,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="grid min-w-0 content-start gap-6">
           <Description detail={detail} />
-          <IssuePhotos issueId={issue.id} />
+          {featureOn('issuePhotos') && <IssuePhotos issueId={issue.id} />}
           <Card className="gap-4 rounded-3xl">
             <Tabs defaultValue="updates">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2">
