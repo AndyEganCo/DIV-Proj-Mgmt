@@ -166,7 +166,7 @@ export function RequestsPage() {
             <CalendarPlus /> New request
           </Button>
         }
-      />
+      >
       <p className="text-xs text-muted-foreground">
         {approver
           ? `${pending.length} ${pending.length === 1 ? 'request waits' : 'requests wait'} on you. Approve by picking who to book.`
@@ -189,6 +189,7 @@ export function RequestsPage() {
           </button>
         ))}
       </div>
+      </ScheduleHeader>
 
       {view === 'moves' ? (
         <MoveRequestList moves={moves} />

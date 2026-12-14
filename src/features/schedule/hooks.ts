@@ -13,6 +13,13 @@ import {
   getMyViewScope,
   copyAssignmentsForward,
   createAssignment,
+  duplicateRange,
+  insertAssignment,
+  placeLike,
+  splitAssignment,
+  undoBookingChange,
+  type BookingChange,
+  type InsertPlan,
   getRoleTimeline,
   deleteAssignment,
   getAssignmentActivity,
@@ -29,7 +36,7 @@ import {
   type ScheduleBoard,
   type ScheduledAssignment,
 } from '@/data/api'
-import type { Assignment, Id } from '@/data/types'
+import type { Assignment, Id, ISODate } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import type { DragMode } from './Timeline'
 
@@ -53,6 +60,18 @@ export const useAssignmentActivity = (id: Id | undefined) =>
     queryFn: () => getAssignmentActivity(id!),
     enabled: !!id,
   })
+
+/** What copy keeps of a booking: everything but the person, dates and progress */
+export type BookingCopy = Pick<Assignment, 'projectId' | 'workType' | 'title' | 'allocation' | 'onSite' | 'notes' | 'start' | 'end'>
+
+const copyInput = (a: BookingCopy) => ({
+  projectId: a.projectId,
+  workType: a.workType,
+  title: a.title,
+  allocation: a.allocation,
+  onSite: a.onSite,
+  notes: a.notes,
+})
 
 const span = (a: Pick<Assignment, 'start' | 'end'>) => `${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`
 
@@ -91,22 +110,29 @@ export function useBoardEdits() {
   const undoDates = useCallback(
     (before: Assignment) => {
       placeBar(before.id, before)
-      updateAssignment(before.id, { start: before.start, end: before.end })
-        .then(() => toast('Change undone', { description: `${before.title} is back to ${span(before)}` }))
+      updateAssignment(before.id, { start: before.start, end: before.end, userId: before.userId })
+        .then(() => toast('Change undone', { description: `${before.title} is back with ${userName(before.userId)}, ${span(before)}` }))
         .catch(errorToast)
     },
     [placeBar],
   )
 
+  /** A dragged bar: new dates, and a new person when it was dropped on someone else's row */
   const drop = useCallback(
-    (a: ScheduledAssignment, mode: DragMode, days: number) => {
+    (a: ScheduledAssignment, mode: DragMode, days: number, toUserId?: Id) => {
       const range = mode === 'move' ? shiftRange(a, days) : resizeRange(a, mode, days)
-      if (range.start === a.start && range.end === a.end) return
-      placeBar(a.id, range)
+      const reassign = !!toUserId && toUserId !== a.userId
+      if (!reassign && range.start === a.start && range.end === a.end) return
+      const patch: AssignmentPatch = reassign ? { ...range, userId: toUserId } : range
+      placeBar(a.id, patch)
       move(
-        { id: a.id, patch: range },
+        { id: a.id, patch },
         {
-          onSuccess: (r) => announce(mode === 'move' ? 'Booking moved' : 'Dates changed', r, { label: 'Undo', onClick: () => undoDates(a) }),
+          onSuccess: (r) =>
+            announce(reassign ? `Booking moved to ${userName(r.assignment.userId)}` : mode === 'move' ? 'Booking moved' : 'Dates changed', r, {
+              label: 'Undo',
+              onClick: () => undoDates(a),
+            }),
           onError: (e) => {
             placeBar(a.id, a)
             errorToast(e)
@@ -206,9 +232,82 @@ export function useBoardEdits() {
     [copyAsync],
   )
 
+  const undoChange = useCallback(
+    (change: BookingChange, what: string) =>
+      undoBookingChange(change)
+        .then(() => toast(`${what} undone`))
+        .catch(errorToast),
+    [],
+  )
+
+  /** Cut a booking in two at a day */
+  const split = useCallback(
+    async (a: ScheduledAssignment, day: ISODate) => {
+      try {
+        const change = await splitAssignment(a.id, day)
+        const [first] = change.updated
+        const [second] = change.created
+        toast.success('Task split', {
+          description: `${a.title}: ${span(first)} and ${span(second)}`,
+          action: { label: 'Undo', onClick: () => undoChange(change, 'Split') },
+        })
+        return change
+      } catch (e) {
+        errorToast(e)
+        throw e
+      }
+    },
+    [undoChange],
+  )
+
+  /** Book a task in the middle of someone's work, pushing later work out */
+  const insert = useCallback(
+    async (input: AssignmentInput, plan: InsertPlan) => {
+      try {
+        const change = await insertAssignment(input, plan)
+        const task = change.created[0]
+        const moved = change.before.length
+        const warning = overbookingMessage(change.overbooked)
+        const description = [`${userName(task.userId)}, ${span(task)}`, moved ? `${moved} ${moved === 1 ? 'booking' : 'bookings'} pushed later` : '', warning ?? '']
+          .filter(Boolean)
+          .join('. ')
+        ;(warning ? toast.warning : toast.success)('Task inserted', { description, action: { label: 'Undo', onClick: () => undoChange(change, 'Insert') } })
+        return change
+      } catch (e) {
+        errorToast(e)
+        throw e
+      }
+    },
+    [undoChange],
+  )
+
+  /** A copy of a booking on this person, starting on this day, same working length */
+  const pasteAt = useCallback(
+    async (src: BookingCopy, userId: Id, day: ISODate, title = 'Pasted') => {
+      try {
+        const r = await createAsync({ ...copyInput(src), userId, ...placeLike(src, day) })
+        announce(title, r, {
+          label: 'Undo',
+          onClick: () =>
+            deleteAssignment(r.assignment.id)
+              .then(() => toast(`${title === 'Pasted' ? 'Paste' : title} undone`))
+              .catch(errorToast),
+        })
+        return r
+      } catch (e) {
+        errorToast(e)
+        throw e
+      }
+    },
+    [createAsync],
+  )
+
+  /** A copy right after the original, same person and length */
+  const duplicate = useCallback((a: ScheduledAssignment) => pasteAt(a, a.userId, duplicateRange(a).start, 'Duplicated'), [pasteAt])
+
   return useMemo(
-    () => ({ drop, save, book, unbook, patch, copyForward, saving: updating || creating, removing, copying }),
-    [drop, save, book, unbook, patch, copyForward, updating, creating, removing, copying],
+    () => ({ drop, save, book, unbook, patch, copyForward, split, insert, pasteAt, duplicate, saving: updating || creating, removing, copying }),
+    [drop, save, book, unbook, patch, copyForward, split, insert, pasteAt, duplicate, updating, creating, removing, copying],
   )
 }
 

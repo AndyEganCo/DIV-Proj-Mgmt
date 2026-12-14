@@ -1,19 +1,20 @@
-import { Columns3, Download, List, SearchX } from 'lucide-react'
+import { Columns3, Download, List, SearchX, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { featureOn } from '@/app/features'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import { BOARD_GROUPS, getCurrentUserId, type BoardGroupBy, type IssueRowScope } from '@/data/api'
+import { BOARD_GROUPS, canDeleteIssue, getCurrentUserId, type BoardGroupBy, type IssueRow, type IssueRowScope } from '@/data/api'
 import { cn } from '@/lib/utils'
-import { useExportIssues, useIssueColumns, useIssueQuery, useIssueRows } from './hooks'
+import { DeleteIssuesDialog } from './DeleteIssuesDialog'
+import { useDeleteRights, useExportIssues, useIssueColumns, useIssueQuery, useIssueRows } from './hooks'
 import { GROUP_LABELS } from './board'
 import { IssueBoard } from './IssueBoard'
 import { IssueFilterBar } from './IssueFilterBar'
-import { IssueTable } from './IssueTable'
-import { facetOptions, hasFilters, matchesState, runIssueQuery, SAVED_VIEWS, viewRows, type IssueLayout, type SavedViewId } from './query'
+import { IssueTable, type RowSelection } from './IssueTable'
+import { displayNumber, facetOptions, hasFilters, matchesState, runIssueQuery, SAVED_VIEWS, viewRows, type IssueLayout, type SavedViewId } from './query'
 
 /**
  * Saved views, filters and the issue table or board for one project or for every
@@ -34,6 +35,26 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
     [all, me],
   )
   const pastDue = result.filter((r) => (r.pastDueDays ?? 0) > 0).length
+
+  // Bulk delete: tick rows in the list layout (desktop), then delete them in one go
+  const { data: rights } = useDeleteRights()
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const can = useMemo(() => (r: IssueRow) => !!rights && canDeleteIssue(rights, r), [rights])
+  const chosen = result.filter((r) => ticked.has(r.id) && can(r))
+  const [deleting, setDeleting] = useState(false)
+  const selection: RowSelection | undefined =
+    rights && result.some(can)
+      ? {
+          can,
+          selected: ticked,
+          onChange: (ids, on) =>
+            setTicked((prev) => {
+              const next = new Set(prev)
+              ids.forEach((id) => (on ? next.add(id) : next.delete(id)))
+              return next
+            }),
+        }
+      : undefined
   const filtered = hasFilters(query)
   const board = query.layout === 'board'
 
@@ -127,6 +148,18 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
                 Clear filters
               </Button>
             )}
+            {!board && chosen.length > 0 && (
+              <>
+                <span className="text-foreground">{chosen.length} selected</span>
+                <Button variant="ghost" size="sm" onClick={() => setTicked(new Set())}>
+                  Clear selection
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setDeleting(true)}>
+                  <Trash2 aria-hidden />
+                  Delete {chosen.length}
+                </Button>
+              </>
+            )}
             {featureOn('issueExport') && <ExportButton scope={scope} ids={result.map((r) => r.id)} />}
             {board && <GroupPicker value={query.group} onChange={(group) => update({ group })} />}
             <LayoutToggle value={query.layout} onChange={(layout) => update({ layout })} />
@@ -134,8 +167,14 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
           {board ? (
             <IssueBoard rows={result} groupBy={query.group} withProject={allProjects} projectId={scope.projectId} state={query.state} />
           ) : (
-            <IssueTable rows={result} columns={columns} withProject={allProjects} sort={query.sort} dir={query.dir} onSort={onSort} />
+            <IssueTable rows={result} columns={columns} withProject={allProjects} sort={query.sort} dir={query.dir} onSort={onSort} selection={selection} />
           )}
+          <DeleteIssuesDialog
+            issues={chosen.map((r) => ({ id: r.id, label: displayNumber(r, allProjects), title: r.title }))}
+            open={deleting}
+            onOpenChange={setDeleting}
+            onDeleted={() => setTicked(new Set())}
+          />
         </>
       )}
     </div>

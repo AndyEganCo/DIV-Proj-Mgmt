@@ -243,6 +243,8 @@ function describe(db: DemoDatabase, a: ActivityEntry): HistoryEntry {
   const newText = readableValue(db, a.field, a.newValue)
   let summary: string
   if (a.action === 'created') summary = 'logged this issue'
+  else if (a.action === 'deleted') summary = 'deleted this issue'
+  else if (a.action === 'restored') summary = 'restored this issue'
   else if (a.action === 'people') summary = newText ? `added ${newText} as ${fieldLabel?.toLowerCase()}` : `removed ${oldText} from ${fieldLabel?.toLowerCase()}`
   else if (a.field === 'description') summary = 'edited the description'
   else if (a.field) summary = `changed ${fieldLabel}${oldText ? ` from ${oldText}` : ''} to ${newText ?? 'blank'}`

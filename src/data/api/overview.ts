@@ -313,6 +313,7 @@ function recentActivity(db: DemoDatabase, issues: Issue[], userById: (id: Id) =>
   const describe = (a: ActivityEntry, issue: Issue): Pick<ActivityItem, 'summary' | 'kind'> => {
     const ref = issueNumber(issue.seq)
     if (a.action === 'created') return { kind: 'created', summary: `logged ${ref}` }
+    if (a.action === 'restored') return { kind: 'updated', summary: `restored ${ref}` }
     if (a.field === 'status') {
       if (a.newValue === 'Complete') return { kind: 'status', summary: `closed ${ref}` }
       if (a.newValue === 'Cancelled') return { kind: 'status', summary: `cancelled ${ref}` }

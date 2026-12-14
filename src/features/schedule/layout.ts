@@ -157,6 +157,18 @@ export function packLanes<T extends { id: string; start: ISODate; end: ISODate }
   return { lanes, count: Math.max(1, laneEnds.length) }
 }
 
+/**
+ * The first lane where a range fits without covering another bar, for the
+ * preview of a bar carried in from another row. 0 when every lane is busy.
+ */
+export function freeLane(items: { id: string; start: ISODate; end: ISODate }[], lanes: Map<string, number>, range: { start: ISODate; end: ISODate }) {
+  const count = Math.max(1, ...[...lanes.values()].map((l) => l + 1))
+  for (let lane = 0; lane < count; lane++) {
+    if (!items.some((i) => lanes.get(i.id) === lane && i.start <= range.end && range.start <= i.end)) return lane
+  }
+  return 0
+}
+
 export function rowHeight(lanes: number, lanePx = LANE_PX) {
   return ROW_PAD * 2 + lanes * lanePx + (lanes - 1) * LANE_GAP
 }

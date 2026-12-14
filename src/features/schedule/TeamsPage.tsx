@@ -184,8 +184,7 @@ export function TeamsPage() {
 
   return (
     <div className="space-y-4">
-      <ScheduleHeader />
-
+      <ScheduleHeader>
       {/* Same toolbar as the Schedule tab: Today and the view on the left, search and filters on the right */}
       <div className="flex flex-wrap items-center gap-2">
         {view === 'timeline' && range && (
@@ -246,6 +245,7 @@ export function TeamsPage() {
           </span>
         ))}
       </div>
+      </ScheduleHeader>
 
       {isLoading || !data || !range ? (
         <Skeleton className="h-[28rem] rounded-xl" />
