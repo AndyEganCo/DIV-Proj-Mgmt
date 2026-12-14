@@ -65,3 +65,11 @@ triggers queue one email per person in `private.email_jobs`
 - The function deploys its own copy of `src/emails/{layout,notifications,jobs}.ts` in its `emails/`
   folder. `npm run emails:build` refreshes it; a test fails if the copies drift.
 - Tests: `supabase/tests/email_test.sql` (run by `npm run test:rls`), `src/emails/__tests__/jobs.test.ts`.
+
+### Who can get issue emails (rollout guard)
+
+Nobody gets an issue email unless they have a row in `public.email_allowed`. It is separate from admin rights and from the sign in switch. Only admins can add or remove rows (RLS); everyone else can see only their own row. The check runs when an email is queued and again when the sender claims it, so removing a person stops emails already waiting. To turn email on for someone before the admin screen has a switch, run in the Supabase SQL editor:
+
+    insert into public.email_allowed (user_id) select id from public.profiles where email = 'name@onediversified.com';
+
+To lift the guard for everyone later, drop the `join public.email_allowed` line from `private.email_can_receive` in a new migration.

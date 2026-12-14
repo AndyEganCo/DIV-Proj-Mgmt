@@ -33,6 +33,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e4', 'out.e@onediversified.com'),
   ('00000000-0000-0000-0000-0000000000e5', 'off.e@onediversified.com');
 insert into auth.users (id, email, banned_until) values ('00000000-0000-0000-0000-0000000000e6', 'ban.e@onediversified.com', now() + interval '100 years');
+-- e7 is a project member nobody turned email on for
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e7', 'noemail.e@onediversified.com');
 update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-0000000000e1';
 update public.profiles set data = data || '{"signInOff": true}' where id = '00000000-0000-0000-0000-0000000000e5';
 
@@ -42,8 +44,21 @@ insert into public.project_members (id, data) values
   ('p-e:2', '{"projectId":"p-e","userId":"00000000-0000-0000-0000-0000000000e2"}'),
   ('p-e:3', '{"projectId":"p-e","userId":"00000000-0000-0000-0000-0000000000e3"}'),
   ('p-e:5', '{"projectId":"p-e","userId":"00000000-0000-0000-0000-0000000000e5"}'),
-  ('p-e:6', '{"projectId":"p-e","userId":"00000000-0000-0000-0000-0000000000e6"}');
+  ('p-e:6', '{"projectId":"p-e","userId":"00000000-0000-0000-0000-0000000000e6"}'),
+  ('p-e:7', '{"projectId":"p-e","userId":"00000000-0000-0000-0000-0000000000e7"}');
+-- Rollout guard: only people an admin turned email on for get any
+insert into public.email_allowed (user_id) values
+  ('00000000-0000-0000-0000-0000000000e1'), ('00000000-0000-0000-0000-0000000000e2'), ('00000000-0000-0000-0000-0000000000e3'),
+  ('00000000-0000-0000-0000-0000000000e5'), ('00000000-0000-0000-0000-0000000000e6');
+select pg_temp.expect((select count(*) from public.email_allowed) = 5, 'admin turns email on for people');
+select pg_temp.expect((select added_by from public.email_allowed where user_id = '00000000-0000-0000-0000-0000000000e2') = '00000000-0000-0000-0000-0000000000e1', 'the server records which admin turned it on');
 reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect_fail($$insert into public.email_allowed (user_id) values ('00000000-0000-0000-0000-0000000000e7')$$, 'member turns email on for someone');
+delete from public.email_allowed where user_id = '00000000-0000-0000-0000-0000000000e3';
+select pg_temp.expect((select count(*) from public.email_allowed) = 1, 'member sees only their own email switch');
+reset role;
+select pg_temp.expect((select count(*) from public.email_allowed) = 5, 'member cannot turn email off for someone');
 
 -- ---------- created: the PM logs an issue for the admin to own and assigns it to themselves
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
@@ -61,6 +76,7 @@ select pg_temp.expect_fail($$select private.email_worker_token()$$, 'member read
 reset role;
 set role anon;
 select pg_temp.expect_fail('select * from public.notification_prefs', 'anon reads settings');
+select pg_temp.expect_fail('select * from public.email_allowed', 'anon reads who gets email');
 select pg_temp.expect_fail($$select public.email_jobs_claim('x')$$, 'anon claims emails');
 reset role;
 
@@ -71,10 +87,11 @@ select pg_temp.expect((select count(*) from public.issues where id = 'i-e1') = 1
 update public.issues set data = data || '{"assigneeId":"00000000-0000-0000-0000-0000000000e5"}' where id = 'i-e1';
 update public.issues set data = data || '{"assigneeId":"00000000-0000-0000-0000-0000000000e6"}' where id = 'i-e1';
 update public.issues set data = data || '{"assigneeId":"contact-17"}' where id = 'i-e1';
+update public.issues set data = data || '{"assigneeId":"00000000-0000-0000-0000-0000000000e7"}' where id = 'i-e1';
 update public.issues set data = data || '{"assigneeId":"00000000-0000-0000-0000-0000000000e3","title":"FOH rack power circuit"}' where id = 'i-e1';
 update public.issues set data = data || '{"title":"FOH rack power, dedicated circuit"}' where id = 'i-e1';
 reset role;
-select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,created:1', 'assigned only to the DE: not the outsider, sign in off, banned or a contact, and not on other edits');
+select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,created:1', 'assigned only to the DE: not the outsider, sign in off, banned, a contact or someone without email turned on, and not on other edits');
 
 -- ---------- status: owner and assignee, not the person who changed it; opted out people skipped
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e3');
