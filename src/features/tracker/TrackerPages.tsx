@@ -1,16 +1,10 @@
-import { Navigate, Outlet, useLocation, useParams, useSearchParams } from 'react-router'
+import { Navigate, Outlet, useParams, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ImportTrackerButton } from '@/features/issue-import/ImportTrackerButton'
 import { IssueList } from '@/features/issues/IssueList'
 import { useProject } from '@/features/projects/hooks'
 import { TRACKER_BASE } from './base'
-
-/** / sends people to the tracker, keeping ?new=issue and any other query. */
-export function TrackerRedirect() {
-  const { search } = useLocation()
-  return <Navigate to={`${TRACKER_BASE}${search}`} replace />
-}
 
 /** Excel import shows once the list is narrowed to one project. */
 function ImportForFilteredProject() {

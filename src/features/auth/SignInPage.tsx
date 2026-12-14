@@ -79,7 +79,7 @@ export function SignInPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const from = (location.state as { from?: string } | null)?.from ?? '/home'
 
   const go = async (userId: string) => {
     setTourStep(null)

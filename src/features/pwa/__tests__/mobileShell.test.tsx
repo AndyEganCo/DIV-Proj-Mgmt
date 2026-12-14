@@ -28,7 +28,7 @@ describe('mobile app shell', () => {
   })
 
   it('opens the new issue form from the home screen shortcut link', async () => {
-    await renderApp('/?new=issue')
+    await renderApp('/home?new=issue')
     expect(await within(await screen.findByRole('dialog')).findByText(/Title is all you need/)).toBeInTheDocument()
   })
 

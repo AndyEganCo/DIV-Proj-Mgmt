@@ -1,19 +1,40 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { getCurrentUserId } from '@/data/api'
 import { renderApp } from '@/test/render'
+
+describe('start page', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('offers the issue tracker on its own or the full Project Hub', async () => {
+    await renderApp('/', null)
+    expect(await screen.findByRole('heading', { name: 'Where do you want to start?' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Issue tracker/ })).toHaveAttribute('href', '/tracker')
+    expect(screen.getByRole('link', { name: /Project Hub/ })).toHaveAttribute('href', '/home')
+  })
+})
 
 describe('standalone issue tracker', () => {
   beforeEach(() => localStorage.clear())
 
-  it('is the home page after sign in, without the full app nav', async () => {
-    await renderApp('/')
+  it('signs in a demo person by itself and links to no other page', async () => {
+    await renderApp('/tracker', null)
     expect(await screen.findByRole('heading', { name: 'Issues' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Team schedule/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'See the full Project Hub' })).toHaveAttribute('href', '/home')
+    expect(getCurrentUserId()).toBe('u-marcus-bell')
     expect(await screen.findByTestId('issue-table')).toBeInTheDocument()
+    screen.getAllByRole('link').forEach((a) => expect(a.getAttribute('href')).toMatch(/^\/tracker/))
   })
 
-  it('opens an issue inside the tracker and links back to its project', async () => {
+  it('switches person in place from the account menu', async () => {
+    const user = userEvent.setup()
+    await renderApp('/tracker')
+    await user.click(await screen.findByRole('button', { name: 'Account' }))
+    expect(screen.queryByText(/Project Hub/)).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('menuitem', { name: /Wes Harlan/ }))
+    expect(getCurrentUserId()).toBe('u-wes-harlan')
+  })
+
+  it('opens an issue inside the tracker with no links out', async () => {
     const user = userEvent.setup()
     await renderApp('/tracker')
     const table = await screen.findByTestId('issue-table')
@@ -22,7 +43,7 @@ describe('standalone issue tracker', () => {
     await user.click(first)
     const back = await screen.findByRole('link', { name: /All issues on this project/ })
     expect(back.getAttribute('href')).toMatch(/^\/tracker\?project=/)
-    expect(screen.queryByText('Show on the floor plan')).not.toBeInTheDocument()
+    screen.getAllByRole('link').forEach((a) => expect(a.getAttribute('href')).toMatch(/^\/tracker/))
   })
 
   it('shows Excel import once one project is picked', async () => {
@@ -30,8 +51,8 @@ describe('standalone issue tracker', () => {
     expect(await screen.findByRole('button', { name: /Import from Excel/ })).toBeInTheDocument()
   })
 
-  it('keeps the new issue shortcut working from the root', async () => {
-    await renderApp('/?new=issue')
+  it('opens the new issue form from the link', async () => {
+    await renderApp('/tracker?new=issue')
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 

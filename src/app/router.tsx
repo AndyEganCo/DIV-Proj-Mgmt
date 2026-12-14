@@ -70,7 +70,8 @@ import { ChangeOrderPage } from '@/features/change-orders/ChangeOrderPage'
 import { ChangeOrdersTab } from '@/features/change-orders/ChangeOrdersTab'
 import { PortalChangeOrderPage } from '@/features/change-orders/PortalChangeOrderPage'
 import { TrackerLayout } from '@/features/tracker/TrackerLayout'
-import { TrackerHomePage, TrackerProjectOutlet, TrackerRedirect } from '@/features/tracker/TrackerPages'
+import { StartPage } from '@/features/tracker/StartPage'
+import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -82,6 +83,22 @@ export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
   // Portal invite link from the email. Works before sign in.
   { path: '/invite/:token', element: <InvitePage /> },
+  // First screen after the site password: issue tracker on its own, or the full Project Hub
+  { index: true, element: <StartPage /> },
+  // Path 1: the standalone issue tracker. It signs in a demo person itself and links nowhere else.
+  {
+    path: '/tracker',
+    element: <TrackerLayout />,
+    children: [
+      { index: true, element: <TrackerHomePage /> },
+      {
+        path: 'projects/:projectId',
+        element: <TrackerProjectOutlet />,
+        children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
+      },
+      { path: '*', element: <Navigate to="/tracker" replace /> },
+    ],
+  },
   {
     element: <RequireAuth />,
     children: [
@@ -92,21 +109,6 @@ export const routes: RouteObject[] = [
       { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> },
       // QR label target on a rack or room door, built for a phone
       { path: 'scan/:kind/:targetId', element: <ScanPage /> },
-      // The standalone issue tracker is the home page. The full Project Hub starts at /home.
-      { index: true, element: <TrackerRedirect /> },
-      {
-        path: 'tracker',
-        element: <TrackerLayout />,
-        children: [
-          { index: true, element: <TrackerHomePage /> },
-          {
-            path: 'projects/:projectId',
-            element: <TrackerProjectOutlet />,
-            children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
-          },
-          { path: '*', element: <Navigate to="/tracker" replace /> },
-        ],
-      },
       // Client portal: client accounts only, with its own lighter chrome
       {
         path: 'portal',
@@ -191,7 +193,7 @@ export const routes: RouteObject[] = [
           { path: 'outbox', element: <OutboxPage /> },
           { path: 'about', element: <AboutPage /> },
           { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
-          { path: '*', element: <Navigate to="/" replace /> },
+          { path: '*', element: <Navigate to="/home" replace /> },
         ],
       },
     ],

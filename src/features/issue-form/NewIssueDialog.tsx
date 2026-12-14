@@ -21,6 +21,7 @@ import { PhotoStrip } from '../issue-photos/IssuePhotos'
 import { useCreateIssueWithPhotos, useFormProjects, useLocations, useLookup, useProjectMembers } from './hooks'
 import { VoiceCapture } from './VoiceCapture'
 import { emptyIssueForm, issueFormSchema, toNewIssue, type IssueFormValues } from './schema'
+import { useTrackerBase } from '@/features/tracker/base'
 
 const selectClass = 'h-10 w-full py-1.5 text-base md:h-9 md:text-sm'
 
@@ -142,12 +143,13 @@ function LoadedForm({
   const { data: systems = [] } = useLookup('system', selectedProject)
   const { data: areas = [] } = useLookup('activityArea', selectedProject)
   const allProjects = [...projects.mine, ...projects.other]
+  const trackerBase = useTrackerBase()
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       const { issue, failed } = await create.mutateAsync({ issue: toNewIssue(values), photos })
       const project = allProjects.find((p) => p.id === issue.projectId)
-      const link = `/projects/${issue.projectId}/issues/${issue.id}`
+      const link = `${trackerBase}/projects/${issue.projectId}/issues/${issue.id}`
       onDone()
       toast.success(`${project?.code ?? ''} ${issueNumber(issue.seq)} logged`.trim(), {
         description: issue.title,
