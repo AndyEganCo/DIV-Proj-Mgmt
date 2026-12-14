@@ -77,6 +77,7 @@ import { TrackerLayout } from '@/features/tracker/TrackerLayout'
 import { StartPage } from '@/features/tracker/StartPage'
 import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
+import { RouteError } from './RouteError'
 import { edition as currentEdition, type Edition } from '@/lib/edition'
 import { featureOnIn, homePathIn, type FeatureKey } from './features'
 import { RequireAuth } from './RequireAuth'
@@ -198,7 +199,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
         ],
       },
     ],
-    [null, { element: <AppLayout />, children: appChildren }],
+    [null, { element: <AppLayout />, children: [{ errorElement: <RouteError />, children: appChildren }] }],
   ])
 
   // The demo opens on a choice: the standalone issue tracker or the full Project Hub.

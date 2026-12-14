@@ -5,6 +5,7 @@ import { hydrate, onWrite, read, switchToCloudStore } from '../store'
 import type { DemoDatabase, User } from '../types'
 import { sprintsAround } from '../api/scheduleMath'
 import { todayISO } from '@/lib/dates'
+import { NORMALIZED_TABLES, normalizeRow } from './normalize'
 import { CLOUD_TABLES, diff, snapshotOf, type CloudRow, type Snapshot } from './tables'
 
 /**
@@ -95,8 +96,8 @@ export async function loadFromCloud(): Promise<DemoDatabase> {
       db.projectDirectory = rows.map((r) => ({ id: String(r.id), number: String(r.number), name: String(r.name), clientName: (r.client_name as string | null) ?? null }))
     }),
     ...CLOUD_TABLES.filter((t) => !t.updateOnly).map(async (t) => {
-      const rows = await fetchAll(t.table, 'id, data')
-      ;(db[t.key] as unknown[]) = rows.map((r) => r.data)
+      const rows = await fetchAll(t.table, NORMALIZED_TABLES.has(t.table) ? 'id, data, created_at, updated_at' : 'id, data')
+      ;(db[t.key] as unknown[]) = rows.map((r) => normalizeRow(t.table, r.data, r))
     }),
   ])
   return db
