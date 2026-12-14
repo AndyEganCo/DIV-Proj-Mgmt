@@ -290,10 +290,8 @@ describe('zoom', () => {
     fireEvent.pointerUp(line, { clientX: 640, pointerId: 9 })
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX / 2 + 10))
 
-    await user.click(screen.getByRole('button', { name: 'Filters' }))
-    await user.click(await screen.findByRole('button', { name: 'Month' }))
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The zoom presets sit in the main toolbar
+    await user.click(within(screen.getByRole('group', { name: 'Zoom' })).getByRole('button', { name: 'Month' }))
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuetext', 'Month view')
     screen.getByRole('slider', { name: /Zoom the timeline/ }).focus()
     await user.keyboard('{ArrowRight}')

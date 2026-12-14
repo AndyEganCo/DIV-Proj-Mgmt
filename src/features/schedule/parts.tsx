@@ -102,11 +102,14 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  itemClassName,
 }: {
   value: T
   options: { value: T; label: ReactNode }[]
   onChange: (v: T) => void
   label: string
+  /** Extra classes for each option, for a tighter switch in a toolbar */
+  itemClassName?: string
 }) {
   return (
     <div className="inline-flex w-fit rounded-lg border p-0.5" role="group" aria-label={label}>
@@ -119,6 +122,7 @@ export function Segmented<T extends string>({
           className={cn(
             'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground transition hover:text-foreground',
             value === o.value && 'bg-secondary text-foreground',
+            itemClassName,
           )}
         >
           {o.label}
