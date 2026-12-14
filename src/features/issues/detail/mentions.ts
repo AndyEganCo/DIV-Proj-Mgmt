@@ -36,17 +36,39 @@ export function insertMention(text: string, start: number, caret: number, person
   return { text: text.slice(0, start) + insert + rest, caret: start + insert.length + (rest.startsWith(' ') ? 1 : 0) }
 }
 
-/** Ids of people whose "@Full Name" is still in the body. */
-export function mentionIdsIn(body: string, people: Mentionable[]): string[] {
-  return people.filter((p) => body.includes(`@${p.name}`)).map((p) => p.id)
+/**
+ * What can follow the @ and still tag someone: their full name, or the start of it down to the
+ * first name, so "@Adrian Kowalski" can be cut back to "@Adrian" and Adrian stays tagged.
+ */
+export function mentionLabels(name: string): string[] {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  return words.map((_, i) => words.slice(0, i + 1).join(' ')).reverse()
 }
 
-/** Split a body into plain text and mention parts for rendering. */
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** True when "@label" is in the body and not just the start of a longer word. */
+function hasMention(body: string, label: string) {
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])@${escapeRe(label)}(?![\\p{L}\\p{N}_])`, 'u').test(body)
+}
+
+/**
+ * Ids of the people tagged in a body. People picked from the list stay tagged while their full
+ * name or a shortened form of it ("@Adrian") is still there. Anyone else counts only when their
+ * full name was typed out.
+ */
+export function mentionIdsIn(body: string, people: Mentionable[], picked: Mentionable[] = []): string[] {
+  const ids = new Set<string>()
+  for (const p of picked) if (mentionLabels(p.name).some((l) => hasMention(body, l))) ids.add(p.id)
+  for (const p of people) if (p.name && hasMention(body, p.name)) ids.add(p.id)
+  return [...ids]
+}
+
+/** Split a body into plain text and mention parts for rendering. Pass every label a mention may use. */
 export function splitMentions(body: string, names: string[]): { text: string; mention: boolean }[] {
   const sorted = [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)
   if (!sorted.length) return [{ text: body, mention: false }]
-  const escaped = sorted.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const re = new RegExp(`(@(?:${escaped.join('|')}))`, 'g')
+  const re = new RegExp(`(@(?:${sorted.map(escapeRe).join('|')})(?![\\p{L}\\p{N}_]))`, 'gu')
   // split with one capture group puts the matches at odd indexes
   return body
     .split(re)
