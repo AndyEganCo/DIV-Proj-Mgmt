@@ -124,6 +124,9 @@ function warningFor(db: DemoDatabase, a: Assignment) {
   return overbookedWeeks(user, a, db.assignments, db.timeOff)
 }
 
+/** Shared with bookingTools.ts (split, insert, paste), so every booking change audits and notifies the same way */
+export const assignmentInternals = { audit, warningFor, findUser, findProject, range, summary, linkTo }
+
 export interface AssignmentResult {
   assignment: Assignment
   /** Weeks the person is now over 100 percent. Empty when the booking fits. */

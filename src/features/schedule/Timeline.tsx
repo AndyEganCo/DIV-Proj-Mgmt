@@ -519,6 +519,10 @@ const Row = memo(function Row({
         data-drop-row={row.id}
         data-drop-user={row.user.id}
         data-drop-name={row.user.name}
+        // Read by BoardMenu: right click and paste find the person and day under the pointer
+        data-user-id={row.user.id}
+        data-track-start={geo.start}
+        data-day-px={dayPx}
         onClick={(e) => {
           if (!createEdit || justDragged.current || (e.target as Element).closest('button')) return
           const day = dayAt(e)
@@ -634,6 +638,7 @@ const Row = memo(function Row({
                 onContextMenu={(e) => {
                   if (hold.current || drag?.touch) e.preventDefault()
                 }}
+                data-item-id={item.id}
                 aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
                 title={item.flag ? `${item.label}\n${item.flag}` : item.label}
                 className={cn(
