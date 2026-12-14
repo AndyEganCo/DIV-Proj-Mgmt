@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,8 +18,10 @@ import {
   deleteTeam,
   getCurrentUserId,
   isAdmin,
+  listEmailAllowed,
   moveTeam,
   REGIONS,
+  setEmailAllowed,
   setScheduleSignIn,
   setUserAdmin,
   STAFF_DOMAIN,
@@ -395,6 +399,7 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
           </div>
         </form>
         {person && person.id !== getCurrentUserId() && <AccessSection person={person} />}
+        {person && <EmailSwitch person={person} />}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
@@ -469,6 +474,32 @@ function AccessSection({ person }: { person: User }) {
           </div>
         </div>
       )}
+    </section>
+  )
+}
+
+const EMAIL_KEY = ['admin', 'emailAllowed']
+
+/** Whether issue emails may go to this person at all. Off until an admin turns it on. */
+function EmailSwitch({ person }: { person: User }) {
+  const client = useQueryClient()
+  const { data } = useQuery({ queryKey: EMAIL_KEY, queryFn: listEmailAllowed })
+  const on = !!data?.includes(person.id)
+  const change = useMutation({
+    mutationFn: (next: boolean) => setEmailAllowed(person.id, next),
+    onSuccess: (_r, next) => {
+      void client.invalidateQueries({ queryKey: EMAIL_KEY })
+      toast.success(next ? `${person.name} gets issue emails` : `${person.name} gets no issue emails`)
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong'),
+  })
+  return (
+    <section aria-label="Emails" className="flex items-center justify-between gap-3 rounded-lg border p-3">
+      <div>
+        <Label htmlFor="person-emails">Gets issue emails</Label>
+        <p className="text-xs text-muted-foreground">Off means no issue emails at all, whatever their own settings say.</p>
+      </div>
+      <Switch id="person-emails" checked={on} disabled={!data || change.isPending} onCheckedChange={(next) => change.mutate(next)} />
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { latency, newId, read, write } from '../store'
 import { cloudConfigured, supabase } from '../cloud/sync'
+import { fetchEmailAllowed, putEmailAllowed } from '../cloud/emailAllowed'
 import type { DemoDatabase, Id, ISODate, TimeOff, User } from '../types'
 import { formatDate } from '@/lib/dates'
 import { requireAdmin } from './session'
@@ -34,6 +35,27 @@ export async function setUserAdmin(userId: Id, admin: boolean): Promise<User> {
     u.appRole = appRole
     return { ...u }
   })
+}
+
+// ------------------------------------------------------------------ who gets issue emails
+
+/** Demo and tests: the beta keeps this list on the server only */
+const localEmailAllowed = new Set<Id>()
+
+/** People allowed to get issue emails. Off unless an admin turns it on. */
+export async function listEmailAllowed(): Promise<Id[]> {
+  await latency()
+  requireAdmin()
+  return cloudConfigured() ? fetchEmailAllowed() : [...localEmailAllowed]
+}
+
+export async function setEmailAllowed(userId: Id, on: boolean): Promise<void> {
+  await latency()
+  requireAdmin()
+  if (!read().users.some((u) => u.id === userId)) throw new Error('Person not found')
+  if (cloudConfigured()) await putEmailAllowed(userId, on)
+  else if (on) localEmailAllowed.add(userId)
+  else localEmailAllowed.delete(userId)
 }
 
 // ------------------------------------------------------------------ holidays

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient, Providers } from '@/app/providers'
 import { buildRoutes } from '@/app/router'
-import { signInAs } from '@/data/api'
+import { listEmailAllowed, signInAs } from '@/data/api'
 import { read, resetDemo } from '@/data/store'
 import { setEditionForTests } from '@/lib/edition'
 import { adminTabFrom } from '../beta/BetaAdminPage'
@@ -47,6 +47,21 @@ describe('beta admin area', () => {
     expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('member')
     await user.click(within(dialog).getByRole('button', { name: 'Make admin' }))
     await waitFor(() => expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('admin'))
+  })
+
+  it('turns issue emails on for one person, off by default', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=users')
+    await user.click(await screen.findByRole('button', { name: 'Edit Jordan Pike' }))
+    const dialog = await screen.findByRole('dialog')
+    const emails = await within(dialog).findByRole('switch', { name: 'Gets issue emails' })
+    await waitFor(() => expect(emails).toBeEnabled())
+    expect(emails).not.toBeChecked()
+    await user.click(emails)
+    await waitFor(() => expect(emails).toBeChecked())
+    expect(await listEmailAllowed()).toContain('u-jordan-pike')
+    await user.click(emails)
+    await waitFor(() => expect(emails).not.toBeChecked())
   })
 
   it('does not offer you your own admin switch', async () => {
