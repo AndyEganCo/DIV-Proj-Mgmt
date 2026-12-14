@@ -64,7 +64,8 @@ select pg_temp.expect((select count(*) from public.email_allowed) = 5, 'member c
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
 insert into public.issues (id, project_id, data) values ('i-e1', 'p-e', '{"seq":1,"title":"FOH rack power","status":"Not Started","priority":"High","ownerPmId":"00000000-0000-0000-0000-0000000000e1","assigneeId":"00000000-0000-0000-0000-0000000000e2"}');
 reset role;
-select pg_temp.expect(pg_temp.jobs('i-e1') = 'created:1', 'owner hears about a new issue, never the person who logged it');
+-- Since Dec 14 only assigned and mentions email right away; a new issue is an in-app notice and the digest
+select pg_temp.expect(pg_temp.jobs('i-e1') = '', 'a new issue sends no instant email');
 
 -- ---------- browsers cannot see or touch the queue
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
@@ -91,7 +92,7 @@ update public.issues set data = data || '{"assigneeId":"00000000-0000-0000-0000-
 update public.issues set data = data || '{"assigneeId":"00000000-0000-0000-0000-0000000000e3","title":"FOH rack power circuit"}' where id = 'i-e1';
 update public.issues set data = data || '{"title":"FOH rack power, dedicated circuit"}' where id = 'i-e1';
 reset role;
-select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,created:1', 'assigned only to the DE: not the outsider, sign in off, banned, a contact or someone without email turned on, and not on other edits');
+select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3', 'assigned only to the DE: not the outsider, sign in off, banned, a contact or someone without email turned on, and not on other edits');
 
 -- ---------- status: owner and assignee, not the person who changed it; opted out people skipped
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e3');
@@ -104,20 +105,20 @@ update public.notification_prefs set data = '{"email":{"enabled":false}}' where 
 update public.issues set data = data || '{"status":"In Progress"}' where id = 'i-e1';
 reset role;
 select pg_temp.expect((select data -> 'email' ->> 'status' from public.notification_prefs where user_id = '00000000-0000-0000-0000-0000000000e3') = 'false', 'another person cannot change my settings');
-select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,created:1,status:1', 'status change to the owner only: the DE turned status emails off');
+select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3', 'a status change sends no instant email');
 
 -- ---------- closed: owner, assignee and people asked to hear
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
 insert into public.issue_people (id, data) values ('i-e1|user|2|informComplete', '{"issueId":"i-e1","personKind":"user","personId":"00000000-0000-0000-0000-0000000000e2","role":"informComplete"}');
 update public.issues set data = data || '{"status":"Complete"}' where id = 'i-e1';
 reset role;
-select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,closed:2,closed:3,created:1,status:1', 'closed goes to the assignee and the person asked to hear, not the admin who closed it');
+select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3', 'closing sends no instant email');
 
 -- ---------- mentioned
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e3');
-insert into public.issue_comments (id, data) values ('c-e1', '{"issueId":"i-e1","body":"Checked the panel","mentionIds":["00000000-0000-0000-0000-0000000000e2","00000000-0000-0000-0000-0000000000e4","00000000-0000-0000-0000-0000000000e3","nonsense"]}');
+insert into public.issue_comments (id, data) values ('c-e1', '{"issueId":"i-e1","body":"Checked the panel","mentionIds":["00000000-0000-0000-0000-0000000000e1","00000000-0000-0000-0000-0000000000e2","00000000-0000-0000-0000-0000000000e4","00000000-0000-0000-0000-0000000000e3","nonsense"]}');
 reset role;
-select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,closed:2,closed:3,created:1,mentioned:2,status:1', 'mention emails the PM only: not the outsider or the author');
+select pg_temp.expect(pg_temp.jobs('i-e1') = 'assigned:3,mentioned:1,mentioned:2', 'mention emails the admin and PM: not the outsider or the author');
 
 -- ---------- imported rows send nothing
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e2');
@@ -133,16 +134,15 @@ select pg_temp.expect_fail($$select public.email_jobs_claim('wrong')$$, 'claim w
 -- The DE turned all email off since their assigned email was queued
 update public.notification_prefs set data = '{"email":{"enabled":false}}' where user_id = '00000000-0000-0000-0000-0000000000e3';
 create temp table claimed as select public.email_jobs_claim('0123456789abcdef0123456789abcdef0123') as j;
-select pg_temp.expect((select jsonb_array_length(j) from claimed) = 4, 'claims the four emails still wanted');
-select pg_temp.expect((select count(*) from private.email_jobs where issue_id = 'i-e1' and state = 'skipped' and recipient_id = '00000000-0000-0000-0000-0000000000e3') = 2, 'skips emails the DE no longer wants');
+select pg_temp.expect((select jsonb_array_length(j) from claimed) = 2, 'claims the two emails still wanted');
+select pg_temp.expect((select count(*) from private.email_jobs where issue_id = 'i-e1' and state = 'skipped' and recipient_id = '00000000-0000-0000-0000-0000000000e3') = 1, 'skips emails the DE no longer wants');
 select pg_temp.expect((select j -> 0 -> 'issue' ->> 'projectLabel' from claimed) = 'HOWATLAN-0020777 Email test', 'project label');
-select pg_temp.expect((select j -> 0 ->> 'to' from claimed) = 'admin.e@onediversified.com', 'recipient email');
-select pg_temp.expect((select e ->> 'comment' from claimed, jsonb_array_elements(j) e where e ->> 'kind' = 'mentioned') = 'Checked the panel', 'mention carries the comment');
-select pg_temp.expect((select e ->> 'from' from claimed, jsonb_array_elements(j) e where e ->> 'kind' = 'status') = 'Not Started', 'status carries the old status');
+select pg_temp.expect((select count(*) from claimed, jsonb_array_elements(j) e where e ->> 'to' = 'admin.e@onediversified.com') = 1, 'recipient email');
+select pg_temp.expect((select bool_and(e ->> 'comment' = 'Checked the panel') from claimed, jsonb_array_elements(j) e where e ->> 'kind' = 'mentioned'), 'mention carries the comment');
 select pg_temp.expect(public.email_jobs_claim('0123456789abcdef0123456789abcdef0123') = '[]'::jsonb, 'claimed jobs are not handed out twice');
 select public.email_jobs_done('0123456789abcdef0123456789abcdef0123',
-  (select jsonb_agg(jsonb_build_object('id', e -> 'id', 'ok', (e ->> 'kind') <> 'mentioned', 'providerId', 'r-1', 'error', case when e ->> 'kind' = 'mentioned' then 'rate limited' end)) from claimed, jsonb_array_elements(j) e));
-select pg_temp.expect((select count(*) from private.email_jobs where state = 'sent') = 3, 'sent recorded');
+  (select jsonb_agg(jsonb_build_object('id', e -> 'id', 'ok', (e ->> 'to') like 'admin%', 'providerId', 'r-1', 'error', case when (e ->> 'to') not like 'admin%' then 'rate limited' end)) from claimed, jsonb_array_elements(j) e));
+select pg_temp.expect((select count(*) from private.email_jobs where state = 'sent') = 1, 'sent recorded');
 select pg_temp.expect((select count(*) from private.email_jobs where state = 'failed' and error = 'rate limited') = 1, 'failure recorded for a retry');
 
 select 'All email checks passed' as result;

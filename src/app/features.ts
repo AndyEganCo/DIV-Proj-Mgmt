@@ -30,7 +30,8 @@ export const FEATURES = {
   timesheets: { label: 'Timesheets', beta: false },
   expenses: { label: 'Expenses', beta: false },
   shipping: { label: 'Shipping', beta: false, microsoft: true },
-  notifications: { label: 'Notifications', beta: false },
+  // Server triggers add them (public.notifications); a morning digest email lists the unread ones
+  notifications: { label: 'Notifications', beta: true },
   outbox: { label: 'Email and Teams outbox', beta: false, microsoft: true },
   lessons: { label: 'Lessons learned', beta: false },
   roadmap: { label: 'Roadmap', beta: false },

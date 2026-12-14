@@ -1,6 +1,8 @@
 import { latency, read, write } from '../store'
 import type { Id, Notification, NotificationChannel, NotificationEvent, NotificationFrequency, OutboxMessage } from '../types'
 import { now } from '@/lib/dates'
+import { cloudConfigured } from '../cloud/sync'
+import { fetchCloudNotifications, markCloudNotificationsRead } from '../cloud/notifications'
 import { prefFor, queueDailyDigests } from './notify'
 import { requireCurrentUser } from './session'
 
@@ -10,6 +12,7 @@ export const NOTIFICATION_CHANNELS: NotificationChannel[] = ['inApp', 'email', '
 export async function listMyNotifications(): Promise<Notification[]> {
   await latency()
   const me = requireCurrentUser()
+  if (cloudConfigured()) return fetchCloudNotifications(me.id)
   return read()
     .notifications.filter((n) => n.userId === me.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -17,6 +20,7 @@ export async function listMyNotifications(): Promise<Notification[]> {
 
 export async function markNotificationRead(id: Id) {
   await latency()
+  if (cloudConfigured()) return markCloudNotificationsRead({ id })
   write((db) => {
     const n = db.notifications.find((x) => x.id === id)
     if (n) n.read = true
@@ -26,7 +30,19 @@ export async function markNotificationRead(id: Id) {
 export async function markAllNotificationsRead() {
   await latency()
   const me = requireCurrentUser()
+  if (cloudConfigured()) return markCloudNotificationsRead()
   write((db) => db.notifications.filter((n) => n.userId === me.id).forEach((n) => (n.read = true)))
+}
+
+/** Opening an issue reads what it was about: its unread notices go quiet, and stay out of the digest. */
+export async function markIssueNotificationsRead(issueId: Id) {
+  await latency()
+  const me = requireCurrentUser()
+  if (cloudConfigured()) return markCloudNotificationsRead({ issueId })
+  const suffix = `/issues/${issueId}`
+  const unread = read().notifications.some((n) => n.userId === me.id && !n.read && n.link.endsWith(suffix))
+  if (!unread) return
+  write((db) => db.notifications.filter((n) => n.userId === me.id && !n.read && n.link.endsWith(suffix)).forEach((n) => (n.read = true)))
 }
 
 export interface OutboxFilter {

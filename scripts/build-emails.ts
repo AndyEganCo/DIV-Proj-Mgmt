@@ -5,7 +5,8 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { AUTH_TEMPLATES } from '../src/emails/auth.ts'
 import { issueAssignedEmail, issueClosedEmail, issueCreatedEmail, issueMentionedEmail, issueStatusChangedEmail } from '../src/emails/notifications.ts'
-import { SAMPLE_ISSUE } from '../src/emails/samples.ts'
+import { SAMPLE_DIGEST, SAMPLE_ISSUE } from '../src/emails/samples.ts'
+import { renderDigest } from '../src/emails/digest.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const out = join(root, 'supabase/templates')
@@ -14,7 +15,7 @@ for (const t of AUTH_TEMPLATES) writeFileSync(join(out, t.file), t.html)
 console.log(`Wrote ${AUTH_TEMPLATES.length} templates to supabase/templates`)
 
 // The send-issue-emails Edge Function deploys its own copy of the notification templates
-const FUNCTION_EMAIL_FILES = ['layout.ts', 'notifications.ts', 'jobs.ts']
+const FUNCTION_EMAIL_FILES = ['layout.ts', 'notifications.ts', 'jobs.ts', 'digest.ts']
 const fnDir = join(root, 'supabase/functions/send-issue-emails/emails')
 mkdirSync(fnDir, { recursive: true })
 for (const f of FUNCTION_EMAIL_FILES) copyFileSync(join(root, 'src/emails', f), join(fnDir, f))
@@ -38,6 +39,8 @@ if (i > 0) {
     'issue-status.html': issueStatusChangedEmail({ issue: SAMPLE_ISSUE, actor: 'Wes Harlan', from: 'In Progress', note: 'Waiting on the EC to confirm before we land the rack.' }),
     'issue-closed.html': issueClosedEmail({ issue: { ...SAMPLE_ISSUE, status: 'Complete', nextStep: null }, actor: 'Jordan Pike', closedOn: 'Mon, Dec 15', note: 'EC added circuit 14 at FOH. Verified at the panel.' }),
   }
+  const digest = renderDigest(SAMPLE_DIGEST)
+  if (digest) Object.assign(notes, { 'digest.html': digest })
   for (const [f, e] of Object.entries(notes)) writeFileSync(join(dir, f), e.html)
   console.log(`Wrote previews to ${dir}`)
 }

@@ -3,22 +3,25 @@ import { latency, read, write } from '../store'
 import { getCurrentUserId } from './session'
 
 /**
- * Which issue emails a person gets. Everything is on until they turn it off. On the beta this
+ * Which issue emails a person gets. Everything is on until they turn it off. Since Dec 14 (Andy)
+ * only assignments and mentions email right away; everything else is in the bell and the digest. On the beta this
  * is their own row in Supabase (notification_prefs), which the server checks before it queues
  * or sends an email. The demo keeps it on the user record.
  */
 export const EMAIL_EVENTS = [
-  { key: 'created', label: 'New issue on a project I own', hint: 'Someone logs an issue that names you as owner PM.' },
-  { key: 'assigned', label: 'Assigned to me', hint: 'Someone assigns an issue to you.' },
-  { key: 'mentioned', label: 'Mentioned in a comment', hint: 'Someone @mentions you on an issue.' },
-  { key: 'status', label: 'Status changes', hint: 'An issue you own, are assigned to or watch changes status.' },
-  { key: 'closed', label: 'Issue closed', hint: 'An issue you own, are assigned to or asked to hear about is closed.' },
+  { key: 'assigned', label: 'Assigned to me', hint: 'Right away, when someone assigns an issue to you.' },
+  { key: 'mentioned', label: 'Mentioned in an update', hint: 'Right away, when someone @mentions you on an issue.' },
+  {
+    key: 'digest',
+    label: 'Morning digest',
+    hint: 'About 7 AM your time, one email with the notifications you have not read yet: new issues, status changes, replies, bookings. None unread, no email.',
+  },
 ] as const
 
 export type EmailEvent = (typeof EMAIL_EVENTS)[number]['key']
 export type EmailPrefs = { enabled: boolean } & Record<EmailEvent, boolean>
 
-export const DEFAULT_EMAIL_PREFS: EmailPrefs = { enabled: true, created: true, assigned: true, mentioned: true, status: true, closed: true }
+export const DEFAULT_EMAIL_PREFS: EmailPrefs = { enabled: true, assigned: true, mentioned: true, digest: true }
 
 /** Reads stored settings. Only an explicit false turns something off, like the server. */
 export function normalizeEmailPrefs(stored: unknown): EmailPrefs {

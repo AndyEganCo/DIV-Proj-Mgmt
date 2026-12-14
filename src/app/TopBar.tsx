@@ -15,9 +15,11 @@ import { navItems } from './nav'
 /** Links shown inline on wide screens. The rest go under More. */
 export const INLINE_LINKS = 6
 
-/** Nav items this person can see: switched on, and allowed by their role. */
+/** Nav items this person can see: switched on, and allowed by their role. Notifications live under the bell. */
 export function useVisibleNav() {
-  return navItems().filter((item) => (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio()))
+  return navItems().filter(
+    (item) => item.to !== '/notifications' && (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio()),
+  )
 }
 
 /** Counts shown beside a nav link: unread notifications and new sales handoffs. */

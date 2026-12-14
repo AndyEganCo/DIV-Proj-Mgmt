@@ -288,6 +288,7 @@ export type NotificationEvent =
   | 'issue.changed'
   | 'issue.commented'
   | 'issue.mentioned'
+  | 'issue.replied'
   | 'issue.closed'
   | 'issue.dueSoon'
   | 'issue.pastDue'
@@ -356,6 +357,10 @@ export interface Notification {
   event: NotificationEvent
   title: string
   body: string
+  /** What someone wrote (a mention, reply or update), or the dates of a booking. Beta only. */
+  detail?: string
+  /** The project it is about, as people say it. Beta only. */
+  context?: string
   /** In app route, e.g. /projects/p1/issues/i9 */
   link: string
   projectId: Id | null

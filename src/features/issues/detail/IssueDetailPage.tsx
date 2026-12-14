@@ -13,6 +13,7 @@ import { formatDate } from '@/lib/dates'
 import { IssueChangeOrdersCard } from '@/features/change-orders/IssueChangeOrdersCard'
 import { IssuePhotos } from '@/features/issue-photos/IssuePhotos'
 import { ClientSignOffCard } from '@/features/portal/ClientSignOffCard'
+import { useReadIssueNotices } from '@/features/notifications/hooks'
 import { useAction, useContacts, useIssueDetail, useProjectMembers, useUsers, type IssueDetailData } from './hooks'
 import { IssueFields } from './IssueFields'
 import { IssueHeader } from './IssueHeader'
@@ -149,6 +150,8 @@ export function IssueDetailPage() {
   const base = useTrackerBase()
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const { data, isLoading } = useIssueDetail(issueId)
+  // Opening the issue reads its notices, so the bell and the morning digest skip them
+  useReadIssueNotices(issueId, !!data && featureOn('notifications'))
 
   if (isLoading)
     return (

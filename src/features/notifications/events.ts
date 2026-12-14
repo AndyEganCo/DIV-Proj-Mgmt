@@ -49,6 +49,7 @@ export const EVENT_META: Record<NotificationEvent, { label: string; icon: Lucide
   'issue.changed': { label: 'Issue updated', icon: PenLine, tone: 'info' },
   'issue.commented': { label: 'New update', icon: MessageSquare, tone: 'info' },
   'issue.mentioned': { label: 'Mention', icon: AtSign, tone: 'info' },
+  'issue.replied': { label: 'Reply', icon: MessageSquareReply, tone: 'info' },
   'issue.closed': { label: 'Issue closed', icon: CircleCheck, tone: 'done' },
   'issue.dueSoon': { label: 'Due soon', icon: AlarmClock, tone: 'warn' },
   'issue.pastDue': { label: 'Past due', icon: TriangleAlert, tone: 'danger' },
