@@ -1,6 +1,7 @@
 import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, Location, Organization, Project, User } from '../types'
-import { getCurrentUser, getCurrentUserId, requireAdmin } from './session'
+import { getCurrentUser, getCurrentUserId, isAdmin, requireAdmin } from './session'
+import { bookingRightsFor, isScheduleManager } from './bookingRights'
 import { todayISO } from '@/lib/dates'
 import { isInternalProject, withInternalProjects } from '../internalProjects'
 
@@ -22,13 +23,40 @@ function summarize(p: Project): ProjectSummary {
   }
 }
 
-/** Projects for lists. The Presales, Internal, Training and Other placeholders only come with internal: true, first. */
-export async function listProjects(opts: { mine?: boolean; internal?: boolean } = {}): Promise<ProjectSummary[]> {
+/**
+ * Who can change a project's issues, updates, people, photos and lists. Every Diversified staff
+ * member sees every project, but only the project team, admins and leads (directors and schedule
+ * team leads) change it. Mirrors private.can_edit in supabase/migrations/*_staff_see_all_projects.sql.
+ */
+export function canEditProjectIn(db: Pick<DemoDatabase, 'projectMembers' | 'teams' | 'projects' | 'users'>, user: User | null, projectId: Id): boolean {
+  if (!user || !projectId) return false
+  if (isAdmin(user)) return true
+  if (db.projectMembers.some((m) => m.projectId === projectId && m.userId === user.id)) return true
+  // Leads: directors, VPs and schedule team leads at Diversified (never a client with a big title)
+  return user.orgId === 'org-div' && isScheduleManager(bookingRightsFor(db, user))
+}
+
+/** True when the signed in person can change this project's issues */
+export async function canEditProject(projectId: Id): Promise<boolean> {
+  await latency()
+  return canEditProjectIn(read(), getCurrentUser(), projectId)
+}
+
+/** The note shown where someone can see a project but not change it */
+export const VIEW_ONLY_NOTE = 'View only. The project team and leads make changes here.'
+
+/**
+ * Projects for lists. The Presales, Internal, Training and Other placeholders only come with
+ * internal: true, first. mine: projects whose team you are on. editable: projects you can change.
+ */
+export async function listProjects(opts: { mine?: boolean; internal?: boolean; editable?: boolean } = {}): Promise<ProjectSummary[]> {
   await latency()
   const db = read()
   const me = getCurrentUserId()
+  const user = getCurrentUser()
   const real = db.projects.filter((p) => !isInternalProject(p.id))
-  const projects = opts.mine && me ? real.filter((p) => db.projectMembers.some((m) => m.projectId === p.id && m.userId === me)) : real
+  const onTeam = opts.mine && me ? real.filter((p) => db.projectMembers.some((m) => m.projectId === p.id && m.userId === me)) : real
+  const projects = opts.editable ? onTeam.filter((p) => canEditProjectIn(db, user, p.id)) : onTeam
   const internal = opts.internal ? withInternalProjects(db.projects.filter((p) => isInternalProject(p.id)), (p) => p, todayISO()) : []
   return [...internal, ...projects].map(summarize)
 }

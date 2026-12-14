@@ -26,7 +26,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000d1', 'del.pm@onediversified.com'),
   ('00000000-0000-0000-0000-0000000000d2', 'del.logger@onediversified.com'),
   ('00000000-0000-0000-0000-0000000000d3', 'del.member@onediversified.com'),
-  ('00000000-0000-0000-0000-0000000000d4', 'del.outsider@onediversified.com');
+  ('00000000-0000-0000-0000-0000000000d4', 'del.outsider@example.com');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.projects (id, data) values ('p-del', '{"number":"HOWATLAN-0099001","name":"Delete test"}');

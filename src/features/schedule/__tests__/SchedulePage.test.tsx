@@ -483,6 +483,8 @@ describe('editing on the timeline', () => {
     const { user } = await openFor('Jordan Pike')
     await user.click(screen.getByRole('button', { name: /New task/ }))
     const dialog = await screen.findByRole('dialog')
+    // A centered modal, not the side panel
+    expect(dialog).toHaveAttribute('data-slot', 'dialog-content')
     await selectOption(user, within(dialog).getByLabelText('Project'), '')
     await selectOption(user, within(dialog).getByLabelText('Work type'), 'Training')
     await user.type(within(dialog).getByLabelText('Task name'), 'Q-SYS Level 2 training')

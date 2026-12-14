@@ -2,7 +2,7 @@
 -- which leaves projects p-a (members b and c) and p-b, issue i-a1 on A and i-b1 on B.
 \set ON_ERROR_STOP on
 
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'other@onediversified.com');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'other@example.com');
 
 create or replace function pg_temp.as_user(uid text) returns void language plpgsql as $$
 begin
