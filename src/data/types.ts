@@ -103,6 +103,30 @@ export interface Project {
   /** Original signed contract value in USD, before change orders (D365) */
   contractValue?: number
   contractExecutedDate?: ISODate | null
+  /** Header fields from the last D365 Projects export an admin imported. Read only: D365 is the source of truth. */
+  d365?: ProjectD365Info
+}
+
+/**
+ * What the hub keeps from a D365 Projects list export (Projects > All projects > Export to
+ * Excel). Contract values are left out on purpose: they stay in D365.
+ */
+export interface ProjectD365Info {
+  /** D365 Project Status, e.g. Integration */
+  status: string | null
+  /** D365 Project stage (accounting), e.g. In process */
+  stage: string | null
+  projectType: string | null
+  legalEntity: string | null
+  contractId: string | null
+  customerName: string | null
+  salesEngineer: string | null
+  coordinator: string | null
+  programManager: string | null
+  actualStart: ISODate | null
+  actualEnd: ISODate | null
+  /** When an admin last imported this project from an export */
+  importedAt: ISODateTime
 }
 
 export interface Location {
