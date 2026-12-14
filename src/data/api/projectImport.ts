@@ -8,7 +8,8 @@ import { requireAdmin } from './session'
  * Admins add and update projects from a D365 Projects list export (Projects > All projects >
  * Export to Excel). Rows are matched on the D365 Project ID: new IDs are added, known ones get
  * their name, client and D365 fields refreshed. Issues, teams and everything else the hub owns
- * are never touched. Reading and planning are pure so they can be tested on their own.
+ * are never touched, except that the D365 program manager joins the team as PM when they have
+ * a hub account. Reading and planning are pure so they can be tested on their own.
  */
 
 export const D365_PROJECT_COLUMNS = [
@@ -214,6 +215,14 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
       }
       return client.id
     }
+    /** D365 names the program manager: when that person has a hub account, they join the team as PM. */
+    const addProgramManager = (project: Project) => {
+      const name = project.d365?.programManager?.toLowerCase().replace(/\s+/g, ' ')
+      const user = name ? db.users.find((u) => u.name.toLowerCase().replace(/\s+/g, ' ') === name) : undefined
+      if (!user) return
+      if (!db.projectMembers.some((m) => m.projectId === project.id && m.userId === user.id)) db.projectMembers.push({ projectId: project.id, userId: user.id, role: 'pm' })
+      if (!project.pmId) project.pmId = user.id
+    }
     for (const line of lines) {
       const r = line.data
       if (!r || (line.action !== 'add' && line.action !== 'update')) continue
@@ -232,12 +241,13 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
           startDate: start,
           installDate: start,
           substantialCompletion: r.info.actualEnd ?? start,
-          pmId: me.id,
+          pmId: '',
           sharePointUrl: '',
           color: '#141A55',
           d365,
         }
         db.projects.push(project)
+        addProgramManager(project)
         added++
       } else {
         const p = db.projects.find((x) => x.number.toUpperCase() === r.number)
@@ -245,6 +255,7 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
         p.name = r.name
         p.clientOrgId = clientFor(r.customerName)
         p.d365 = d365
+        addProgramManager(p)
         updated++
       }
     }

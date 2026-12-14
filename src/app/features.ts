@@ -15,8 +15,8 @@ export const FEATURES = {
   issueImport: { label: 'Excel tracker import', beta: true },
   // Reads only what the person already loaded, which row level security decides
   issueExport: { label: 'Excel export of issue lists', beta: true },
-  // Photos move to Supabase Storage next, with per project access
-  issuePhotos: { label: 'Issue photos', beta: false },
+  // Photos live in the private Supabase Storage bucket issue-photos, readable by project members only
+  issuePhotos: { label: 'Issue photos', beta: true },
   // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
   voiceIssue: { label: 'Speak an issue', beta: false },
   myWork: { label: 'My work', beta: false },

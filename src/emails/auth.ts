@@ -64,7 +64,7 @@ function invite(): AuthTemplate {
         linkFallback(url),
         paragraph(
           raw(
-            `If the link has expired, go to <a href="${APP_ORIGIN}" target="_blank" class="em-link" style="color:#0762C8;text-decoration:underline;">beta.divprojmgmt.com</a> and sign in with this address.`,
+            `If the link has expired, go to <a href="${APP_ORIGIN}" target="_blank" class="em-link" style="color:#141A55;text-decoration:underline;">beta.divprojmgmt.com</a> and sign in with this address.`,
           ),
           { muted: true, small: true },
         ),

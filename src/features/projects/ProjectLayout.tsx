@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { featureOn } from '@/app/features'
 import { cn } from '@/lib/utils'
 import { StartPunchWalkButton } from '@/features/punch/StartPunchWalkButton'
 import { useMyProjectFocus, useProject } from './hooks'
@@ -33,12 +34,14 @@ export function ProjectLayout() {
           actions={
             onOverview ? (
               <>
-                <Button variant="outline" asChild>
-                  <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
-                    SharePoint folder <ExternalLink />
-                  </a>
-                </Button>
-                {PUNCH_STAGES.includes(project.stage) && <StartPunchWalkButton projectId={project.id} />}
+                {project.sharePointUrl && featureOn('documents') && (
+                  <Button variant="outline" asChild>
+                    <a href={project.sharePointUrl} target="_blank" rel="noreferrer">
+                      SharePoint folder <ExternalLink />
+                    </a>
+                  </Button>
+                )}
+                {featureOn('punch') && PUNCH_STAGES.includes(project.stage) && <StartPunchWalkButton projectId={project.id} />}
               </>
             ) : undefined
           }
