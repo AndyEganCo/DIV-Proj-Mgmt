@@ -1,7 +1,7 @@
 import { selectOption } from '@/test/selectOption'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { durationDays, weekStartOf } from '@/data/api'
+import { durationDays, endAfterWorkdays, weekStartOf } from '@/data/api'
 import { read, write } from '@/data/store'
 import { formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { DAY_PX, dayOffset } from '../layout'
@@ -502,15 +502,68 @@ describe('editing on the timeline', () => {
     expect(within(dialog).getByRole('button', { name: 'Book anyway' })).toBeInTheDocument()
   })
 
+  it('edits task fields in place, and working days move the end date', async () => {
+    const { user, row } = await openFor('Jordan Pike')
+    const target = pastTask()
+    await user.click(barFor(row, target))
+    const dialog = await screen.findByRole('dialog')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Edit working days' }))
+    const days = within(dialog).getByRole('spinbutton', { name: 'Working days' })
+    await user.clear(days)
+    await user.type(days, '3{Enter}')
+    await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.end).toBe(endAfterWorkdays(target.start, 3)))
+    expect(read().assignments.find((a) => a.id === target.id)?.start).toBe(target.start)
+    expect(await within(dialog).findByRole('button', { name: 'Edit working days' })).toHaveTextContent('3')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Edit working days' }))
+    await user.clear(within(dialog).getByRole('spinbutton', { name: 'Working days' }))
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Working days' }), '10{Enter}')
+    await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.end).toBe(endAfterWorkdays(target.start, 10)))
+
+    await user.click(within(dialog).getByRole('button', { name: 'Edit allocation' }))
+    await user.clear(within(dialog).getByRole('spinbutton', { name: 'Allocation' }))
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Allocation' }), '50{Enter}')
+    await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.allocation).toBe(50))
+
+    await user.click(within(dialog).getByTitle('Click to change the task name'))
+    const name = within(dialog).getByRole('textbox', { name: 'Task name' })
+    await user.clear(name)
+    await user.type(name, 'Rack build{Enter}')
+    await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.title).toBe('Rack build'))
+
+    // Escape puts the value back and keeps the sheet open
+    await user.click(within(dialog).getByRole('button', { name: 'Edit notes' }))
+    await user.type(within(dialog).getByRole('textbox', { name: 'Notes' }), 'Not kept')
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(read().assignments.find((a) => a.id === target.id)?.notes ?? '').not.toContain('Not kept')
+
+    await user.click(within(dialog).getByRole('button', { name: 'On site' }))
+    await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.onSite).toBe(!target.onSite))
+  })
+
+  it('opens a task as a floating card that leaves the board usable and closes with Escape', async () => {
+    const { user, row } = await openFor('Jordan Pike')
+    const target = pastTask()
+    await user.click(barFor(row, target))
+    const card = await screen.findByRole('dialog')
+    expect(card).toHaveAccessibleName(target.title)
+    // No dimmed overlay: the board stays live behind the card
+    expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
+    expect(within(card).getByTestId('task-card-grip')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('edits and removes a task from the side sheet', async () => {
     const { user, row } = await openFor('Jordan Pike')
     const target = pastTask()
     await user.click(barFor(row, target))
     let dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: /Edit task/ }))
-    dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('switch'))
-    await user.click(within(dialog).getByRole('button', { name: /Save changes/ }))
+    // No Edit button: the task page is already editable for a manager
+    expect(within(dialog).queryByRole('button', { name: /Edit task/ })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'On site' }))
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.onSite).toBe(!target.onSite))
     dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(/On site: /)).toBeInTheDocument()
@@ -630,6 +683,20 @@ describe('people who are not managers', () => {
     fireEvent.change(within(dialog).getByLabelText('Last day off'), { target: { value: shiftISO(day, 2) } })
     await user.click(within(dialog).getByRole('button', { name: 'Add time off' }))
     await waitFor(() => expect(read().timeOff.some((t) => t.userId === sam().id && t.start === day && t.end === shiftISO(day, 2))).toBe(true))
+  })
+
+  it('updates progress on their own booking in place, but nothing else', async () => {
+    const { user, row } = await openAsSam()
+    const task = samTask()
+    await user.click(samBar(row, task))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Edit working days' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Edit allocation' })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Edit percent complete' }))
+    const pct = within(dialog).getByRole('spinbutton', { name: 'Percent complete' })
+    await user.clear(pct)
+    await user.type(pct, '40{Enter}')
+    await waitFor(() => expect(read().assignments.find((a) => a.id === task.id)).toMatchObject({ percentComplete: 40, status: 'In Progress' }))
   })
 
   it('drags across open days to add time off for those days', async () => {

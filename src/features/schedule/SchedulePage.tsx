@@ -944,10 +944,11 @@ export function SchedulePage() {
         onSplit={(a, day) => edits.split(a, day).catch(() => undefined)}
         onInsertAt={(a, day) => insertAt(a.userId, day, a)}
         onDuplicate={(a) => edits.duplicate(a).catch(() => undefined)}
-        onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
         onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
         onCopyForward={(id) => copyForward([id])}
         canEdit={canEdit}
+        onPatch={(a, p) => edits.patch(a, p)}
+        canEditProgress={(a) => a.userId === me?.id}
         canAskMove={canAskMove}
       />
       {view === 'timeline' && (

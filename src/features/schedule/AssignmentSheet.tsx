@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from 'date-fns'
-import { AlertTriangle, ArrowRight, ClipboardPaste, Copy, CopyPlus, MapPin, Pencil, Scissors, SquarePlus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ClipboardPaste, Copy, CopyPlus, MapPin, Scissors, SquarePlus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Input } from '@/components/ui/input'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import {
+  endAfterWorkdays,
   findConflicts,
   insertEffect,
   placeLike,
@@ -17,16 +19,19 @@ import {
   userName,
   workingDaysIn,
   type AssignmentActivity,
+  type AssignmentPatch,
   type InsertPlan,
   type InsertPush,
   type ScheduleBoard,
   type ScheduledAssignment,
 } from '@/data/api'
-import type { AssignmentStatus, ProjectRole, Sprint } from '@/data/types'
+import { WORK_TYPES, type AssignmentStatus, type ProjectRole, type Sprint, type WorkType } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AssignmentForm, type AssignmentDraft } from './AssignmentForm'
 import { AskToMove } from './AskToMove'
+import { TaskCard } from './TaskCard'
+import { editableLook, InPlaceDates, InPlaceText } from './InPlace'
 import { setCopiedBooking, useCopiedBooking } from './BoardMenu'
 import { useAssignmentActivity } from './hooks'
 import { WORK_TYPE_COLOR } from './layout'
@@ -38,8 +43,54 @@ const STATUS_STYLE: Record<AssignmentStatus, string> = {
   Complete: 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',
 }
 
+const STATUSES: AssignmentStatus[] = ['Planned', 'In Progress', 'Complete']
+
 export function AssignmentStatusBadge({ status }: { status: AssignmentStatus }) {
   return <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_STYLE[status])}>{status}</span>
+}
+
+/** Status follows percent complete, the way the grid and the Smartsheet do it */
+function statusFor(pct: number): AssignmentStatus {
+  return pct >= 100 ? 'Complete' : pct > 0 ? 'In Progress' : 'Planned'
+}
+
+/** A badge or card that opens a picker where it sits, for people who may change it */
+function PickHere({
+  label,
+  value,
+  editable,
+  onPick,
+  options,
+  children,
+  className,
+}: {
+  label: string
+  value: string
+  editable: boolean
+  onPick: (v: string) => void
+  options: { value: string; label: ReactNode; keywords?: string }[]
+  children: ReactNode
+  className?: string
+}) {
+  if (!editable) return <>{children}</>
+  return (
+    <SearchSelect
+      value={value}
+      onValueChange={onPick}
+      searchPlaceholder={`Find ${label.toLowerCase()}`}
+      trigger={
+        <button type="button" aria-label={`Change ${label.toLowerCase()}`} title={`Click to change the ${label.toLowerCase()}`} className={cn(editableLook, className)}>
+          {children}
+        </button>
+      }
+    >
+      {options.map((o) => (
+        <SearchSelectOption key={o.value} value={o.value} keywords={o.keywords}>
+          {o.label}
+        </SearchSelectOption>
+      ))}
+    </SearchSelect>
+  )
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -238,7 +289,6 @@ export function AssignmentSheet({
   board,
   saving,
   onStateChange,
-  onSave,
   onCreate,
   onDelete,
   onCopyForward,
@@ -247,12 +297,13 @@ export function AssignmentSheet({
   onDuplicate,
   canEdit = () => true,
   canAskMove = () => false,
+  onPatch,
+  canEditProgress,
 }: {
   state: SheetState
   board: ScheduleBoard | undefined
   saving?: boolean
   onStateChange: (s: SheetState) => void
-  onSave: (id: string, draft: AssignmentDraft) => void
   /** plan is set when the task goes in the middle of someone's work */
   onCreate: (draft: AssignmentDraft, plan?: InsertPlan) => void
   onDelete: (id: string) => void
@@ -265,6 +316,10 @@ export function AssignmentSheet({
   canEdit?: (userId: string) => boolean
   /** The person on the booking or its PM can ask a manager to move it */
   canAskMove?: (a: ScheduledAssignment) => boolean
+  /** Save one field from the detail view, in place. Without it the detail view is read only. */
+  onPatch?: (a: ScheduledAssignment, patch: AssignmentPatch) => void
+  /** The person on a booking may update its progress and status. Defaults to canEdit. */
+  canEditProgress?: (a: ScheduledAssignment) => boolean
 }) {
   const a = state && state.kind !== 'create' ? board?.assignments.find((x) => x.id === state.id) : undefined
   const person = a ? board?.people.find((p) => p.id === a.userId) : undefined
@@ -282,6 +337,10 @@ export function AssignmentSheet({
   }, [a, board, person])
   const sprints = board?.sprints ?? []
   const open = !!state && (state.kind === 'create' || !!a)
+  // Click any field to change it, for people allowed to. The server checks the same rights.
+  const can = !!a && !!onPatch && canEdit(a.userId)
+  const canProgress = !!a && !!onPatch && (canEdit(a.userId) || !!canEditProgress?.(a))
+  const patch = (p: AssignmentPatch) => a && onPatch?.(a, p)
   const close = () => onStateChange(null)
   const clip = useCopiedBooking()
   const createDraft = state?.kind === 'create' ? state.draft : null
@@ -298,101 +357,156 @@ export function AssignmentSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && close()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        {state?.kind === 'create' && board && initialDraft && (
+    <>
+      <Sheet open={open && state?.kind === 'create'} onOpenChange={(o) => !o && close()}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          {state?.kind === 'create' && board && initialDraft && (
+            <>
+              <SheetHeader className="pt-2">
+                <SheetTitle className="font-display text-xl">{insert ? 'Insert task' : 'New task'}</SheetTitle>
+                <SheetDescription>
+                  {insert
+                    ? `Goes in on ${formatDate(initialDraft.start, 'EEE MMM d')} for ${userName(initialDraft.userId)}.`
+                    : "Put work on someone's schedule. They get a notice in the app, by email and in Teams."}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="space-y-4 px-4 pb-6">
+                {clip && (
+                  <Button type="button" variant="outline" size="sm" onClick={useCopied}>
+                    <ClipboardPaste /> Use copied task <span className="max-w-40 truncate font-normal text-muted-foreground">{clip.title}</span>
+                  </Button>
+                )}
+                {insert && <MakeRoom board={board} draft={initialDraft} insert={insert} push={push} onPush={(p) => setPush({ for: insert, push: p })} />}
+                <AssignmentForm
+                  key={filled?.from === createDraft ? filled.n : 0}
+                  board={insert ? { ...board, assignments: previewInsert(board.assignments, initialDraft, { splitId: insert.splitId, push }) } : board}
+                  initial={initialDraft}
+                  submitLabel={insert ? 'Insert' : 'Book'}
+                  saving={saving}
+                  onSubmit={(d) => onCreate(d, insert ? { splitId: insert.splitId, push } : undefined)}
+                  onCancel={close}
+                />
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* The open task floats beside its bar. One task page for everyone: people with rights change any field where it sits, others read it */}
+      <TaskCard open={open && state?.kind !== 'create'} anchorId={a?.id} onClose={close}>
+        {(state?.kind === 'view' || state?.kind === 'edit') && a && (
           <>
+            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
-              <SheetTitle className="font-display text-xl">{insert ? 'Insert task' : 'New task'}</SheetTitle>
-              <SheetDescription>
-                {insert
-                  ? `Goes in on ${formatDate(initialDraft.start, 'EEE MMM d')} for ${userName(initialDraft.userId)}.`
-                  : "Put work on someone's schedule. They get a notice in the app, by email and in Teams."}
+              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{a.project ? a.project.number : 'Internal work'}</div>
+              <SheetTitle className="font-display text-xl">
+                <InPlaceText
+                  label="Task name"
+                  nameFromValue
+                  value={a.title}
+                  editable={can}
+                  onCommit={(v) => patch({ title: v })}
+                  className="block w-full"
+                  inputClassName="py-0.5"
+                />
+              </SheetTitle>
+              <SheetDescription asChild={can && !!board}>
+                {can && board ? (
+                  <div>
+                    <PickHere
+                      label="Project"
+                      value={a.projectId ?? ''}
+                      editable
+                      onPick={(v) => patch({ projectId: v || null })}
+                      options={[
+                        { value: '', label: 'Internal work, no project' },
+                        ...board.projects.map((p) => ({
+                          value: p.id,
+                          label: `${p.code} ${p.name}`,
+                        })),
+                      ]}
+                    >
+                      {a.project?.name ?? 'Not tied to a project'}
+                    </PickHere>
+                  </div>
+                ) : (
+                  (a.project?.name ?? 'Not tied to a project')
+                )}
               </SheetDescription>
-            </SheetHeader>
-            <div className="space-y-4 px-4 pb-6">
-              {clip && (
-                <Button type="button" variant="outline" size="sm" onClick={useCopied}>
-                  <ClipboardPaste /> Use copied task <span className="max-w-40 truncate font-normal text-muted-foreground">{clip.title}</span>
-                </Button>
-              )}
-              {insert && (
-                <MakeRoom board={board} draft={initialDraft} insert={insert} push={push} onPush={(p) => setPush({ for: insert, push: p })} />
-              )}
-              <AssignmentForm
-                key={filled?.from === createDraft ? filled.n : 0}
-                board={insert ? { ...board, assignments: previewInsert(board.assignments, initialDraft, { splitId: insert.splitId, push }) } : board}
-                initial={initialDraft}
-                submitLabel={insert ? 'Insert' : 'Book'}
-                saving={saving}
-                onSubmit={(d) => onCreate(d, insert ? { splitId: insert.splitId, push } : undefined)}
-                onCancel={close}
-              />
-            </div>
-          </>
-        )}
-
-        {state?.kind === 'edit' && a && board && canEdit(a.userId) && (
-          <>
-            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
-            <SheetHeader className="pt-2">
-              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project ? a.project.number : 'Internal work'}
-              </div>
-              <SheetTitle className="font-display text-xl">Edit task</SheetTitle>
-              <SheetDescription>{a.title}</SheetDescription>
-            </SheetHeader>
-            <div className="px-4 pb-6">
-              <AssignmentForm
-                key={a.id}
-                board={board}
-                initial={draftFrom(a)}
-                editingId={a.id}
-                submitLabel="Save changes"
-                saving={saving}
-                onSubmit={(d) => onSave(a.id, d)}
-                onCancel={() => onStateChange({ kind: 'view', id: a.id })}
-              />
-            </div>
-          </>
-        )}
-
-        {(state?.kind === 'view' || (state?.kind === 'edit' && !canEdit(a?.userId ?? ''))) && a && (
-          <>
-            <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
-            <SheetHeader className="pt-2">
-              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project ? a.project.number : 'Internal work'}
-              </div>
-              <SheetTitle className="font-display text-xl">{a.title}</SheetTitle>
-              <SheetDescription>{a.project?.name ?? 'Not tied to a project'}</SheetDescription>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <AssignmentStatusBadge status={a.status} />
-                <span
-                  className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
-                  style={{ backgroundColor: WORK_TYPE_COLOR[a.workType] }}
+                <PickHere
+                  label="Status"
+                  value={a.status}
+                  editable={canProgress}
+                  onPick={(v) => {
+                    const status = v as AssignmentStatus
+                    patch(status === 'Complete' ? { status, percentComplete: 100 } : { status })
+                  }}
+                  options={STATUSES.map((x) => ({ value: x, label: x }))}
+                  className="mx-0 rounded-full px-0"
                 >
-                  {a.workType}
-                </span>
-                {a.onSite && (
+                  <AssignmentStatusBadge status={a.status} />
+                </PickHere>
+                <PickHere
+                  label="Work type"
+                  value={a.workType}
+                  editable={can}
+                  onPick={(v) => patch({ workType: v as WorkType })}
+                  options={WORK_TYPES.map((w) => ({ value: w, label: w }))}
+                  className="mx-0 rounded-full px-0"
+                >
+                  <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-white" style={{ backgroundColor: WORK_TYPE_COLOR[a.workType] }}>
+                    {a.workType}
+                  </span>
+                </PickHere>
+                {a.onSite && !can && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
                     <MapPin className="size-3" /> On site
                   </span>
+                )}
+                {can && (
+                  <button
+                    type="button"
+                    aria-pressed={a.onSite}
+                    aria-label="On site"
+                    title={a.onSite ? 'Click if this work is not on site' : 'Click if this work is on site'}
+                    onClick={() => patch({ onSite: !a.onSite })}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+                      a.onSite ? 'bg-muted hover:bg-muted/70' : 'border border-dashed text-muted-foreground hover:bg-muted',
+                    )}
+                  >
+                    <MapPin className="size-3" /> {a.onSite ? 'On site' : 'Not on site'}
+                  </button>
                 )}
               </div>
             </SheetHeader>
 
             <div className="space-y-6 px-4 pb-6">
               {person && (
-                <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3">
-                  <UserAvatar user={person} className="size-10" />
-                  <div className="min-w-0">
-                    <div className="font-semibold">{person.name}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {person.title} · {board?.teams.find((t) => t.id === person.teamId)?.name ?? person.region}
+                <PickHere
+                  label="Person"
+                  value={a.userId}
+                  editable={can && !!board}
+                  onPick={(v) => patch({ userId: v })}
+                  options={(board?.bookable ?? [])
+                    .filter((p) => p.id === a.userId || canEdit(p.id))
+                    .map((p) => ({
+                      value: p.id,
+                      label: `${p.name}, ${p.title}`,
+                    }))}
+                  className="mx-0 block w-full rounded-2xl px-0 hover:bg-transparent [&>div]:hover:bg-muted"
+                >
+                  <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3 transition-colors">
+                    <UserAvatar user={person} className="size-10" />
+                    <div className="min-w-0">
+                      <div className="font-semibold">{person.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {person.title} · {board?.teams.find((t) => t.id === person.teamId)?.name ?? person.region}
+                      </div>
                     </div>
                   </div>
-                </div>
+                </PickHere>
               )}
 
               {conflicts.length > 0 && (
@@ -408,23 +522,80 @@ export function AssignmentSheet({
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between text-sm">
                   <span className="font-semibold">Percent complete</span>
-                  <span className="font-display text-lg font-bold">{a.percentComplete}%</span>
+                  <InPlaceText
+                    label="Percent complete"
+                    type="number"
+                    min={0}
+                    max={100}
+                    suffix="%"
+                    value={String(a.percentComplete)}
+                    editable={canProgress}
+                    validate={(v) => v !== '' && Number(v) >= 0 && Number(v) <= 100}
+                    onCommit={(v) => {
+                      const pct = Math.round(Number(v))
+                      patch({ percentComplete: pct, status: statusFor(pct) })
+                    }}
+                    className="font-display text-lg font-bold"
+                    inputClassName="w-20 text-right"
+                  >
+                    {a.percentComplete}%
+                  </InPlaceText>
                 </div>
                 <Progress value={a.percentComplete} aria-label="Percent complete" />
               </div>
 
               <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
                 <Field label="Dates">
-                  {formatDate(a.start, 'MMM d')} to {formatDate(a.end)}
+                  <InPlaceDates start={a.start} end={a.end} editable={can} onCommit={(r) => patch(r)}>
+                    {formatDate(a.start, 'MMM d')} to {formatDate(a.end)}
+                  </InPlaceDates>
                 </Field>
                 <Field label="Sprint">{sprintLabel(a, sprints)}</Field>
-                <Field label="Working days">{workingDaysIn(a)}</Field>
-                <Field label="Allocation">{a.allocation}%</Field>
+                <Field label="Working days">
+                  <InPlaceText
+                    label="Working days"
+                    type="number"
+                    min={1}
+                    max={260}
+                    value={String(workingDaysIn(a))}
+                    editable={can}
+                    validate={(v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 260}
+                    // Same start, new end: counts weekdays only, like the Duration column in the grid
+                    onCommit={(v) => patch({ end: endAfterWorkdays(a.start, Number(v)) })}
+                    inputClassName="w-20"
+                  />
+                </Field>
+                <Field label="Allocation">
+                  <InPlaceText
+                    label="Allocation"
+                    type="number"
+                    min={5}
+                    max={100}
+                    suffix="%"
+                    value={String(a.allocation)}
+                    editable={can}
+                    validate={(v) => Number(v) >= 5 && Number(v) <= 100}
+                    onCommit={(v) => patch({ allocation: Math.round(Number(v)) })}
+                    inputClassName="w-20"
+                  >
+                    {a.allocation}%
+                  </InPlaceText>
+                </Field>
                 <Field label="Requested by">{userName(a.requestedById) || 'Not recorded'}</Field>
                 <Field label="Approved by">{userName(a.approvedById) || 'Pending'}</Field>
-                {a.notes && (
+                {(a.notes || can) && (
                   <div className="col-span-2">
-                    <Field label="Notes">{a.notes}</Field>
+                    <Field label="Notes">
+                      <InPlaceText
+                        label="Notes"
+                        multiline
+                        value={a.notes ?? ''}
+                        editable={can}
+                        placeholder="Add notes"
+                        onCommit={(v) => patch({ notes: v })}
+                        className="block w-full whitespace-pre-wrap"
+                      />
+                    </Field>
                   </div>
                 )}
               </dl>
@@ -445,11 +616,6 @@ export function AssignmentSheet({
               )}
 
               <div className="flex flex-wrap gap-2">
-                {canEdit(a.userId) && (
-                  <Button onClick={() => onStateChange({ kind: 'edit', id: a.id })}>
-                    <Pencil /> Edit task
-                  </Button>
-                )}
                 {a.projectId && canOpenProject(a.project) && (
                   <Button asChild variant="outline">
                     <Link to={`/projects/${a.projectId}`}>
@@ -487,7 +653,7 @@ export function AssignmentSheet({
             </div>
           </>
         )}
-      </SheetContent>
-    </Sheet>
+      </TaskCard>
+    </>
   )
 }
