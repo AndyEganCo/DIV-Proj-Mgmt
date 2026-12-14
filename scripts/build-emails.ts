@@ -1,10 +1,10 @@
 // Writes the Supabase Auth email templates to supabase/templates/ from src/emails/auth.ts.
 // With --preview <dir>, also writes every template and sample notification there for a look.
 // Run from the repo root: npm run emails:build
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { AUTH_TEMPLATES } from '../src/emails/auth.ts'
-import { issueAssignedEmail, issueClosedEmail, issueMentionedEmail, issueStatusChangedEmail } from '../src/emails/notifications.ts'
+import { issueAssignedEmail, issueClosedEmail, issueCreatedEmail, issueMentionedEmail, issueStatusChangedEmail } from '../src/emails/notifications.ts'
 import { SAMPLE_ISSUE } from '../src/emails/samples.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -12,6 +12,13 @@ const out = join(root, 'supabase/templates')
 mkdirSync(out, { recursive: true })
 for (const t of AUTH_TEMPLATES) writeFileSync(join(out, t.file), t.html)
 console.log(`Wrote ${AUTH_TEMPLATES.length} templates to supabase/templates`)
+
+// The send-issue-emails Edge Function deploys its own copy of the notification templates
+const FUNCTION_EMAIL_FILES = ['layout.ts', 'notifications.ts', 'jobs.ts']
+const fnDir = join(root, 'supabase/functions/send-issue-emails/emails')
+mkdirSync(fnDir, { recursive: true })
+for (const f of FUNCTION_EMAIL_FILES) copyFileSync(join(root, 'src/emails', f), join(fnDir, f))
+console.log(`Copied ${FUNCTION_EMAIL_FILES.length} email files to the send-issue-emails function`)
 
 const i = process.argv.indexOf('--preview')
 if (i > 0) {
@@ -21,6 +28,7 @@ if (i > 0) {
     html.replaceAll('{{ .TokenHash }}', 'pkce_3f9a1c').replaceAll('{{ .Token }}', '482913').replaceAll('{{ .Email }}', 'marcus.bell@onediversified.com').replaceAll('{{ .NewEmail }}', 'mbell@onediversified.com')
   for (const t of AUTH_TEMPLATES) writeFileSync(join(dir, `auth-${t.file}`), fill(t.html))
   const notes = {
+    'issue-created.html': issueCreatedEmail({ issue: SAMPLE_ISSUE, actor: 'Wes Harlan' }),
     'issue-assigned.html': issueAssignedEmail({ issue: SAMPLE_ISSUE, actor: 'Marcus Bell' }),
     'issue-mentioned.html': issueMentionedEmail({
       issue: SAMPLE_ISSUE,

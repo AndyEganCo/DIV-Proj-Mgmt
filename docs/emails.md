@@ -41,3 +41,27 @@ Authentication > Emails > Templates. Paste each body from `supabase/templates/`:
 | Reauthentication | `Your Project Hub verification code` | `reauthentication.html` |
 
 Confirm signup and Reset password are not used (no self sign up, no passwords).
+
+## Issue emails (sent by the app)
+
+When an issue is created, assigned, closed, changes status, or a comment @mentions someone, database
+triggers queue one email per person in `private.email_jobs`
+(`supabase/migrations/20261214175700_issue_email_notifications.sql`). The Edge Function
+`supabase/functions/send-issue-emails` renders it with `src/emails/jobs.ts` and sends it through Resend.
+
+- Who gets one: a Project Hub person who can see the project (member or admin), whose sign in is on,
+  who did not make the change, and who has not turned that email off at `/settings/email`
+  (`notification_prefs`, each person only their own row). Checked when queued and again before sending.
+  Outside contacts never get these. Rows from an Excel tracker import send nothing.
+- Created goes to the owner PM; assigned to the new assignee; status changes to the owner, assignee,
+  responsible and watchers; closed also to people asked to hear when it closes.
+- Waking the sender: the database calls the function with pg_net, with a random token kept in Supabase
+  Vault (`email_worker_token`). The function passes it to `email_jobs_claim`, which checks it. A cron
+  job (`issue-email-sweep`, every 5 minutes) retries failures (up to 4 tries) and clears sent rows after
+  30 days. Jobs not sent within a day are dropped.
+- Secrets (Supabase > Edge Functions > Secrets): `RESEND_API_KEY` (sending access, mail.divprojmgmt.com
+  only). Optional `EMAIL_FROM`, default `Diversified Project Hub <hub@mail.divprojmgmt.com>`. Without the
+  key, emails stay queued.
+- The function deploys its own copy of `src/emails/{layout,notifications,jobs}.ts` in its `emails/`
+  folder. `npm run emails:build` refreshes it; a test fails if the copies drift.
+- Tests: `supabase/tests/email_test.sql` (run by `npm run test:rls`), `src/emails/__tests__/jobs.test.ts`.

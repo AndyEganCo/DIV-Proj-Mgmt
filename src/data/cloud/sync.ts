@@ -346,3 +346,19 @@ export async function callCloudFunction<T>(name: string, body: Record<string, un
   }
   return data as T
 }
+
+// ---------------------------------------------------------------- email settings
+// Each person's own row in notification_prefs (row level security: only their own).
+
+export async function readCloudEmailPrefs(): Promise<Record<string, unknown> | null> {
+  const { data, error } = await supabase().from('notification_prefs').select('data').maybeSingle()
+  if (error) throw new Error('Could not load your email settings')
+  return (data?.data as Record<string, unknown> | undefined) ?? null
+}
+
+export async function saveCloudEmailPrefs(data: Record<string, unknown>): Promise<void> {
+  const userId = state.userId
+  if (!userId) throw new Error('Sign in first')
+  const { error } = await supabase().from('notification_prefs').upsert({ user_id: userId, data }, { onConflict: 'user_id' })
+  if (error) throw new Error('Could not save your email settings')
+}

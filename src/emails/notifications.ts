@@ -31,6 +31,9 @@ export interface RenderedEmail {
   text: string
 }
 
+/** Where people turn issue emails on and off. */
+export const EMAIL_SETTINGS_URL = `${APP_ORIGIN}/settings/email`
+
 export const issueUrl = (i: Pick<IssueEmailData, 'projectId' | 'issueId'>) =>
   `${APP_ORIGIN}/projects/${encodeURIComponent(i.projectId)}/issues/${encodeURIComponent(i.issueId)}`
 
@@ -111,7 +114,9 @@ function render(input: {
     ]
       .filter(Boolean)
       .join('\n'),
-    reason: input.reason,
+    reason: raw(
+      `${esc(input.reason)} <a href="${EMAIL_SETTINGS_URL}" style="color:#8A90A6;text-decoration:underline;">Choose which emails you get</a>.`,
+    ),
   })
   const text = textBlock([
     input.headline,
@@ -124,9 +129,24 @@ function render(input: {
     `Open issue: ${url}`,
     '',
     input.reason,
+    `Choose which emails you get: ${EMAIL_SETTINGS_URL}`,
     FOOTER_TEXT,
   ])
   return { subject: input.subject, html, text }
+}
+
+export function issueCreatedEmail(p: { issue: IssueEmailData; actor: string }): RenderedEmail {
+  const { issue, actor } = p
+  return render({
+    subject: `New issue ${issue.key}: ${issue.title}`,
+    preheader: `${actor} logged a new issue on ${issue.projectLabel}.`,
+    issue,
+    headline: `${actor} logged a new issue`,
+    intro: 'You own this issue as the project PM.',
+    extra: [['Status', badge(issue.status)]],
+    reason: 'You got this email because a new issue names you as its owner.',
+    text: [`Status: ${issue.status}`],
+  })
 }
 
 export function issueAssignedEmail(p: { issue: IssueEmailData; actor: string }): RenderedEmail {

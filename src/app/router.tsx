@@ -60,6 +60,7 @@ import { SetupPage } from '@/features/schedule/setup/SetupPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
+import { EmailSettingsPage } from '@/features/email-settings/EmailSettingsPage'
 import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
 import { RfiLogPage } from '@/features/workflows/RfiLogPage'
 import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
@@ -161,6 +162,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['shipping', { path: 'shipping', element: <ShippingPage /> }],
     ['notifications', { path: 'notifications', element: <NotificationsPage /> }],
     ['calendarSync', { path: 'settings/calendars', element: <CalendarSyncPage /> }],
+    ['emailSettings', { path: 'settings/email', element: <EmailSettingsPage /> }],
     ['outbox', { path: 'outbox', element: <OutboxPage /> }],
     ['roadmap', { path: 'about', element: <AboutPage /> }],
     ['admin', { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] }],

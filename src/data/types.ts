@@ -38,6 +38,8 @@ export interface User {
   phone?: string
   /** Beta: added for the schedule by an admin and cannot sign in until an admin turns it on */
   signInOff?: boolean
+  /** Demo only: which issue emails they get. The beta keeps this in notification_prefs. */
+  emailPrefs?: { email: Record<string, boolean> }
 }
 
 /** Outside people with no login yet: owner rep, GC PM, facilities. */
