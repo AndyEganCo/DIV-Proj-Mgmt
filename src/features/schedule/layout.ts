@@ -98,6 +98,15 @@ export function packLanes<T extends { id: string; start: ISODate; end: ISODate }
   return { lanes, count: Math.max(1, laneEnds.length) }
 }
 
-export function rowHeight(lanes: number) {
-  return ROW_PAD * 2 + lanes * LANE_PX + (lanes - 1) * LANE_GAP
+export function rowHeight(lanes: number, lanePx = LANE_PX) {
+  return ROW_PAD * 2 + lanes * lanePx + (lanes - 1) * LANE_GAP
 }
+
+/** Row height on the timeline: the vertical zoom. Bigger rows get bigger text. */
+export type RowSize = 'compact' | 'comfortable' | 'large'
+export const ROW_SIZES: { key: RowSize; label: string; lanePx: number; textPx: number }[] = [
+  { key: 'compact', label: 'Compact', lanePx: 22, textPx: 11 },
+  { key: 'comfortable', label: 'Comfortable', lanePx: 28, textPx: 13 },
+  { key: 'large', label: 'Large', lanePx: 36, textPx: 15 },
+]
+export const rowSizeOf = (key: RowSize | undefined) => ROW_SIZES.find((r) => r.key === key) ?? ROW_SIZES[1]

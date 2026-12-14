@@ -14,6 +14,7 @@ import {
   requestBookingMove,
   signInAs,
   updateAssignment,
+  updateTimeOff,
 } from '../api'
 import { read, resetDemo } from '../store'
 import { shiftISO, todayISO } from '@/lib/dates'
@@ -108,6 +109,20 @@ describe('time off', () => {
     await signInAs(JORDAN)
     await expect(addTimeOff({ userId: sam, type: 'Comp', start, end: start })).resolves.toMatchObject({ userId: sam })
     await expect(addTimeOff({ userId: JORDAN, type: 'Holiday', start, end: start })).rejects.toThrow('Pick PTO or comp time')
+  })
+
+  it('lets the person or their manager change time off, and no one else', async () => {
+    const sam = idOf('Sam Rivera')
+    await signInAs(sam)
+    const start = shiftISO(todayISO(), 30)
+    const t = await addTimeOff({ userId: sam, type: 'PTO', label: 'Trip', start, end: start })
+    await expect(updateTimeOff(t.id, { type: 'PTO', label: 'Trip', start, end: shiftISO(start, 2) })).resolves.toMatchObject({ end: shiftISO(start, 2) })
+    await signInAs(MARCUS)
+    await expect(updateTimeOff(t.id, { type: 'PTO', start, end: start })).rejects.toThrow('Only a manager')
+    await signInAs(JORDAN)
+    await expect(updateTimeOff(t.id, { type: 'Comp', start, end: shiftISO(start, 1) })).resolves.toMatchObject({ type: 'Comp', label: 'Comp' })
+    expect(read().activity.some((e) => e.entity === 'timeOff' && e.entityId === t.id && e.action === 'updated')).toBe(true)
+    await expect(updateTimeOff(t.id, { type: 'PTO', start, end: shiftISO(start, -1) })).rejects.toThrow('End date is before')
   })
 
   it('sends a person with no team lead to the directors', () => {

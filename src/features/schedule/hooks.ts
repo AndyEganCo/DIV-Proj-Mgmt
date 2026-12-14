@@ -6,6 +6,7 @@ import {
   getMyBookingRights,
   listMyTimeOff,
   removeTimeOff,
+  updateTimeOff,
   type TimeOffInput,
   getMyViewScope,
   copyAssignmentsForward,
@@ -217,4 +218,6 @@ export const useTimeOffFor = (userId: Id | undefined) =>
   useQuery({ queryKey: ['schedule', 'timeOff', userId], queryFn: () => listMyTimeOff(userId), enabled: !!userId })
 
 export const useAddTimeOff = () => useMutation({ mutationFn: (input: TimeOffInput) => addTimeOff(input), onError: errorToast })
+export const useUpdateTimeOff = () =>
+  useMutation({ mutationFn: ({ id, input }: { id: Id; input: Omit<TimeOffInput, 'userId'> }) => updateTimeOff(id, input), onError: errorToast })
 export const useRemoveTimeOff = () => useMutation({ mutationFn: (id: Id) => removeTimeOff(id), onError: errorToast })

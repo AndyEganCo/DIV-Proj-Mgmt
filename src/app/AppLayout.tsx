@@ -91,6 +91,8 @@ export function AppLayout() {
   const [params, setParams] = useSearchParams()
   const newIssueOpen = params.get('new') === 'issue'
   const projectMatch = useMatch('/projects/:projectId/*')
+  // The team schedule timeline uses the whole window width
+  const wide = !!useMatch('/schedule')
   const setNewIssueOpen = (next: boolean) =>
     setParams(
       (prev) => {
@@ -206,7 +208,7 @@ export function AppLayout() {
     return (
       <div className="flex min-h-dvh flex-col">
         <TopBar actions={actions} />
-        <main className="mx-auto w-full max-w-screen-2xl min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0">
+        <main className={cn('mx-auto w-full min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0', !wide && 'max-w-screen-2xl')}>
           <DarkModeSuggestion />
           <Outlet />
         </main>
