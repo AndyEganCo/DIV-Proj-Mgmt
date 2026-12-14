@@ -12,7 +12,7 @@ export function normalizeRow(table: string, data: unknown, row: { created_at?: u
   if (table === 'issues') return normalizeIssue(data as Partial<Issue>, createdAt, updatedAt)
   if (table === 'issue_comments') {
     const c = data as Partial<IssueComment>
-    return { ...c, body: c.body ?? '', mentionIds: Array.isArray(c.mentionIds) ? c.mentionIds : [], createdAt: c.createdAt ?? createdAt } satisfies Partial<IssueComment>
+    return { ...c, body: c.body ?? '', mentionIds: Array.isArray(c.mentionIds) ? c.mentionIds : [], createdAt: c.createdAt ?? createdAt, parentId: typeof c.parentId === 'string' && c.parentId ? c.parentId : undefined } satisfies Partial<IssueComment>
   }
   return data
 }

@@ -10,6 +10,7 @@ import {
   splitAssignment,
   splitRanges,
   undoBookingChange,
+  redoBookingChange,
 } from '../api'
 import { read, resetDemo } from '../store'
 
@@ -87,6 +88,27 @@ describe('splitAssignment', () => {
     const mine = read().assignments.filter((a) => a.userId === JORDAN && a.start >= MON && a.end <= NEXT_FRI)
     expect(mine).toHaveLength(1)
     expect(mine[0]).toMatchObject({ id: assignment.id, start: MON, end: NEXT_FRI })
+  })
+
+  it('redo after undo splits it again with the same ids', async () => {
+    const { assignment } = await book()
+    const change = await splitAssignment(assignment.id, '2028-03-13')
+    await undoBookingChange(change)
+    await redoBookingChange(change)
+    const mine = read().assignments.filter((a) => a.userId === JORDAN && a.start >= MON && a.end <= NEXT_FRI)
+    expect(mine.map((a) => a.id).sort()).toEqual([assignment.id, change.created[0].id].sort())
+    expect(read().assignments.find((a) => a.id === assignment.id)).toMatchObject({ start: MON, end: FRI })
+    // Twice is the same as once
+    await redoBookingChange(change)
+    expect(read().assignments.filter((a) => a.id === change.created[0].id)).toHaveLength(1)
+  })
+
+  it('redo is refused for someone who does not manage the person', async () => {
+    const { assignment } = await book()
+    const change = await splitAssignment(assignment.id, '2028-03-13')
+    await undoBookingChange(change)
+    await signInAs(MARCUS)
+    await expect(redoBookingChange(change)).rejects.toThrow(/manager/i)
   })
 
   it('only a manager of the person can split', async () => {

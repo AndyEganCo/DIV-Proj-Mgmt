@@ -11,6 +11,8 @@ import {
   managersOf,
   moveAssignment,
   removeTimeOff,
+  restoreTimeOff,
+  getTimeOff,
   requestBookingMove,
   signInAs,
   updateAssignment,
@@ -123,6 +125,24 @@ describe('time off', () => {
     await expect(updateTimeOff(t.id, { type: 'Comp', start, end: shiftISO(start, 1) })).resolves.toMatchObject({ type: 'Comp', label: 'Comp' })
     expect(read().activity.some((e) => e.entity === 'timeOff' && e.entityId === t.id && e.action === 'updated')).toBe(true)
     await expect(updateTimeOff(t.id, { type: 'PTO', start, end: shiftISO(start, -1) })).rejects.toThrow('End date is before')
+  })
+
+  it('puts removed time off back with the same id, for its person or their manager only', async () => {
+    const sam = idOf('Sam Rivera')
+    await signInAs(sam)
+    const start = shiftISO(todayISO(), 30)
+    const t = await addTimeOff({ userId: sam, type: 'PTO', label: 'Trip', start, end: start })
+    const removed = await removeTimeOff(t.id)
+    expect(await getTimeOff(t.id)).toBeNull()
+    await signInAs(MARCUS)
+    await expect(restoreTimeOff(removed)).rejects.toThrow('Only a manager')
+    await signInAs(sam)
+    await restoreTimeOff(removed)
+    expect(await getTimeOff(t.id)).toMatchObject({ id: t.id, label: 'Trip', start })
+    expect(read().activity.some((e) => e.entity === 'timeOff' && e.entityId === t.id && e.action === 'restored')).toBe(true)
+    // Restoring again changes nothing
+    await restoreTimeOff(removed)
+    expect(read().timeOff.filter((x) => x.id === t.id)).toHaveLength(1)
   })
 
   it('sends a person with no team lead to the directors', () => {

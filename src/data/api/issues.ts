@@ -184,7 +184,7 @@ export async function updateIssue(id: Id, patch: IssuePatch, opts: { note?: stri
 }
 
 /** Post an update. With shareWithClient on a client visible issue, the client sees it in the portal and gets a notice. */
-export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [], opts: { shareWithClient?: boolean } = {}): Promise<IssueComment> {
+export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [], opts: { shareWithClient?: boolean; parentId?: Id } = {}): Promise<IssueComment> {
   await latency()
   const me = requireCurrentUser()
   return write((db) => {
@@ -192,9 +192,21 @@ export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [
     if (!issue) throw new Error('Issue not found')
     const shared = !!opts.shareWithClient
     if (shared && !issue.clientVisible) throw new Error('Make the issue client visible before sharing an update')
+    // A reply hangs off the top level update, so a reply to a reply joins the same conversation
+    let parent: IssueComment | undefined
+    if (opts.parentId) {
+      const target = db.comments.find((c) => c.id === opts.parentId && c.issueId === issueId)
+      if (!target) throw new Error('That update is gone')
+      parent = target.parentId ? db.comments.find((c) => c.id === target.parentId && c.issueId === issueId) : target
+      if (!parent) throw new Error('That update is gone')
+      if (shared) throw new Error('Replies stay internal')
+    }
     const comment: IssueComment = { id: newId('cm'), issueId, authorId: me.id, body, mentionIds, createdAt: new Date().toISOString() }
     if (shared) comment.clientVisible = true
+    if (parent) comment.parentId = parent.id
     db.comments.push(comment)
+    // Anyone at Diversified can be mentioned; staff off the team join it so they can open the issue
+    for (const id of mentionIds) bringOntoTeam(db, issue.projectId, id, me)
     if (shared) {
       const clients = db.projectMembers.filter((m) => m.projectId === issue.projectId && m.role === 'client').map((m) => m.userId)
       notify(db, {
@@ -211,6 +223,21 @@ export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [
     const name = label(db, issue)
     if (mentionIds.length)
       notify(db, { event: 'issue.mentioned', recipientIds: mentionIds, actorId: me.id, title: `${me.name} mentioned you on ${name}`, body, link: link(issue), projectId: issue.projectId })
+    if (parent) {
+      // Everyone already in the conversation hears about a reply, unless the reply mentions them
+      const inThread = [parent.authorId, ...db.comments.filter((c) => c.parentId === parent.id).map((c) => c.authorId)]
+      const users = new Set(db.users.map((u) => u.id))
+      notify(db, {
+        event: 'issue.commented',
+        recipientIds: [...new Set(inThread)].filter((id) => users.has(id) && !mentionIds.includes(id)),
+        actorId: me.id,
+        title: `${me.name} replied on ${name}`,
+        body,
+        link: link(issue),
+        projectId: issue.projectId,
+      })
+      return comment
+    }
     notify(db, {
       event: 'issue.commented',
       recipientIds: [issue.assigneeId ?? '', ...peopleWith(db, issueId, 'watcher')].filter((id) => !mentionIds.includes(id)),
