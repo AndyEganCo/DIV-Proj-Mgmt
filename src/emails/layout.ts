@@ -153,13 +153,13 @@ export interface LayoutInput {
   reason: Content
 }
 
-// Neutral grays in dark mode. Outlook for Mac repaints background colors on its own (navy came out
+// No page or card fill (Andy, Dec 14): the email sits on the mail app's own background, light or
+// dark, so it matches the app around it. Outlook for Mac repaints background colors (navy came out
 // purple), so the navy top bar is an image (HEADER_URL), which no client recolors.
 const DARK_CSS = `
 :root { color-scheme: light dark; supported-color-schemes: light dark; }
 @media (prefers-color-scheme: dark) {
-  .em-page { background-color: #111113 !important; }
-  .em-card { background-color: #1C1C1F !important; border-color: #2E2E33 !important; }
+  .em-card { border-color: #2E2E33 !important; }
   .em-head { color: #FAFAFA !important; }
   .em-text { color: #D4D4D8 !important; }
   .em-muted { color: #A1A1AA !important; }
@@ -172,8 +172,6 @@ const DARK_CSS = `
 [data-ogsc] .em-head { color: #FAFAFA !important; }
 [data-ogsc] .em-text { color: #D4D4D8 !important; }
 [data-ogsc] .em-muted { color: #A1A1AA !important; }
-[data-ogsb] .em-page { background-color: #111113 !important; }
-[data-ogsb] .em-card { background-color: #1C1C1F !important; }
 [data-ogsb] .em-tile, [data-ogsb] .em-quote { background-color: #26262B !important; }
 [data-ogsc] .em-link { color: #E4E4E7 !important; }
 `
@@ -210,12 +208,12 @@ export function emailLayout({ title, preheader, body, reason }: LayoutInput): st
 <![endif]-->
 <style>${BASE_CSS}${DARK_CSS}</style>
 </head>
-<body class="em-page" style="margin:0;padding:0;background-color:${EMAIL_BRAND.page};">
+<body class="em-page" style="margin:0;padding:0;">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${EMAIL_BRAND.page};opacity:0;">${esc(preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
-<table role="presentation" class="em-page" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="${EMAIL_BRAND.page}" style="background-color:${EMAIL_BRAND.page};">
+<table role="presentation" class="em-page" border="0" cellpadding="0" cellspacing="0" width="100%">
 <tr><td class="em-wrap" align="center" style="padding:32px 12px;">
 <!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" align="center"><tr><td><![endif]-->
-<table role="presentation" class="em-card" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="${EMAIL_BRAND.card}" style="max-width:600px;background-color:${EMAIL_BRAND.card};border:1px solid ${EMAIL_BRAND.border};border-radius:10px;border-collapse:separate;overflow:hidden;">
+<table role="presentation" class="em-card" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;border:1px solid ${EMAIL_BRAND.border};border-radius:10px;border-collapse:separate;overflow:hidden;">
 <tr><td class="em-bar" bgcolor="${EMAIL_BRAND.navy}" style="padding:0;background-color:${EMAIL_BRAND.navy};border-radius:10px 10px 0 0;font-size:0;line-height:0;">
 <a href="${APP_ORIGIN}" target="_blank" style="display:block;text-decoration:none;"><img src="${HEADER_URL}" width="600" height="66" alt="Diversified Project Hub" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:10px 10px 0 0;font-family:${FONT_HEAD};font-size:18px;line-height:66px;font-weight:700;color:#ffffff;text-align:left;"></a>
 </td></tr>
