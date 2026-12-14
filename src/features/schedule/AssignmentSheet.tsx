@@ -5,7 +5,8 @@ import { Link } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Input } from '@/components/ui/input'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import {
@@ -358,11 +359,17 @@ export function AssignmentSheet({
 
   return (
     <>
-      <Sheet open={open && state?.kind === 'create'} onOpenChange={(o) => !o && close()}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+      {/* New task and Insert task: a centered modal on desktop, full screen on phones */}
+      <Dialog open={open && state?.kind === 'create'} onOpenChange={(o) => !o && close()}>
+        <DialogContent
+          className={cn(
+            'flex max-h-[90dvh] flex-col gap-0 overflow-y-auto rounded-xl p-0 sm:max-w-xl',
+            'max-sm:inset-0 max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
+          )}
+        >
           {state?.kind === 'create' && board && initialDraft && (
             <>
-              <SheetHeader className="pt-2">
+              <SheetHeader className="pt-5">
                 <SheetTitle className="font-display text-xl">{insert ? 'Insert task' : 'New task'}</SheetTitle>
                 <SheetDescription>
                   {insert
@@ -389,8 +396,8 @@ export function AssignmentSheet({
               </div>
             </>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       {/* The open task floats beside its bar. One task page for everyone: people with rights change any field where it sits, others read it */}
       <TaskCard open={open && state?.kind !== 'create'} anchorId={a?.id} onClose={close}>
