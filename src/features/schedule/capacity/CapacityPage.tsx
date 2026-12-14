@@ -71,7 +71,7 @@ export function CapacityPage() {
           </Button>
           )
         }
-      />
+      >
 
       {stats && next && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label={`Sprint ${next.number} summary`}>
@@ -104,6 +104,7 @@ export function CapacityPage() {
           <HeatLegend />
         </div>
       </div>
+      </ScheduleHeader>
 
       {isLoading || !data ? <Skeleton className="h-[28rem] rounded-3xl" /> : <HeatMap data={data} />}
 

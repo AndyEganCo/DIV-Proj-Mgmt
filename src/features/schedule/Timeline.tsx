@@ -1237,12 +1237,12 @@ export function Timeline({
         }
       }}
     >
-      {/* The page is the only vertical scroller. The header sticks under the top bar and
+      {/* The page is the only vertical scroller. The header sticks under the top bar and the pinned schedule header, and
           follows the body's horizontal scroll; only the body scrolls sideways. */}
       <div
         ref={headRef}
         data-testid="timeline-head"
-        className="sticky top-14 z-20 overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-width:none] print:static [&::-webkit-scrollbar]:hidden"
+        className="sticky top-[calc(3.5rem+var(--schedule-top,0px))] z-20 overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-width:none] print:static [&::-webkit-scrollbar]:hidden"
         onScroll={(e) => syncScroll(e.currentTarget, scrollerRef.current)}
       >
         <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
