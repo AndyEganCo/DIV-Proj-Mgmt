@@ -81,3 +81,16 @@ describe('password sign in', () => {
     expect(signInWithPassword).not.toHaveBeenCalled()
   })
 })
+
+describe('password field', () => {
+  it('shows and hides what was typed', async () => {
+    const { PasswordInput } = await import('@/components/PasswordInput')
+    renderWithProviders(<PasswordInput aria-label="Secret" defaultValue="Rack7-Stage!" />)
+    const input = screen.getByLabelText('Secret')
+    expect(input).toHaveAttribute('type', 'password')
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(input).toHaveAttribute('type', 'text')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(input).toHaveAttribute('type', 'password')
+  })
+})
