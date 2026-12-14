@@ -85,3 +85,61 @@ export function labelSlot(
   if (!gaps.length) return { left: 0, width: 0 }
   return gaps.find((g) => g.width >= min) ?? gaps.reduce((a, b) => (b.width > a.width ? b : a))
 }
+
+/** Rough width of a label in Inter at this size, close enough to choose what fits. */
+const textWidth = (text: string, fontSize: number) => text.length * fontSize * 0.53
+
+/** "New Year's Day" to "New Year", "Christmas Day" to "Christmas" */
+export function shortHolidayName(label: string): string {
+  const short = label.replace(/('s)?\s+day$/i, '').trim()
+  return short || label
+}
+
+/**
+ * What a holiday block shows in `avail` px: the icon and name when there is
+ * room, the short name when the full one has a word that will not fit, the
+ * name without the icon when only that fits, else just the icon (the name is
+ * always in the tooltip and the details).
+ */
+export function holidayLabelFit(
+  label: string,
+  avail: number,
+  fontSize: number,
+  lines = 2,
+): { text: string; icon: boolean; iconOnly: boolean; fontSize: number } {
+  // Step the type down a little, never under 10px, before giving up on the name
+  for (let size = fontSize; size >= Math.min(fontSize, 10); size--) {
+    const fit = fitAt(label, avail, size, lines)
+    if (!fit.iconOnly) return { ...fit, fontSize: size }
+  }
+  return { text: label, icon: true, iconOnly: true, fontSize }
+}
+
+function fitAt(label: string, avail: number, fontSize: number, lines: number): { text: string; icon: boolean; iconOnly: boolean } {
+  const iconW = fontSize + 5
+  const longest = (s: string) => Math.max(...s.split(/\s+/).map((w) => textWidth(w, fontSize)))
+  // Lines a label takes, with the icon in front of it
+  const space = textWidth(' ', fontSize)
+  const linesFor = (s: string, icon: boolean) => {
+    let n = 1
+    let x = icon ? iconW : 0
+    for (const w of s.split(/\s+/)) {
+      const ww = textWidth(w, fontSize)
+      if (x > 0 && x + space + ww > avail) {
+        n++
+        x = ww
+      } else x += (x > 0 ? space : 0) + ww
+    }
+    return n
+  }
+  const names = label === shortHolidayName(label) ? [label] : [label, shortHolidayName(label)]
+  for (const icon of [true, false]) {
+    for (const text of names) {
+      const firstFits = !icon || textWidth(text.split(/\s+/)[0], fontSize) + iconW <= avail
+      if (firstFits && longest(text) <= avail && linesFor(text, icon) <= lines) return { text, icon, iconOnly: false }
+    }
+  }
+  // Too long for the lines it has: show what fits and let it clamp
+  for (const text of names) if (longest(text) <= avail) return { text, icon: false, iconOnly: false }
+  return { text: label, icon: true, iconOnly: true }
+}

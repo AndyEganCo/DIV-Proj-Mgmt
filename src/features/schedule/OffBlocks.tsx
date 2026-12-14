@@ -3,8 +3,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { ISODate } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { HOLIDAY_SET_LABEL, holidayPattern, holidayTheme, labelSlot } from './holidayTheme'
-import { spanPx } from './layout'
+import { HOLIDAY_SET_LABEL, holidayLabelFit, holidayPattern, holidayTheme, labelSlot } from './holidayTheme'
+import { packLanes, spanPx } from './layout'
 import type { TimelineOff } from './Timeline'
 
 /**
@@ -44,6 +44,10 @@ export function OffBlocks({
   const lines = Math.max(1, Math.floor((height - 10) / (fontSize * 1.25)))
   const holidays = off.filter((t) => t.type === 'Holiday').map((t) => ({ t, ...spanPx(start, days, t.start, t.end, dayPx) }))
   const others = off.filter((t) => t.type !== 'Holiday')
+  // Overlapping PTO (an import and a hand added entry, say) splits the row into lanes
+  const { lanes: laneOf, count: laneCount } = packLanes(others)
+  const laneH = (height - 8 - (laneCount - 1) * 2) / Math.max(1, laneCount)
+  const ptoLines = Math.max(1, Math.floor((laneH - 2) / (fontSize * 1.25)))
   const clamp: CSSProperties = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, fontSize, lineHeight: 1.25 }
 
   return (
@@ -61,15 +65,15 @@ export function OffBlocks({
             title={title}
             data-testid="off-block"
             className={cn(
-              'absolute inset-y-1 overflow-hidden rounded-md border border-dashed border-muted-foreground/30 text-left',
+              'absolute overflow-hidden rounded-md border border-dashed border-muted-foreground/30 text-left',
               t.onOpen && 'cursor-pointer outline-none hover:border-div-blue hover:border-solid focus-visible:ring-2 focus-visible:ring-div-blue',
             )}
-            style={{ ...OFF_BG, left, width }}
+            style={{ ...OFF_BG, left, width, top: 4 + (laneOf.get(t.id) ?? 0) * (laneH + 2), height: laneH }}
           >
             {slot.width >= 28 && (
               <span
-                className="absolute top-0.5 overflow-hidden px-1 font-medium break-words text-muted-foreground"
-                style={{ ...clamp, left: slot.left, width: slot.width }}
+                className="absolute top-px overflow-hidden px-1 font-medium text-muted-foreground"
+                style={{ ...clamp, WebkitLineClamp: ptoLines, left: slot.left, width: slot.width }}
               >
                 {t.label}
               </span>
@@ -84,7 +88,8 @@ export function OffBlocks({
         const title = `${t.label}, ${rangeText(t.start, t.end)}`
         const pattern = holidayPattern(theme)
         const tint = `color-mix(in oklab, ${theme.accent} ${theme.festive ? 13 : 9}%, var(--card))`
-        const iconOnly = width < 40
+        const fit = holidayLabelFit(t.label, width - 7, fontSize, lines)
+        const iconOnly = fit.iconOnly
         return (
           <Popover key={t.id}>
             <PopoverTrigger asChild>
@@ -96,7 +101,7 @@ export function OffBlocks({
                 data-theme={theme.key}
                 className={cn(
                   'absolute inset-y-1 z-[1] flex cursor-pointer gap-1 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-div-blue',
-                  iconOnly ? 'items-start justify-center pt-1' : 'items-start px-1 pt-0.5',
+                  iconOnly ? 'items-start justify-center pt-1' : 'items-start px-0.5 pt-0.5',
                 )}
                 style={{
                   left,
@@ -106,10 +111,10 @@ export function OffBlocks({
                   borderLeft: `2px solid ${theme.accent}`,
                 }}
               >
-                <Icon aria-hidden className="mt-px shrink-0" style={{ color: theme.accent, width: fontSize + 1, height: fontSize + 1 }} />
+                {fit.icon && <Icon aria-hidden className="mt-px shrink-0" style={{ color: theme.accent, width: fontSize + 1, height: fontSize + 1 }} />}
                 {!iconOnly && (
-                  <span className="min-w-0 overflow-hidden font-medium break-words text-foreground/80" style={clamp}>
-                    {t.label}
+                  <span className="min-w-0 overflow-hidden font-medium text-foreground/80" style={{ ...clamp, fontSize: fit.fontSize }}>
+                    {fit.text}
                   </span>
                 )}
               </button>

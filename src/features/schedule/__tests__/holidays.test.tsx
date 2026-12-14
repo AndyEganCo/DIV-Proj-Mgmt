@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { holidayPattern, holidayTheme, labelSlot } from '../holidayTheme'
+import { holidayLabelFit, holidayPattern, holidayTheme, labelSlot, shortHolidayName } from '../holidayTheme'
 import { OffBlocks } from '../OffBlocks'
 import type { TimelineOff } from '../Timeline'
 
@@ -43,6 +43,23 @@ describe('holiday themes', () => {
   })
 })
 
+describe('holiday labels', () => {
+  it('shortens names and drops the icon before giving up on the text', () => {
+    expect(shortHolidayName("New Year's Day")).toBe('New Year')
+    expect(shortHolidayName('Christmas Day')).toBe('Christmas')
+    expect(shortHolidayName('Diwali')).toBe('Diwali')
+    expect(holidayLabelFit('Christmas Day', 200, 10)).toMatchObject({ text: 'Christmas Day', icon: true, iconOnly: false })
+    expect(holidayLabelFit('Christmas Day', 70, 10)).toMatchObject({ text: 'Christmas Day', icon: true, iconOnly: false })
+    expect(holidayLabelFit('Christmas Day', 49, 10)).toMatchObject({ text: 'Christmas Day', icon: false, iconOnly: false })
+    // Two lines: the full name will not fit with its icon, the short one does
+    expect(holidayLabelFit("New Year's Day", 50, 10, 2)).toMatchObject({ text: 'New Year', icon: true, iconOnly: false })
+    expect(holidayLabelFit("New Year's Day", 50, 10, 3)).toMatchObject({ text: "New Year's Day", icon: true, iconOnly: false })
+    // Steps the type down before falling back to the icon
+    expect(holidayLabelFit('Christmas Day', 49, 12)).toMatchObject({ text: 'Christmas Day', icon: false, fontSize: 10 })
+    expect(holidayLabelFit('Christmas Day', 20, 10).iconOnly).toBe(true)
+  })
+})
+
 describe('time off blocks', () => {
   const off: TimelineOff[] = [
     { id: 'pto-1', type: 'PTO', label: 'Adrian - PTO', start: '2026-12-21', end: '2026-12-31' },
@@ -61,7 +78,7 @@ describe('time off blocks', () => {
     const user = userEvent.setup()
     render(
       <div style={{ position: 'relative' }}>
-        <OffBlocks off={off} start="2026-12-21" days={21} dayPx={40} textPx={12} height={36} />
+        <OffBlocks off={off} start="2026-12-21" days={21} dayPx={80} textPx={12} height={36} />
       </div>,
     )
     const pto = screen.getByTestId('off-block')
@@ -74,7 +91,7 @@ describe('time off blocks', () => {
     // The PTO label sits in the days before Christmas, not under it
     const label = within(pto).getByText('Adrian - PTO')
     expect(label.style.left).toBe('0px')
-    expect(label.style.width).toBe('160px')
+    expect(label.style.width).toBe("320px")
 
     await user.click(holidays[0])
     const details = await screen.findByRole('dialog')
@@ -94,5 +111,25 @@ describe('time off blocks', () => {
     const h = screen.getByTestId('holiday-block')
     expect(h).not.toHaveTextContent('Christmas Day')
     expect(h).toHaveAccessibleName('Christmas Day, Dec 25, holiday. Show details')
+  })
+
+  it('splits overlapping PTO into lanes so both labels show', () => {
+    render(
+      <div style={{ position: 'relative' }}>
+        <OffBlocks
+          off={[off[0], { id: 'pto-2', type: 'PTO', label: 'PTO', start: '2026-12-22', end: '2026-12-23' }]}
+          start="2026-12-21"
+          days={21}
+          dayPx={40}
+          textPx={12}
+          height={60}
+        />
+      </div>,
+    )
+    const [a, b] = screen.getAllByTestId('off-block')
+    expect(a.style.top).toBe('4px')
+    expect(b.style.top).not.toBe('4px')
+    expect(a.style.height).toBe(b.style.height)
+    expect(b).toHaveTextContent('PTO')
   })
 })
