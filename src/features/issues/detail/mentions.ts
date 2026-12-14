@@ -53,3 +53,14 @@ export function splitMentions(body: string, names: string[]): { text: string; me
     .map((text, i) => ({ text, mention: i % 2 === 1 }))
     .filter((p) => p.text !== '')
 }
+
+/**
+ * Who to suggest after an @: the project team first, then anyone else at the company once a
+ * name is being typed. With nothing typed yet, only the team shows, so the list stays short.
+ */
+export function mentionSuggestions<T extends Mentionable>(team: T[], others: T[], query: string, limit = 8): { person: T; onTeam: boolean }[] {
+  const fromTeam = filterMentionables(team, query, limit).map((person) => ({ person, onTeam: true }))
+  if (!query.trim()) return fromTeam
+  const fromOthers = filterMentionables(others, query, limit - fromTeam.length).map((person) => ({ person, onTeam: false }))
+  return [...fromTeam, ...fromOthers]
+}

@@ -1,4 +1,4 @@
-import { activeMentionQuery, filterMentionables, insertMention, mentionIdsIn, splitMentions } from '../mentions'
+import { activeMentionQuery, filterMentionables, insertMention, mentionIdsIn, mentionSuggestions, splitMentions } from '../mentions'
 
 const people = [
   { id: 'u1', name: 'Jordan Pike' },
@@ -44,5 +44,15 @@ describe('mentions', () => {
       { text: ' now', mention: false },
     ])
     expect(splitMentions('plain', [])).toEqual([{ text: 'plain', mention: false }])
+  })
+
+  it('suggests the team first, then anyone else once a name is typed', () => {
+    const others = [{ id: 'o1', name: 'Paula Jordan' }, { id: 'o2', name: 'Sam Ortiz' }]
+    expect(mentionSuggestions(people, others, '').map((m) => m.person.id)).toEqual(['u1', 'u2', 'u3'])
+    expect(mentionSuggestions(people, others, 'jor')).toEqual([
+      { person: people[0], onTeam: true },
+      { person: others[0], onTeam: false },
+    ])
+    expect(mentionSuggestions(people, others, 'sam').map((m) => m.onTeam)).toEqual([false])
   })
 })
