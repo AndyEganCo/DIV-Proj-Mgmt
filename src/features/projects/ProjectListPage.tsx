@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, FolderKanban } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { isAdmin, type ProjectSummary } from '@/data/api'
 import { cn } from '@/lib/utils'
+import { useStoredState } from '@/features/schedule/useStoredState'
 import { AddProjectButton } from './AddProjectDialog'
 import { useProjects } from './hooks'
 import { ImportProjectsButton } from './ImportProjectsDialog'
@@ -68,20 +69,37 @@ export function filterProjects(list: ProjectSummary[], q: string, status: string
   })
 }
 
+type Scope = 'mine' | 'all'
+const SCOPES: { key: Scope; label: string }[] = [
+  { key: 'mine', label: 'My projects' },
+  { key: 'all', label: 'All projects' },
+]
+
 /**
- * The beta's projects page: every project the person can see, with its D365 fields.
+ * The beta's projects page. Every Diversified staff member can see every project, so it opens on
+ * My projects (the teams you are on) with a switch to All projects, remembered on this device.
+ * Searching My projects also lists matches from every other project below, under Other projects.
  * Search, a D365 status filter and sort on any column, built for a list of 1,000 plus projects.
  * Admins add projects one at a time or from a D365 Projects export.
  */
 export function ProjectListPage() {
-  const { data: projects, isLoading } = useProjects()
+  const { data: all, isLoading } = useProjects()
+  const { data: mine, isLoading: mineLoading } = useProjects(true)
+  const [scope, setScope] = useStoredState<Scope>('div.projects.scope', 'mine')
+  const projects = scope === 'mine' ? mine : all
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [sort, setSort] = useState<Sort>({ key: 'number', dir: 'asc' })
   const [limit, setLimit] = useState(PAGE)
   const admin = isAdmin()
-  const statuses = useMemo(() => [...new Set((projects ?? []).map((p) => p.d365?.status).filter((s): s is string => !!s))].sort(), [projects])
+  const statuses = useMemo(() => [...new Set((all ?? []).map((p) => p.d365?.status).filter((s): s is string => !!s))].sort(), [all])
   const matched = useMemo(() => sortProjects(filterProjects(projects ?? [], q, status), sort), [projects, q, status, sort])
+  // Searching My projects also finds the rest, so nothing is out of reach
+  const others = useMemo(() => {
+    if (scope !== 'mine' || !q.trim()) return []
+    const mineIds = new Set((mine ?? []).map((p) => p.id))
+    return sortProjects(filterProjects((all ?? []).filter((p) => !mineIds.has(p.id)), q, status), sort)
+  }, [scope, mine, all, q, status, sort])
   const shown = matched.slice(0, limit)
   const sortBy = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: SORTS.find((x) => x.key === key)!.dir }))
@@ -102,7 +120,13 @@ export function ProjectListPage() {
     <div className="space-y-4">
       <PageHeader
         title="Projects"
-        description={admin ? 'Every project in the hub. Add them from a D365 Projects export.' : 'The projects you are on.'}
+        description={
+          scope === 'mine'
+            ? 'The projects you are on. Switch to All projects to see every project.'
+            : admin
+              ? 'Every project in the hub. Add them from a D365 Projects export.'
+              : 'Every project at Diversified. Only the project team and leads make changes.'
+        }
         actions={
           admin ? (
             <div className="flex gap-2">
@@ -112,9 +136,9 @@ export function ProjectListPage() {
           ) : undefined
         }
       />
-      {isLoading ? (
+      {isLoading || mineLoading ? (
         <Skeleton className="h-48 rounded-xl" />
-      ) : !projects?.length ? (
+      ) : !all?.length ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
             <span className="flex size-10 items-center justify-center rounded-lg bg-div-blue/10 text-div-blue-deep dark:text-div-blue">
@@ -129,6 +153,22 @@ export function ProjectListPage() {
       ) : (
         <>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="inline-flex w-fit rounded-lg border p-0.5" role="group" aria-label="Which projects">
+              {SCOPES.map((o) => (
+                <button
+                  key={o.key}
+                  type="button"
+                  aria-pressed={scope === o.key}
+                  onClick={() => {
+                    setScope(o.key)
+                    setLimit(PAGE)
+                  }}
+                  className={cn('rounded-md px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground', scope === o.key && 'bg-secondary text-foreground')}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
             <Input
               type="search"
               aria-label="Find a project"
@@ -171,46 +211,26 @@ export function ProjectListPage() {
               </SearchSelect>
             </div>
             <div className="text-xs text-muted-foreground sm:ml-auto" aria-live="polite">
-              {matched.length === projects.length ? `${projects.length} projects` : `${matched.length} of ${projects.length} projects`}
+              {matched.length === (projects?.length ?? 0) ? `${matched.length} projects` : `${matched.length} of ${projects?.length ?? 0} projects`}
             </div>
           </div>
-          <Card className="py-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {head(sort.key === 'name' ? 'name' : 'number', sort.key === 'name' ? 'Project, by name' : 'Project')}
-                  {head('client', 'Client', 'max-md:hidden')}
-                  {head('status', 'D365 status', 'max-lg:hidden')}
-                  {head('pm', 'Program manager', 'max-lg:hidden')}
-                  {head('openIssues', 'Open issues', 'text-right')}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="max-w-0 min-w-48 whitespace-normal">
-                      <Link to={`/projects/${p.id}`} className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
-                        {p.name}
-                      </Link>
-                      <div className="font-mono text-xs text-muted-foreground">{p.number}</div>
-                      <div className="text-xs text-muted-foreground md:hidden">{p.client.name}</div>
-                    </TableCell>
-                    <TableCell className="max-md:hidden whitespace-normal">{p.client.name}</TableCell>
-                    <TableCell className="max-lg:hidden">{p.d365?.status ?? <span className="text-muted-foreground">Not imported</span>}</TableCell>
-                    <TableCell className="max-lg:hidden">{p.d365?.programManager ?? ''}</TableCell>
-                    <TableCell className="text-right font-mono">{p.openIssues}</TableCell>
-                  </TableRow>
-                ))}
-                {!shown.length && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                      No project matches{q ? ` "${q}"` : ''}{status ? ` with status ${status}` : ''}.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Card>
+          <ProjectTable
+            rows={shown}
+            head={head}
+            sortKey={sort.key}
+            empty={
+              scope === 'mine' && !q && !status ? (
+                <>
+                  You are not on any project team yet.{' '}
+                  <button type="button" className="font-medium text-div-blue-deep hover:underline dark:text-div-blue" onClick={() => setScope('all')}>
+                    See all projects
+                  </button>
+                </>
+              ) : (
+                `No ${scope === 'mine' ? 'project of yours' : 'project'} matches${q ? ` "${q}"` : ''}${status ? ` with status ${status}` : ''}.`
+              )
+            }
+          />
           {matched.length > shown.length && (
             <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground">
               Showing {shown.length} of {matched.length}.
@@ -219,8 +239,68 @@ export function ProjectListPage() {
               </Button>
             </div>
           )}
+          {others.length > 0 && (
+            <section aria-labelledby="other-projects" className="space-y-2">
+              <h2 id="other-projects" className="font-display text-sm font-semibold">
+                Other projects <span className="font-sans font-normal text-muted-foreground">{others.length}</span>
+              </h2>
+              <ProjectTable rows={others.slice(0, PAGE)} head={head} sortKey={sort.key} empty="" />
+            </section>
+          )}
         </>
       )}
     </div>
+  )
+}
+
+function ProjectTable({
+  rows,
+  head,
+  sortKey,
+  empty,
+}: {
+  rows: ProjectSummary[]
+  head: (key: SortKey, label: string, className?: string) => ReactNode
+  sortKey: SortKey
+  empty: ReactNode
+}) {
+  return (
+    <Card className="py-0">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {head(sortKey === 'name' ? 'name' : 'number', sortKey === 'name' ? 'Project, by name' : 'Project')}
+            {head('client', 'Client', 'max-md:hidden')}
+            {head('status', 'D365 status', 'max-lg:hidden')}
+            {head('pm', 'Program manager', 'max-lg:hidden')}
+            {head('openIssues', 'Open issues', 'text-right')}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((p) => (
+            <TableRow key={p.id}>
+              <TableCell className="max-w-0 min-w-48 whitespace-normal">
+                <Link to={`/projects/${p.id}`} className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
+                  {p.name}
+                </Link>
+                <div className="font-mono text-xs text-muted-foreground">{p.number}</div>
+                <div className="text-xs text-muted-foreground md:hidden">{p.client.name}</div>
+              </TableCell>
+              <TableCell className="max-md:hidden whitespace-normal">{p.client.name}</TableCell>
+              <TableCell className="max-lg:hidden">{p.d365?.status ?? <span className="text-muted-foreground">Not imported</span>}</TableCell>
+              <TableCell className="max-lg:hidden">{p.d365?.programManager ?? ''}</TableCell>
+              <TableCell className="text-right font-mono">{p.openIssues}</TableCell>
+            </TableRow>
+          ))}
+          {!rows.length && (
+            <TableRow>
+              <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                {empty}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
