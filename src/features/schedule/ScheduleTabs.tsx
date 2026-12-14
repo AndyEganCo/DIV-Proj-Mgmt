@@ -5,6 +5,7 @@ import { featureOn } from '@/app/features'
 import { canApproveRequests, getCurrentUser, isAdmin } from '@/data/api'
 import { cn } from '@/lib/utils'
 import { usePendingCount } from './capacity/hooks'
+import { UndoButtons } from './UndoButtons'
 
 const TABS = [
   { to: '/schedule', label: 'Schedule', end: true },
@@ -91,7 +92,14 @@ export function ScheduleHeader({ actions, children }: { actions?: ReactNode; chi
       className="sticky top-14 z-30 -mx-4 -mt-6 space-y-2.5 bg-background px-4 pt-3 pb-3 sm:space-y-3 md:-mx-8 md:-mt-8 md:px-8 md:pt-6 print:static"
     >
       {/* Same height with or without actions, so the tabs never jump between pages */}
-      <PageHeader title="Team schedule" actions={actions} className="min-h-9 flex-nowrap items-center pb-0 sm:min-h-14 sm:flex-wrap sm:items-end sm:pb-1" />
+      <PageHeader
+        title="Team schedule"
+        actions={
+          <>
+            <UndoButtons />
+            {actions}
+          </>
+        } className="min-h-9 flex-nowrap items-center pb-0 sm:min-h-14 sm:flex-wrap sm:items-end sm:pb-1" />
       <ScheduleTabs />
       {children}
     </div>

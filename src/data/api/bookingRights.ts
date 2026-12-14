@@ -192,6 +192,39 @@ export async function updateTimeOff(id: Id, input: Omit<TimeOffInput, 'userId'>)
   })
 }
 
+/** One person's PTO or comp time, as saved now. Undo reads it before a change. */
+export async function getTimeOff(id: Id): Promise<TimeOff | null> {
+  await latency()
+  const t = read().timeOff.find((x) => x.id === id)
+  return t ? { ...t } : null
+}
+
+/** Undo a removal: put the same PTO or comp time back with its id. Same rights as adding it. */
+export async function restoreTimeOff(t: TimeOff): Promise<TimeOff> {
+  await latency()
+  const me = requireCurrentUser()
+  const error = validateTimeOff(t)
+  if (error) throw new Error(error)
+  return write((db) => {
+    if (db.timeOff.some((x) => x.id === t.id)) return { ...t }
+    const person = db.users.find((u) => u.id === t.userId)
+    if (!t.userId || !person) throw new Error('Unknown person')
+    if (person.id !== me.id) requireBookingRights(db, me, [person.id])
+    db.timeOff.push({ ...t, holidaySet: null })
+    db.activity.push({
+      id: newId('act'),
+      entity: 'timeOff',
+      entityId: t.id,
+      projectId: null,
+      actorId: me.id,
+      action: 'restored',
+      newValue: `${person.name}, ${t.label}, ${spanText(t)}`,
+      at: new Date().toISOString(),
+    })
+    return { ...t }
+  })
+}
+
 /** Upcoming PTO and comp time for one person, soonest first */
 export async function listMyTimeOff(userId?: Id): Promise<TimeOff[]> {
   await latency()
