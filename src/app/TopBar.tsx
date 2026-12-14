@@ -39,14 +39,8 @@ function Count({ n }: { n?: number }) {
   return <span className="rounded-md bg-white/15 px-1.5 text-xs font-semibold text-white tabular-nums">{n}</span>
 }
 
-/** The BETA tag beside the product name. */
-export function BetaBadge() {
-  return (
-    <span className="rounded-md border border-div-blue/50 px-1.5 py-0.5 text-[10px] leading-none font-bold tracking-wider text-div-blue">
-      BETA
-    </span>
-  )
-}
+export { BetaBadge } from '@/components/BetaBadge'
+import { BetaBadge } from '@/components/BetaBadge'
 
 /**
  * The beta's navy top bar: logo, Project Hub with a BETA tag, the switched on screens as links,

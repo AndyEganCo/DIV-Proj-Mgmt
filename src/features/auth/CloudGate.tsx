@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { DivLogo } from '@/components/DivMark'
+import { DivLogo, DivMark } from '@/components/DivMark'
+import { BetaBadge } from '@/components/BetaBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/PasswordInput'
@@ -49,14 +50,14 @@ function Gate({ children }: { children: ReactNode }) {
         <SignInForm />
       ) : state.status === 'error' ? (
         <div className="grid gap-3">
-          <h1 className="font-display text-2xl font-bold">Could not load your projects</h1>
-          <p className="text-sm text-white/70">{state.error ?? 'Check your connection, then try again.'}</p>
+          <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Could not load your projects</h1>
+          <p className="text-sm text-muted-foreground">{state.error ?? 'Check your connection, then try again.'}</p>
           <Button className="w-fit" onClick={() => window.location.reload()}>
             Try again
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-3 text-white/80" role="status">
+        <div className="flex items-center gap-3 text-muted-foreground" role="status">
           <Spinner /> Loading your projects
         </div>
       )}
@@ -66,12 +67,17 @@ function Gate({ children }: { children: ReactNode }) {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-div-midnight text-white">
-      <header className="flex h-14 shrink-0 items-center bg-div-navy px-4 md:px-8">
-        <DivLogo product="Project Hub" />
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="bg-sidebar flex h-14 shrink-0 items-center gap-2 px-4 text-white md:px-6">
+        <DivLogo product="Project Hub" className="max-sm:hidden" />
+        <span className="flex items-center gap-2 sm:hidden">
+          <DivMark className="size-7" />
+          <span className="font-display text-sm font-bold whitespace-nowrap">Project Hub</span>
+        </span>
+        <BetaBadge />
       </header>
       <main className="flex flex-1 justify-center px-4 py-10 md:py-16">
-        <div className="w-full max-w-md">{children}</div>
+        <div className="h-fit w-full max-w-md rounded-xl border bg-card p-5 text-card-foreground sm:p-6">{children}</div>
       </main>
     </div>
   )
@@ -99,8 +105,8 @@ export function SignInForm() {
       }}
     >
       <div>
-        <h1 className="font-display text-2xl font-bold">Sign in</h1>
-        <p className="mt-1 text-sm text-white/70">Use your work email and the password your admin gave you. Ask your admin if you need access.</p>
+        <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Sign in</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Use your work email and the password your admin gave you. Ask your admin if you need access.</p>
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-email`} className="text-sm font-medium">
@@ -115,7 +121,6 @@ export function SignInForm() {
           maxLength={254}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={onDarkInput}
           placeholder="name@onediversified.com"
         />
       </div>
@@ -129,11 +134,10 @@ export function SignInForm() {
           maxLength={200}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className={onDarkInput}
         />
       </div>
       {error && (
-        <p role="alert" className="text-sm text-div-orange">
+        <p role="alert" className="text-sm text-div-red">
           {error.message}
         </p>
       )}
@@ -145,7 +149,7 @@ export function SignInForm() {
         <Button
           type="button"
           variant="link"
-          className="h-auto p-0 text-white/80 hover:text-white"
+          className="h-auto p-0 text-div-blue-deep dark:text-div-blue"
           disabled={send.isPending || !email.trim()}
           onClick={() => {
             signIn.reset()
@@ -159,9 +163,7 @@ export function SignInForm() {
   )
 }
 
-const onDarkInput = 'border-white/20 bg-white/[0.06] text-white placeholder:text-white/40'
-
-const outlineOnDark = 'w-fit border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white'
+const outlineOnDark = 'w-fit'
 
 const CONFIRM_COPY: Record<ConfirmType, { title: string; body: string; action: string }> = {
   email: { title: 'Sign in to Project Hub', body: 'Press the button to finish signing in on this device.', action: 'Sign in' },
@@ -182,11 +184,11 @@ export function ConfirmLink({ tokenHash, type }: { tokenHash: string; type: Conf
   return (
     <div className="grid gap-4">
       <div>
-        <h1 className="font-display text-2xl font-bold">{copy.title}</h1>
-        <p className="mt-1 text-sm text-white/70">{copy.body}</p>
+        <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">{copy.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{copy.body}</p>
       </div>
       {confirm.error && (
-        <p role="alert" className="text-sm text-div-orange">
+        <p role="alert" className="text-sm text-div-red">
           {confirm.error.message}
         </p>
       )}
@@ -213,8 +215,8 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
   return (
     <div className="grid gap-4">
       <div>
-        <h1 className="font-display text-2xl font-bold">Check your email</h1>
-        <p className="mt-1 text-sm text-white/70">
+        <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Check your email</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           If {email} has access, a sign in email is on its way. Press the button in it, or enter its code here. Both work once and expire within the hour.
         </p>
       </div>
@@ -236,12 +238,12 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
             maxLength={12}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-40 border-white/20 bg-white/[0.06] font-mono text-lg tracking-[0.3em] text-white placeholder:text-white/40"
+            className="w-40 font-mono text-lg tracking-[0.3em]"
             placeholder="000000"
           />
         </div>
         {verify.error && (
-          <p role="alert" className="text-sm text-div-orange">
+          <p role="alert" className="text-sm text-div-red">
             {verify.error.message}
           </p>
         )}
