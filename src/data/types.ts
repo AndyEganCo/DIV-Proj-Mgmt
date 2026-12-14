@@ -239,6 +239,8 @@ export interface IssueComment {
   createdAt: ISODateTime
   /** Shown in the client portal. Internal notes leave this unset. */
   clientVisible?: boolean
+  /** Set on a reply: the top level update it answers. Replies never nest deeper. */
+  parentId?: Id
 }
 
 export interface ActivityEntry {

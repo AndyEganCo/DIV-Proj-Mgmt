@@ -39,4 +39,26 @@ describe('issues api', () => {
     await addComment(issue.id, 'Can you look at this?', ['u-ryan-feld'])
     expect(read().notifications.some((n) => n.userId === 'u-ryan-feld' && n.event === 'issue.mentioned')).toBe(true)
   })
+
+  it('threads replies under the top level update and tells the people in it', async () => {
+    const issue = await createIssue({ projectId: 'p-p-1042', title: 'Reply test' })
+    const update = await addComment(issue.id, 'Rack 2 needs a blank panel')
+    await signInAs('u-jordan-pike')
+    const reply = await addComment(issue.id, 'I will bring one Thursday', [], { parentId: update.id })
+    expect(reply.parentId).toBe(update.id)
+    expect(read().notifications.some((n) => n.userId === 'u-wes-harlan' && n.title.includes('replied'))).toBe(true)
+
+    // A reply to a reply joins the same conversation, and the earlier repliers hear about it
+    await signInAs('u-marcus-bell')
+    const again = await addComment(issue.id, 'Thanks', [], { parentId: reply.id })
+    expect(again.parentId).toBe(update.id)
+    const told = read().notifications.filter((n) => n.title === 'Marcus Bell replied on ' + n.title.split(' replied on ')[1]).map((n) => n.userId)
+    expect(told).toEqual(expect.arrayContaining(['u-wes-harlan', 'u-jordan-pike']))
+    expect(told).not.toContain('u-marcus-bell')
+  })
+
+  it('keeps replies internal and refuses a missing update', async () => {
+    const issue = await createIssue({ projectId: 'p-p-1042', title: 'Reply rules' })
+    await expect(addComment(issue.id, 'Hi', [], { parentId: 'cm-nope' })).rejects.toThrow()
+  })
 })

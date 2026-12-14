@@ -50,6 +50,31 @@ describe('issue detail page', () => {
     expect(mine.some((n) => n.event === 'issue.mentioned' && n.link === PATH)).toBe(true)
   })
 
+  it('mentions someone off the team and replies under an update', async () => {
+    const user = userEvent.setup()
+    await renderApp(PATH)
+    const onTeam = (id: string) => read().projectMembers.some((m) => m.projectId === 'p-p-1042' && m.userId === id)
+    const person = read().users.find((u) => u.orgId === 'org-div' && !u.deactivated && !onTeam(u.id) && u.id !== 'u-marcus-bell')!
+    const box = await screen.findByLabelText('Write an update')
+    await user.type(box, `Looping in @${person.name.split(' ')[0]}`)
+    const list = await screen.findByRole('listbox', { name: 'Mention someone' })
+    expect(within(list).getByText('Everyone at Diversified')).toBeInTheDocument()
+    await user.click(within(list).getByRole('option', { name: new RegExp(person.name) }))
+    await user.click(screen.getByRole('button', { name: /Post update/ }))
+    await waitFor(() => expect(screen.getByText(`@${person.name}`)).toBeInTheDocument())
+    if (person.appRole !== 'admin') expect(onTeam(person.id)).toBe(true)
+
+    const posted = screen.getByText(`@${person.name}`).closest('li')!
+    await user.click(within(posted).getByRole('button', { name: /Reply/ }))
+    const replyBox = screen.getByLabelText('Write a reply')
+    expect(replyBox).toHaveFocus()
+    await user.type(replyBox, 'On it')
+    await user.click(within(posted).getByRole('button', { name: /^Reply$/ }))
+    await waitFor(() => expect(within(posted).getByRole('list', { name: 'Replies' })).toHaveTextContent('On it'))
+    const reply = read().comments.find((c) => c.body === 'On it')!
+    expect(reply.parentId).toBe(read().comments.find((c) => c.body.startsWith('Looping in'))!.id)
+  })
+
   it('asks for a note when closing and then shows it in the thread and history', async () => {
     const user = userEvent.setup()
     await renderApp(PATH)
