@@ -72,26 +72,26 @@
 }
 
 .dark {
-  /* Neutral charcoal, so the Div blue reads as the accent instead of the whole screen */
+  /* Neutral grey, about as light as Teams, so the Div blue reads as the accent and the screen does not feel black */
   color-scheme: dark;
-  --background: #121316;
-  --foreground: #ececef;
-  --card: #1b1c20;
-  --card-foreground: #ececef;
-  --popover: #212227;
-  --popover-foreground: #ececef;
+  --background: #1f1f22;
+  --foreground: #f0f0f2;
+  --card: #29292d;
+  --card-foreground: #f0f0f2;
+  --popover: #303035;
+  --popover-foreground: #f0f0f2;
   --primary: #2f8cf5;
   --primary-foreground: #ffffff;
-  --secondary: #26272c;
-  --secondary-foreground: #ececef;
-  --muted: #232428;
-  --muted-foreground: #a2a4ad;
-  --accent: #2a2c32;
-  --accent-foreground: #ececef;
-  --border: #2d2f35;
-  --input: #3a3c43;
+  --secondary: #333338;
+  --secondary-foreground: #f0f0f2;
+  --muted: #313136;
+  --muted-foreground: #b1b2ba;
+  --accent: #38383e;
+  --accent-foreground: #f0f0f2;
+  --border: #3c3c43;
+  --input: #4a4a52;
   --link: #4cb8fb;
-  --sidebar: #0c0d0f;
+  --sidebar: #161618;
 
   --chart-opened: #5b8cff;
   --chart-closed: #00b3a7;

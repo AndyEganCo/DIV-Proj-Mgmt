@@ -160,6 +160,38 @@ export async function removeTimeOff(id: Id): Promise<TimeOff> {
   })
 }
 
+/** Change the dates, type or label of PTO or comp time. Same rights as adding it. */
+export async function updateTimeOff(id: Id, input: Omit<TimeOffInput, 'userId'>): Promise<TimeOff> {
+  await latency()
+  const me = requireCurrentUser()
+  const error = validateTimeOff(input)
+  if (error) throw new Error(error)
+  return write((db) => {
+    const t = db.timeOff.find((x) => x.id === id)
+    if (!t) throw new Error('Time off not found')
+    if (!t.userId || t.type === 'Holiday') throw new Error('Holidays come from the company calendar')
+    if (t.userId !== me.id) requireBookingRights(db, me, [t.userId])
+    const person = db.users.find((u) => u.id === t.userId)
+    const before = `${person?.name ?? ''}, ${t.label}, ${spanText(t)}`
+    t.type = input.type
+    t.label = input.label?.trim() || input.type
+    t.start = input.start
+    t.end = input.end
+    db.activity.push({
+      id: newId('act'),
+      entity: 'timeOff',
+      entityId: t.id,
+      projectId: null,
+      actorId: me.id,
+      action: 'updated',
+      oldValue: before,
+      newValue: `${person?.name ?? ''}, ${t.label}, ${spanText(t)}`,
+      at: new Date().toISOString(),
+    })
+    return { ...t }
+  })
+}
+
 /** Upcoming PTO and comp time for one person, soonest first */
 export async function listMyTimeOff(userId?: Id): Promise<TimeOff[]> {
   await latency()

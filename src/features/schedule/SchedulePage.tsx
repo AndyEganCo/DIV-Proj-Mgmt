@@ -23,17 +23,19 @@ import {
   type Utilization,
 } from '@/data/api'
 import { WORK_TYPE_GROUP, WORK_TYPES, type ISODate, type Sprint, type User, type ViewScope, type WorkType } from '@/data/types'
-import { formatDate, todayISO } from '@/lib/dates'
+import { addDays, parseISO } from 'date-fns'
+import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
 import { AssignmentSheet, type SheetState } from './AssignmentSheet'
+import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useScheduleBoard } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
-import { dayOffset, DAY_PX, nearestScale, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
+import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES, type RowSize } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
-import { Timeline, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
+import { Timeline, type PickedRange, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
 
 type View = 'timeline' | 'grid'
@@ -74,6 +76,7 @@ export function SchedulePage() {
   const [conflictsOnly, setConflictsOnly] = useState(false)
   const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
+  const [rowSize, setRowSize] = useStoredState<RowSize>('schedule.rowSize', 'comfortable')
   const [collapsedList, setCollapsedList] = useStoredState<string[]>('schedule.collapsed', [])
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList])
   const toggleGroup = useCallback(
@@ -86,6 +89,7 @@ export function SchedulePage() {
   const [timeOff, setTimeOff] = useState<TimeOffDraft | null>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
   const [showConflicts, setShowConflicts] = useState(false)
+  const [personOpen, setPersonOpen] = useState<string | null>(null)
   const edits = useBoardEdits()
   // Managers book and move work. Everyone else adds their own time off and asks to move their bookings.
   const { data: rights } = useMyBookingRights()
@@ -106,15 +110,25 @@ export function SchedulePage() {
   const fi = focusIdx ?? (linkedIdx >= 0 ? linkedIdx : currentIdx)
   const focus: Sprint | undefined = sprints[fi]
   const nextSprint: Sprint | undefined = sprints[fi + 1]
+  // A day or week clicked in the timeline header: the % by each name shows that time frame
+  const [picked, setPicked] = useState<PickedRange | null>(null)
+  const range = picked ?? focus
+  const rangeLabel = picked
+    ? picked.start === picked.end
+      ? formatDate(picked.start, 'EEE MMM d')
+      : `${formatDate(picked.start, 'MMM d')} to ${formatDate(picked.end, 'MMM d')}`
+    : focus
+      ? `Sprint ${focus.number}`
+      : ''
 
   // ---------- Live math: everything below recalculates on every change ----------
   const people = useMemo(() => board?.people ?? [], [board])
   const util = useMemo(() => {
     const m = new Map<string, Utilization>()
-    if (!board || !focus) return m
-    for (const p of people) m.set(p.id, utilizationFor(p, focus, board.assignments, board.timeOff))
+    if (!board || !range) return m
+    for (const p of people) m.set(p.id, utilizationFor(p, range, board.assignments, board.timeOff))
     return m
-  }, [board, focus, people])
+  }, [board, range, people])
 
   const conflicts = useMemo<Conflict[]>(() => {
     if (!board) return []
@@ -201,7 +215,7 @@ export function SchedulePage() {
       rows: t.members.map((p) => ({
         id: p.id,
         user: p,
-        subtitle: p.id === t.leadId ? `${p.title}, team lead` : p.title,
+        subtitle: p.id === t.leadId ? (p.title ? `${p.title}, team lead` : 'Team lead') : p.title || undefined,
         meta: <UtilPill util={util.get(p.id)} />,
         highlight: p.id === me?.id,
         items: visibleTasks
@@ -219,10 +233,18 @@ export function SchedulePage() {
             faded: a.end < today,
             ariaLabel: `${a.title} for ${p.name}, ${formatDate(a.start, 'MMM d')} to ${formatDate(a.end, 'MMM d')}`,
           })),
-        off: board.timeOff.filter((x) => x.userId === p.id),
+        off: board.timeOff
+          .filter((x) => x.userId === p.id)
+          .map((x) => ({
+            ...x,
+            onOpen:
+              x.type !== 'Holiday' && (canEdit(p.id) || p.id === me?.id)
+                ? () => setTimeOff({ id: x.id.split(':')[0], userId: p.id, start: x.start, end: x.end, type: x.type, label: x.label })
+                : undefined,
+          })),
       })),
     }))
-  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me])
+  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit])
 
   // ---------- Grid ----------
   const tableGroups = useMemo<TableGroup[]>(() => {
@@ -271,13 +293,49 @@ export function SchedulePage() {
     const linked = params.get('assignment') && board.assignments.find((a) => a.id === params.get('assignment'))
     scrollToDate(linked ? linked.start : (focus?.start ?? today), 'auto')
   }, [board, params, scrollToDate, focus, today, view])
-  const goSprint = (idx: number) => {
+  const goSprint = (idx: number, scroll = true) => {
     const s = sprints[idx]
     if (!s) return
     setFocusIdx(idx)
+    setPicked(null)
     setSelected(new Set())
-    if (view === 'timeline') scrollToDate(s.start)
+    if (scroll && view === 'timeline') scrollToDate(s.start)
   }
+  const goToday = () => {
+    goSprint(currentIdx, false)
+    if (view === 'timeline') scrollToDate(today)
+  }
+  const pick = (r: PickedRange) => {
+    if (r.sprint) {
+      const idx = sprints.findIndex((s) => s.start === r.sprint)
+      if (idx >= 0) goSprint(idx, false)
+      return
+    }
+    setPicked((p) => (p && p.start === r.start && p.end === r.end ? null : r))
+  }
+
+  // Scrolling the timeline moves the sprint in focus along with it, so the numbers follow what is on screen
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el || !board || view !== 'timeline' || !sprints.length) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onScroll = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const lead = Math.min(dayPx * 3, el.clientWidth * 0.1)
+        const day = Math.floor((el.scrollLeft + lead) / dayPx + 0.5)
+        const date = isoDate(addDays(parseISO(board.start), day))
+        let idx = sprints.findIndex((s, i) => s.start <= date && date < (sprints[i + 1]?.start ?? '9999'))
+        if (idx < 0) idx = date < sprints[0].start ? 0 : sprints.length - 1
+        setFocusIdx((cur) => (cur === idx ? cur : idx))
+      }, 150)
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      el.removeEventListener('scroll', onScroll)
+    }
+  }, [board, view, sprints, dayPx])
 
   // ---------- Sheet ----------
   const openId = params.get('assignment')
@@ -435,11 +493,9 @@ export function SchedulePage() {
             <ChevronRight />
           </Button>
         </div>
-        {fi !== currentIdx && (
-          <Button variant="outline" size="sm" onClick={() => goSprint(currentIdx)}>
-            <CalendarClock /> This sprint
-          </Button>
-        )}
+        <Button variant="outline" size="sm" className="h-9" onClick={goToday}>
+          <CalendarClock /> Today
+        </Button>
         <Segmented
           label="View"
           value={view}
@@ -483,6 +539,11 @@ export function SchedulePage() {
       {/* Sprint numbers: managers see the team rollup and conflicts, everyone else sees their own load */}
       {manager ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Sprint summary">
+          {picked && (
+            <Button variant="secondary" size="sm" className="h-6 px-2 text-xs" onClick={() => setPicked(null)} aria-label={`Showing ${rangeLabel}. Back to Sprint ${focus?.number}`}>
+              {rangeLabel} <X />
+            </Button>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className={cn('font-semibold text-foreground tabular-nums', stats.all.pct > 100 && 'text-div-red')}>{stats.all.pct}%</span> utilized
           </span>
@@ -508,8 +569,7 @@ export function SchedulePage() {
       ) : (
         myUtil && (
           <p className="text-xs text-muted-foreground">
-            You are <span className={cn('font-semibold text-foreground tabular-nums', myUtil.pct > 100 && 'text-div-red')}>{myUtil.pct}%</span> booked in Sprint{' '}
-            {focus?.number}
+            You are <span className={cn('font-semibold text-foreground tabular-nums', myUtil.pct > 100 && 'text-div-red')}>{myUtil.pct}%</span> booked {picked ? (picked.start === picked.end ? 'on' : 'for') : 'in'} {rangeLabel}
             {myUtil.daysOff > 0 && `, ${myUtil.daysOff} ${myUtil.daysOff === 1 ? 'day' : 'days'} off`}. Open one of your bookings to ask for a move.
           </p>
         )
@@ -609,6 +669,7 @@ export function SchedulePage() {
                   onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
                   options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
                 />
+                <Segmented label="Row height" value={rowSize} onChange={setRowSize} options={ROW_SIZES.map((r) => ({ value: r.key, label: r.label }))} />
                 <Segmented
                   label="Color bars by"
                   value={colorBy}
@@ -665,8 +726,12 @@ export function SchedulePage() {
           onSelect={(id) => setSheet({ kind: 'view', id })}
           edit={edit}
           scrollerRef={scrollerRef}
-          nameLabel={focus ? `Engineer · Sprint ${focus.number}` : 'Engineer'}
+          nameLabel={rangeLabel ? `Engineer · ${rangeLabel}` : 'Engineer'}
           ariaLabel="Team schedule timeline"
+          onPick={pick}
+          onOpenPerson={setPersonOpen}
+          rowSize={rowSize}
+          picked={picked ?? (focus ? { start: focus.start, end: focus.end, sprint: focus.start } : null)}
         />
       ) : (
         focus && (
@@ -704,6 +769,24 @@ export function SchedulePage() {
         onCopyForward={(id) => copyForward([id])}
         canEdit={canEdit}
         canAskMove={canAskMove}
+      />
+      <PersonSheet
+        person={personOpen ? (people.find((p) => p.id === personOpen) ?? null) : null}
+        board={board}
+        util={personOpen ? util.get(personOpen) : undefined}
+        rangeLabel={rangeLabel}
+        today={today}
+        canAddTimeOff={!!personOpen && (canEdit(personOpen) || personOpen === me?.id)}
+        isAdmin={me?.appRole === 'admin'}
+        onClose={() => setPersonOpen(null)}
+        onOpenBooking={(id) => {
+          setPersonOpen(null)
+          setSheet({ kind: 'view', id })
+        }}
+        onAddTimeOff={(userId) => {
+          setPersonOpen(null)
+          setTimeOff({ userId, start: today })
+        }}
       />
       <TimeOffDialog draft={timeOff} people={timeOffPeople} onClose={() => setTimeOff(null)} />
     </div>
