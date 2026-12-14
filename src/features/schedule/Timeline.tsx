@@ -207,6 +207,28 @@ function weekendBackground(start: ISODate, dayPx: number): CSSProperties {
   }
 }
 
+/**
+ * Scroll a timeline to a spot over about 300ms. Done by hand because the header
+ * and body keep each other in step on every scroll event, which cancels the
+ * browser's own smooth scrolling part way.
+ */
+function glide(el: HTMLElement, to: number) {
+  const from = el.scrollLeft
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (from === to || reduce || typeof requestAnimationFrame !== 'function') {
+    el.scrollLeft = to
+    return
+  }
+  let t0 = -1
+  const step = (now: number) => {
+    if (t0 < 0) t0 = now
+    const t = Math.min(1, Math.max(0, (now - t0) / 300))
+    el.scrollLeft = from + (to - from) * (1 - (1 - t) ** 3)
+    if (t < 1) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+
 function dragRange(item: TimelineItem, mode: DragMode, days: number) {
   return mode === 'move' ? shiftRange(item, days) : resizeRange(item, mode, days)
 }
@@ -1332,6 +1354,19 @@ export function Timeline({
     target.addEventListener('pointercancel', up)
   }
 
+  // Clicking a day, week or sprint in the header also scrolls it to the middle of the view, at the same zoom
+  const pickAndCenter = onPick
+    ? (range: PickedRange) => {
+        onPick(range)
+        const el = scrollerRef.current
+        if (!el) return
+        const nameW = el.querySelector<HTMLElement>('[data-name-col]')?.offsetWidth ?? 0
+        const mid = ((dayOffset(start, range.start) + dayOffset(start, range.end) + 1) / 2) * dayPx
+        const left = Math.max(0, Math.round(mid - (el.clientWidth - nameW) / 2))
+        glide(el, left)
+      }
+    : undefined
+
   const headRef = useRef<HTMLDivElement>(null)
   const syncing = useRef(false)
   const syncScroll = (from: HTMLDivElement, to: HTMLDivElement | null) => {
@@ -1407,7 +1442,7 @@ export function Timeline({
             onZoomKey={onZoomKey}
             zoomLabel={zoomLabel}
             dragging={zooming}
-            onPick={onPick}
+            onPick={pickAndCenter}
             picked={picked}
           />
         </div>

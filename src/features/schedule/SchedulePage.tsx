@@ -84,7 +84,7 @@ export function SchedulePage() {
   const canReorder = isAdmin(me)
   const reorderTeams = useReorderTeams()
   const setMemberOrder = useSetTeamMemberOrder()
-  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.barColor', 'plain')
+  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.barColor', 'workType')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
   // Bar height in px: the Filters presets set it, and so does dragging the line under a name or team
   const [lanePx, setLanePx] = useStoredState<number>('schedule.lanePx', 32)
