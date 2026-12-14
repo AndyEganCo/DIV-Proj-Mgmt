@@ -183,7 +183,7 @@ function KeyDateTile({ d }: { d: KeyDate }) {
 
 // ---------- Big numbers ----------
 
-function Stats({ data, base }: { data: ProjectOverview; base: string }) {
+export function Stats({ data, base }: { data: ProjectOverview; base: string }) {
   const { stats } = data
   const tiles: { label: string; value: number; note: string; tone?: 'red' | 'capri' }[] = [
     { label: 'Open issues', value: stats.open, note: `${stats.total} logged in total` },
@@ -216,7 +216,7 @@ function Stats({ data, base }: { data: ProjectOverview; base: string }) {
 
 // ---------- Issues ----------
 
-function SectionCard({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function SectionCard({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <Card className={cn('gap-4', className)}>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -236,7 +236,7 @@ function ViewLink({ to, children }: { to: string; children: ReactNode }) {
   )
 }
 
-function IssuesByStatus({ data, base }: { data: ProjectOverview; base: string }) {
+export function IssuesByStatus({ data, base }: { data: ProjectOverview; base: string }) {
   const total = data.stats.total
   const counts = data.statusCounts.filter((s) => s.count > 0)
   return (
@@ -265,7 +265,7 @@ function IssuesByStatus({ data, base }: { data: ProjectOverview; base: string })
   )
 }
 
-function PastDueList({ data, base }: { data: ProjectOverview; base: string }) {
+export function PastDueList({ data, base }: { data: ProjectOverview; base: string }) {
   const items = data.topPastDue
   return (
     <SectionCard
@@ -304,7 +304,7 @@ const ACTIVITY_ICON: Record<ActivityItem['kind'], typeof Plus> = {
   commented: MessageSquare,
 }
 
-function RecentActivity({ items, base }: { items: ActivityItem[]; base: string }) {
+export function RecentActivity({ items, base }: { items: ActivityItem[]; base: string }) {
   return (
     <SectionCard title="Recent activity">
       {items.length === 0 ? (
@@ -522,7 +522,7 @@ function SlotCards({ data, base }: { data: ProjectOverview; base: string }) {
   )
 }
 
-function OverviewSkeleton() {
+export function OverviewSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true">
       <Skeleton className="h-64 rounded-3xl" />

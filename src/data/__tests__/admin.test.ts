@@ -8,6 +8,7 @@ import {
   listProjectMembers,
   moveLookupValue,
   removeProjectMember,
+  suggestProjectRole,
   renameLookupValue,
   setLookupHidden,
   setProjectMemberRole,
@@ -124,7 +125,27 @@ describe('admin people and teams', () => {
     expect((await listProjectMembers(PROJECT)).find((m) => m.userId === outsider.id)?.role).toBe('programmer')
     await removeProjectMember(PROJECT, outsider.id)
     expect(await listProjectMembers(PROJECT)).toHaveLength(before.length)
-    const pm = read().projects.find((p) => p.id === PROJECT)!.pmId
-    await expect(removeProjectMember(PROJECT, pm)).rejects.toThrow('Change the project PM')
+  })
+
+  it('keeps the project PM on a team member with the PM role', async () => {
+    const outsider = read().users.find((u) => !read().projectMembers.some((m) => m.projectId === PROJECT && m.userId === u.id))!
+    await addProjectMember(PROJECT, outsider.id, 'de')
+    await setProjectMemberRole(PROJECT, outsider.id, 'pm')
+    expect(read().projects.find((p) => p.id === PROJECT)!.pmId).toBe(outsider.id)
+    await setProjectMemberRole(PROJECT, outsider.id, 'viewer')
+    expect(read().projects.find((p) => p.id === PROJECT)!.pmId).not.toBe(outsider.id)
+    await setProjectMemberRole(PROJECT, outsider.id, 'pm')
+    await removeProjectMember(PROJECT, outsider.id)
+    expect(read().projects.find((p) => p.id === PROJECT)!.pmId).not.toBe(outsider.id)
+  })
+
+  it('suggests a role from D365 and the title', () => {
+    expect(suggestProjectRole({ name: 'Riley Sutter', title: '' }, { d365: { programManager: 'riley  sutter' } as never })).toBe('pm')
+    expect(suggestProjectRole({ name: 'A', title: 'Senior Project Manager' })).toBe('pm')
+    expect(suggestProjectRole({ name: 'A', title: 'Design Engineer' })).toBe('de')
+    expect(suggestProjectRole({ name: 'A', title: 'Install Lead' })).toBe('lead')
+    expect(suggestProjectRole({ name: 'A', title: 'Field Technician' })).toBe('installer')
+    expect(suggestProjectRole({ name: 'A', title: 'Control Systems Programmer' })).toBe('programmer')
+    expect(suggestProjectRole({ name: 'A', title: '' })).toBe('viewer')
   })
 })
