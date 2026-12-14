@@ -5,7 +5,7 @@
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@onediversified.com'),
   ('00000000-0000-0000-0000-00000000000b', 'member@onediversified.com'),
-  ('00000000-0000-0000-0000-00000000000c', 'outsider@onediversified.com');
+  ('00000000-0000-0000-0000-00000000000c', 'outsider@example.com');
 update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
 
 create or replace function pg_temp.as_user(uid text) returns void language plpgsql as $$
@@ -53,8 +53,10 @@ reset role;
 
 -- ---------- member works on A only
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select pg_temp.expect((select count(*) from public.projects) = 1, 'member sees only their project');
-select pg_temp.expect((select count(*) from public.issues where project_id = 'p-b') = 0, 'member cannot see project B issues');
+-- b is Diversified staff, so b sees every project (staff_see_all_projects) but edits only A
+select pg_temp.expect((select count(*) from public.projects) = 2, 'staff member sees every project');
+select pg_temp.expect((select count(*) from public.issues where project_id = 'p-b') = 1, 'staff member sees project B issues');
+select pg_temp.expect_fail($$insert into public.issues (id, project_id, data) values ('i-bx', 'p-b', '{"seq":9,"title":"x"}')$$, 'staff member adds an issue to B');
 insert into public.issues (id, project_id, data) values ('i-a1', 'p-a', '{"seq":1,"title":"Rack door","createdById":"00000000-0000-0000-0000-00000000000a","projectId":"p-b"}');
 select pg_temp.expect((select data ->> 'createdById' from public.issues where id = 'i-a1') = '00000000-0000-0000-0000-00000000000b', 'author cannot be faked');
 select pg_temp.expect((select data ->> 'projectId' from public.issues where id = 'i-a1') = 'p-a', 'projectId in data follows the column');
