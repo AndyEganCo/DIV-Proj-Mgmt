@@ -197,4 +197,32 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
 select pg_temp.expect((select count(*) from public.activity) = 0, 'client sees no schedule history');
 reset role;
 
+
+-- ---------- people without email (schedule import)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_fail($$select public.add_person_without_email('Sam Nomail')$$, 'admin cannot call add_person_without_email through the API');
+select pg_temp.expect_fail($$select public.set_person_email('00000000-0000-0000-0000-00000000000f', 'x@onediversified.com')$$, 'admin cannot call set_person_email through the API');
+reset role;
+set role anon;
+select pg_temp.expect_fail($$select public.add_person_without_email('Sam Nomail')$$, 'anon cannot add people');
+reset role;
+set role service_role;
+create temp table nomail as select public.add_person_without_email('  Sam Nomail ') as id;
+reset role;
+select pg_temp.expect((select email = '' and data ->> 'name' = 'Sam Nomail' and (data ->> 'signInOff')::boolean from public.profiles where id = (select id from nomail)), 'no-email person has an empty email and sign in off');
+select pg_temp.expect((select email is null and banned_until > now() + interval '50 years' from auth.users where id = (select id from nomail)), 'no-email account has no email and cannot sign in');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_fail($$update public.profiles set email = 'sam@onediversified.com' where id = (select id from nomail)$$, 'admin cannot set an email through the API');
+reset role;
+set role service_role;
+select pg_temp.expect_fail($$select public.set_person_email((select id from nomail), 'sam@example.com')$$, 'only Diversified emails');
+select pg_temp.expect_fail($$select public.set_person_email((select id from nomail), 'director@onediversified.com')$$, 'email already taken');
+select public.set_person_email((select id from nomail), ' Sam@OneDiversified.com ');
+select pg_temp.expect_fail($$select public.set_person_email((select id from nomail), 'sam2@onediversified.com')$$, 'email set only once');
+select pg_temp.expect_fail($$select public.set_person_email('00000000-0000-0000-0000-00000000000f', 'f2@onediversified.com')$$, 'never replaces a real email');
+reset role;
+select pg_temp.expect((select p.email = 'sam@onediversified.com' and u.email = 'sam@onediversified.com' and u.banned_until > now() + interval '50 years' and (p.data ->> 'signInOff')::boolean
+  from public.profiles p join auth.users u on u.id = p.id where p.id = (select id from nomail)), 'email added, sign in still off');
+select pg_temp.expect((select count(*) from auth.identities where user_id = (select id from nomail)) = 1, 'email identity added');
+
 select 'All schedule RLS checks passed' as result;
