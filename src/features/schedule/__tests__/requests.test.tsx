@@ -8,7 +8,7 @@ import { renderApp } from '@/test/render'
 describe('requests page', () => {
   it('shows seeded pending requests to Dana with approve and decline', async () => {
     await renderApp('/schedule/requests', 'u-dana-whitfield')
-    expect(await screen.findByRole('heading', { name: 'Booking requests' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Team schedule' })).toBeInTheDocument()
     const cards = await screen.findAllByTestId('request-card')
     const pending = read().assignmentRequests.filter((r) => r.status === 'Pending')
     expect(cards).toHaveLength(pending.length)
@@ -122,5 +122,20 @@ describe('move requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Move booking' }))
     await waitFor(() => expect(read().assignments.find((a) => a.id === task.id)?.start).toBe(shiftISO(task.start, 7)))
     expect(read().moveRequests[0].status).toBe('Approved')
+  })
+
+  it('every schedule tab shares one header: same title, same tabs', async () => {
+    for (const [path, tab] of [
+      ['/schedule', 'Schedule'],
+      ['/schedule/teams', 'Project teams'],
+      ['/schedule/capacity', 'Capacity'],
+      ['/schedule/requests', 'Requests'],
+    ]) {
+      const { unmount } = await renderApp(path, 'u-dana-whitfield')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Team schedule' })).toBeInTheDocument()
+      const tabs = screen.getByRole('navigation', { name: 'Schedule views' })
+      expect(within(tabs).getByRole('link', { name: new RegExp(`^${tab}`) })).toHaveAttribute('aria-current', 'page')
+      unmount()
+    }
   })
 })

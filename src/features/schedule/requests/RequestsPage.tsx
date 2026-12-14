@@ -1,7 +1,6 @@
 import { CalendarPlus, Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { PageHeader } from '@/components/PageHeader'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -13,7 +12,7 @@ import { cn } from '@/lib/utils'
 import { timeAgo } from '@/features/notifications/events'
 import { useHeatMap, useMoveRequests, useRequests } from '../capacity/hooks'
 import { sprintSpan } from '../capacity/HeatMap'
-import { ScheduleTabs } from '../ScheduleTabs'
+import { ScheduleHeader } from '../ScheduleTabs'
 import { ApproveDialog, DeclineDialog, NewRequestDialog } from './RequestDialogs'
 import { MoveRequestList } from './MoveRequests'
 
@@ -167,20 +166,18 @@ export function RequestsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Booking requests"
-        description={
-          approver
-            ? `${pending.length} ${pending.length === 1 ? 'request waits' : 'requests wait'} on you. Approve by picking who to book.`
-            : 'Ask for engineering time. The director of engineering books someone or tells you why not.'
-        }
+      <ScheduleHeader
         actions={
           <Button onClick={() => setCreating(true)}>
             <CalendarPlus /> New request
           </Button>
         }
       />
-      <ScheduleTabs />
+      <p className="text-xs text-muted-foreground">
+        {approver
+          ? `${pending.length} ${pending.length === 1 ? 'request waits' : 'requests wait'} on you. Approve by picking who to book.`
+          : 'Ask for engineering time. The director of engineering books someone or tells you why not.'}
+      </p>
 
       <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-lg border bg-card p-0.5" role="group" aria-label="Show requests">
         {views.map((v) => (

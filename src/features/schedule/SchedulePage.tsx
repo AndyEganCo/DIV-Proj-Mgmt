@@ -2,7 +2,6 @@ import { featureOn } from '@/app/features'
 import { AlertTriangle, ArrowUpDown, CalendarClock, EyeOff, CalendarMinus, ChevronDown, SlidersHorizontal, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -34,7 +33,7 @@ import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, use
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
 import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
-import { ScheduleTabs } from './ScheduleTabs'
+import { ScheduleHeader } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
 import { Timeline, type PickedRange, type TimelineArrange, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
@@ -542,8 +541,7 @@ export function SchedulePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Team schedule"
+      <ScheduleHeader
         actions={
           <>
             {featureOn('calendarSync') && (
@@ -571,7 +569,6 @@ export function SchedulePage() {
           </>
         }
       />
-      <ScheduleTabs />
 
       {/* One compact toolbar: sprint, search, filters, view. Everything else lives in the Filters sheet. */}
       <div className="flex flex-wrap items-center gap-2">
