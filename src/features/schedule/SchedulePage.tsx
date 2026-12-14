@@ -916,10 +916,11 @@ export function SchedulePage() {
         saving={edits.saving}
         onStateChange={setSheet}
         onCreate={(d) => edits.book(d).then((r) => setSheet({ kind: 'view', id: r.assignment.id }), () => undefined)}
-        onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
         onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
         onCopyForward={(id) => copyForward([id])}
         canEdit={canEdit}
+        onPatch={(a, p) => edits.patch(a, p)}
+        canEditProgress={(a) => a.userId === me?.id}
         canAskMove={canAskMove}
       />
       <PersonSheet
