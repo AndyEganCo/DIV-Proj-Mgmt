@@ -1,3 +1,4 @@
+import { bringOntoTeam } from './issueTeam'
 import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, Issue, IssueComment, IssuePerson, IssueStatus } from '../types'
 import { notify } from './notify'
@@ -99,6 +100,7 @@ export async function createIssue(input: NewIssue): Promise<Issue> {
       updatedById: me.id,
     }
     db.issues.push(issue)
+    bringOntoTeam(db, issue.projectId, issue.assigneeId, me)
     people.forEach((p) => db.issuePeople.push({ ...p, issueId: issue.id }))
     db.activity.push({ id: newId('a'), entity: 'issue', entityId: issue.id, projectId: issue.projectId, actorId: me.id, action: 'created', at: nowIso })
     notify(db, {
@@ -135,6 +137,7 @@ export async function updateIssue(id: Id, patch: IssuePatch, opts: { note?: stri
     if (!isClosed(issue.status)) issue.closedDate = null
 
     const changed = TRACKED.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(issue[k]))
+    if (changed.includes('assigneeId')) bringOntoTeam(db, issue.projectId, issue.assigneeId, me)
     changed.forEach((field) =>
       db.activity.push({
         id: newId('a'),

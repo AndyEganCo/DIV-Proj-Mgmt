@@ -94,7 +94,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
         <ArrowLeft className="size-4" /> All issues on this project
       </Link>
 
-      <IssueHeader detail={detail} label={label} team={team} />
+      <IssueHeader detail={detail} label={label} team={team} users={users} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="grid min-w-0 content-start gap-6">
