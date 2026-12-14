@@ -955,7 +955,9 @@ export function Timeline({
   const anchor = useRef<{ day: number; x: number } | null>(null)
   const pxRef = useRef(dayPx)
   const anchorRef = useRef(zoomAnchor)
-  anchorRef.current = zoomAnchor
+  useLayoutEffect(() => {
+    anchorRef.current = zoomAnchor
+  }, [zoomAnchor])
   const zoomAround = useCallback(
     (next: number, x?: number) => {
       const el = scrollerRef.current
