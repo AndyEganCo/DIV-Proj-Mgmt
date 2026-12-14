@@ -24,6 +24,21 @@ describe('team schedule', () => {
     expect(screen.getAllByLabelText(/^Utilization /).length).toBeGreaterThan(onTeams.length)
   })
 
+  it.each(['/schedule', '/schedule/teams', '/schedule/capacity', '/schedule/requests'])('pins the title, tabs and toolbar at the top on %s', async (path) => {
+    await renderApp(path, 'u-dana-whitfield')
+    const top = await screen.findByTestId('schedule-top')
+    expect(top).toHaveClass('sticky', 'top-14')
+    expect(within(top).getByRole('heading', { name: 'Team schedule' })).toBeInTheDocument()
+    expect(within(top).getByRole('navigation', { name: 'Schedule views' })).toBeInTheDocument()
+    if (path === '/schedule') {
+      // The toolbar and sprint summary live in the pinned area; the timeline days stick right under it
+      expect(within(top).getByRole('button', { name: /Today/ })).toBeInTheDocument()
+      expect(await within(top).findByLabelText('Sprint summary')).toBeInTheDocument()
+      expect((await screen.findByTestId('timeline-head')).className).toContain('var(--schedule-top')
+      expect(document.documentElement.style.getPropertyValue('--schedule-top')).toMatch(/px$/)
+    }
+  })
+
   it('opens on the view the admin set, and widens or narrows it', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule', 'u-marcus-bell')
