@@ -401,6 +401,51 @@ describe('editing on the timeline', () => {
     expect(await screen.findByText('History')).toBeInTheDocument()
   })
 
+  it('draws a new task across the days dragged over', async () => {
+    const { row } = await openFor('Kavya')
+    const kavya = read().users.find((u) => u.name.startsWith('Kavya'))!
+    const last = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).at(-1)!
+    const day = shiftISO(weekStartOf(last.start), 1) // a Tuesday in the last sprint
+    const end = shiftISO(day, 7) // the next Tuesday
+    const track = within(row).getByTestId('schedule-track')
+    const x = (d: string) => dayOffset(boardStart(), d) * DAY + 2
+    fireEvent.pointerDown(track, { clientX: x(day), button: 0, pointerId: 7, pointerType: 'mouse' })
+    fireEvent.pointerMove(track, { clientX: x(shiftISO(day, 3)), pointerId: 7, pointerType: 'mouse' })
+    expect(within(row).getByTestId('schedule-paint')).toBeInTheDocument()
+    fireEvent.pointerMove(track, { clientX: x(end), pointerId: 7, pointerType: 'mouse' })
+    expect(within(row).getByRole('status')).toHaveTextContent(`New task, ${formatDate(day, 'MMM d')} to ${formatDate(end, 'MMM d')}`)
+    fireEvent.pointerUp(track, { clientX: x(end), pointerId: 7, pointerType: 'mouse' })
+    fireEvent.click(track, { clientX: x(end) })
+    expect(within(row).queryByTestId('schedule-paint')).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Start')).toHaveValue(day)
+    expect(within(dialog).getByLabelText('End')).toHaveValue(end)
+    expect(within(dialog).getByLabelText('Person')).toHaveValue(kavya.id)
+  })
+
+  it('draws backwards too, and a touch needs a hold first', async () => {
+    const { row } = await openFor('Kavya')
+    const last = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).at(-1)!
+    const day = shiftISO(weekStartOf(last.start), 3)
+    const track = within(row).getByTestId('schedule-track')
+    const x = (d: string) => dayOffset(boardStart(), d) * DAY + 2
+    // A quick swipe scrolls: nothing is drawn
+    fireEvent.pointerDown(track, { clientX: x(day), clientY: 10, button: 0, pointerId: 8, pointerType: 'touch' })
+    fireEvent.pointerMove(track, { clientX: x(shiftISO(day, -2)), clientY: 10, pointerId: 8, pointerType: 'touch' })
+    fireEvent.pointerUp(track, { clientX: x(shiftISO(day, -2)), clientY: 10, pointerId: 8, pointerType: 'touch' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 50))
+    expect(within(row).queryByTestId('schedule-paint')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Hold, then drag to the left
+    fireEvent.pointerDown(track, { clientX: x(day), clientY: 10, button: 0, pointerId: 9, pointerType: 'touch' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 50))
+    fireEvent.pointerMove(track, { clientX: x(shiftISO(day, -2)), clientY: 10, pointerId: 9, pointerType: 'touch' })
+    fireEvent.pointerUp(track, { clientX: x(shiftISO(day, -2)), clientY: 10, pointerId: 9, pointerType: 'touch' })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Start')).toHaveValue(shiftISO(day, -2))
+    expect(within(dialog).getByLabelText('End')).toHaveValue(day)
+  })
+
   it('books internal work with no project', async () => {
     const { user } = await openFor('Jordan Pike')
     await user.click(screen.getByRole('button', { name: /New task/ }))
@@ -553,6 +598,21 @@ describe('people who are not managers', () => {
     fireEvent.change(within(dialog).getByLabelText('Last day off'), { target: { value: shiftISO(day, 2) } })
     await user.click(within(dialog).getByRole('button', { name: 'Add time off' }))
     await waitFor(() => expect(read().timeOff.some((t) => t.userId === sam().id && t.start === day && t.end === shiftISO(day, 2))).toBe(true))
+  })
+
+  it('drags across open days to add time off for those days', async () => {
+    const { row } = await openAsSam()
+    const sorted = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start))
+    const day = shiftISO(weekStartOf(sorted.at(-1)!.start), 1)
+    const start = weekStartOf(sorted[0].start)
+    const track = within(row).getByTestId('schedule-track')
+    const x = (d: string) => dayOffset(start, d) * DAY_PX + 2
+    fireEvent.pointerDown(track, { clientX: x(day), button: 0, pointerId: 5, pointerType: 'mouse' })
+    fireEvent.pointerMove(track, { clientX: x(shiftISO(day, 2)), pointerId: 5, pointerType: 'mouse' })
+    fireEvent.pointerUp(track, { clientX: x(shiftISO(day, 2)), pointerId: 5, pointerType: 'mouse' })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('First day off')).toHaveValue(day)
+    expect(within(dialog).getByLabelText('Last day off')).toHaveValue(shiftISO(day, 2))
   })
 
   it('asks a manager to move their booking', async () => {

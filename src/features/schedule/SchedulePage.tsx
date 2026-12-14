@@ -420,7 +420,7 @@ export function SchedulePage() {
   )
 
   const newDraft = useCallback(
-    (person: User | undefined, day: ISODate): AssignmentDraft | null => {
+    (person: User | undefined, day: ISODate, end?: ISODate): AssignmentDraft | null => {
       const who = person ?? visiblePeople[0] ?? board?.people[0]
       if (!who || !board) return null
       const project = projectId ? board.projects.find((p) => p.id === projectId) : undefined
@@ -429,7 +429,7 @@ export function SchedulePage() {
         userId: who.id,
         projectId: project?.id ?? (WORK_TYPE_GROUP[type] === 'Internal' ? null : (board.projects[0]?.id ?? null)),
         workType: type,
-        ...defaultBookingRange(day),
+        ...(end ? { start: day, end } : defaultBookingRange(day)),
         allocation: 100,
         onSite: false,
         title: '',
@@ -439,12 +439,12 @@ export function SchedulePage() {
     [board, projectId, workType, visiblePeople],
   )
   const create = useCallback(
-    (person: User | undefined, day: ISODate) => {
+    (person: User | undefined, day: ISODate, end?: ISODate) => {
       if (person && !canEdit(person.id)) {
-        if (person.id === me?.id) setTimeOff({ userId: person.id, start: day })
+        if (person.id === me?.id) setTimeOff({ userId: person.id, start: day, ...(end ? { end } : {}) })
         return
       }
-      const d = newDraft(person, day)
+      const d = newDraft(person, day, end)
       if (d) setSheet({ kind: 'create', draft: d })
     },
     [newDraft, setSheet, canEdit, me],
@@ -467,7 +467,7 @@ export function SchedulePage() {
         const a = byId.get(id)
         if (a) edits.drop(a, mode, days)
       },
-      onCreate: (userId, day) => create(board.people.find((p) => p.id === userId), day),
+      onCreate: (userId, start, end) => create(board.people.find((p) => p.id === userId), start, end),
       canDrag: canEdit,
       canCreate: (userId) => canEdit(userId) || userId === me?.id,
       checkRange: (id, range) => {
