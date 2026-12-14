@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   defaultBookingRange,
   findConflicts,
+  isNoTravel,
   getCurrentUser,
   isAdmin,
   overbookedWeeks,
@@ -281,6 +282,7 @@ export function SchedulePage() {
             start: a.start,
             end: a.end,
             label: a.title,
+            noTravel: isNoTravel(a),
             color:
               colorBy === 'plain'
                 ? 'var(--schedule-bar)'
@@ -475,16 +477,16 @@ export function SchedulePage() {
   const edit = useMemo<TimelineEditHandlers | undefined>(() => {
     if (!board) return undefined
     return {
-      onDrop: (id, mode, days) => {
+      onDrop: (id, mode, days, toUserId) => {
         const a = byId.get(id)
-        if (a) edits.drop(a, mode, days)
+        if (a) edits.drop(a, mode, days, toUserId)
       },
       onCreate: (userId, start, end) => create(board.people.find((p) => p.id === userId), start, end),
       canDrag: canEdit,
       canCreate: (userId) => canEdit(userId) || userId === me?.id,
-      checkRange: (id, range) => {
+      checkRange: (id, range, userId) => {
         const a = byId.get(id)
-        const person = a && board.people.find((p) => p.id === a.userId)
+        const person = a && board.people.find((p) => p.id === (userId ?? a.userId))
         if (!a || !person) return null
         const off = board.timeOff.filter((t) => t.userId === person.id)
         const pto = off.find((t) => t.type !== 'Holiday' && t.start <= range.end && range.start <= t.end)
