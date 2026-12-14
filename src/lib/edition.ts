@@ -10,4 +10,15 @@ export type Edition = 'beta' | 'demo'
 
 export const EDITION: Edition = import.meta.env.VITE_EDITION === 'demo' || import.meta.env.MODE === 'test' ? 'demo' : 'beta'
 
-export const isBeta = () => EDITION === 'beta'
+let current: Edition = EDITION
+
+/** The build's edition. Tests may switch it to check the beta's screens. */
+export const edition = (): Edition => current
+
+export const isBeta = () => current === 'beta'
+
+/** Tests only: render screens as the beta (or back to the demo). */
+export function setEditionForTests(next: Edition) {
+  if (import.meta.env.MODE !== 'test') throw new Error('Tests only')
+  current = next
+}

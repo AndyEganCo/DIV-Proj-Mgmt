@@ -1,4 +1,4 @@
-import { EDITION, type Edition } from '@/lib/edition'
+import { edition, type Edition } from '@/lib/edition'
 
 /**
  * Feature switches. On the beta, a feature shows only once it works on real data, one at a
@@ -13,6 +13,8 @@ export const FEATURES = {
   // Hub screens
   issues: { label: 'Issues', beta: true },
   issueImport: { label: 'Excel tracker import', beta: true },
+  // Photos move to Supabase Storage next, with per project access
+  issuePhotos: { label: 'Issue photos', beta: false },
   // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
   voiceIssue: { label: 'Speak an issue', beta: false },
   myWork: { label: 'My work', beta: false },
@@ -28,11 +30,13 @@ export const FEATURES = {
   outbox: { label: 'Email and Teams outbox', beta: false, microsoft: true },
   lessons: { label: 'Lessons learned', beta: false },
   roadmap: { label: 'Roadmap', beta: false },
-  admin: { label: 'Admin', beta: false },
+  admin: { label: 'Admin: project teams', beta: true },
+  adminSettings: { label: 'Admin: lists, people, views, reminders, drawing defaults', beta: false },
   search: { label: 'Global search', beta: false },
   calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
   portal: { label: 'Client portal', beta: false },
   tour: { label: 'Guided demo tour', beta: false },
+  d365Sync: { label: 'D365 team and project sync', beta: false, microsoft: true },
   demoTools: { label: 'Demo sign in and reset', beta: false },
   // Project tabs
   punch: { label: 'Punch list', beta: false },
@@ -64,11 +68,11 @@ export function featureOnIn(edition: Edition, key: FeatureKey): boolean {
 }
 
 /** Whether a feature is on in this build. */
-export const featureOn = (key: FeatureKey) => featureOnIn(EDITION, key)
+export const featureOn = (key: FeatureKey) => featureOnIn(edition(), key)
 
 /** Where the app opens, and where unknown or switched off paths land. */
 export function homePathIn(edition: Edition): string {
   return featureOnIn(edition, 'myWork') ? '/home' : '/issues'
 }
 
-export const homePath = () => homePathIn(EDITION)
+export const homePath = () => homePathIn(edition())

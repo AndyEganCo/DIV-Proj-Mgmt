@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { registerSW } from 'virtual:pwa-register'
 import { Providers } from '@/app/providers'
 import { createRouter } from '@/app/router'
+import { CloudGate } from '@/features/auth/CloudGate'
 import { listenForInstallPrompt } from '@/features/pwa/install'
 import './index.css'
 
@@ -17,7 +18,9 @@ const router = createRouter()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Providers>
-      <RouterProvider router={router} />
+      <CloudGate>
+        <RouterProvider router={router} />
+      </CloudGate>
       <Analytics />
     </Providers>
   </StrictMode>,

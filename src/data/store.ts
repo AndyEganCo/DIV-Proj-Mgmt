@@ -40,7 +40,39 @@ export function upgradeBeta(old: DemoDatabase): DemoDatabase {
   return { ...emptyDatabase(), ...old, version: DB_VERSION }
 }
 
+/**
+ * Where the data lives. `local`: this browser (demo and offline beta). `cloud`: Supabase, with
+ * the in memory copy as a cache. In cloud mode nothing is written to localStorage, so real
+ * project data never stays behind on a shared or lost device.
+ */
+let mode: 'local' | 'cloud' = 'local'
+const writeHooks = new Set<() => void>()
+
+/** Switch to cloud mode: start from an empty database until hydrate() fills it. */
+export function switchToCloudStore() {
+  mode = 'cloud'
+  db = emptyDatabase()
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // nothing stored
+  }
+}
+
+/** Replace the whole in memory database, for example with what the server returned. */
+export function hydrate(next: DemoDatabase) {
+  db = next
+  listeners.forEach((l) => l())
+}
+
+/** Runs after every write, so the cloud sync can push the change. */
+export function onWrite(hook: () => void) {
+  writeHooks.add(hook)
+  return () => writeHooks.delete(hook)
+}
+
 function persist() {
+  if (mode === 'cloud') return
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
   } catch {
@@ -60,6 +92,7 @@ export function write<T>(fn: (db: DemoDatabase) => T): T {
   const result = fn(d)
   persist()
   listeners.forEach((l) => l())
+  writeHooks.forEach((h) => h())
   return result
 }
 
@@ -68,7 +101,7 @@ export function write<T>(fn: (db: DemoDatabase) => T): T {
  * this tab's bell and lists update live, with no reload.
  */
 export function receiveExternalChange(raw: string | null) {
-  if (!raw) return
+  if (!raw || mode === 'cloud') return
   try {
     const parsed = JSON.parse(raw) as DemoDatabase
     if (parsed.version !== DB_VERSION) return

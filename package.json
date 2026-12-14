@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "test:rls": "bash scripts/test-rls.sh"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

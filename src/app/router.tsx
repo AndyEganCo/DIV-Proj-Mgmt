@@ -73,7 +73,7 @@ import { TrackerLayout } from '@/features/tracker/TrackerLayout'
 import { StartPage } from '@/features/tracker/StartPage'
 import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
-import { EDITION, type Edition } from '@/lib/edition'
+import { edition as currentEdition, type Edition } from '@/lib/edition'
 import { featureOnIn, homePathIn, type FeatureKey } from './features'
 import { RequireAuth } from './RequireAuth'
 
@@ -88,7 +88,7 @@ function ToProject() {
  * A route tied to a feature exists only while that feature is on (see ./features.ts), so a
  * switched off screen cannot be reached by link or typed address: it lands on the home path.
  */
-export function buildRoutes(edition: Edition = EDITION): RouteObject[] {
+export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] {
   const on = (key: FeatureKey) => featureOnIn(edition, key)
   const home = homePathIn(edition)
   const demo = edition === 'demo'

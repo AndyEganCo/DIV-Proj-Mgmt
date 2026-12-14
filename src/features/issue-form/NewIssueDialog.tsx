@@ -198,7 +198,7 @@ function LoadedForm({
         <div className="flex items-start justify-between gap-3">
           <div className="grid gap-1.5">
             <DialogTitle className="font-display text-lg">New issue</DialogTitle>
-            <DialogDescription>Title is all you need. Add a photo and the rest if you have it.</DialogDescription>
+            <DialogDescription>{featureOn('issuePhotos') ? 'Title is all you need. Add a photo and the rest if you have it.' : 'Title is all you need. Add the rest if you have it.'}</DialogDescription>
           </div>
           {!voice && featureOn('voiceIssue') && (
             <Button type="button" variant="outline" size="sm" className="mr-8 shrink-0" onClick={() => setVoice(true)}>
@@ -266,15 +266,17 @@ function LoadedForm({
             />
           </Field>
 
-          <div className="grid gap-2">
-            <span className="text-sm font-medium" id="ni-photos-label">
-              Photos
-            </span>
-            <div aria-labelledby="ni-photos-label" role="group" className="grid gap-3">
-              <PhotoInput startIndex={photos.length} onPhotos={(list) => setPhotos((prev) => [...prev, ...list])} />
-              {photos.length > 0 && <PhotoStrip photos={photos} onRemove={(i) => setPhotos((prev) => prev.filter((_, j) => j !== i))} />}
+          {featureOn('issuePhotos') && (
+            <div className="grid gap-2">
+              <span className="text-sm font-medium" id="ni-photos-label">
+                Photos
+              </span>
+              <div aria-labelledby="ni-photos-label" role="group" className="grid gap-3">
+                <PhotoInput startIndex={photos.length} onPhotos={(list) => setPhotos((prev) => [...prev, ...list])} />
+                {photos.length > 0 && <PhotoStrip photos={photos} onRemove={(i) => setPhotos((prev) => prev.filter((_, j) => j !== i))} />}
+              </div>
             </div>
-          </div>
+          )}
 
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-sm font-medium">Priority</legend>

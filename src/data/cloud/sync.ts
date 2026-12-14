@@ -1,0 +1,265 @@
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import { isBeta } from '@/lib/edition'
+import { emptyDatabase } from '../seed'
+import { hydrate, onWrite, read, switchToCloudStore } from '../store'
+import type { DemoDatabase, User } from '../types'
+import { CLOUD_TABLES, diff, snapshotOf, type CloudRow, type Snapshot } from './tables'
+
+/**
+ * Supabase for the beta. Only the URL and the publishable (anon) key reach the browser:
+ * they identify the project, and row level security on the server decides what each signed
+ * in person can read or change. Never put a service role or secret key here.
+ */
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+
+/** True on the beta when Supabase is configured. The demo and tests never use it. */
+export const cloudConfigured = () => isBeta() && !!url && !!key
+
+let client: SupabaseClient | null = null
+export function supabase(): SupabaseClient {
+  if (!client) {
+    if (!url || !key) throw new Error('Supabase is not configured')
+    client = createClient(url, key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+  }
+  return client
+}
+
+// ---------------------------------------------------------------- state the UI follows
+
+export type CloudStatus = 'starting' | 'signed-out' | 'loading' | 'ready' | 'error'
+interface CloudState {
+  status: CloudStatus
+  userId: string | null
+  email: string | null
+  /** A save the server refused, shown once */
+  error: string | null
+}
+let state: CloudState = { status: 'starting', userId: null, email: null, error: null }
+const listeners = new Set<() => void>()
+const set = (next: Partial<CloudState>) => {
+  state = { ...state, ...next }
+  listeners.forEach((l) => l())
+}
+export const getCloudState = () => state
+export function subscribeCloud(l: () => void) {
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
+
+// ---------------------------------------------------------------- loading
+
+const PAGE = 1000
+
+async function fetchAll(table: string, columns: string): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase().from(table).select(columns).order('id').range(from, from + PAGE - 1)
+    if (error) throw error
+    out.push(...(data as unknown as Record<string, unknown>[]))
+    if (!data || data.length < PAGE) return out
+  }
+}
+
+/** A person as the app sees them, from their profile row. */
+export function profileToUser(row: { id: string; email: string; app_role: string; data: Record<string, unknown> }): User {
+  return {
+    name: row.email,
+    title: '',
+    region: 'Faith & Performance',
+    orgId: 'org-div',
+    holidaySet: 'US',
+    skills: [],
+    avatarColor: '#141A55',
+    ...(row.data as Partial<User>),
+    id: row.id,
+    email: row.email,
+    appRole: row.app_role === 'admin' ? 'admin' : 'member',
+  }
+}
+
+/** Everything this person may see, as one database. Row level security does the filtering. */
+export async function loadFromCloud(): Promise<DemoDatabase> {
+  const db = emptyDatabase()
+  db.organizations = []
+  db.lookups = []
+  const profiles = await fetchAll('profiles', 'id, email, app_role, data')
+  db.users = profiles.map((p) => profileToUser(p as never))
+  await Promise.all(
+    CLOUD_TABLES.map(async (t) => {
+      const rows = await fetchAll(t.table, 'id, data')
+      ;(db[t.key] as unknown[]) = rows.map((r) => r.data)
+    }),
+  )
+  return db
+}
+
+// ---------------------------------------------------------------- saving
+
+let snapshot: Snapshot = new Map()
+let flushing: Promise<void> | null = null
+let again = false
+
+/** Pushes what changed since the server last confirmed, one batch at a time, in order. */
+async function flush(): Promise<void> {
+  if (flushing) {
+    again = true
+    return flushing
+  }
+  flushing = (async () => {
+    do {
+      again = false
+      const db = read()
+      const changes = diff(db, snapshot)
+      if (!changes.length) break
+      // Count the change as sent now, so a write during the save is not sent twice
+      const sent = snapshotOf(db)
+      const prev = snapshot
+      snapshot = sent
+      try {
+        const returned = new Map<string, CloudRow[]>()
+        for (const c of changes) {
+          if (!c.upserts.length) continue
+          const q = c.table.appendOnly ? supabase().from(c.table.table).insert(c.upserts) : supabase().from(c.table.table).upsert(c.upserts)
+          const { data, error } = await q.select('id, data')
+          if (error) throw error
+          returned.set(c.table.key, data as CloudRow[])
+        }
+        for (const c of [...changes].reverse()) {
+          if (!c.deletes.length) continue
+          const { error } = await supabase().from(c.table.table).delete().in('id', c.deletes)
+          if (error) throw error
+        }
+        mergeServerRows(returned)
+      } catch (e) {
+        snapshot = prev
+        await recover(e)
+        break
+      }
+    } while (again)
+  })()
+  try {
+    await flushing
+  } finally {
+    flushing = null
+  }
+}
+
+/** The server stamps authors, ids and projects: keep its version of each saved row. */
+function mergeServerRows(returned: Map<string, CloudRow[]>) {
+  if (!returned.size) return
+  const db = read()
+  for (const t of CLOUD_TABLES) {
+    const rows = returned.get(t.key)
+    if (!rows?.length) continue
+    const list = db[t.key] as unknown[]
+    const byId = new Map(rows.map((r) => [r.id, r.data]))
+    for (let i = 0; i < list.length; i++) {
+      const server = byId.get(t.id(list[i]))
+      if (server) Object.assign(list[i] as object, server)
+    }
+  }
+  snapshot = snapshotOf(db)
+  hydrate(db)
+}
+
+/** A save failed: tell the person and reload what the server has, so the screen shows the truth. */
+async function recover(e: unknown) {
+  const message = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : 'Save failed'
+  set({ error: `That change was not saved: ${message}` })
+  try {
+    const db = await loadFromCloud()
+    snapshot = snapshotOf(db)
+    hydrate(db)
+  } catch {
+    set({ status: 'error' })
+  }
+}
+
+export const clearCloudError = () => set({ error: null })
+
+/** Wait for any save in flight. Sign out uses it so nothing is lost. */
+export const flushNow = () => flush()
+
+// ---------------------------------------------------------------- sign in
+
+async function enter(session: Session | null) {
+  if (!session) {
+    snapshot = new Map()
+    hydrate(emptyDatabase())
+    set({ status: 'signed-out', userId: null, email: null })
+    return
+  }
+  if (state.userId === session.user.id && state.status === 'ready') return
+  set({ status: 'loading', userId: session.user.id, email: session.user.email ?? null })
+  try {
+    const db = await loadFromCloud()
+    snapshot = snapshotOf(db)
+    hydrate(db)
+    set({ status: 'ready' })
+  } catch (e) {
+    set({ status: 'error', error: e instanceof Error ? e.message : 'Could not load your projects' })
+  }
+}
+
+/**
+ * Picks up what teammates changed. Runs when the tab comes back into view and every two
+ * minutes, but never over changes of this person's that are still being saved.
+ */
+export async function refreshFromCloud(): Promise<void> {
+  if (state.status !== 'ready' || flushing || diff(read(), snapshot).length) return
+  try {
+    const db = await loadFromCloud()
+    if (flushing || diff(read(), snapshot).length) return
+    snapshot = snapshotOf(db)
+    hydrate(db)
+  } catch {
+    // Offline for a moment: the next refresh tries again
+  }
+}
+
+let started = false
+/** Turns on cloud mode: keeps nothing in localStorage, follows the Supabase session, saves every write. */
+export function startCloud() {
+  if (started || !cloudConfigured()) return
+  started = true
+  switchToCloudStore()
+  onWrite(() => {
+    if (state.status === 'ready') void flush()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refreshFromCloud()
+  })
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void refreshFromCloud()
+  }, 120_000)
+  const auth = supabase().auth
+  auth.onAuthStateChange((event, session) => {
+    // Supabase asks for no awaits inside this callback
+    if (event === 'TOKEN_REFRESHED') return
+    setTimeout(() => void enter(session), 0)
+  })
+}
+
+/**
+ * Sends a sign in link. Only people an admin added can sign in: new accounts are never created
+ * here. The answer is the same whether or not the address has access, so the form cannot be
+ * used to find out who has an account.
+ */
+export async function sendSignInLink(email: string): Promise<void> {
+  const clean = email.trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || clean.length > 254) throw new Error('Enter a full email address.')
+  const { error } = await supabase().auth.signInWithOtp({ email: clean, options: { shouldCreateUser: false, emailRedirectTo: window.location.origin } })
+  if (!error) return
+  // Too many requests and no connection are worth saying. A refusal (such as no account for this
+  // address) gets the same answer as success, so nobody can probe who has access.
+  if (error.status === 429) throw new Error('Too many sign in emails. Wait a minute, then try again.')
+  if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+}
+
+export async function cloudSignOut(): Promise<void> {
+  await flushNow().catch(() => undefined)
+  await supabase().auth.signOut()
+}

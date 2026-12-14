@@ -17,7 +17,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
-import { canViewPortfolio, getCurrentUser, getCurrentUserId, isAdmin, listMyNotifications, resetDemo, signOut, subscribeSession } from '@/data/api'
+import { cloudConfigured, cloudSignOut, canViewPortfolio, getCurrentUser, getCurrentUserId, isAdmin, listMyNotifications, resetDemo, signOut, subscribeSession } from '@/data/api'
 import { useDailyJobsOnLoad } from '@/features/notifications/hooks'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { DarkModeSuggestion } from '@/features/pwa/DarkModeSuggestion'
@@ -168,6 +168,11 @@ export function AppLayout() {
                   }}
                 >
                   <LogOut /> Switch person
+                </DropdownMenuItem>
+              )}
+              {cloudConfigured() && (
+                <DropdownMenuItem onClick={() => void cloudSignOut()}>
+                  <LogOut /> Sign out
                 </DropdownMenuItem>
               )}
               {canInstall && (

@@ -1,5 +1,6 @@
 import { BellRing, Eye, FolderKanban, ListOrdered, PencilRuler, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router'
+import { featureOn } from '@/app/features'
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DrawingDefaultsTab } from './DrawingDefaultsTab'
@@ -14,6 +15,14 @@ const TABS = ['lists', 'drawings', 'people', 'views', 'projects', 'reminders'] a
 export function AdminPage() {
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'lists'
+  // The beta has project teams only, until the other settings work on real data
+  if (!featureOn('adminSettings'))
+    return (
+      <div>
+        <PageHeader title="Project teams" description="Who is on each project. People see only the projects they are on." />
+        <ProjectsTab />
+      </div>
+    )
   return (
     <div>
       <PageHeader

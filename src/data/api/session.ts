@@ -1,4 +1,5 @@
 import { isBeta } from '@/lib/edition'
+import { cloudConfigured, getCloudState } from '../cloud/sync'
 import { BETA_OWNER_ID } from '../seed'
 import { read } from '../store'
 import type { Id, User } from '../types'
@@ -19,10 +20,16 @@ export function subscribeSession(listener: () => void) {
 }
 
 /**
- * The beta has no sign in screen until magic link sign in ships: everyone is its owner, working
- * on data kept in their own browser. Real sign in replaces this before any shared data goes in.
+ * Who is signed in.
+ * - Beta with Supabase: the person signed in with their email link, once their data has loaded.
+ * - Beta without Supabase (local development): the owner, on data kept in this browser only.
+ * - Demo: the persona picked on the sign in screen.
  */
 export function getCurrentUserId(): Id | null {
+  if (cloudConfigured()) {
+    const s = getCloudState()
+    return s.status === 'ready' ? s.userId : null
+  }
   return localStorage.getItem(KEY) ?? (isBeta() ? BETA_OWNER_ID : null)
 }
 

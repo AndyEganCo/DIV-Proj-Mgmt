@@ -12,6 +12,8 @@ The beta is the real product, built up one feature at a time. `main` stays the e
 - `src/app/features.ts` lists every feature. On the beta only features with `beta: true` exist: routes, nav, project tabs and cross links check `featureOn()`. Turn one on only once it works on real data. Features that need Microsoft stay off until IT approves.
 - The beta starts with no demo data (`buildBetaSeed()`), keeps its data under its own storage key and never wipes it on a `DB_VERSION` bump.
 - Security first: open PRs into `beta` for Andy's review, never auto merge. Every Supabase table has RLS, only the anon key reaches the browser, and the Supabase security advisors must be clean before a PR.
+- Supabase (beta only, when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set): `src/data/cloud/` loads everything the signed in person may see into the in memory store and saves each `write()` as row upserts and deletes (`cloud/tables.ts` maps store tables to Postgres tables). Nothing is kept in localStorage in cloud mode. Schema and policies live in `supabase/migrations/`; the server stamps ids, project, author and time. `npm run test:rls` runs the migrations and `supabase/tests/rls_test.sql` on a throwaway local Postgres: add a check there for every new table or policy.
+- Sign in is a magic link (`features/auth/CloudGate.tsx`), invite only: people are added in Supabase Auth, and only an admin (set in the database) manages projects and teams.
 
 ## Commands
 
