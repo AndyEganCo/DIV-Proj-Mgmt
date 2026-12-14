@@ -22,3 +22,4 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
 done
 $PSQL -f "$ROOT/supabase/tests/rls_test.sql"
 $PSQL -f "$ROOT/supabase/tests/schedule_rls_test.sql"
+$PSQL -f "$ROOT/supabase/tests/photos_rls_test.sql"

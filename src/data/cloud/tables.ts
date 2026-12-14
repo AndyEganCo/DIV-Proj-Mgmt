@@ -16,6 +16,8 @@ export interface CloudTable {
   projectId?: (record: unknown) => string | null
   /** History rows are only ever added */
   appendOnly?: boolean
+  /** Rows are added and deleted, never changed (issue photos) */
+  insertOnly?: boolean
   /** Read only from the browser (people are managed in Supabase Auth) */
   readOnly?: boolean
   /**
@@ -56,6 +58,17 @@ export const CLOUD_TABLES: CloudTable[] = [
     id: (r) => `${str(r, 'issueId')}|${str(r, 'personKind')}|${str(r, 'personId')}|${str(r, 'role')}`,
   },
   { key: 'comments', table: 'issue_comments', id: (r) => str(r, 'id') },
+  // Photo rows. The image itself is in Storage (see uploadIssuePhoto); the server fills in path and uploader.
+  {
+    key: 'attachments',
+    table: 'issue_attachments',
+    id: (r) => str(r, 'id'),
+    insertOnly: true,
+    toData: (r) => {
+      const { url: _url, ...data } = r as Rec
+      return data
+    },
+  },
   { key: 'activity', table: 'activity', id: (r) => str(r, 'id'), appendOnly: true },
   { key: 'imports', table: 'imports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   // Team schedule. The server sets the person, project and requester columns from the record.
@@ -114,7 +127,7 @@ export function diff(db: DemoDatabase, snap: Snapshot): TableChanges[] {
       const old = before.get(id)
       if (old === json) continue
       // History is written once and never changed
-      if (t.appendOnly && old !== undefined) continue
+      if ((t.appendOnly || t.insertOnly) && old !== undefined) continue
       // People are added on the server, never from here
       if (t.updateOnly && old === undefined) continue
       upserts.push(toRow(t, r))

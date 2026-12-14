@@ -70,3 +70,19 @@ describe('attachments api', () => {
     expect(read().activity.some((a) => a.entityId === issueId && a.action === 'removed' && a.oldValue === 'Rack.jpg')).toBe(true)
   })
 })
+
+describe('beta photo helpers', () => {
+  it('turns a downscaled JPEG data URL into bytes', async () => {
+    const { dataUrlToBlob } = await import('@/data/api/attachments')
+    const blob = dataUrlToBlob('data:image/jpeg;base64,/9j/4AAQ')
+    expect(blob.type).toBe('image/jpeg')
+    expect(blob.size).toBe(6)
+    expect(() => dataUrlToBlob('data:text/html;base64,PGI+')).toThrow()
+    expect(() => dataUrlToBlob('https://example.com/x.jpg')).toThrow()
+  })
+
+  it('stores a photo under its project and issue', async () => {
+    const { photoPath } = await import('@/data/api/attachments')
+    expect(photoPath('p-1', 'i-2', 'at-3')).toBe('p-1/i-2/at-3.jpg')
+  })
+})
