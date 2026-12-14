@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { clamp01, roomAt, type FloorPlan, type PinTone, type PlanPin } from '@/data/api'
@@ -187,24 +187,24 @@ function DropPinDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="pin-priority">Priority</Label>
-              <NativeSelect id="pin-priority" value={priority} onChange={(e) => setPriority(e.target.value as IssuePriority)}>
+              <SearchSelect id="pin-priority" value={priority} onChange={(e) => setPriority(e.target.value as IssuePriority)}>
                 {ISSUE_PRIORITIES.map((p) => (
-                  <NativeSelectOption key={p} value={p}>
+                  <SearchSelectOption key={p} value={p}>
                     {p}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="pin-assignee">Assign to</Label>
-              <NativeSelect id="pin-assignee" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                <NativeSelectOption value="">Nobody yet</NativeSelectOption>
+              <SearchSelect id="pin-assignee" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+                <SearchSelectOption value="">Nobody yet</SearchSelectOption>
                 {people.map((m) => (
-                  <NativeSelectOption key={m.userId} value={m.userId}>
+                  <SearchSelectOption key={m.userId} value={m.userId}>
                     {m.user.name}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           </div>
           <DialogFooter>
@@ -305,13 +305,13 @@ export function PlansTab() {
             </button>
           ))}
         </div>
-        <NativeSelect className="sm:hidden" aria-label="Plan sheet" value={plan.id} onChange={(e) => setParam('sheet', e.target.value)}>
+        <SearchSelect className="sm:hidden" aria-label="Plan sheet" value={plan.id} onChange={(e) => setParam('sheet', e.target.value)}>
           {data.plans.map((p) => (
-            <NativeSelectOption key={p.id} value={p.id}>
+            <SearchSelectOption key={p.id} value={p.id}>
               {p.sheet} {p.title} ({openCount(p.id)})
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
         <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Which issues">
           {[
             { v: false, label: 'Open' },

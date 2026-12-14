@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { rfiNumber } from '@/data/api'
 import type { RfiImpact, WorkflowMessage } from '@/data/types'
@@ -132,25 +132,25 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rfi-rev">Drawing revision</Label>
-              <NativeSelect id="rfi-rev" className={selectClass} value={revisionId} onChange={(e) => setRevisionId(e.target.value)}>
-                <NativeSelectOption value="">None</NativeSelectOption>
+              <SearchSelect id="rfi-rev" className={selectClass} value={revisionId} onChange={(e) => setRevisionId(e.target.value)}>
+                <SearchSelectOption value="">None</SearchSelectOption>
                 {options?.drawings.map((d) => (
-                  <NativeSelectOption key={d.revisionId} value={d.revisionId}>
+                  <SearchSelectOption key={d.revisionId} value={d.revisionId}>
                     {d.label}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rfi-issue">From issue</Label>
-              <NativeSelect id="rfi-issue" className={selectClass} value={issueId} onChange={(e) => setIssueId(e.target.value)}>
-                <NativeSelectOption value="">None</NativeSelectOption>
+              <SearchSelect id="rfi-issue" className={selectClass} value={issueId} onChange={(e) => setIssueId(e.target.value)}>
+                <SearchSelectOption value="">None</SearchSelectOption>
                 {options?.issues.map((i) => (
-                  <NativeSelectOption key={i.id} value={i.id}>
+                  <SearchSelectOption key={i.id} value={i.id}>
                     {i.label}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rfi-due">Answer needed by</Label>
@@ -160,23 +160,23 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="rfi-cost">Cost impact</Label>
-                <NativeSelect id="rfi-cost" className={selectClass} value={cost} onChange={(e) => setCost(e.target.value as RfiImpact)}>
+                <SearchSelect id="rfi-cost" className={selectClass} value={cost} onChange={(e) => setCost(e.target.value as RfiImpact)}>
                   {IMPACTS.map((i) => (
-                    <NativeSelectOption key={i} value={i}>
+                    <SearchSelectOption key={i} value={i}>
                       {i}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="rfi-schedule">Schedule impact</Label>
-                <NativeSelect id="rfi-schedule" className={selectClass} value={schedule} onChange={(e) => setSchedule(e.target.value as RfiImpact)}>
+                <SearchSelect id="rfi-schedule" className={selectClass} value={schedule} onChange={(e) => setSchedule(e.target.value as RfiImpact)}>
                   {IMPACTS.map((i) => (
-                    <NativeSelectOption key={i} value={i}>
+                    <SearchSelectOption key={i} value={i}>
                       {i}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </div>
             </div>
           </div>

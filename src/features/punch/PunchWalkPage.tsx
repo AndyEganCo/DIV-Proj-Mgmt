@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { issueNumber, type NewAttachment } from '@/data/api'
 import { ISSUE_PRIORITIES, type Id, type IssuePriority, type Location } from '@/data/types'
@@ -304,32 +304,32 @@ function Walk({ projectId, code, name, rooms }: { projectId: Id; code: string; n
                 </div>
               </fieldset>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
+                <div className="grid gap-1.5 [&>[data-slot=search-select]]:w-full">
                   <Label htmlFor="pw-system">System</Label>
-                  <NativeSelect id="pw-system" className="h-10 w-full text-base md:text-sm" value={defaults.system} onChange={(e) => set('system', e.target.value)}>
-                    <NativeSelectOption value="">Not set</NativeSelectOption>
+                  <SearchSelect id="pw-system" className="h-10 w-full text-base md:text-sm" value={defaults.system} onChange={(e) => set('system', e.target.value)}>
+                    <SearchSelectOption value="">Not set</SearchSelectOption>
                     {systems.map((s) => (
-                      <NativeSelectOption key={s} value={s}>
+                      <SearchSelectOption key={s} value={s}>
                         {s}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                 </div>
-                <div className="grid gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
+                <div className="grid gap-1.5 [&>[data-slot=search-select]]:w-full">
                   <Label htmlFor="pw-assignee">Assignee</Label>
-                  <NativeSelect
+                  <SearchSelect
                     id="pw-assignee"
                     className="h-10 w-full text-base md:text-sm"
                     value={defaults.assigneeId}
                     onChange={(e) => set('assigneeId', e.target.value)}
                   >
-                    <NativeSelectOption value="">Assign later</NativeSelectOption>
+                    <SearchSelectOption value="">Assign later</SearchSelectOption>
                     {team.map((m) => (
-                      <NativeSelectOption key={m.userId} value={m.userId}>
+                      <SearchSelectOption key={m.userId} value={m.userId}>
                         {m.user.name}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                 </div>
               </div>
             </div>

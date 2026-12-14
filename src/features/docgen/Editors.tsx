@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { coExtPrice, coUnitPrice, emptyCoLine } from '@/data/api'
 import type { ChangeOrderForm, CoFormLine, GeneratedForm, KickoffForm, RfiForm, TransmittalForm } from '@/data/types'
@@ -55,13 +55,13 @@ function Pick<T extends string>({ label, value, options, onChange }: { label: st
   return (
     <Field label={label}>
       {(id) => (
-        <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className="w-full">
+        <SearchSelect id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className="w-full">
           {options.map(([v, l]) => (
-            <NativeSelectOption key={v} value={v}>
+            <SearchSelectOption key={v} value={v}>
               {l}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       )}
     </Field>
   )

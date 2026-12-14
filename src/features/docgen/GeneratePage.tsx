@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DOC_KINDS, docKindMeta, type DocKindMeta } from '@/data/api'
 import type { GeneratedDocKind, GeneratedDocument } from '@/data/types'
@@ -160,14 +160,14 @@ function StartDialog({ projectId, kind, onClose }: { projectId: string; kind: Do
             {options.length > 0 && (
               <div className="grid gap-1">
                 <Label htmlFor="docgen-source">Start from</Label>
-                <NativeSelect id="docgen-source" value={sourceKey} onChange={(e) => setSourceKey(e.target.value)} className="w-full">
-                  <NativeSelectOption value="">Project data only</NativeSelectOption>
+                <SearchSelect id="docgen-source" value={sourceKey} onChange={(e) => setSourceKey(e.target.value)} className="w-full">
+                  <SearchSelectOption value="">Project data only</SearchSelectOption>
                   {options.map((o) => (
-                    <NativeSelectOption key={`${o.source.kind}:${o.source.id}`} value={`${o.source.kind}:${o.source.id}`}>
+                    <SearchSelectOption key={`${o.source.kind}:${o.source.id}`} value={`${o.source.kind}:${o.source.id}`}>
                       {o.source.label}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </div>
             )}
             <div>

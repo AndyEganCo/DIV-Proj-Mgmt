@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectGroup, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Id } from '@/data/types'
 import { cn } from '@/lib/utils'
@@ -93,22 +93,22 @@ export function ApplyTemplateDialog({
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
+            <div className="grid gap-1.5 [&>[data-slot=search-select]]:w-full">
               <Label htmlFor="cl-room">Where</Label>
-              <NativeSelect id="cl-room" value={locationId} onChange={(e) => setLocationId(e.target.value)} className="h-10 text-base md:h-9 md:text-sm">
-                <NativeSelectOption value="">Whole site</NativeSelectOption>
+              <SearchSelect id="cl-room" value={locationId} onChange={(e) => setLocationId(e.target.value)} className="h-10 text-base md:h-9 md:text-sm">
+                <SearchSelectOption value="">Whole site</SearchSelectOption>
                 {buildings.map((b) => (
-                  <NativeSelectOptGroup key={b} label={b}>
+                  <SearchSelectGroup key={b} label={b}>
                     {locations
                       .filter((l) => l.building === b)
                       .map((l) => (
-                        <NativeSelectOption key={l.id} value={l.id}>
+                        <SearchSelectOption key={l.id} value={l.id}>
                           {l.room}
-                        </NativeSelectOption>
+                        </SearchSelectOption>
                       ))}
-                  </NativeSelectOptGroup>
+                  </SearchSelectGroup>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="cl-scope">Scope (optional)</Label>

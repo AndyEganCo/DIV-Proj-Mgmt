@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Switch } from '@/components/ui/switch'
 import { updateIssue } from '@/data/api'
 import type { User } from '@/data/types'
@@ -25,14 +25,14 @@ function Row({ label, htmlFor, children, className }: { label: string; htmlFor?:
 function LookupSelect({ id, value, options, onChange }: { id: string; value: string; options: string[]; onChange: (v: string) => void }) {
   const all = value && !options.includes(value) ? [value, ...options] : options
   return (
-    <NativeSelect id={id} size="sm" value={value} onChange={(e) => onChange(e.target.value)} className="w-full">
-      <NativeSelectOption value="">None</NativeSelectOption>
+    <SearchSelect id={id} size="sm" value={value} onChange={(e) => onChange(e.target.value)} className="w-full">
+      <SearchSelectOption value="">None</SearchSelectOption>
       {all.map((o) => (
-        <NativeSelectOption key={o} value={o}>
+        <SearchSelectOption key={o} value={o}>
           {o}
-        </NativeSelectOption>
+        </SearchSelectOption>
       ))}
-    </NativeSelect>
+    </SearchSelect>
   )
 }
 
@@ -87,7 +87,7 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
   const { data: revisions = [] } = useRevisionOptions(pid)
 
   return (
-    <Card className="gap-4 rounded-3xl [&_[data-slot=native-select-wrapper]]:w-full">
+    <Card className="gap-4 rounded-3xl [&_[data-slot=search-select]]:w-full">
       <CardHeader>
         <CardTitle className="font-display">Details</CardTitle>
       </CardHeader>
@@ -102,41 +102,41 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
           <LookupSelect id="f-reason" value={issue.reason} options={reasons} onChange={(reason) => patch({ reason })} />
         </Row>
         <Row label="Location" htmlFor="f-location">
-          <NativeSelect id="f-location" size="sm" value={issue.locationId ?? ''} onChange={(e) => patch({ locationId: e.target.value || null })} className="w-full">
-            <NativeSelectOption value="">None</NativeSelectOption>
+          <SearchSelect id="f-location" size="sm" value={issue.locationId ?? ''} onChange={(e) => patch({ locationId: e.target.value || null })} className="w-full">
+            <SearchSelectOption value="">None</SearchSelectOption>
             {locations.map((l) => (
-              <NativeSelectOption key={l.id} value={l.id}>
+              <SearchSelectOption key={l.id} value={l.id}>
                 {l.building}, {l.room}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </Row>
         <Row label="Start" htmlFor="f-start">
           <Input id="f-start" type="date" value={issue.startDate ?? ''} onChange={(e) => patch({ startDate: e.target.value || null })} className="h-8 text-sm" />
         </Row>
         <Row label="Owner PM" htmlFor="f-owner">
-          <NativeSelect id="f-owner" size="sm" value={issue.ownerPmId} onChange={(e) => patch({ ownerPmId: e.target.value })} className="w-full">
-            {!team.some((u) => u.id === issue.ownerPmId) && <NativeSelectOption value={issue.ownerPmId}>Former team member</NativeSelectOption>}
+          <SearchSelect id="f-owner" size="sm" value={issue.ownerPmId} onChange={(e) => patch({ ownerPmId: e.target.value })} className="w-full">
+            {!team.some((u) => u.id === issue.ownerPmId) && <SearchSelectOption value={issue.ownerPmId}>Former team member</SearchSelectOption>}
             {team.map((u) => (
-              <NativeSelectOption key={u.id} value={u.id}>
+              <SearchSelectOption key={u.id} value={u.id}>
                 {u.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </Row>
         <Row label="Next step" htmlFor="f-next" className="col-span-2">
           <BlurSaveTextarea key={issue.nextStep} id="f-next" value={issue.nextStep} onSave={(nextStep) => patch({ nextStep })} placeholder="What happens next, and who does it" />
         </Row>
         {featureOn('documents') && (
           <Row label="Found on drawing" htmlFor="f-rev" className="col-span-2">
-            <NativeSelect id="f-rev" size="sm" value={issue.documentRevisionId ?? ''} onChange={(e) => patch({ documentRevisionId: e.target.value || null })} className="w-full">
-              <NativeSelectOption value="">Not linked to a drawing</NativeSelectOption>
+            <SearchSelect id="f-rev" size="sm" value={issue.documentRevisionId ?? ''} onChange={(e) => patch({ documentRevisionId: e.target.value || null })} className="w-full">
+              <SearchSelectOption value="">Not linked to a drawing</SearchSelectOption>
               {revisions.map((r) => (
-                <NativeSelectOption key={r.id} value={r.id}>
+                <SearchSelectOption key={r.id} value={r.id}>
                   {r.label}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
             <SupersededRevisionHint revisionId={issue.documentRevisionId} />
           </Row>
         )}

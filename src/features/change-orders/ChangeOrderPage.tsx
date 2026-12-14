@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -95,13 +95,13 @@ function ScopeCard({ co }: { co: ChangeOrderDetail }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="sc-reason">Reason</Label>
-              <NativeSelect id="sc-reason" className="w-full" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as ChangeOrderReason })}>
+              <SearchSelect id="sc-reason" className="w-full" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as ChangeOrderReason })}>
                 {CHANGE_ORDER_REASONS.map((r) => (
-                  <NativeSelectOption key={r} value={r}>
+                  <SearchSelectOption key={r} value={r}>
                     {r}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="sc-days">Schedule impact, working days</Label>
@@ -233,13 +233,13 @@ function AddLineForm({ coId }: { coId: string }) {
       </div>
       <div className="grid gap-2 sm:grid-cols-6">
         {kind === 'labor' && (
-          <NativeSelect aria-label="Role" className="w-full sm:col-span-2" value={role} onChange={(e) => setRole(e.target.value as LaborRole)}>
+          <SearchSelect aria-label="Role" className="w-full sm:col-span-2" value={role} onChange={(e) => setRole(e.target.value as LaborRole)}>
             {LABOR_ROLES.map((r) => (
-              <NativeSelectOption key={r} value={r}>
+              <SearchSelectOption key={r} value={r}>
                 {r}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         )}
         {kind === 'equipment' && (
           <>

@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
@@ -73,10 +74,8 @@ describe('punch list review', () => {
     const count = Number(within(bar).getByText(/selected$/).textContent!.split(' ')[0])
     expect(count).toBeGreaterThan(3)
 
-    const assignee = within(bar).getByLabelText('Assign to') as HTMLSelectElement
-    const target = Array.from(assignee.options).find((o) => o.value && o.value !== 'none' && o.value !== 'u-marcus-bell')!.value
-    await user.selectOptions(assignee, target)
-    await user.selectOptions(within(bar).getByLabelText('Client visible'), 'show')
+    const target = await selectOption(user, within(bar).getByLabelText('Assign to'), (o) => !!o.value && o.value !== 'none' && o.value !== 'u-marcus-bell')
+    await selectOption(user, within(bar).getByLabelText('Client visible'), 'show')
     await user.click(within(bar).getByRole('button', { name: `Apply to ${count}` }))
 
     expect(await screen.findByText(`Updated ${count} items`)).toBeInTheDocument()

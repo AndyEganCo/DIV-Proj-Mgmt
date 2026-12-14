@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { durationDays, weekStartOf } from '@/data/api'
@@ -39,7 +40,7 @@ describe('team schedule', () => {
       const u = db.users.find((x) => x.id === id)!
       if (u.teamId) expect(names.some((n) => n.includes(u.name))).toBe(true)
     }
-    await user.selectOptions(show, 'everyone')
+    await selectOption(user, show, 'everyone')
     expect(screen.getAllByTestId('schedule-row').length).toBeGreaterThan(names.length)
   })
 
@@ -48,8 +49,8 @@ describe('team schedule', () => {
     await renderApp('/schedule', 'u-jordan-pike')
     await screen.findByRole('region', { name: TIMELINE })
     await user.click(screen.getByRole('button', { name: 'Filters' }))
-    await user.selectOptions(await screen.findByLabelText('Show'), 'everyone')
-    await user.selectOptions(screen.getByLabelText('Team'), 't-cad')
+    await selectOption(user, await screen.findByLabelText('Show'), 'everyone')
+    await selectOption(user, screen.getByLabelText('Team'), 't-cad')
     expect(screen.getAllByTestId('schedule-row')).toHaveLength(read().users.filter((u) => u.teamId === 't-cad').length)
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -59,7 +60,7 @@ describe('team schedule', () => {
     expect(await screen.findByText('No one matches these filters.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Filters/ }))
     await user.click(await screen.findByRole('button', { name: /Clear/ }))
-    await user.selectOptions(screen.getByLabelText('Show'), 'justMe')
+    await selectOption(user, screen.getByLabelText('Show'), 'justMe')
     const rows = screen.getAllByTestId('schedule-row')
     expect(rows).toHaveLength(1)
     expect(within(rows[0]).getByText('Jordan Pike')).toBeInTheDocument()
@@ -231,8 +232,8 @@ describe('editing on the timeline', () => {
     const { user } = await openFor('Jordan Pike')
     await user.click(screen.getByRole('button', { name: /New task/ }))
     const dialog = await screen.findByRole('dialog')
-    await user.selectOptions(within(dialog).getByLabelText('Project'), '')
-    await user.selectOptions(within(dialog).getByLabelText('Work type'), 'Training')
+    await selectOption(user, within(dialog).getByLabelText('Project'), '')
+    await selectOption(user, within(dialog).getByLabelText('Work type'), 'Training')
     await user.type(within(dialog).getByLabelText('Task name'), 'Q-SYS Level 2 training')
     await user.click(within(dialog).getByRole('button', { name: /^Book/ }))
     await waitFor(() => expect(read().assignments.at(-1)).toMatchObject({ projectId: null, workType: 'Training', title: 'Q-SYS Level 2 training' }))
@@ -244,7 +245,7 @@ describe('editing on the timeline', () => {
     const busy = read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.allocation === 100 && durationDays(a) >= 5)!
     await user.click(screen.getByRole('button', { name: /New task/ }))
     const dialog = await screen.findByRole('dialog')
-    await user.selectOptions(within(dialog).getByLabelText('Person'), 'u-jordan-pike')
+    await selectOption(user, within(dialog).getByLabelText('Person'), 'u-jordan-pike')
     fireEvent.change(within(dialog).getByLabelText('Start'), { target: { value: busy.start } })
     fireEvent.change(within(dialog).getByLabelText('End'), { target: { value: busy.end } })
     expect(within(dialog).getByRole('alert')).toHaveTextContent(/Over booked/)
@@ -420,7 +421,7 @@ describe('the top of the schedule', () => {
     await renderApp('/schedule', 'u-dana-whitfield')
     await screen.findByRole('region', { name: TIMELINE })
     await user.click(screen.getByRole('button', { name: 'Filters' }))
-    await user.selectOptions(await screen.findByLabelText('Team'), 't-green')
+    await selectOption(user, await screen.findByLabelText('Team'), 't-green')
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('button', { name: 'Filters, 1 on' })).toBeInTheDocument()
   })

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -124,13 +124,13 @@ function Actions({ detail, setMode }: { detail: RfiDetail; setMode: (m: Mode) =>
 
 function ImpactSelect({ id, value, onChange }: { id: string; value: RfiImpact; onChange: (v: RfiImpact) => void }) {
   return (
-    <NativeSelect id={id} className="h-9 w-32 text-sm" value={value} onChange={(e) => onChange(e.target.value as RfiImpact)}>
+    <SearchSelect id={id} className="h-9 w-32 text-sm" value={value} onChange={(e) => onChange(e.target.value as RfiImpact)}>
       {(['None', 'TBD', 'Yes'] as const).map((i) => (
-        <NativeSelectOption key={i} value={i}>
+        <SearchSelectOption key={i} value={i}>
           {i}
-        </NativeSelectOption>
+        </SearchSelectOption>
       ))}
-    </NativeSelect>
+    </SearchSelect>
   )
 }
 

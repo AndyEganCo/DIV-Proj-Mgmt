@@ -14,10 +14,10 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
-  NativeSelect,
-  NativeSelectOptGroup,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+  SearchSelect,
+  SearchSelectGroup,
+  SearchSelectOption,
+} from "@/components/SearchSelect";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {
   InboundEmailView,
@@ -327,35 +327,35 @@ export function EmailReviewCard({
         </Label>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 [&>div]:w-full">
-            <NativeSelect
+            <SearchSelect
               id={selectId}
               value={poId}
               onChange={(e) => setPoId(e.target.value)}
               disabled={busy}
             >
-              <NativeSelectOption value="">Pick a PO</NativeSelectOption>
+              <SearchSelectOption value="">Pick a PO</SearchSelectOption>
               {email.suggestions.length > 0 && (
-                <NativeSelectOptGroup label="Suggested">
+                <SearchSelectGroup label="Suggested">
                   {email.suggestions.map((s) => {
                     const p = pos.find((x) => x.id === s.poId);
                     return p ? (
-                      <NativeSelectOption key={s.poId} value={s.poId}>
+                      <SearchSelectOption key={s.poId} value={s.poId}>
                         {poLabel(p)}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ) : null;
                   })}
-                </NativeSelectOptGroup>
+                </SearchSelectGroup>
               )}
               {[...byProject.entries()].map(([project, list]) => (
-                <NativeSelectOptGroup key={project} label={project}>
+                <SearchSelectGroup key={project} label={project}>
                   {list.map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
+                    <SearchSelectOption key={p.id} value={p.id}>
                       {poLabel(p)}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelectOptGroup>
+                </SearchSelectGroup>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           <div className="flex gap-2">
             <Button

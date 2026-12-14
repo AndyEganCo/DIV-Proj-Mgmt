@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
@@ -33,8 +34,7 @@ describe('new projects page', () => {
     await renderApp('/new-projects', 'u-erin-castillo')
     const card = await screen.findByRole('listitem', { name: /HOWATLAN-0021301/ })
     const picker = await within(card).findByRole('combobox', { name: 'Assign DE' })
-    await waitFor(() => expect(within(picker).getAllByRole('option').length).toBeGreaterThan(1))
-    await user.selectOptions(picker, 'u-sam-rivera')
+    await selectOption(user, picker, 'u-sam-rivera')
     await waitFor(() => expect(within(screen.getByRole('listitem', { name: /HOWATLAN-0021301/ })).getAllByText('Unassigned')).toHaveLength(1))
     expect(read().projectMembers.some((m) => m.projectId === 'p-p-1092' && m.userId === 'u-sam-rivera' && m.role === 'de')).toBe(true)
 

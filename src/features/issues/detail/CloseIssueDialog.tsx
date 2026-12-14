@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { closeIssue, isClosed, reopenIssue } from '@/data/api'
 import { ISSUE_STATUSES, type IssueStatus } from '@/data/types'
@@ -93,7 +93,7 @@ function ReopenForm({ issueId, label, initialStatus, onDone }: { issueId: string
         <DialogDescription>The closed date clears and the issue goes back on everyone's open list.</DialogDescription>
       </DialogHeader>
       <form
-        className="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
+        className="grid gap-4 [&_[data-slot=search-select]]:w-full"
         onSubmit={(e) => {
           e.preventDefault()
           reopen.mutate([issueId, status, note], {
@@ -106,13 +106,13 @@ function ReopenForm({ issueId, label, initialStatus, onDone }: { issueId: string
       >
         <div>
           <FieldLabel htmlFor="reopen-status">New status</FieldLabel>
-          <NativeSelect id="reopen-status" value={status} onChange={(e) => setStatus(e.target.value as IssueStatus)} className="w-full">
+          <SearchSelect id="reopen-status" value={status} onChange={(e) => setStatus(e.target.value as IssueStatus)} className="w-full">
             {ISSUE_STATUSES.filter((s) => !isClosed(s)).map((s) => (
-              <NativeSelectOption key={s} value={s}>
+              <SearchSelectOption key={s} value={s}>
                 {s}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <div>
           <FieldLabel htmlFor="reopen-note">Note (optional)</FieldLabel>

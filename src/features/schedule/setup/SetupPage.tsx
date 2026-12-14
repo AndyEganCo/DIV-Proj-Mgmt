@@ -9,7 +9,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -194,20 +194,20 @@ function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: User[]; 
                   </div>
                 </TableCell>
                 <TableCell>
-                  <NativeSelect
+                  <SearchSelect
                     aria-label={`Team for ${u.name}`}
                     size="sm"
                     value={u.teamId ?? NO_TEAM}
                     onChange={(e) => setTeam.mutate([u.id, { teamId: e.target.value || null }])}
                     className="w-32 sm:w-40"
                   >
-                    <NativeSelectOption value={NO_TEAM}>No team</NativeSelectOption>
+                    <SearchSelectOption value={NO_TEAM}>No team</SearchSelectOption>
                     {teams.map((t) => (
-                      <NativeSelectOption key={t.id} value={t.id}>
+                      <SearchSelectOption key={t.id} value={t.id}>
                         {t.name}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{u.holidaySet === 'IN' ? 'India' : 'US'}</TableCell>
                 <TableCell className="hidden sm:table-cell">
@@ -277,14 +277,14 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: User
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="team-lead">Lead</Label>
-            <NativeSelect id="team-lead" value={form.leadId ?? ''} onChange={(e) => setForm({ ...form, leadId: e.target.value || null })} className="w-full">
-              <NativeSelectOption value="">No lead</NativeSelectOption>
+            <SearchSelect id="team-lead" value={form.leadId ?? ''} onChange={(e) => setForm({ ...form, leadId: e.target.value || null })} className="w-full">
+              <SearchSelectOption value="">No lead</SearchSelectOption>
               {people.map((p) => (
-                <NativeSelectOption key={p.id} value={p.id}>
+                <SearchSelectOption key={p.id} value={p.id}>
                   {p.name}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
         </form>
         <DialogFooter>
@@ -355,36 +355,36 @@ function PersonDialog({ person, teams, onClose }: { person: User | null; teams: 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="person-team">Team</Label>
-              <NativeSelect id="person-team" value={form.teamId ?? ''} onChange={(e) => setForm({ ...form, teamId: e.target.value || null })} className="w-full">
-                <NativeSelectOption value="">No team</NativeSelectOption>
+              <SearchSelect id="person-team" value={form.teamId ?? ''} onChange={(e) => setForm({ ...form, teamId: e.target.value || null })} className="w-full">
+                <SearchSelectOption value="">No team</SearchSelectOption>
                 {teams.map((t) => (
-                  <NativeSelectOption key={t.id} value={t.id}>
+                  <SearchSelectOption key={t.id} value={t.id}>
                     {t.name}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="person-holidays">Holidays</Label>
-              <NativeSelect
+              <SearchSelect
                 id="person-holidays"
                 value={form.holidaySet}
                 onChange={(e) => setForm({ ...form, holidaySet: e.target.value as User['holidaySet'] })}
                 className="w-full"
               >
-                <NativeSelectOption value="US">US</NativeSelectOption>
-                <NativeSelectOption value="IN">India</NativeSelectOption>
-              </NativeSelect>
+                <SearchSelectOption value="US">US</SearchSelectOption>
+                <SearchSelectOption value="IN">India</SearchSelectOption>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="person-region">Region</Label>
-              <NativeSelect id="person-region" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value as Region })} className="w-full">
+              <SearchSelect id="person-region" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value as Region })} className="w-full">
                 {REGIONS.map((r) => (
-                  <NativeSelectOption key={r} value={r}>
+                  <SearchSelectOption key={r} value={r}>
                     {r}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           </div>
         </form>
