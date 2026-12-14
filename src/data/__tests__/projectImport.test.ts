@@ -76,6 +76,16 @@ describe('D365 project import', () => {
     expect((await listProjects()).some((p) => p.number === 'HOWATLAN-0030004')).toBe(true)
   })
 
+  it('puts the D365 program manager on the team as PM when they have an account', async () => {
+    const pmUser = read().users.find((u) => u.id === 'u-marcus-bell')!
+    const file = makeXlsx([HEADER, row('HOWATLAN-0030006', 'Chapel Refresh', 'Chapel Co', { 'Program manager': pmUser.name.toUpperCase() })])
+    await importProjects(await previewProjectImport('p.xlsx', toBuffer(file)))
+    const db = read()
+    const p = db.projects.find((x) => x.number === 'HOWATLAN-0030006')!
+    expect(p.pmId).toBe(pmUser.id)
+    expect(db.projectMembers).toContainEqual({ projectId: p.id, userId: pmUser.id, role: 'pm' })
+  })
+
   it('checks the file type and size', async () => {
     await expect(previewProjectImport('projects.csv', new ArrayBuffer(10))).rejects.toThrow(/xlsx/)
     await expect(previewProjectImport('big.xlsx', new ArrayBuffer(6 * 1024 * 1024))).rejects.toThrow(/5 MB/)

@@ -27,6 +27,7 @@ import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { ProjectListPage } from '@/features/projects/ProjectListPage'
+import { ProjectInfoPage } from '@/features/projects/ProjectInfoPage'
 import { ProjectSchedulePage } from '@/features/project-schedule/ProjectSchedulePage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
@@ -98,7 +99,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
   const pick = (list: [FeatureKey | null, RouteObject][]): RouteObject[] => list.filter(([key]) => key === null || on(key)).map(([, r]) => r)
 
   const projectChildren = pick([
-    [null, { index: true, element: on('projects') ? <ProjectOverviewPage /> : <Navigate to="issues" replace /> }],
+    [null, { index: true, element: on('projects') ? <ProjectOverviewPage /> : on('projectList') ? <ProjectInfoPage /> : <Navigate to="issues" replace /> }],
     ['issues', { path: 'issues', element: <ProjectIssuesPage /> }],
     ['issues', { path: 'issues/:issueId', element: <IssueDetailPage /> }],
     ['punch', { path: 'punch', element: <PunchListPage /> }],
