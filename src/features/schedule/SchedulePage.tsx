@@ -27,7 +27,8 @@ import { addDays, parseISO } from 'date-fns'
 import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
-import { AssignmentSheet, type SheetState } from './AssignmentSheet'
+import { AssignmentSheet, type InsertState, type SheetState } from './AssignmentSheet'
+import { BoardMenu } from './BoardMenu'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
@@ -93,6 +94,7 @@ export function SchedulePage() {
   )
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [creating, setCreating] = useState<AssignmentDraft | null>(null)
+  const [inserting, setInserting] = useState<InsertState | null>(null)
   const [editing, setEditing] = useState(false)
   const [timeOff, setTimeOff] = useState<TimeOffDraft | null>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
@@ -401,10 +403,11 @@ export function SchedulePage() {
 
   // ---------- Sheet ----------
   const openId = params.get('assignment')
-  const sheet: SheetState = creating ? { kind: 'create', draft: creating } : openId ? { kind: editing ? 'edit' : 'view', id: openId } : null
+  const sheet: SheetState = creating ? { kind: 'create', draft: creating, insert: inserting ?? undefined } : openId ? { kind: editing ? 'edit' : 'view', id: openId } : null
   const setSheet = useCallback(
     (next: SheetState) => {
       setCreating(next?.kind === 'create' ? next.draft : null)
+      setInserting(next?.kind === 'create' ? (next.insert ?? null) : null)
       setEditing(next?.kind === 'edit')
       setParams(
         (p) => {
@@ -448,6 +451,15 @@ export function SchedulePage() {
       if (d) setSheet({ kind: 'create', draft: d })
     },
     [newDraft, setSheet, canEdit, me],
+  )
+  /** New task in the middle of someone's work: splits the booking it lands in and pushes later work out */
+  const insertAt = useCallback(
+    (userId: string, day: ISODate, split: ScheduledAssignment | null) => {
+      const d = newDraft(board?.people.find((p) => p.id === userId), day)
+      if (!d) return
+      setSheet({ kind: 'create', draft: d, insert: { splitId: split?.id ?? null } })
+    },
+    [newDraft, board, setSheet],
   )
   const timeOffPeople = useMemo(() => {
     if (!board || !me) return []
@@ -915,13 +927,33 @@ export function SchedulePage() {
         board={board}
         saving={edits.saving}
         onStateChange={setSheet}
-        onCreate={(d) => edits.book(d).then((r) => setSheet({ kind: 'view', id: r.assignment.id }), () => undefined)}
+        onCreate={(d, plan) =>
+          (plan ? edits.insert(d, plan).then((c) => c.created[0].id) : edits.book(d).then((r) => r.assignment.id)).then(
+            (id) => setSheet({ kind: 'view', id }),
+            () => undefined,
+          )
+        }
+        onSplit={(a, day) => edits.split(a, day).catch(() => undefined)}
+        onInsertAt={(a, day) => insertAt(a.userId, day, a)}
+        onDuplicate={(a) => edits.duplicate(a).catch(() => undefined)}
         onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
         onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
         onCopyForward={(id) => copyForward([id])}
         canEdit={canEdit}
         canAskMove={canAskMove}
       />
+      {view === 'timeline' && (
+        <BoardMenu
+          board={board}
+          manager={manager}
+          canEdit={canEdit}
+          edits={edits}
+          openId={openId}
+          onOpen={(id) => setSheet({ kind: 'view', id })}
+          onNew={(userId, day) => create(board?.people.find((p) => p.id === userId), day)}
+          onInsert={insertAt}
+        />
+      )}
       <PersonSheet
         person={personOpen ? (people.find((p) => p.id === personOpen) ?? null) : null}
         board={board}
