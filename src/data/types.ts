@@ -168,6 +168,8 @@ export interface LookupValue {
   onSchedule?: boolean
   /** Departments only: always on the team schedule, only when booked, or never. Falls back to onSchedule. */
   scheduleMode?: 'always' | 'booked' | 'off'
+  /** Departments only: its people show on the schedule's Project teams tab (PMs, PCs) */
+  projectTeams?: boolean
 }
 
 // ---------- Issues (Phase 1) ----------

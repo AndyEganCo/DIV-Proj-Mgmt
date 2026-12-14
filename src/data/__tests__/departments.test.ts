@@ -112,3 +112,22 @@ describe('who shows on the team schedule', () => {
     expect(b.loads[idle.id]).toBeDefined()
   })
 })
+
+describe('project teams tab', () => {
+  it('shows only picked departments, grouped by department, with project dates', async () => {
+    const { getRoleTimeline, setDepartmentProjectTeams } = await import('@/data/api')
+    // No department picked: the old view by role
+    expect((await getRoleTimeline()).roles.some((r) => r.key === 'de')).toBe(true)
+
+    const pms = await addDepartment('Project Managers')
+    await setDepartmentProjectTeams(pms.id, true)
+    const m = read().projectMembers.find((x) => x.role === 'pm' && !x.start && !x.end)!
+    await updateSchedulePerson(m.userId, { departmentId: pms.id })
+    const t = await getRoleTimeline()
+    expect(t.roles.map((r) => r.key)).toEqual([pms.id])
+    expect(t.roles[0].people.map((u) => u.id)).toEqual([m.userId])
+    expect(t.bookings.every((b) => b.userId === m.userId && b.group === pms.id)).toBe(true)
+    const p = read().projects.find((x) => x.id === m.projectId)!
+    expect(t.bookings.find((b) => b.projectId === m.projectId)).toMatchObject({ start: p.startDate, end: p.substantialCompletion })
+  })
+})

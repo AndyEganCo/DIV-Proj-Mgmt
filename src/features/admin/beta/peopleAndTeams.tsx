@@ -28,6 +28,7 @@ import {
   removeDepartment,
   renameDepartment,
   SCHEDULE_MODE_LABEL,
+  setDepartmentProjectTeams,
   setDepartmentSchedule,
   setEmailAllowed,
   setPersonEmail,
@@ -674,13 +675,15 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
   const move = useAdminAction(moveDepartment)
   const remove = useAdminAction(removeDepartment, () => 'Department removed')
   const schedule = useAdminAction(setDepartmentSchedule)
+  const projectTeams = useAdminAction(setDepartmentProjectTeams)
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Departments</CardTitle>
         <CardDescription>
           The group each person works in, like Engineers or Project Managers. Team schedule: always shows its people there, when booked shows them
-          only while they have a booking in view, no leaves them to project teams. A department gives no access.
+          only while they have a booking in view. Project teams tab: its people show there with the projects they are on, start to finish. A department
+          gives no access.
         </CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
@@ -694,6 +697,7 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
             <TableRow>
               <TableHead className="pl-4 sm:pl-2">Department</TableHead>
               <TableHead>Team schedule</TableHead>
+              <TableHead className="hidden sm:table-cell">Project teams tab</TableHead>
               <TableHead className="text-right">People</TableHead>
               <TableHead className="w-32">
                 <span className="sr-only">Actions</span>
@@ -719,6 +723,14 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
                       </SearchSelectOption>
                     ))}
                   </SearchSelect>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  <Switch
+                    aria-label={`${d.name} on the Project teams tab`}
+                    checked={d.projectTeams}
+                    disabled={projectTeams.isPending}
+                    onCheckedChange={(on) => projectTeams.mutate([d.id, on])}
+                  />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{d.people}</TableCell>
                 <TableCell className="pr-4 sm:pr-2">
@@ -747,7 +759,7 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
             ))}
             {departments.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
                   No departments yet.
                 </TableCell>
               </TableRow>

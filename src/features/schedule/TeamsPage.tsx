@@ -76,7 +76,7 @@ export function TeamsPage() {
       },
       { replace: true },
     )
-  const [role, setRole] = useState<ProjectRole | ''>('')
+  const [role, setRole] = useState<string>('')
   const [projectId, setProjectId] = useState('')
   const [search, setSearch] = useState('')
   const [hideDone, setHideDone] = useStoredState('teams.hideDone', true)
@@ -109,12 +109,12 @@ export function TeamsPage() {
     if (!data) return []
     const q = search.trim().toLowerCase()
     return data.roles
-      .filter((r) => !role || r.role === role)
+      .filter((r) => !role || r.key === role)
       .map((r) => ({
         ...r,
         people: r.people.filter((u) => {
           if (q && !u.name.toLowerCase().includes(q)) return false
-          const mine = data.bookings.filter((b) => b.userId === u.id && b.role === r.role && (!projectId || b.projectId === projectId) && (!hideDone || b.end >= today))
+          const mine = data.bookings.filter((b) => b.userId === u.id && b.group === r.key && (!projectId || b.projectId === projectId) && (!hideDone || b.end >= today))
           return mine.length > 0
         }),
       }))
@@ -122,21 +122,21 @@ export function TeamsPage() {
   }, [data, role, search, projectId, hideDone, today])
 
   const bookingsFor = useCallback(
-    (userId: string, r: ProjectRole) =>
-      (data?.bookings ?? []).filter((b) => b.userId === userId && b.role === r && (!projectId || b.projectId === projectId) && (!hideDone || b.end >= today)),
+    (userId: string, group: string) =>
+      (data?.bookings ?? []).filter((b) => b.userId === userId && b.group === group && (!projectId || b.projectId === projectId) && (!hideDone || b.end >= today)),
     [data, projectId, hideDone, today],
   )
 
   const groups = useMemo<TimelineGroup[]>(
     () =>
       filtered.map((r) => ({
-        id: r.role,
+        id: r.key,
         title: r.plural,
         rows: r.people.map((u) => {
-          const mine = bookingsFor(u.id, r.role)
+          const mine = bookingsFor(u.id, r.key)
           const active = mine.filter((b) => phaseOf(b, today) === 'Active').length
           return {
-            id: `${r.role}:${u.id}`,
+            id: `${r.key}:${u.id}`,
             user: u,
             subtitle: u.title,
             meta: (
@@ -154,7 +154,7 @@ export function TeamsPage() {
                 color: p.color,
                 flag: flags.get(b.id) ?? null,
                 faded: b.end < today,
-                ariaLabel: `${u.name}, ${r.label.toLowerCase()} on ${p.code} ${p.name}, ${formatDate(b.start, 'MMM d')} to ${formatDate(b.end, 'MMM d, yyyy')}`,
+                ariaLabel: `${u.name}, ${r.role ? r.label.toLowerCase() : r.label} on ${p.code} ${p.name}, ${formatDate(b.start, 'MMM d')} to ${formatDate(b.end, 'MMM d, yyyy')}`,
               }
             }),
             off: (data?.timeOff ?? []).filter((t) => t.userId === u.id && t.type !== 'Holiday'),
@@ -211,10 +211,10 @@ export function TeamsPage() {
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
         </div>
-        <SearchSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole | '')}>
+        <SearchSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
           <SearchSelectOption value="">All roles</SearchSelectOption>
           {data?.roles.map((r) => (
-            <SearchSelectOption key={r.role} value={r.role}>
+            <SearchSelectOption key={r.key} value={r.key}>
               {r.plural}
             </SearchSelectOption>
           ))}
@@ -294,13 +294,13 @@ export function TeamsPage() {
             </thead>
             <tbody>
               {filtered.map((r) => {
-                const isCollapsed = collapsed.has(r.role)
-                const rows = r.people.flatMap((u) => bookingsFor(u.id, r.role).map((b) => ({ u, b }))).sort((a, b) => a.u.name.localeCompare(b.u.name) || a.b.start.localeCompare(b.b.start))
+                const isCollapsed = collapsed.has(r.key)
+                const rows = r.people.flatMap((u) => bookingsFor(u.id, r.key).map((b) => ({ u, b }))).sort((a, b) => a.u.name.localeCompare(b.u.name) || a.b.start.localeCompare(b.b.start))
                 return (
-                  <Fragment key={r.role}>
+                  <Fragment key={r.key}>
                     <tr className="border-b bg-muted/50">
                       <td colSpan={7} className="px-2 py-1.5">
-                        <button type="button" onClick={() => toggleGroup(r.role)} aria-expanded={!isCollapsed} className="flex items-center gap-1.5 font-display font-bold text-div-navy dark:text-white">
+                        <button type="button" onClick={() => toggleGroup(r.key)} aria-expanded={!isCollapsed} className="flex items-center gap-1.5 font-display font-bold text-div-navy dark:text-white">
                           <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isCollapsed && '-rotate-90')} />
                           {r.plural}
                           <span className="font-sans text-xs font-normal text-muted-foreground">

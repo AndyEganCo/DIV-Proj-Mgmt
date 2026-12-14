@@ -3,7 +3,7 @@ import { isoDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
 import { memberSpan, ROLE_VIEW } from './scheduleMath'
-import { personScheduleMode } from './departments'
+import { personScheduleMode, projectTeamDepartments } from './departments'
 
 /**
  * People scheduling. Replaces the FP Engineering Smartsheet: who is on what,
@@ -295,6 +295,8 @@ export interface RoleBooking {
   projectId: Id
   userId: Id
   role: ProjectRole
+  /** The row group it belongs to: the role, or the person's department when departments decide */
+  group: string
   start: ISODate
   end: ISODate
   /** True when the dates were set by hand rather than taken from the project dates */
@@ -302,7 +304,8 @@ export interface RoleBooking {
 }
 
 export interface RoleTimeline {
-  roles: { role: ProjectRole; label: string; plural: string; people: User[] }[]
+  /** Row groups: by role, or by department once an admin picks departments for this tab */
+  roles: { key: string; role?: ProjectRole; label: string; plural: string; people: User[] }[]
   bookings: RoleBooking[]
   projects: (ProjectRef & Pick<Project, 'stage' | 'startDate' | 'installDate' | 'substantialCompletion'>)[]
   timeOff: (TimeOff & { userId: Id })[]
@@ -316,16 +319,41 @@ export async function getRoleTimeline(): Promise<RoleTimeline> {
   await latency()
   const db = read()
   const bookings: RoleBooking[] = []
-  for (const m of db.projectMembers) {
-    const p = db.projects.find((x) => x.id === m.projectId)
-    if (!p || !ROLE_VIEW.some((r) => r.role === m.role)) continue
-    const span = memberSpan(p, m)
-    bookings.push({ id: `${m.projectId}:${m.userId}:${m.role}`, projectId: p.id, userId: m.userId, role: m.role, ...span, custom: !!(m.start || m.end) })
+  let roles: RoleTimeline['roles']
+  const departments = projectTeamDepartments(db)
+  if (departments.length) {
+    // The beta: the tab is for PMs and PCs to see the projects they are on, start to finish.
+    // Only people in the picked departments, grouped by department. Engineers stay on their
+    // project teams for access but plan on the team schedule instead.
+    const deptOf = new Map(db.users.filter((u) => !u.deactivated && u.departmentId).map((u) => [u.id, u.departmentId!]))
+    const picked = new Set(departments.map((d) => d.id))
+    for (const m of db.projectMembers) {
+      const p = db.projects.find((x) => x.id === m.projectId)
+      const dept = deptOf.get(m.userId)
+      if (!p || !dept || !picked.has(dept) || m.role === 'client') continue
+      const start = m.start ?? p.startDate
+      const end = m.end ?? p.substantialCompletion
+      if (!start || !end) continue
+      bookings.push({ id: `${m.projectId}:${m.userId}:${m.role}`, projectId: p.id, userId: m.userId, role: m.role, group: dept, start, end, custom: !!(m.start || m.end) })
+    }
+    roles = departments
+      .map((d) => {
+        const ids = new Set(bookings.filter((b) => b.group === d.id).map((b) => b.userId))
+        return { key: d.id, label: d.value, plural: d.value, people: db.users.filter((u) => ids.has(u.id)).sort((a, b) => a.name.localeCompare(b.name)) }
+      })
+      .filter((r) => r.people.length)
+  } else {
+    for (const m of db.projectMembers) {
+      const p = db.projects.find((x) => x.id === m.projectId)
+      if (!p || !ROLE_VIEW.some((r) => r.role === m.role)) continue
+      const span = memberSpan(p, m)
+      bookings.push({ id: `${m.projectId}:${m.userId}:${m.role}`, projectId: p.id, userId: m.userId, role: m.role, group: m.role, ...span, custom: !!(m.start || m.end) })
+    }
+    roles = ROLE_VIEW.map((r) => {
+      const ids = new Set(bookings.filter((b) => b.role === r.role).map((b) => b.userId))
+      return { key: r.role, ...r, people: db.users.filter((u) => ids.has(u.id)).sort((a, b) => a.name.localeCompare(b.name)) }
+    }).filter((r) => r.people.length)
   }
-  const roles = ROLE_VIEW.map((r) => {
-    const ids = new Set(bookings.filter((b) => b.role === r.role).map((b) => b.userId))
-    return { ...r, people: db.users.filter((u) => ids.has(u.id)).sort((a, b) => a.name.localeCompare(b.name)) }
-  }).filter((r) => r.people.length)
   const everyone = new Set(bookings.map((b) => b.userId))
   const timeOff = db.users
     .filter((u) => everyone.has(u.id))

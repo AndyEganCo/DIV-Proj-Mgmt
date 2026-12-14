@@ -18,6 +18,8 @@ export interface Department {
    * they have a booking in view (Outside Support Engineering), or never (PMs, PCs: project teams).
    */
   scheduleMode: ScheduleMode
+  /** Its people show on the Project teams tab, with the projects they are on and the dates */
+  projectTeams: boolean
   /** Active people in it */
   people: number
 }
@@ -32,6 +34,7 @@ const toDepartment = (db: DemoDatabase) => (l: LookupValue): Department => ({
   name: l.value,
   sortOrder: l.sortOrder,
   scheduleMode: modeOf(l),
+  projectTeams: !!l.projectTeams,
   people: peopleIn(db, l.id),
 })
 
@@ -144,4 +147,20 @@ export async function setDepartmentSchedule(id: Id, mode: ScheduleMode): Promise
     row.scheduleMode = mode
     row.onSchedule = mode === 'always'
   })
+}
+
+/** Whether the department's people show on the schedule's Project teams tab */
+export async function setDepartmentProjectTeams(id: Id, on: boolean): Promise<void> {
+  await latency()
+  requireAdmin()
+  write((db) => {
+    const row = rows(db).find((l) => l.id === id)
+    if (!row) throw new Error('Department not found')
+    row.projectTeams = on
+  })
+}
+
+/** Departments shown on the Project teams tab, in list order. Empty until an admin picks one. */
+export function projectTeamDepartments(db: Pick<DemoDatabase, 'lookups'>): LookupValue[] {
+  return db.lookups.filter((l) => l.list === 'department' && l.projectId === null && !l.hidden && l.projectTeams).sort((a, b) => a.sortOrder - b.sortOrder)
 }
