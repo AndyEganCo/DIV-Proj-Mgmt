@@ -77,9 +77,10 @@ describe('beta feature switches', () => {
     expect((await screen.findAllByRole('row')).length).toBeGreaterThan(1)
   })
 
-  it('gives admins project teams only, with no D365 sync', async () => {
-    await renderBeta('/admin?tab=lists')
-    expect(await screen.findByRole('heading', { name: 'Project teams' })).toBeInTheDocument()
+  it('gives admins the beta admin area, with no demo tabs and no D365 sync', async () => {
+    await renderBeta('/admin?tab=project-teams')
+    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Project')).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Lists/ })).toBeNull()
     expect(screen.queryByText(/Sync from D365/i)).toBeNull()
   })
@@ -88,7 +89,8 @@ describe('beta feature switches', () => {
     await renderBeta('/schedule/capacity')
     expect(await screen.findByRole('heading', { name: 'Team capacity' })).toBeInTheDocument()
     const tabs = screen.getByRole('navigation', { name: 'Schedule views' })
-    expect(within(tabs).getByRole('link', { name: 'Setup' })).toBeInTheDocument()
+    // Setup lives in Admin on the beta
+    expect(within(tabs).queryByRole('link', { name: 'Setup' })).toBeNull()
     expect(within(tabs).queryByRole('link', { name: 'Utilization' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Monday summaries/ })).toBeNull()
   })

@@ -9,20 +9,15 @@ import { PeopleTab } from './PeopleTab'
 import { ProjectsTab } from './ProjectsTab'
 import { RemindersTab } from './RemindersTab'
 import { ViewsTab } from './ViewsTab'
+import { BetaAdminPage } from './beta/BetaAdminPage'
 
 const TABS = ['lists', 'drawings', 'people', 'views', 'projects', 'reminders'] as const
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'lists'
-  // The beta has project teams only, until the other settings work on real data
-  if (!featureOn('adminSettings'))
-    return (
-      <div>
-        <PageHeader title="Project teams" description="Who is on each project. People see only the projects they are on." />
-        <ProjectsTab />
-      </div>
-    )
+  // The beta's admin area works on real data: people, teams, projects, holidays and the audit log
+  if (!featureOn('adminSettings')) return <BetaAdminPage />
   return (
     <div>
       <PageHeader

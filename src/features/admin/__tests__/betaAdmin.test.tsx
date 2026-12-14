@@ -1,0 +1,106 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { makeQueryClient, Providers } from '@/app/providers'
+import { buildRoutes } from '@/app/router'
+import { listEmailAllowed, signInAs } from '@/data/api'
+import { read, resetDemo } from '@/data/store'
+import { setEditionForTests } from '@/lib/edition'
+import { adminTabFrom } from '../beta/BetaAdminPage'
+
+afterEach(() => setEditionForTests('demo'))
+
+async function renderBetaAdmin(path: string, userId = 'u-andy-egan') {
+  resetDemo()
+  setEditionForTests('beta')
+  await signInAs(userId)
+  const router = createMemoryRouter(buildRoutes('beta'), { initialEntries: [path] })
+  render(
+    <Providers client={makeQueryClient()}>
+      <RouterProvider router={router} />
+    </Providers>,
+  )
+  return router
+}
+
+describe('beta admin area', () => {
+  it('picks the tab from the link', () => {
+    expect(adminTabFrom(new URLSearchParams(''))).toBe('users')
+    expect(adminTabFrom(new URLSearchParams('project=p-1'))).toBe('project-teams')
+    expect(adminTabFrom(new URLSearchParams('tab=audit'))).toBe('audit')
+    expect(adminTabFrom(new URLSearchParams('tab=nope'))).toBe('users')
+  })
+
+  it('opens on users, filters them and makes someone an admin after a check', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin')
+    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeInTheDocument()
+    const sections = screen.getByRole('navigation', { name: 'Admin sections' })
+    for (const t of ['Users', 'Teams', 'Project teams', 'Projects', 'Holidays', 'Schedule views', 'Settings', 'Audit log'])
+      expect(within(sections).getByRole('button', { name: t })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Add from Excel' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search people'), 'Jordan')
+    await user.click(await screen.findByRole('button', { name: 'Edit Jordan Pike' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('switch', { name: 'Admin' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Make Jordan Pike an admin?')
+    expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('member')
+    await user.click(within(dialog).getByRole('button', { name: 'Make admin' }))
+    await waitFor(() => expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('admin'))
+  })
+
+  it('turns issue emails on for one person, off by default', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=users')
+    await user.click(await screen.findByRole('button', { name: 'Edit Jordan Pike' }))
+    const dialog = await screen.findByRole('dialog')
+    const emails = await within(dialog).findByRole('switch', { name: 'Gets issue emails' })
+    await waitFor(() => expect(emails).toBeEnabled())
+    expect(emails).not.toBeChecked()
+    await user.click(emails)
+    await waitFor(() => expect(emails).toBeChecked())
+    expect(await listEmailAllowed()).toContain('u-jordan-pike')
+    await user.click(emails)
+    await waitFor(() => expect(emails).not.toBeChecked())
+  })
+
+  it('does not offer you your own admin switch', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=users')
+    await user.click(await screen.findByRole('button', { name: 'Edit Andy Egan' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('switch', { name: 'Admin' })).not.toBeInTheDocument()
+  })
+
+  it('adds a company holiday', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=holidays')
+    await user.click(await screen.findByRole('button', { name: 'Add holiday' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Company day')
+    await user.type(within(dialog).getByLabelText('First day'), '2027-03-05')
+    await user.click(within(dialog).getByRole('button', { name: 'Save holiday' }))
+    await waitFor(() => expect(read().timeOff.some((t) => t.label === 'Company day' && t.userId === null && t.end === '2027-03-05')).toBe(true))
+  })
+
+  it('shows teams, features and the audit log', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=teams')
+    expect(await screen.findByText(read().teams[0].name)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(await screen.findByRole('table', { name: 'Features' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Audit log' }))
+    expect(await screen.findByRole('list', { name: 'Audit log' })).toBeInTheDocument()
+  })
+
+  it('keeps non admins out', async () => {
+    await renderBetaAdmin('/admin', 'u-marcus-bell')
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Admin sections' })).not.toBeInTheDocument())
+  })
+
+  it('sends the old schedule setup link to Admin', async () => {
+    const router = await renderBetaAdmin('/schedule/setup')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'))
+    expect(router.state.location.search).toBe('?tab=users')
+  })
+})
