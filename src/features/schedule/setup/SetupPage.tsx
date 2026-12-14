@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Pencil, Search, Trash2, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +28,7 @@ import {
 } from '@/data/api'
 import type { Region, Team, User } from '@/data/types'
 import { useAdminAction } from '@/features/admin/hooks'
+import { featureOn } from '@/app/features'
 import { ScheduleTabs } from '../ScheduleTabs'
 import { useScheduleSetup } from './hooks'
 import { ImportPeopleDialog } from './ImportPeopleDialog'
@@ -188,7 +189,15 @@ function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: User[]; 
                   <div className="flex items-center gap-3">
                     <UserAvatar user={u} className="hidden sm:inline-flex" />
                     <div className="min-w-0">
-                      <div className="truncate font-medium">{u.name}</div>
+                      <div className="truncate font-medium">
+                        {featureOn('profile') ? (
+                          <Link to={`/profile/${u.id}`} className="hover:underline">
+                            {u.name}
+                          </Link>
+                        ) : (
+                          u.name
+                        )}
+                      </div>
                       <div className="truncate text-xs text-muted-foreground">{u.title || u.email}</div>
                     </div>
                   </div>
