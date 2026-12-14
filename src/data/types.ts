@@ -36,6 +36,8 @@ export interface User {
   teamId?: Id | null
   /** Work phone, shown on status reports and contact cards */
   phone?: string
+  /** Beta: added for the schedule by an admin and cannot sign in until an admin turns it on */
+  signInOff?: boolean
 }
 
 /** Outside people with no login yet: owner rep, GC PM, facilities. */
@@ -419,6 +421,14 @@ export const WORK_TYPE_GROUP: Record<WorkType, WorkTypeGroup> = {
 }
 
 /** Engineering teams, the way the schedule groups people inside a sprint. */
+/** A project as the schedule knows it when the person is not on the project */
+export interface ProjectDirectoryEntry {
+  id: Id
+  number: string
+  name: string
+  clientName: string | null
+}
+
 export interface Team {
   id: Id
   name: string
@@ -1598,6 +1608,11 @@ export interface DemoDatabase {
   users: User[]
   contacts: Contact[]
   projects: Project[]
+  /**
+   * Every project's number and name, for the team schedule. On the beta the server keeps it
+   * (people only load the projects they are on). The demo leaves it empty: every project is loaded.
+   */
+  projectDirectory: ProjectDirectoryEntry[]
   projectMembers: ProjectMember[]
   locations: Location[]
   lookups: LookupValue[]

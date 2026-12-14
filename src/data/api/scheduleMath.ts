@@ -1,6 +1,6 @@
 import { addDays, differenceInCalendarDays, isWeekend, parseISO } from 'date-fns'
 import { isoDate, shiftISO } from '@/lib/dates'
-import type { Assignment, ISODate, Project, ProjectMember, ProjectRole, TimeOff, User, WorkType } from '../types'
+import type { Assignment, ISODate, Project, ProjectMember, ProjectRole, Sprint, TimeOff, User, WorkType } from '../types'
 
 /**
  * Pure math for the team schedule: sprint cadence, working days,
@@ -270,4 +270,18 @@ export function defaultRoleSpan(
 export function memberSpan(project: Pick<Project, 'startDate' | 'installDate' | 'substantialCompletion'>, m: Pick<ProjectMember, 'role' | 'start' | 'end'>) {
   const d = defaultRoleSpan(project, m.role)
   return { start: m.start ?? d.start, end: m.end ?? d.end }
+}
+
+/**
+ * The sprint calendar around a date: half a year back and a year ahead. The beta builds it
+ * from the cadence instead of storing it, so it never runs out.
+ */
+export function sprintsAround(today: ISODate, back = 13, ahead = 26): Sprint[] {
+  const current = sprintStartFor(today)
+  const out: Sprint[] = []
+  for (let i = -back; i <= ahead; i++) {
+    const start = shiftISO(current, i * SPRINT_DAYS)
+    out.push({ id: `s-${start}`, number: sprintNumberFor(start), start, end: shiftISO(start, 11) })
+  }
+  return out
 }

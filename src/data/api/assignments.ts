@@ -5,7 +5,7 @@ import type { ActivityEntry, Assignment, DemoDatabase, Id, ISODate, ProjectRole,
 import { MANAGERS_ONLY, bookingRightsFor, canManageBookingsFor, requireBookingRights } from './bookingRights'
 import { notify } from './notify'
 import { memberSpan, SPRINT_DAYS, taskTitle } from './scheduleMath'
-import { computeWeekLoad, weeksBetween, type DateRange, type WeekLoad } from './scheduling'
+import { computeWeekLoad, projectRef, weeksBetween, type DateRange, type WeekLoad } from './scheduling'
 import { requireCurrentUser } from './session'
 
 /**
@@ -108,7 +108,7 @@ function findUser(db: DemoDatabase, id: Id) {
 
 function findProject(db: DemoDatabase, id: Id | null) {
   if (id === null) return null
-  const p = db.projects.find((x) => x.id === id)
+  const p = projectRef(db, id)
   if (!p) throw new Error('Unknown project')
   return p
 }

@@ -14,6 +14,7 @@ import { AssignmentForm, type AssignmentDraft } from './AssignmentForm'
 import { AskToMove } from './AskToMove'
 import { useAssignmentActivity } from './hooks'
 import { WORK_TYPE_COLOR } from './layout'
+import { canOpenProject } from './parts'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
   Planned: 'bg-muted text-muted-foreground',
@@ -313,7 +314,7 @@ export function AssignmentSheet({
                     <Pencil /> Edit task
                   </Button>
                 )}
-                {a.projectId && (
+                {a.projectId && canOpenProject(a.project) && (
                   <Button asChild variant="outline">
                     <Link to={`/projects/${a.projectId}`}>
                       Open project <ArrowRight />

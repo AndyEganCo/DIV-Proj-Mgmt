@@ -14,6 +14,7 @@ The beta is the real product, built up one feature at a time. `main` stays the e
 - Security first: open PRs into `beta` for Andy's review, never auto merge. Every Supabase table has RLS, only the anon key reaches the browser, and the Supabase security advisors must be clean before a PR.
 - Supabase (beta only, when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set): `src/data/cloud/` loads everything the signed in person may see into the in memory store and saves each `write()` as row upserts and deletes (`cloud/tables.ts` maps store tables to Postgres tables). Nothing is kept in localStorage in cloud mode. Schema and policies live in `supabase/migrations/`; the server stamps ids, project, author and time. `npm run test:rls` runs the migrations and `supabase/tests/rls_test.sql` on a throwaway local Postgres: add a check there for every new table or policy.
 - Sign in is a magic link (`features/auth/CloudGate.tsx`), invite only: people are added in Supabase Auth, and only an admin (set in the database) manages projects and teams.
+- Team schedule on the beta: admins set up teams and people at `/schedule/setup`. Adding a person calls the Edge Function `supabase/functions/schedule-people` (admin checked there; the service role key lives only in the function), which creates an Auth account with sign in off until an admin turns it on. Who can book whom is enforced by RLS (`private.manages`), mirroring `data/api/bookingRights.ts`. Projects the person is not on come from `project_directory` (number, name, client only, staff only).
 
 ## Commands
 

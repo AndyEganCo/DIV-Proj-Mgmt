@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { AlertTriangle, CalendarClock, CalendarMinus, ChevronDown, SlidersHorizontal, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -392,11 +393,13 @@ export function SchedulePage() {
         title="Team schedule"
         actions={
           <>
-            <Button variant="outline" asChild>
-              <Link to="/settings/calendars" aria-label="Add to my calendar" title="Add to my calendar">
-                <CalendarPlus /> <span className="hidden sm:inline">Add to my calendar</span>
-              </Link>
-            </Button>
+            {featureOn('calendarSync') && (
+              <Button variant="outline" asChild>
+                <Link to="/settings/calendars" aria-label="Add to my calendar" title="Add to my calendar">
+                  <CalendarPlus /> <span className="hidden sm:inline">Add to my calendar</span>
+                </Link>
+              </Button>
+            )}
             {manager && (
               <Button variant="outline" onClick={() => me && setTimeOff({ userId: me.id, start: today })}>
                 <CalendarMinus /> <span className="hidden sm:inline">Add time off</span>

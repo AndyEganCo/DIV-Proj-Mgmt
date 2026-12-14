@@ -56,6 +56,7 @@ import { InvitePage } from '@/features/portal/InvitePage'
 import { ClientPortalTab } from '@/features/portal/team/ClientPortalTab'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { TeamsPage } from '@/features/schedule/TeamsPage'
+import { SetupPage } from '@/features/schedule/setup/SetupPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
@@ -151,6 +152,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['schedule', { path: 'schedule/teams', element: <TeamsPage /> }],
     ['schedule', { path: 'schedule/capacity', element: <CapacityPage /> }],
     ['schedule', { path: 'schedule/requests', element: <RequestsPage /> }],
+    ['schedule', { path: 'schedule/setup', element: <SetupPage /> }],
     ['timesheets', { path: 'schedule/utilization', element: <UtilizationPage /> }],
     ['timesheets', { path: 'timesheets', element: <TimesheetPage /> }],
     ['expenses', { path: 'expenses', element: <ExpensesPage /> }],

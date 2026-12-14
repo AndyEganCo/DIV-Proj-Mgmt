@@ -3,6 +3,8 @@ import { isBeta } from '@/lib/edition'
 import { emptyDatabase } from '../seed'
 import { hydrate, onWrite, read, switchToCloudStore } from '../store'
 import type { DemoDatabase, User } from '../types'
+import { sprintsAround } from '../api/scheduleMath'
+import { todayISO } from '@/lib/dates'
 import { CLOUD_TABLES, diff, snapshotOf, type CloudRow, type Snapshot } from './tables'
 
 /**
@@ -87,12 +89,16 @@ export async function loadFromCloud(): Promise<DemoDatabase> {
   db.lookups = []
   const profiles = await fetchAll('profiles', 'id, email, app_role, data')
   db.users = profiles.map((p) => profileToUser(p as never))
-  await Promise.all(
-    CLOUD_TABLES.map(async (t) => {
+  db.sprints = sprintsAround(todayISO())
+  await Promise.all([
+    fetchAll('project_directory', 'id, number, name, client_name').then((rows) => {
+      db.projectDirectory = rows.map((r) => ({ id: String(r.id), number: String(r.number), name: String(r.name), clientName: (r.client_name as string | null) ?? null }))
+    }),
+    ...CLOUD_TABLES.filter((t) => !t.updateOnly).map(async (t) => {
       const rows = await fetchAll(t.table, 'id, data')
       ;(db[t.key] as unknown[]) = rows.map((r) => r.data)
     }),
-  )
+  ])
   return db
 }
 
@@ -122,6 +128,17 @@ async function flush(): Promise<void> {
         const returned = new Map<string, CloudRow[]>()
         for (const c of changes) {
           if (!c.upserts.length) continue
+          if (c.table.updateOnly) {
+            const rows: CloudRow[] = []
+            for (const u of c.upserts) {
+              const { data, error } = await supabase().from(c.table.table).update({ data: u.data }).eq('id', u.id).select('id, data')
+              if (error) throw error
+              if (!data?.length) throw new Error('Only an admin can change people')
+              rows.push(...(data as CloudRow[]))
+            }
+            returned.set(c.table.key, rows)
+            continue
+          }
           const q = c.table.appendOnly ? supabase().from(c.table.table).insert(c.upserts) : supabase().from(c.table.table).upsert(c.upserts)
           const { data, error } = await q.select('id, data')
           if (error) throw error
@@ -310,4 +327,22 @@ export async function verifySignInCode(email: string, code: string): Promise<voi
 export async function cloudSignOut(): Promise<void> {
   await flushNow().catch(() => undefined)
   await supabase().auth.signOut()
+}
+
+/** Calls one of the project's Edge Functions as the signed in person. */
+export async function callCloudFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase().functions.invoke(name, { body })
+  if (error) {
+    // The function answers { error } with a plain message; show that, not the HTTP status
+    let message = 'Something went wrong'
+    const ctx = (error as { context?: Response }).context
+    try {
+      const json = ctx ? await ctx.json() : null
+      if (json?.error) message = String(json.error)
+    } catch {
+      // keep the generic message
+    }
+    throw new Error(message)
+  }
+  return data as T
 }

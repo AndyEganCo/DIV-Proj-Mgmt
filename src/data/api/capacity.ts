@@ -2,7 +2,7 @@ import { addDays, parseISO } from 'date-fns'
 import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Region, Sprint, TimeOff, User, WorkType } from '../types'
-import { computeWeekLoad, timeOffFor, weekStartOf, weeksBetween, type DateRange } from './scheduling'
+import { computeWeekLoad, projectRef, timeOffFor, weekStartOf, weeksBetween, type DateRange } from './scheduling'
 import { requireCurrentUser } from './session'
 
 /**
@@ -144,8 +144,7 @@ export async function getCapacityHeatMap(opts: { count?: number; region?: Region
   )
   const cells: CapacityHeatMap['cells'] = {}
   const items: CapacityHeatMap['items'] = {}
-  const codes = new Map(db.projects.map((p) => [p.id, p.code]))
-  const code = (id: Id | null) => (id ? (codes.get(id) ?? null) : null)
+  const code = (id: Id | null) => projectRef(db, id)?.code ?? null
   for (const u of people) {
     const mine = db.assignments.filter((a) => a.userId === u.id)
     const off = timeOffFor(u, db.timeOff)
@@ -240,7 +239,7 @@ export function buildSprintSummaries(db: DemoDatabase, monday: ISODate, at = `${
     if (!mine.length) continue
     const load = computeRangeLoad(user, week, db.assignments, db.timeOff)
     const off = timeOffFor(user, db.timeOff).filter((t) => t.start <= week.end && week.start <= t.end)
-    const project = (id: Id | null) => db.projects.find((p) => p.id === id)
+    const project = (id: Id | null) => projectRef(db, id)
     const lines = mine.map((a) => {
       const p = project(a.projectId)
       return `${p?.code ?? 'Internal'} ${a.workType}, ${a.allocation}%${a.onSite ? ', on site' : ''}, through ${formatDate(a.end, 'MMM d')}`

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Utilization } from '@/data/api'
+import { featureOn } from '@/app/features'
 import { cn } from '@/lib/utils'
 
 /** "82%" for a person or team, red past 100, blue when free, muted when out. */
@@ -125,4 +126,9 @@ export function Segmented<T extends string>({
       ))}
     </div>
   )
+}
+
+/** A project page exists for this project, and this person can open it */
+export function canOpenProject(p: { directoryOnly?: boolean } | null | undefined): boolean {
+  return !!p && !p.directoryOnly && featureOn('projects')
 }

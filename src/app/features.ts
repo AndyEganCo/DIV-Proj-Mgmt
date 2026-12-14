@@ -24,7 +24,7 @@ export const FEATURES = {
   // The beta's projects page: a plain list, and admins add or update projects from a D365 export
   projectList: { label: 'Projects list and D365 export import', beta: true },
   newProjects: { label: 'New projects (sales handoff)', beta: false, microsoft: true },
-  schedule: { label: 'Team schedule', beta: false },
+  schedule: { label: 'Team schedule', beta: true },
   timesheets: { label: 'Timesheets', beta: false },
   expenses: { label: 'Expenses', beta: false },
   shipping: { label: 'Shipping', beta: false, microsoft: true },
