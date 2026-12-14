@@ -30,4 +30,29 @@ describe('issue list screens', () => {
     await renderApp('/issues?q=zzzz-not-a-real-issue')
     expect(await screen.findByText('No issues match')).toBeInTheDocument()
   })
+
+  it('exports the issues on screen to Excel', async () => {
+    const user = userEvent.setup()
+    const created: Blob[] = []
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
+    URL.createObjectURL = (b: Blob | MediaSource) => {
+      created.push(b as Blob)
+      return 'blob:test'
+    }
+    URL.revokeObjectURL = () => {}
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      await renderApp('/projects/p-p-1042/issues')
+      await screen.findByTestId('issue-table')
+      await user.click(screen.getByRole('button', { name: 'Export to Excel' }))
+      expect(await screen.findByText(/^Exported \d+ issues?$/)).toBeInTheDocument()
+      expect(created).toHaveLength(1)
+      expect(click).toHaveBeenCalled()
+    } finally {
+      URL.createObjectURL = origCreate
+      URL.revokeObjectURL = origRevoke
+      click.mockRestore()
+    }
+  })
 })
