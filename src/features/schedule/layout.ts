@@ -121,6 +121,15 @@ export function rowSizeOf(size: RowSize | number | undefined): { lanePx: number;
   return ROW_SIZES.find((r) => r.key === size) ?? ROW_SIZES[1]
 }
 
+/**
+ * Width of the names column on a tablet or bigger screen, in px: grows with
+ * the row text so bigger names and titles still fit. The page caps it to a
+ * share of the screen (see Timeline), so a laptop keeps room for the bars.
+ */
+export function nameColumnPx(textPx: number): number {
+  return Math.round(textPx * 20 + 40)
+}
+
 /** Very dark bar colors (navy and the like) get lifted so they read on the dark theme too */
 export function readableBarColor(color: string): string {
   const m = /^#([0-9a-f]{6})$/i.exec(color)
