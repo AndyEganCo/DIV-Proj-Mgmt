@@ -1,5 +1,5 @@
 import { addDays, eachMonthOfInterval, parseISO } from 'date-fns'
-import { AlertTriangle, ChevronDown, Eye, EyeOff, GripVertical, MapPin, PlaneOff, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Eye, EyeOff, GripVertical, MapPin, Plus } from 'lucide-react'
 import {
   Fragment,
   memo,
@@ -45,7 +45,8 @@ import {
   MAX_DAY_PX,
   type RowSize,
 } from './layout'
-import { OffBlocks } from './OffBlocks'
+import { textWidth } from './holidayTheme'
+import { OffBlocks, roomRight } from './OffBlocks'
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
@@ -71,12 +72,6 @@ export interface TimelineItem {
   flag?: string | null
   /** Dim finished work */
   faded?: boolean
-  /**
-   * A "No travel" entry: drawn like time off (hatched, muted) instead of a
-   * work bar, and it does not count toward % booked. It keeps its own lane so
-   * work booked the same days stays visible beside it.
-   */
-  noTravel?: boolean
   ariaLabel: string
 }
 
@@ -85,8 +80,11 @@ export interface TimelineOff {
   start: ISODate
   end: ISODate
   label: string
-  /** PTO, Comp or Holiday. Holidays draw on top with their own look. */
-  type?: 'PTO' | 'Comp' | 'Holiday'
+  /**
+   * PTO, Comp, Holiday or NoTravel. They share one band behind the work bars,
+   * holidays over PTO over No travel.
+   */
+  type?: 'PTO' | 'Comp' | 'Holiday' | 'NoTravel'
   /** For holidays: the holiday set and the people here it applies to, for the details popover */
   holiday?: { set: 'US' | 'IN' | null; people: string[] }
   /** Clicking it opens it to change or remove */
@@ -179,11 +177,6 @@ interface Geometry {
 }
 
 const DRAG_SLOP = 4
-/** No travel reads like PTO: the same hatch, muted text, no work color */
-const NO_TRAVEL_STYLE: CSSProperties = {
-  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
-  backgroundColor: 'var(--card)',
-}
 /** How long the board has to sit still before rows shrink to what is on screen */
 export const SETTLE_MS = 250
 /** On touch screens a bar has to be held this long before it moves, so a swipe scrolls the board instead */
@@ -311,6 +304,11 @@ const Row = memo(function Row({
   const { lanePx: LANE_PX, textPx } = geo
   const ease = geo.animate && 'transition-[height] duration-200 ease-out motion-reduce:transition-none'
   const height = rowHeight(count, LANE_PX)
+  // Where each bar sits, for labels that spill right into empty space
+  const barSpans = useMemo(
+    () => row.items.map((i) => ({ id: i.id, lane: lanes.get(i.id) ?? 0, ...spanPx(geo.start, geo.days, i.start, i.end, dayPx) })).filter((b) => b.width > 0),
+    [row.items, lanes, geo.start, geo.days, dayPx],
+  )
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
   const [paint, setPaint] = useState<PaintState | null>(null)
@@ -567,7 +565,7 @@ const Row = memo(function Row({
         }}
         onPointerLeave={() => setHoverDay(null)}
       >
-        <OffBlocks off={row.off} start={geo.start} days={geo.days} dayPx={dayPx} textPx={textPx} height={height} />
+        <OffBlocks off={row.off} start={geo.start} days={geo.days} dayPx={dayPx} textPx={textPx} height={height} obstacles={barSpans} />
         {showPaint && (
           <>
             <div
@@ -605,6 +603,14 @@ const Row = memo(function Row({
           if (!width) return null
           const top = ROW_PAD + (lanes.get(item.id) ?? 0) * (LANE_PX + LANE_GAP)
           const roomy = width >= 36
+          // Too narrow for its name: show it in the empty space right of the bar, when there is some
+          const lane = lanes.get(item.id) ?? 0
+          const wants = textWidth(item.label, textPx) + (roomy ? 16 : 0)
+          const room =
+            !isDragging && !isLeaving && wants > width
+              ? roomRight(left + width, barSpans.filter((b) => b.lane === lane && b.id !== item.id), geo.days * dayPx)
+              : 0
+          const spill = room >= 40 ? Math.min(textWidth(item.label, textPx) + 8, room - 4) : 0
           // Keep the label in view when the bar starts off screen to the left
           const labelShift = Math.max(0, Math.min(geo.viewLeft - left, width - 120))
           return (
@@ -671,7 +677,7 @@ const Row = memo(function Row({
                   dragEdit && 'cursor-grab select-none [-webkit-touch-callout:none] pointer-fine:touch-none',
                   drag?.touch && drag.id === item.id && !drag.moved && 'z-20 shadow-lg ring-2 ring-div-blue',
                   // Finished work: a light tint of its color with dark text, so it stays readable
-                  item.noTravel ? 'rounded-md border border-muted-foreground/30 font-medium text-muted-foreground' : item.faded && !isDragging ? 'text-foreground' : 'text-white',
+                  item.faded && !isDragging ? 'text-foreground' : 'text-white',
                   item.flag && 'ring-2 ring-div-red ring-offset-0',
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
                   isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
@@ -683,14 +689,9 @@ const Row = memo(function Row({
                   top,
                   height: LANE_PX,
                   fontSize: textPx,
-                  ...(item.noTravel
-                    ? NO_TRAVEL_STYLE
-                    : {
-                        backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : readableBarColor(item.color),
-                        boxShadow: item.faded && !isDragging ? `inset 0 0 0 1px color-mix(in oklab, ${item.color} 55%, transparent)` : undefined,
-                      }),
+                  backgroundColor: item.faded && !isDragging ? `color-mix(in oklab, ${item.color} 28%, var(--card))` : readableBarColor(item.color),
+                  boxShadow: item.faded && !isDragging ? `inset 0 0 0 1px color-mix(in oklab, ${item.color} 55%, transparent)` : undefined,
                 }}
-                data-no-travel={item.noTravel || undefined}
               >
                 {dragEdit &&
                   (['start', 'end'] as const).map((edge) => (
@@ -707,21 +708,30 @@ const Row = memo(function Row({
                       )}
                     />
                   ))}
-                {!item.noTravel && item.progress != null && item.progress > 0 && item.progress < 100 && (
+                {item.progress != null && item.progress > 0 && item.progress < 100 && (
                   <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-black/20" style={{ width: `${item.progress}%` }} />
                 )}
                 {roomy && item.flag && <AlertTriangle className="size-3 shrink-0" aria-hidden />}
-                {roomy && item.noTravel && <PlaneOff className="size-3 shrink-0" aria-hidden />}
-                {roomy && item.onSite && !item.noTravel && <MapPin className="size-3 shrink-0" aria-hidden />}
-                {roomy && (
+                {roomy && item.onSite && <MapPin className="size-3 shrink-0" aria-hidden />}
+                {roomy && !spill && (
                   <span className="relative truncate" style={labelShift > 0 ? { paddingLeft: labelShift } : undefined}>
                     {item.label}
                   </span>
                 )}
-                {roomy && !item.noTravel && item.allocation != null && item.allocation < 100 && width >= 90 && (
+                {roomy && item.allocation != null && item.allocation < 100 && width >= 90 && (
                   <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 text-[10px]">{item.allocation}%</span>
                 )}
               </button>
+              {spill > 0 && (
+                <span
+                  aria-hidden
+                  data-testid="bar-spill-label"
+                  className="pointer-events-none absolute z-[1] flex items-center font-medium whitespace-nowrap text-foreground/80"
+                  style={{ left: left + width + 4, top, height: LANE_PX, width: spill, fontSize: textPx }}
+                >
+                  <span className="truncate">{item.label}</span>
+                </span>
+              )}
             </Fragment>
           )
         })}

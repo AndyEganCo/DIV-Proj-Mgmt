@@ -102,7 +102,7 @@ export interface CalendarInput {
 // ---------- Pure helpers (exported for tests) ----------
 
 export function isTravelBooking(a: Pick<Assignment, 'workType' | 'onSite'>): boolean {
-  return a.onSite || TRAVEL_WORK_TYPES.includes(a.workType)
+  return a.workType !== 'No Travel' && (a.onSite || TRAVEL_WORK_TYPES.includes(a.workType))
 }
 
 export interface ScheduleSource {

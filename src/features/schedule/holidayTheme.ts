@@ -87,7 +87,7 @@ export function labelSlot(
 }
 
 /** Rough width of a label in Inter at this size, close enough to choose what fits. */
-const textWidth = (text: string, fontSize: number) => text.length * fontSize * 0.53
+export const textWidth = (text: string, fontSize: number) => text.length * fontSize * 0.53
 
 /** "New Year's Day" to "New Year", "Christmas Day" to "Christmas" */
 export function shortHolidayName(label: string): string {

@@ -86,17 +86,20 @@ export function taskTitle(project: Pick<Project, 'name'> | null | undefined, wor
 
 type Booking = Pick<Assignment, 'id' | 'userId' | 'start' | 'end' | 'allocation'> & NoTravelFields
 
-type NoTravelFields = { title?: string; projectId?: string | null }
+type NoTravelFields = { workType?: WorkType }
 
 /**
- * A "No travel" entry: the person is around but can't go on site, so they
- * can still be booked for remote work. The Smartsheet import brings them in
- * as unlinked bookings titled "No Travel", "Andy - No Travel", "Can't travel".
- * They draw like time off and never count toward % booked or conflicts.
+ * A "No travel" entry (work type No Travel): the person is around but can't
+ * go on site, so they can still be booked for remote work. They draw like
+ * time off and never count toward % booked or conflicts.
  */
 export function isNoTravel(b: NoTravelFields): boolean {
-  if (b.projectId) return false
-  return /\b(no|can['\u2019]?t|cannot|can not|unable to)\s+travel/i.test(b.title ?? '')
+  return b.workType === 'No Travel'
+}
+
+/** A name that says the person can't travel: "No Travel", "Andy - No Travel", "Can't travel". */
+export function saysNoTravel(title: string | null | undefined): boolean {
+  return /\b(no|can['\u2019]?t|cannot|can not|unable to)\s+travel/i.test(title ?? '')
 }
 
 /** Bookings that use up someone's time: everything except No travel entries. */

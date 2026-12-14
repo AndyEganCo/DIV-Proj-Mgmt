@@ -94,7 +94,7 @@ export function CapacityPage() {
         </SearchSelect>
         <SearchSelect aria-label="Skill" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
           <SearchSelectOption value="">All skills</SearchSelectOption>
-          {WORK_TYPES.map((w) => (
+          {WORK_TYPES.filter((w) => w !== 'No Travel').map((w) => (
             <SearchSelectOption key={w} value={w}>
               {w}
             </SearchSelectOption>

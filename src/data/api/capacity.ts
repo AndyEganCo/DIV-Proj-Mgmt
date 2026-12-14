@@ -27,7 +27,7 @@ export interface RangeLoad {
 
 export type LoadTone = 'out' | 'free' | 'light' | 'busy' | 'over'
 
-type Booking = Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'> & { title?: string; projectId?: Id | null }
+type Booking = Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'> & { workType?: WorkType }
 
 function weekdaysIn(range: DateRange): ISODate[] {
   const out: ISODate[] = []
