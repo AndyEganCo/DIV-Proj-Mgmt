@@ -1,4 +1,4 @@
-import { DAY_PX, packLanes, rowHeight, spanPx } from '../layout'
+import { DAY_PX, nameColumnPx, packLanes, rowHeight, rowSizeOf, spanPx } from '../layout'
 
 describe('board layout', () => {
   it('stacks overlapping assignments into lanes', () => {
@@ -28,6 +28,13 @@ describe('board layout', () => {
       width: 2 * DAY_PX,
     })
     expect(spanPx('2026-12-07', 14, '2027-02-01', '2027-02-02').width).toBe(0)
+  })
+
+  it('widens the names column as the row text grows', () => {
+    const normal = nameColumnPx(rowSizeOf(32).textPx)
+    expect(normal).toBeGreaterThan(272)
+    expect(nameColumnPx(rowSizeOf(56).textPx)).toBeGreaterThan(normal)
+    expect(nameColumnPx(rowSizeOf(20).textPx)).toBeLessThan(normal)
   })
 })
 
