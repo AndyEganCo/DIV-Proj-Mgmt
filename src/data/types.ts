@@ -164,8 +164,10 @@ export interface LookupValue {
   projectId: Id | null
   /** Hidden values stay on existing issues but are not offered for new ones */
   hidden?: boolean
-  /** Departments only: its people show on the engineering team schedule */
+  /** Departments only: its people always show on the engineering team schedule (scheduleMode 'always') */
   onSchedule?: boolean
+  /** Departments only: always on the team schedule, only when booked, or never. Falls back to onSchedule. */
+  scheduleMode?: 'always' | 'booked' | 'off'
 }
 
 // ---------- Issues (Phase 1) ----------

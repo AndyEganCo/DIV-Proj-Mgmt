@@ -3,7 +3,7 @@ import { isoDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
 import { memberSpan, ROLE_VIEW } from './scheduleMath'
-import { onTeamSchedule } from './departments'
+import { personScheduleMode } from './departments'
 
 /**
  * People scheduling. Replaces the FP Engineering Smartsheet: who is on what,
@@ -53,7 +53,10 @@ export interface ScheduleBoard {
   sprints: Sprint[]
   /** Engineering teams in schedule order */
   teams: Team[]
+  /** Rows on the board */
   people: User[]
+  /** Everyone a booking can go to: the rows plus departments shown only when booked */
+  bookable: User[]
   /** Everyone, for project teams on a booking */
   everyone: User[]
   assignments: ScheduledAssignment[]
@@ -133,12 +136,22 @@ export function workingDaysIn(range: DateRange): number {
 }
 
 /**
- * People who show on the board: everyone in a department that is on the team schedule
- * (Engineers). People with no department yet: everyone on a team, plus anyone with scheduled work.
+ * Who the board offers and shows. bookable: everyone a booking can go to. shown: their rows.
+ * Departments decide (Engineers always, Outside Support Engineering only with a booking in view,
+ * PMs and PCs never). People with no department yet: on a team or has any booking.
  */
-function schedulablePeople(db: DemoDatabase): User[] {
-  const ids = new Set(db.assignments.map((a) => a.userId))
-  return db.users.filter((u) => onTeamSchedule(db, u, ids.has(u.id)))
+function schedulablePeople(db: DemoDatabase, span: DateRange): { bookable: User[]; shown: User[] } {
+  const anyWork = new Set(db.assignments.map((a) => a.userId))
+  const inView = new Set(db.assignments.filter((a) => overlaps(a, span)).map((a) => a.userId))
+  const bookable: User[] = []
+  const shown: User[] = []
+  for (const u of db.users) {
+    const mode = personScheduleMode(db, u)
+    const show = mode === 'always' || (mode === 'booked' && inView.has(u.id)) || (mode === 'legacy' && (!!u.teamId || anyWork.has(u.id)))
+    if (show) shown.push(u)
+    if (show || mode === 'booked') bookable.push(u)
+  }
+  return { bookable, shown }
 }
 
 /** Projects not loaded in full (the person is not on them) show from the directory */
@@ -235,19 +248,22 @@ export async function getScheduleBoard(range?: DateRange): Promise<ScheduleBoard
   const end = isoDate(addDays(parseISO(weeks.at(-1)!), 6))
   const span = { start, end }
 
-  const people = schedulablePeople(db).sort((a, b) => a.name.localeCompare(b.name))
+  const byName = (a: User, b: User) => a.name.localeCompare(b.name)
+  const { bookable: bookableAll, shown } = schedulablePeople(db, span)
+  const people = shown.sort(byName)
+  const bookable = bookableAll.sort(byName)
   const assignments = applyFilters(db, db.assignments, span).map((a) => ({
     ...a,
     project: projectRef(db, a.projectId),
   }))
-  const timeOff = people.flatMap((u) =>
+  const timeOff = bookable.flatMap((u) =>
     timeOffFor(u, db.timeOff)
       .filter((t) => overlaps(t, span))
       .map((t) => ({ ...t, id: `${t.id}:${u.id}`, userId: u.id })),
   )
 
   const loads: ScheduleBoard['loads'] = {}
-  for (const u of people) {
+  for (const u of bookable) {
     const mine = db.assignments.filter((a) => a.userId === u.id)
     const off = timeOffFor(u, db.timeOff)
     loads[u.id] = Object.fromEntries(weeks.map((w) => [w, computeWeekLoad(u, w, mine, off)]))
@@ -260,6 +276,7 @@ export async function getScheduleBoard(range?: DateRange): Promise<ScheduleBoard
     sprints: sprints.filter((s) => overlaps(s, span)),
     teams: [...(db.teams ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
     people,
+    bookable,
     everyone: db.users,
     assignments,
     timeOff,

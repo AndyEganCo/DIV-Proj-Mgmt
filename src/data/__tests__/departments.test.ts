@@ -77,22 +77,38 @@ describe('departments', () => {
 
 describe('who shows on the team schedule', () => {
   it('follows the department, and keeps the old rule for people with none', async () => {
-    const { getScheduleBoard, setDepartmentOnSchedule } = await import('@/data/api')
+    const { getScheduleBoard, setDepartmentSchedule } = await import('@/data/api')
     const board = async () => (await getScheduleBoard()).people.map((p) => p.id)
     const engineer = read().users.find((u) => u.teamId && !u.deactivated)!
     expect(await board()).toContain(engineer.id)
 
     const eng = await addDepartment('Engineers')
-    await setDepartmentOnSchedule(eng.id, true)
+    await setDepartmentSchedule(eng.id, 'always')
     const pms = await addDepartment('Project Managers')
     await updateSchedulePerson(engineer.id, { departmentId: eng.id })
     await updateSchedulePerson('u-marcus-bell', { departmentId: pms.id })
     expect(await board()).toContain(engineer.id)
     expect(await board()).not.toContain('u-marcus-bell')
+    expect((await getScheduleBoard()).bookable.map((p) => p.id)).not.toContain('u-marcus-bell')
 
     // A department off the schedule takes its people off, even with a team and bookings
-    await setDepartmentOnSchedule(eng.id, false)
+    await setDepartmentSchedule(eng.id, 'off')
     expect(await board()).not.toContain(engineer.id)
-    expect((await listDepartments()).find((d) => d.id === eng.id)?.onSchedule).toBe(false)
+    expect((await listDepartments()).find((d) => d.id === eng.id)?.scheduleMode).toBe('off')
+  })
+
+  it('shows "when booked" people only with a booking in view, but always offers them', async () => {
+    const { getScheduleBoard, setDepartmentSchedule } = await import('@/data/api')
+    const outside = await addDepartment('Outside Support Engineering')
+    await setDepartmentSchedule(outside.id, 'booked')
+    const booked = read().assignments[0].userId
+    const idle = read().users.find((u) => !u.deactivated && !read().assignments.some((a) => a.userId === u.id))!
+    await updateSchedulePerson(booked, { departmentId: outside.id })
+    await updateSchedulePerson(idle.id, { departmentId: outside.id })
+    const b = await getScheduleBoard()
+    expect(b.people.map((p) => p.id)).toContain(booked)
+    expect(b.people.map((p) => p.id)).not.toContain(idle.id)
+    expect(b.bookable.map((p) => p.id)).toContain(idle.id)
+    expect(b.loads[idle.id]).toBeDefined()
   })
 })

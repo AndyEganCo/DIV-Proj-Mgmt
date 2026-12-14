@@ -13,8 +13,11 @@ export interface Department {
   id: Id
   name: string
   sortOrder: number
-  /** Its people show on the engineering team schedule. Others (PMs, PCs) show on project teams only. */
-  onSchedule: boolean
+  /**
+   * Whether its people show on the engineering team schedule: always (Engineers), only while
+   * they have a booking in view (Outside Support Engineering), or never (PMs, PCs: project teams).
+   */
+  scheduleMode: ScheduleMode
   /** Active people in it */
   people: number
 }
@@ -28,19 +31,25 @@ const toDepartment = (db: DemoDatabase) => (l: LookupValue): Department => ({
   id: l.id,
   name: l.value,
   sortOrder: l.sortOrder,
-  onSchedule: !!l.onSchedule,
+  scheduleMode: modeOf(l),
   people: peopleIn(db, l.id),
 })
 
+export type ScheduleMode = 'always' | 'booked' | 'off'
+export const SCHEDULE_MODE_LABEL: Record<ScheduleMode, string> = { always: 'Always', booked: 'When booked', off: 'No' }
+
+const modeOf = (l: Pick<LookupValue, 'scheduleMode' | 'onSchedule'>): ScheduleMode => l.scheduleMode ?? (l.onSchedule ? 'always' : 'off')
+
 /**
- * Whether a person shows on the engineering team schedule. With a department, the department
- * decides (Engineers yes, Project Managers no). With none yet, the old rule: on a schedule team
- * or has bookings, so nobody drops off before an admin sets their department.
+ * How a person shows on the engineering team schedule. With a department, the department
+ * decides. With none yet, 'legacy': on a schedule team or has bookings, so nobody drops off
+ * before an admin sets their department.
  */
-export function onTeamSchedule(db: Pick<DemoDatabase, 'lookups'>, u: Pick<DemoUser, 'deactivated' | 'departmentId' | 'teamId'>, hasWork: boolean): boolean {
-  if (u.deactivated) return false
-  if (u.departmentId) return !!db.lookups.find((l) => l.id === u.departmentId && l.list === 'department')?.onSchedule
-  return !!u.teamId || hasWork
+export function personScheduleMode(db: Pick<DemoDatabase, 'lookups'>, u: Pick<DemoUser, 'deactivated' | 'departmentId'>): ScheduleMode | 'legacy' {
+  if (u.deactivated) return 'off'
+  if (!u.departmentId) return 'legacy'
+  const dept = db.lookups.find((l) => l.id === u.departmentId && l.list === 'department')
+  return dept ? modeOf(dept) : 'off'
 }
 
 export async function listDepartments(): Promise<Department[]> {
@@ -125,12 +134,14 @@ export async function removeDepartment(id: Id): Promise<void> {
 }
 
 /** Whether the department's people show on the engineering team schedule */
-export async function setDepartmentOnSchedule(id: Id, onSchedule: boolean): Promise<void> {
+export async function setDepartmentSchedule(id: Id, mode: ScheduleMode): Promise<void> {
   await latency()
   requireAdmin()
+  if (!(mode in SCHEDULE_MODE_LABEL)) throw new Error('Pick always, when booked or no')
   write((db) => {
     const row = rows(db).find((l) => l.id === id)
     if (!row) throw new Error('Department not found')
-    row.onSchedule = onSchedule
+    row.scheduleMode = mode
+    row.onSchedule = mode === 'always'
   })
 }

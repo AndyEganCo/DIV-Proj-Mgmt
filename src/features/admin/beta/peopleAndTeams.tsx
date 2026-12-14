@@ -27,7 +27,8 @@ import {
   REGIONS,
   removeDepartment,
   renameDepartment,
-  setDepartmentOnSchedule,
+  SCHEDULE_MODE_LABEL,
+  setDepartmentSchedule,
   setEmailAllowed,
   setPersonEmail,
   setScheduleSignIn,
@@ -37,6 +38,7 @@ import {
   updateSchedulePerson,
   updateTeam,
   type Department,
+  type ScheduleMode,
   type NewPersonInput,
   type TeamInput,
 } from '@/data/api'
@@ -671,14 +673,14 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
   const [editing, setEditing] = useState<Department | 'new' | null>(null)
   const move = useAdminAction(moveDepartment)
   const remove = useAdminAction(removeDepartment, () => 'Department removed')
-  const schedule = useAdminAction(setDepartmentOnSchedule)
+  const schedule = useAdminAction(setDepartmentSchedule)
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Departments</CardTitle>
         <CardDescription>
-          The group each person works in, like Engineers or Project Managers. Only departments on the team schedule show there; everyone else shows on
-          project teams. A department gives no access.
+          The group each person works in, like Engineers or Project Managers. Team schedule: always shows its people there, when booked shows them
+          only while they have a booking in view, no leaves them to project teams. A department gives no access.
         </CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
@@ -703,12 +705,20 @@ export function DepartmentsCard({ departments }: { departments: Department[] }) 
               <TableRow key={d.id}>
                 <TableCell className="pl-4 font-medium sm:pl-2">{d.name}</TableCell>
                 <TableCell>
-                  <Switch
+                  <SearchSelect
                     aria-label={`${d.name} on the team schedule`}
-                    checked={d.onSchedule}
+                    size="sm"
+                    value={d.scheduleMode}
                     disabled={schedule.isPending}
-                    onCheckedChange={(on) => schedule.mutate([d.id, on])}
-                  />
+                    onChange={(e) => schedule.mutate([d.id, e.target.value as ScheduleMode])}
+                    className="w-32 sm:w-36"
+                  >
+                    {(Object.keys(SCHEDULE_MODE_LABEL) as ScheduleMode[]).map((m) => (
+                      <SearchSelectOption key={m} value={m}>
+                        {SCHEDULE_MODE_LABEL[m]}
+                      </SearchSelectOption>
+                    ))}
+                  </SearchSelect>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{d.people}</TableCell>
                 <TableCell className="pr-4 sm:pr-2">
