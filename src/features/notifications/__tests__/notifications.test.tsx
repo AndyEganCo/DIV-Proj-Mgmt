@@ -3,7 +3,7 @@ import { renderApp } from '@/test/render'
 
 describe('notifications screens', () => {
   it('shows the bell with an unread count and the latest notices', async () => {
-    await renderApp('/', 'u-marcus-bell')
+    await renderApp('/home', 'u-marcus-bell')
     const bell = await screen.findByRole('button', { name: /Notifications, \d+ unread/ })
     fireEvent.click(bell)
     expect(await screen.findByText('See all notifications')).toBeInTheDocument()

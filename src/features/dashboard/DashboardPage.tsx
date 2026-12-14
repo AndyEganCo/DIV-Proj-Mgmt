@@ -30,7 +30,7 @@ export function DashboardPage() {
             <p className="font-display font-semibold">The portfolio dashboard is for directors and admins</p>
             <p className="text-sm text-muted-foreground">
               Your projects are on <Link to="/projects" className="text-link hover:underline">Projects</Link> and your open items are on{' '}
-              <Link to="/" className="text-link hover:underline">My work</Link>.
+              <Link to="/home" className="text-link hover:underline">My work</Link>.
             </p>
           </CardContent>
         </Card>

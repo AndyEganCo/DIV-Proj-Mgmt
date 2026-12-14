@@ -45,7 +45,7 @@ export function ScanPage() {
     return (
       <div className="p-6 text-center text-sm text-muted-foreground">
         This label does not match a room or rack.{' '}
-        <Link to="/" className="text-div-blue-deep underline">
+        <Link to="/home" className="text-div-blue-deep underline">
           Go to My work
         </Link>
       </div>

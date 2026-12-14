@@ -69,6 +69,8 @@ import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
 import { ChangeOrderPage } from '@/features/change-orders/ChangeOrderPage'
 import { ChangeOrdersTab } from '@/features/change-orders/ChangeOrdersTab'
 import { PortalChangeOrderPage } from '@/features/change-orders/PortalChangeOrderPage'
+import { TrackerLayout } from '@/features/tracker/TrackerLayout'
+import { TrackerHomePage, TrackerProjectOutlet, TrackerRedirect } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
 
@@ -90,6 +92,21 @@ export const routes: RouteObject[] = [
       { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> },
       // QR label target on a rack or room door, built for a phone
       { path: 'scan/:kind/:targetId', element: <ScanPage /> },
+      // The standalone issue tracker is the home page. The full Project Hub starts at /home.
+      { index: true, element: <TrackerRedirect /> },
+      {
+        path: 'tracker',
+        element: <TrackerLayout />,
+        children: [
+          { index: true, element: <TrackerHomePage /> },
+          {
+            path: 'projects/:projectId',
+            element: <TrackerProjectOutlet />,
+            children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
+          },
+          { path: '*', element: <Navigate to="/tracker" replace /> },
+        ],
+      },
       // Client portal: client accounts only, with its own lighter chrome
       {
         path: 'portal',
@@ -110,7 +127,7 @@ export const routes: RouteObject[] = [
       {
         element: <AppLayout />,
         children: [
-          { index: true, element: <HomePage /> },
+          { path: 'home', element: <HomePage /> },
           { path: 'dashboard', element: <DashboardPage /> },
           { path: 'forecast', element: <ForecastPage /> },
           { path: 'projects', element: <ProjectsPage /> },

@@ -72,7 +72,7 @@ describe('new issue dialog', () => {
 
   it('shows a labelled error when the title is missing', async () => {
     const user = userEvent.setup()
-    await renderApp('/', 'u-wes-harlan')
+    await renderApp('/home', 'u-wes-harlan')
     await user.click(await screen.findByRole('button', { name: /new issue/i }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Log issue' }))

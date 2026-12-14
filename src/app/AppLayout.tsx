@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, Download, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, Download, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -119,7 +119,7 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header data-print="hide" className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-4 md:px-8">
-          <NavLink to="/" className="flex items-center gap-2 md:hidden" aria-label="Diversified Project Hub, my work">
+          <NavLink to="/home" className="flex items-center gap-2 md:hidden" aria-label="Diversified Project Hub, my work">
             <DivMark className="size-7" />
             <span className="font-display text-sm font-bold text-div-navy dark:text-white">Project Hub</span>
           </NavLink>
@@ -148,6 +148,9 @@ export function AppLayout() {
                 <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate('/tracker')}>
+                <ListChecks /> Open the issue tracker
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
                 <CalendarPlus /> My calendars
               </DropdownMenuItem>

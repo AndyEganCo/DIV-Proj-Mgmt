@@ -2,7 +2,7 @@ import { Bell, CalendarRange, Clock, FolderKanban, Gauge, Handshake, Home, Light
 
 /** Main navigation. Add new top level screens here. */
 export const NAV = [
-  { to: '/', label: 'My work', icon: Home, end: true },
+  { to: '/home', label: 'My work', icon: Home, end: true },
   { to: '/dashboard', label: 'Dashboard', icon: Gauge, leadershipOnly: true },
   { to: '/forecast', label: 'Forecast', icon: TrendingUp, leadershipOnly: true },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
@@ -24,7 +24,7 @@ export const NAV = [
  * Everything else in NAV stays one tap away under More.
  */
 export const MOBILE_TABS = [
-  { key: 'home', to: '/', label: 'My work', icon: Home, end: true },
+  { key: 'home', to: '/home', label: 'My work', icon: Home, end: true },
   { key: 'issues', to: '/issues', label: 'Issues', icon: ListChecks },
   { key: 'new', label: 'New', icon: Plus },
   { key: 'schedule', to: '/schedule', label: 'Schedule', icon: CalendarRange },

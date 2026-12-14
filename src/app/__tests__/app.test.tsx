@@ -9,7 +9,7 @@ describe('app shell', () => {
   })
 
   it('shows my work for a signed in PM', async () => {
-    await renderApp('/')
+    await renderApp('/home')
     expect(await screen.findByText('My open issues')).toBeInTheDocument()
   })
 

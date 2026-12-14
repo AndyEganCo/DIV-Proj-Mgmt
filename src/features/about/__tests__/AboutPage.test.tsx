@@ -17,7 +17,7 @@ describe('roadmap page', () => {
   })
 
   it('is in the main navigation', async () => {
-    await renderApp('/')
+    await renderApp('/home')
     expect(await screen.findAllByRole('link', { name: 'Roadmap' })).not.toHaveLength(0)
   })
 })

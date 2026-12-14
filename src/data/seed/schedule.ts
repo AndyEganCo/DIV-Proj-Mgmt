@@ -330,7 +330,8 @@ export function seedSchedule(db: DemoDatabase, today: ISODate, avatarColors: str
       title: taskTitle(p1042, 'Commissioning'),
       workType: 'Commissioning',
       start: visitDay,
-      end: workdaysBetween(visitDay, shiftISO(visitDay, 6)).at(-1) ?? visitDay,
+      // Stay inside the visit's sprint: tasks never span two sprints
+      end: workdaysBetween(visitDay, shiftISO(visitDay, 6)).filter((d) => d <= (db.sprints.find((sp) => sp.start <= visitDay && visitDay <= sp.end)?.end ?? d)).at(-1) ?? visitDay,
       allocation: 100,
       onSite: true,
       status: 'Planned',

@@ -9,5 +9,5 @@ export function RequireAdmin() {
   useEffect(() => {
     if (!allowed) toast.error('Admin settings are for admins only')
   }, [allowed])
-  return allowed ? <Outlet /> : <Navigate to="/" replace />
+  return allowed ? <Outlet /> : <Navigate to="/home" replace />
 }

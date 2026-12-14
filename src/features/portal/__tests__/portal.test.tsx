@@ -31,7 +31,7 @@ describe('client portal', () => {
   it('keeps Diversified people out of the portal', async () => {
     await renderApp('/portal', 'u-marcus-bell')
     await waitFor(() => expect(screen.queryByText('Client portal')).not.toBeInTheDocument())
-    expect(screen.getAllByRole('navigation').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: 'Issues' })).toBeInTheDocument()
   })
 
   it('shows project status, what is waiting on the client, and nothing internal', async () => {
