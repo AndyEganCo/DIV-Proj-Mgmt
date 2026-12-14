@@ -12,6 +12,7 @@ import {
   getCloudState,
   readConfirmLink,
   sendSignInLink,
+  signInWithPassword,
   startCloud,
   subscribeCloud,
   verifySignInCode,
@@ -75,26 +76,30 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-function SignInForm() {
+export function SignInForm() {
   const id = useId()
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
+  const signIn = useMutation({ mutationFn: () => signInWithPassword(email, password) })
   const send = useMutation({
     mutationFn: () => sendSignInLink(email),
     onSuccess: () => setSentTo(email.trim().toLowerCase()),
   })
   if (sentTo) return <CheckEmail email={sentTo} onBack={() => setSentTo(null)} />
+  const error = signIn.error ?? send.error
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault()
-        send.mutate()
+        send.reset()
+        signIn.mutate()
       }}
     >
       <div>
         <h1 className="font-display text-2xl font-bold">Sign in</h1>
-        <p className="mt-1 text-sm text-white/70">Enter your work email. We send you a link, no password needed. Ask your admin if you need access.</p>
+        <p className="mt-1 text-sm text-white/70">Use your work email and the password your admin gave you. Ask your admin if you need access.</p>
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-email`} className="text-sm font-medium">
@@ -103,27 +108,58 @@ function SignInForm() {
         <Input
           id={`${id}-email`}
           type="email"
-          autoComplete="email"
+          autoComplete="username"
           inputMode="email"
           required
           maxLength={254}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="border-white/20 bg-white/[0.06] text-white placeholder:text-white/40"
+          className={onDarkInput}
           placeholder="name@onediversified.com"
         />
       </div>
-      {send.error && (
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-password`} className="text-sm font-medium">
+          Password
+        </label>
+        <Input
+          id={`${id}-password`}
+          type="password"
+          autoComplete="current-password"
+          maxLength={200}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className={onDarkInput}
+        />
+      </div>
+      {error && (
         <p role="alert" className="text-sm text-div-orange">
-          {send.error.message}
+          {error.message}
         </p>
       )}
-      <Button type="submit" className="w-fit" disabled={send.isPending}>
-        Email me a sign in link
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" className="w-fit" disabled={signIn.isPending || signIn.isSuccess || !password}>
+          {(signIn.isPending || signIn.isSuccess) && <Spinner />}
+          Sign in
+        </Button>
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto p-0 text-white/80 hover:text-white"
+          disabled={send.isPending || !email.trim()}
+          onClick={() => {
+            signIn.reset()
+            send.mutate()
+          }}
+        >
+          Email me a sign in link instead
+        </Button>
+      </div>
     </form>
   )
 }
+
+const onDarkInput = 'border-white/20 bg-white/[0.06] text-white placeholder:text-white/40'
 
 const outlineOnDark = 'w-fit border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white'
 

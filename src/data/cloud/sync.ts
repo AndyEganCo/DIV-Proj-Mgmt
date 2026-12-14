@@ -1,3 +1,4 @@
+import { passwordProblem } from '@/lib/password'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { isBeta } from '@/lib/edition'
 import { emptyDatabase } from '../seed'
@@ -105,6 +106,7 @@ export async function loadFromCloud(): Promise<DemoDatabase> {
 
 // ---------------------------------------------------------------- saving
 
+const UPSERT_CHUNK = 500
 let snapshot: Snapshot = new Map()
 let flushing: Promise<void> | null = null
 let again = false
@@ -140,10 +142,16 @@ async function flush(): Promise<void> {
             returned.set(c.table.key, rows)
             continue
           }
-          const q = c.table.appendOnly || c.table.insertOnly ? supabase().from(c.table.table).insert(c.upserts) : supabase().from(c.table.table).upsert(c.upserts)
-          const { data, error } = await q.select('id, data')
-          if (error) throw error
-          returned.set(c.table.key, data as CloudRow[])
+          // Large changes (a schedule import) go in parts, so no single request gets too big
+          const rows: CloudRow[] = []
+          for (let i = 0; i < c.upserts.length; i += UPSERT_CHUNK) {
+            const part = c.upserts.slice(i, i + UPSERT_CHUNK)
+            const q = c.table.appendOnly || c.table.insertOnly ? supabase().from(c.table.table).insert(part) : supabase().from(c.table.table).upsert(part)
+            const { data, error } = await q.select('id, data')
+            if (error) throw error
+            rows.push(...(data as CloudRow[]))
+          }
+          returned.set(c.table.key, rows)
         }
         for (const c of [...changes].reverse()) {
           if (!c.deletes.length) continue
@@ -275,6 +283,42 @@ export async function sendSignInLink(email: string): Promise<void> {
   // address) gets the same answer as success, so nobody can probe who has access.
   if (error.status === 429) throw new Error('Too many sign in emails. Wait a minute, then try again.')
   if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+}
+
+/**
+ * Signs in with email and password. Every refusal gets the same answer, so nobody can probe
+ * which addresses have access. Accounts with sign in off are refused by Supabase as well.
+ */
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const clean = email.trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || clean.length > 254) throw new Error('Enter a full email address.')
+  if (!password) throw new Error('Enter your password.')
+  const { error } = await supabase().auth.signInWithPassword({ email: clean, password })
+  if (!error) return
+  if (error.status === 429) throw new Error('Too many tries. Wait a few minutes, then try again.')
+  if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+  throw new Error('That email and password do not match. Ask your admin if you need a password.')
+}
+
+/** The signed in person changes their own password. */
+export async function changeMyPassword(password: string): Promise<void> {
+  const { data } = await supabase().auth.getUser()
+  const problem = passwordProblem(password, data.user?.email ?? '')
+  if (problem) throw new Error(problem)
+  const { error } = await supabase().auth.updateUser({ password })
+  if (!error) return
+  if (error.status === 429) throw new Error('Too many tries. Wait a few minutes, then try again.')
+  if (/weak|pwned|leaked/i.test(error.message)) throw new Error('That password is too easy to guess or has shown up in a data breach. Pick another.')
+  if (/reauthentication|recent/i.test(error.message)) throw new Error('For safety, sign out and back in, then change your password.')
+  if (/same|different/i.test(error.message)) throw new Error('Pick a password you have not used here before.')
+  throw new Error('Could not change your password. Try again.')
+}
+
+/** An admin sets someone's password (Edge Function admin-passwords checks the caller is an admin). */
+export async function adminSetPassword(userId: string, email: string, password: string): Promise<void> {
+  const problem = passwordProblem(password, email)
+  if (problem) throw new Error(problem)
+  await callCloudFunction('admin-passwords', { action: 'setPassword', userId, password })
 }
 
 /** The kinds of link our Supabase email templates send to /auth/confirm. */

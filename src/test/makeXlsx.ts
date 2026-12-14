@@ -8,7 +8,8 @@ const col = (i: number) => {
 }
 
 /** A minimal one sheet .xlsx, for tests. Strings are inline, numbers are numbers. */
-export function makeXlsx(rows: (string | number | null)[][], sheetName = 'Sheet1'): Uint8Array<ArrayBuffer> {
+/** `outline` gives each row's group level, as a Smartsheet export has it. */
+export function makeXlsx(rows: (string | number | null)[][], sheetName = 'Sheet1', outline: number[] = []): Uint8Array<ArrayBuffer> {
   const body = rows
     .map((cells, r) => {
       const cs = cells
@@ -18,7 +19,7 @@ export function makeXlsx(rows: (string | number | null)[][], sheetName = 'Sheet1
           return typeof v === 'number' ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`
         })
         .join('')
-      return `<row r="${r + 1}">${cs}</row>`
+      return `<row r="${r + 1}"${outline[r] ? ` outlineLevel="${outline[r]}"` : ''}>${cs}</row>`
     })
     .join('')
   const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'

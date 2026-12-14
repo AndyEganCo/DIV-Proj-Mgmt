@@ -4,13 +4,17 @@ import { renderWithProviders } from '@/test/render'
 
 const confirmEmailLink = vi.fn()
 const verifySignInCode = vi.fn()
+const signInWithPassword = vi.fn()
+const sendSignInLink = vi.fn()
 vi.mock('@/data/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/data/api')>()),
+  signInWithPassword: (...a: unknown[]) => signInWithPassword(...a),
+  sendSignInLink: (...a: unknown[]) => sendSignInLink(...a),
   confirmEmailLink: (...a: unknown[]) => confirmEmailLink(...a),
   verifySignInCode: (...a: unknown[]) => verifySignInCode(...a),
 }))
 
-const { CheckEmail, ConfirmLink } = await import('../CloudGate')
+const { CheckEmail, ConfirmLink, SignInForm } = await import('../CloudGate')
 
 describe('email sign in screens', () => {
   beforeEach(() => {
@@ -40,5 +44,40 @@ describe('email sign in screens', () => {
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: '482 913' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with code' }))
     await waitFor(() => expect(verifySignInCode).toHaveBeenCalledWith('marcus.bell@onediversified.com', '482 913'))
+  })
+})
+
+describe('password sign in', () => {
+  beforeEach(() => {
+    signInWithPassword.mockReset()
+    sendSignInLink.mockReset()
+  })
+
+  it('signs in with email and password', async () => {
+    signInWithPassword.mockResolvedValue(undefined)
+    renderWithProviders(<SignInForm />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'andy@onediversified.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Secret-Pass-2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(signInWithPassword).toHaveBeenCalledWith('andy@onediversified.com', 'Secret-Pass-2026'))
+    expect(sendSignInLink).not.toHaveBeenCalled()
+  })
+
+  it('shows one answer for a wrong password', async () => {
+    signInWithPassword.mockRejectedValue(new Error('That email and password do not match. Ask your admin if you need a password.'))
+    renderWithProviders(<SignInForm />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'andy@onediversified.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'nope' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('do not match')
+  })
+
+  it('still offers an email link', async () => {
+    sendSignInLink.mockResolvedValue(undefined)
+    renderWithProviders(<SignInForm />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'andy@onediversified.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign in link instead' }))
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(signInWithPassword).not.toHaveBeenCalled()
   })
 })
