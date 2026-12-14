@@ -47,6 +47,9 @@ do $$ begin
 end $$;
 grant usage on schema public to service_role;
 grant usage on schema auth to service_role;
+-- Like Supabase: the service role bypasses RLS and may use every public table
+alter role service_role bypassrls;
+alter default privileges in schema public grant all on tables to service_role;
 alter table auth.users
   add column if not exists instance_id uuid, add column if not exists aud text, add column if not exists role text,
   add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,

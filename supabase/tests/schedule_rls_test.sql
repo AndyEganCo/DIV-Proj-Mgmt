@@ -218,6 +218,9 @@ set role service_role;
 select pg_temp.expect_fail($$select public.set_person_email((select id from nomail), 'sam@example.com')$$, 'only Diversified emails');
 select pg_temp.expect_fail($$select public.set_person_email((select id from nomail), 'director@onediversified.com')$$, 'email already taken');
 select public.set_person_email((select id from nomail), ' Sam@OneDiversified.com ');
+-- The schedule-people function updates profiles as the service role (deactivate, sign in, details)
+update public.profiles set app_role = 'member', data = data || '{"deactivated": true}' where id = (select id from nomail);
+update public.profiles set data = data - 'deactivated' where id = (select id from nomail);
 select pg_temp.expect_fail($$select public.set_person_email((select id from nomail), 'sam2@onediversified.com')$$, 'email set only once');
 select pg_temp.expect_fail($$select public.set_person_email('00000000-0000-0000-0000-00000000000f', 'f2@onediversified.com')$$, 'never replaces a real email');
 reset role;
