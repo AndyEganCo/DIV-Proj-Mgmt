@@ -28,7 +28,7 @@ const job = (over: Partial<EmailJob> = {}): EmailJob => ({
 
 describe('issue email jobs', () => {
   it('formats keys and dates like the app', () => {
-    expect(issueKey(42)).toBe('T-0042')
+    expect(issueKey(42)).toBe('#42')
     expect(issueKey(null)).toBe('Issue')
     expect(formatEmailDate('2026-12-18')).toBe('Fri, Dec 18')
     expect(formatEmailDate('soon')).toBeNull()
@@ -44,11 +44,11 @@ describe('issue email jobs', () => {
       return e.subject
     })
     expect(subjects).toEqual([
-      'New issue T-0042: FOH rack power',
-      'T-0042 assigned to you: FOH rack power',
-      'Marcus Bell mentioned you on T-0042: FOH rack power',
-      'T-0042 is now In Progress: FOH rack power',
-      'T-0042 closed: FOH rack power',
+      'New issue: FOH rack power',
+      'Assigned to you: FOH rack power',
+      'Marcus Bell mentioned you: FOH rack power',
+      'Now In Progress: FOH rack power',
+      'Closed: FOH rack power',
     ])
   })
 

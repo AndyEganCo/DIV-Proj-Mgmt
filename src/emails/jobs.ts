@@ -46,7 +46,7 @@ export function formatEmailDate(iso: string | null | undefined): string | null {
 
 export function issueKey(seq: number | string | null | undefined): string {
   const n = Number(seq)
-  return Number.isFinite(n) && n > 0 ? `T-${String(Math.trunc(n)).padStart(4, '0')}` : 'Issue'
+  return Number.isFinite(n) && n > 0 ? `#${Math.trunc(n)}` : 'Issue'
 }
 
 const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/

@@ -74,11 +74,11 @@ describe('issue notification emails', () => {
   })
 
   it('writes clear subjects', () => {
-    expect(issueAssignedEmail({ issue: SAMPLE_ISSUE, actor: 'Marcus Bell' }).subject).toBe('T-0042 assigned to you: FOH rack power not on a dedicated circuit')
-    expect(issueMentionedEmail({ issue: SAMPLE_ISSUE, actor: 'Dana Whitfield', comment: 'x' }).subject).toBe('Dana Whitfield mentioned you on T-0042: FOH rack power not on a dedicated circuit')
-    expect(issueStatusChangedEmail({ issue: SAMPLE_ISSUE, actor: 'Wes', from: 'In Progress' }).subject).toBe('T-0042 is now Waiting on Info: FOH rack power not on a dedicated circuit')
-    expect(issueClosedEmail({ issue: { ...SAMPLE_ISSUE, status: 'Complete' }, actor: 'Jordan' }).subject).toBe('T-0042 closed: FOH rack power not on a dedicated circuit')
-    expect(issueClosedEmail({ issue: { ...SAMPLE_ISSUE, status: 'Cancelled' }, actor: 'Jordan' }).subject).toBe('T-0042 cancelled: FOH rack power not on a dedicated circuit')
+    expect(issueAssignedEmail({ issue: SAMPLE_ISSUE, actor: 'Marcus Bell' }).subject).toBe('Assigned to you: FOH rack power not on a dedicated circuit')
+    expect(issueMentionedEmail({ issue: SAMPLE_ISSUE, actor: 'Dana Whitfield', comment: 'x' }).subject).toBe('Dana Whitfield mentioned you: FOH rack power not on a dedicated circuit')
+    expect(issueStatusChangedEmail({ issue: SAMPLE_ISSUE, actor: 'Wes', from: 'In Progress' }).subject).toBe('Now Waiting on Info: FOH rack power not on a dedicated circuit')
+    expect(issueClosedEmail({ issue: { ...SAMPLE_ISSUE, status: 'Complete' }, actor: 'Jordan' }).subject).toBe('Closed: FOH rack power not on a dedicated circuit')
+    expect(issueClosedEmail({ issue: { ...SAMPLE_ISSUE, status: 'Cancelled' }, actor: 'Jordan' }).subject).toBe('Cancelled: FOH rack power not on a dedicated circuit')
   })
 
   it('has a plain text version with the link and no HTML', () => {

@@ -16,7 +16,8 @@ export const EMAIL_BRAND = {
   blue: '#00ABFA',
   cobalt: '#0046D0',
   blueDeep: '#0762C8',
-  page: '#F2F4F8',
+  // Neutral gray, not blue gray: Outlook dark mode turns tinted light grays purple
+  page: '#F4F5F7',
   card: '#FFFFFF',
   border: '#E1E5EE',
   text: '#2B3148',
@@ -147,25 +148,29 @@ export interface LayoutInput {
   reason: Content
 }
 
+// Outlook (new Mac, web and Windows) repaints colors in dark mode by its own rules, which turns
+// navy into purple. It leaves background images alone, so every dark surface is also set as a
+// one color gradient: what we pick is what people see.
+const solid = (c: string) => `background-color: ${c} !important; background-image: linear-gradient(${c}, ${c}) !important;`
 const DARK_CSS = `
 :root { color-scheme: light dark; supported-color-schemes: light dark; }
 @media (prefers-color-scheme: dark) {
-  .em-page { background-color: ${EMAIL_BRAND.midnight} !important; }
-  .em-card { background-color: #161B45 !important; border-color: #2A3168 !important; }
+  .em-page { ${solid(EMAIL_BRAND.midnight)} }
+  .em-card { ${solid('#161B45')} border-color: #2A3168 !important; }
   .em-head { color: #FFFFFF !important; }
   .em-text { color: #DDE1F2 !important; }
   .em-muted { color: #A3A9C8 !important; }
-  .em-tile { background-color: #1E2457 !important; border-color: #2A3168 !important; }
+  .em-tile { ${solid('#1E2457')} border-color: #2A3168 !important; }
   .em-rule { border-color: #2A3168 !important; }
   .em-link { color: #5CC8FF !important; }
-  .em-quote { background-color: #1E2457 !important; }
+  .em-quote { ${solid('#1E2457')} }
 }
 [data-ogsc] .em-head { color: #FFFFFF !important; }
 [data-ogsc] .em-text { color: #DDE1F2 !important; }
 [data-ogsc] .em-muted { color: #A3A9C8 !important; }
-[data-ogsb] .em-page { background-color: ${EMAIL_BRAND.midnight} !important; }
-[data-ogsb] .em-card { background-color: #161B45 !important; }
-[data-ogsb] .em-tile, [data-ogsb] .em-quote { background-color: #1E2457 !important; }
+[data-ogsb] .em-page { ${solid(EMAIL_BRAND.midnight)} }
+[data-ogsb] .em-card { ${solid('#161B45')} }
+[data-ogsb] .em-tile, [data-ogsb] .em-quote { ${solid('#1E2457')} }
 [data-ogsc] .em-link { color: #5CC8FF !important; }
 `
 
@@ -208,7 +213,7 @@ export function emailLayout({ title, preheader, body, reason }: LayoutInput): st
 <tr><td class="em-wrap" align="center" style="padding:32px 12px;">
 <!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" align="center"><tr><td><![endif]-->
 <table role="presentation" class="em-card" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="${EMAIL_BRAND.card}" style="max-width:600px;background-color:${EMAIL_BRAND.card};border:1px solid ${EMAIL_BRAND.border};border-radius:10px;border-collapse:separate;overflow:hidden;">
-<tr><td class="em-bar" bgcolor="${EMAIL_BRAND.navy}" style="padding:18px 32px;background-color:${EMAIL_BRAND.navy};border-radius:10px 10px 0 0;">
+<tr><td class="em-bar" bgcolor="${EMAIL_BRAND.navy}" style="padding:18px 32px;background-color:${EMAIL_BRAND.navy};background-image:linear-gradient(${EMAIL_BRAND.navy},${EMAIL_BRAND.navy});border-radius:10px 10px 0 0;">
 <table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>
 <td style="vertical-align:middle;"><a href="${APP_ORIGIN}" target="_blank" style="text-decoration:none;color:#ffffff;"><img src="${LOGO_URL}" width="146" height="30" alt="diversified" style="display:block;width:146px;height:30px;border:0;font-family:${FONT_HEAD};font-size:20px;line-height:30px;font-weight:700;color:#ffffff;"></a></td>
 <td style="vertical-align:middle;padding-left:12px;"><span style="display:inline-block;padding-left:12px;border-left:1px solid #3A417A;font-family:${FONT_BODY};font-size:13px;line-height:20px;font-weight:500;color:#C4C9E8;white-space:nowrap;">Project Hub</span></td>
