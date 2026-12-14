@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AUDIT_AREA_LABEL, AUDIT_PAGE, listAuditLog, type AuditArea } from '@/data/api'
 import { formatDateTime } from '@/lib/dates'
@@ -37,14 +37,14 @@ export function AuditTab() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the log" aria-label="Search the log" className="pl-9" />
           </div>
-          <NativeSelect aria-label="Area" value={area} onChange={(e) => setArea(e.target.value as AuditArea | '')}>
-            <NativeSelectOption value="">All areas</NativeSelectOption>
+          <SearchSelect aria-label="Area" value={area} onChange={(e) => setArea(e.target.value as AuditArea | '')}>
+            <SearchSelectOption value="">All areas</SearchSelectOption>
             {(Object.keys(AUDIT_AREA_LABEL) as AuditArea[]).map((a) => (
-              <NativeSelectOption key={a} value={a}>
+              <SearchSelectOption key={a} value={a}>
                 {AUDIT_AREA_LABEL[a]}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         {isLoading ? (
           <Skeleton className="h-48 rounded-lg" />

@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { HypercareState, ServiceView, TicketInput, WarrantyState } from '@/data/api'
@@ -124,7 +124,7 @@ function Handoff({ view, projectId }: { view: ServiceView; projectId: string }) 
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5 text-sm">
         <span className="text-muted-foreground">Service lead</span>
-        <NativeSelect
+        <SearchSelect
           size="sm"
           aria-label="Service lead"
           value={h.serviceLeadId ?? ''}
@@ -135,13 +135,13 @@ function Handoff({ view, projectId }: { view: ServiceView; projectId: string }) 
             toast.success('Service lead named and notified')
           }}
         >
-          <NativeSelectOption value="">Pick someone</NativeSelectOption>
+          <SearchSelectOption value="">Pick someone</SearchSelectOption>
           {users.map((u) => (
-            <NativeSelectOption key={u.id} value={u.id}>
+            <SearchSelectOption key={u.id} value={u.id}>
               {u.name}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       </div>
       <ul className="divide-y">
         {h.items.map((i) => (
@@ -215,28 +215,28 @@ function NewTicketDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="svc-system">System</Label>
-              <NativeSelect id="svc-system" className="w-full" value={form.system} onChange={(e) => set('system', e.target.value)}>
+              <SearchSelect id="svc-system" className="w-full" value={form.system} onChange={(e) => set('system', e.target.value)}>
                 {systems.map((s) => (
-                  <NativeSelectOption key={s} value={s}>
+                  <SearchSelectOption key={s} value={s}>
                     {s}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="svc-priority">Priority</Label>
-              <NativeSelect
+              <SearchSelect
                 id="svc-priority"
                 className="w-full"
                 value={form.priority}
                 onChange={(e) => set('priority', e.target.value as IssuePriority)}
               >
                 {ISSUE_PRIORITIES.map((p) => (
-                  <NativeSelectOption key={p} value={p}>
+                  <SearchSelectOption key={p} value={p}>
                     {p}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="svc-reported">Reported by</Label>
@@ -249,21 +249,21 @@ function NewTicketDialog({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="svc-assignee">Assign to</Label>
-              <NativeSelect
+              <SearchSelect
                 id="svc-assignee"
                 className="w-full"
                 value={form.assigneeId ?? ''}
                 onChange={(e) => set('assigneeId', e.target.value || null)}
               >
-                <NativeSelectOption value="">Unassigned</NativeSelectOption>
+                <SearchSelectOption value="">Unassigned</SearchSelectOption>
                 {team
                   .filter((m) => m.role !== 'viewer')
                   .map((m) => (
-                    <NativeSelectOption key={m.userId} value={m.userId}>
+                    <SearchSelectOption key={m.userId} value={m.userId}>
                       {m.user.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           </div>
           <div className="grid gap-1.5">

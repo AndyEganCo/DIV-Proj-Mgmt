@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { describeRequestChanges, requestSpan, validateRequest, workingDaysIn, type RequestChanges, type RequestView } from '@/data/api'
@@ -70,35 +70,35 @@ function NewRequestForm({ defaultRange, onDone }: { defaultRange: { start: ISODa
       >
         <label className={label}>
           Project
-          <NativeSelect value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
-            <NativeSelectOption value="">Pick a project</NativeSelectOption>
+          <SearchSelect value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
+            <SearchSelectOption value="">Pick a project</SearchSelectOption>
             {projects.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
+              <SearchSelectOption key={p.id} value={p.id} keywords={p.client?.name}>
                 {p.code} {p.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>
             Work type
-            <NativeSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType)}>
+            <SearchSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType)}>
               {WORK_TYPES.map((w) => (
-                <NativeSelectOption key={w} value={w}>
+                <SearchSelectOption key={w} value={w}>
                   {w}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </label>
           <label className={label}>
             Allocation
-            <NativeSelect value={allocation} onChange={(e) => setAllocation(Number(e.target.value))}>
+            <SearchSelect value={allocation} onChange={(e) => setAllocation(Number(e.target.value))}>
               {ALLOCATIONS.map((a) => (
-                <NativeSelectOption key={a} value={a}>
+                <SearchSelectOption key={a} value={a}>
                   {a}%
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </label>
           {!undated && (
             <>
@@ -196,37 +196,37 @@ function ApproveForm({ request: r, onDone }: { request: RequestView; onDone: () 
         <legend className="px-1 text-xs font-semibold text-muted-foreground">Request details</legend>
         <label className={label}>
           Project
-          <NativeSelect value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            {!projects.some((p) => p.id === r.projectId) && <NativeSelectOption value={r.projectId}>{r.project.code} {r.project.name}</NativeSelectOption>}
+          <SearchSelect value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            {!projects.some((p) => p.id === r.projectId) && <SearchSelectOption value={r.projectId}>{r.project.code} {r.project.name}</SearchSelectOption>}
             {projects.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
+              <SearchSelectOption key={p.id} value={p.id} keywords={p.client?.name}>
                 {p.code} {p.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>
             Work type
-            <NativeSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType)}>
+            <SearchSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType)}>
               {WORK_TYPES.map((w) => (
-                <NativeSelectOption key={w} value={w}>
+                <SearchSelectOption key={w} value={w}>
                   {w}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </label>
           <label className={label}>
             Allocation
-            <NativeSelect value={allocation} onChange={(e) => setAllocation(Number(e.target.value))}>
+            <SearchSelect value={allocation} onChange={(e) => setAllocation(Number(e.target.value))}>
               {[...new Set([...ALLOCATIONS, r.allocation])]
                 .sort((a, b) => a - b)
                 .map((a) => (
-                  <NativeSelectOption key={a} value={a}>
+                  <SearchSelectOption key={a} value={a}>
                     {a}%
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-            </NativeSelect>
+            </SearchSelect>
           </label>
           <label className={label}>
             Start

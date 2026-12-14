@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router'
 import { EquipmentTab } from '@/features/equipment/EquipmentTab'
+import { ProfilePage } from '@/features/profile/ProfilePage'
 import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
@@ -76,6 +77,7 @@ import { TrackerLayout } from '@/features/tracker/TrackerLayout'
 import { StartPage } from '@/features/tracker/StartPage'
 import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
+import { RouteError } from './RouteError'
 import { edition as currentEdition, type Edition } from '@/lib/edition'
 import { featureOnIn, homePathIn, type FeatureKey } from './features'
 import { RequireAuth } from './RequireAuth'
@@ -161,6 +163,8 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['timesheets', { path: 'timesheets/approvals', element: <ApprovalsPage /> }],
     ['shipping', { path: 'shipping', element: <ShippingPage /> }],
     ['notifications', { path: 'notifications', element: <NotificationsPage /> }],
+    ['profile', { path: 'profile', element: <ProfilePage /> }],
+    ['profile', { path: 'profile/:userId', element: <ProfilePage /> }],
     ['calendarSync', { path: 'settings/calendars', element: <CalendarSyncPage /> }],
     ['outbox', { path: 'outbox', element: <OutboxPage /> }],
     ['roadmap', { path: 'about', element: <AboutPage /> }],
@@ -196,7 +200,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
         ],
       },
     ],
-    [null, { element: <AppLayout />, children: appChildren }],
+    [null, { element: <AppLayout />, children: [{ errorElement: <RouteError />, children: appChildren }] }],
   ])
 
   // The demo opens on a choice: the standalone issue tracker or the full Project Hub.

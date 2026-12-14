@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CLOSED_STATUSES, groupByRoom, type PunchBulkPatch, type PunchItem } from '@/data/api'
 import { ISSUE_PRIORITIES, type Id, type IssuePriority, type ProjectMember, type User } from '@/data/types'
@@ -137,33 +137,33 @@ export function PunchListPage() {
             </button>
           ))}
         </div>
-        <div className="grid min-w-40 flex-1 gap-1 sm:flex-none [&>[data-slot=native-select-wrapper]]:w-full">
+        <div className="grid min-w-40 flex-1 gap-1 sm:flex-none [&>[data-slot=search-select]]:w-full">
           <Label htmlFor="pl-room" className="text-xs text-muted-foreground">
             Room
           </Label>
-          <NativeSelect id="pl-room" className={selectClass} value={room} onChange={(e) => setParam('room', e.target.value)}>
-            <NativeSelectOption value="">All rooms</NativeSelectOption>
+          <SearchSelect id="pl-room" className={selectClass} value={room} onChange={(e) => setParam('room', e.target.value)}>
+            <SearchSelectOption value="">All rooms</SearchSelectOption>
             {rooms.map((r) => (
-              <NativeSelectOption key={r.id} value={r.id}>
+              <SearchSelectOption key={r.id} value={r.id}>
                 {r.building} · {r.room}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-            <NativeSelectOption value={UNASSIGNED}>No room</NativeSelectOption>
-          </NativeSelect>
+            <SearchSelectOption value={UNASSIGNED}>No room</SearchSelectOption>
+          </SearchSelect>
         </div>
-        <div className="grid min-w-40 flex-1 gap-1 sm:flex-none [&>[data-slot=native-select-wrapper]]:w-full">
+        <div className="grid min-w-40 flex-1 gap-1 sm:flex-none [&>[data-slot=search-select]]:w-full">
           <Label htmlFor="pl-assignee" className="text-xs text-muted-foreground">
             Assignee
           </Label>
-          <NativeSelect id="pl-assignee" className={selectClass} value={assignee} onChange={(e) => setParam('assignee', e.target.value)}>
-            <NativeSelectOption value="">Everyone</NativeSelectOption>
-            <NativeSelectOption value={UNASSIGNED}>Unassigned</NativeSelectOption>
+          <SearchSelect id="pl-assignee" className={selectClass} value={assignee} onChange={(e) => setParam('assignee', e.target.value)}>
+            <SearchSelectOption value="">Everyone</SearchSelectOption>
+            <SearchSelectOption value={UNASSIGNED}>Unassigned</SearchSelectOption>
             {team.map((m) => (
-              <NativeSelectOption key={m.userId} value={m.userId}>
+              <SearchSelectOption key={m.userId} value={m.userId}>
                 {m.user.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         {visibleIds.length > 0 && (
           <label className="ml-auto flex items-center gap-2 text-sm font-medium">
@@ -300,7 +300,7 @@ function BulkBar({ ids, team, onDone, onClear }: { ids: Id[]; team: TeamMember[]
     }
   }
 
-  const field = 'grid gap-1 [&>[data-slot=native-select-wrapper]]:w-full'
+  const field = 'grid gap-1 [&>[data-slot=search-select]]:w-full'
   const label = 'text-xs text-div-lavender/80'
   const control = 'h-9 w-full border-white/20 bg-white/10 text-sm text-white [&>option]:text-foreground'
 
@@ -320,28 +320,28 @@ function BulkBar({ ids, team, onDone, onClear }: { ids: Id[]; team: TeamMember[]
             <Label htmlFor="bulk-assignee" className={label}>
               Assign to
             </Label>
-            <NativeSelect id="bulk-assignee" className={control} value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-              <NativeSelectOption value={KEEP}>No change</NativeSelectOption>
+            <SearchSelect id="bulk-assignee" className={control} value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+              <SearchSelectOption value={KEEP}>No change</SearchSelectOption>
               {team.map((m) => (
-                <NativeSelectOption key={m.userId} value={m.userId}>
+                <SearchSelectOption key={m.userId} value={m.userId}>
                   {m.user.name}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-              <NativeSelectOption value={UNASSIGNED}>Unassigned</NativeSelectOption>
-            </NativeSelect>
+              <SearchSelectOption value={UNASSIGNED}>Unassigned</SearchSelectOption>
+            </SearchSelect>
           </div>
           <div className={field}>
             <Label htmlFor="bulk-priority" className={label}>
               Priority
             </Label>
-            <NativeSelect id="bulk-priority" className={control} value={priority} onChange={(e) => setPriority(e.target.value)}>
-              <NativeSelectOption value={KEEP}>No change</NativeSelectOption>
+            <SearchSelect id="bulk-priority" className={control} value={priority} onChange={(e) => setPriority(e.target.value)}>
+              <SearchSelectOption value={KEEP}>No change</SearchSelectOption>
               {ISSUE_PRIORITIES.map((p) => (
-                <NativeSelectOption key={p} value={p}>
+                <SearchSelectOption key={p} value={p}>
                   {p}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           <div className={field}>
             <Label htmlFor="bulk-due" className={label}>
@@ -353,11 +353,11 @@ function BulkBar({ ids, team, onDone, onClear }: { ids: Id[]; team: TeamMember[]
             <Label htmlFor="bulk-client" className={label}>
               Client visible
             </Label>
-            <NativeSelect id="bulk-client" className={control} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-              <NativeSelectOption value={KEEP}>No change</NativeSelectOption>
-              <NativeSelectOption value="show">Visible to client</NativeSelectOption>
-              <NativeSelectOption value="hide">Internal only</NativeSelectOption>
-            </NativeSelect>
+            <SearchSelect id="bulk-client" className={control} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
+              <SearchSelectOption value={KEEP}>No change</SearchSelectOption>
+              <SearchSelectOption value="show">Visible to client</SearchSelectOption>
+              <SearchSelectOption value="hide">Internal only</SearchSelectOption>
+            </SearchSelect>
           </div>
           <Button
             type="button"

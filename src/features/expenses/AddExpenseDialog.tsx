@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { MILEAGE_RATE, mileageAmount, validateExpense, type ExpenseInput } from '@/data/api'
@@ -103,13 +103,13 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="ex-cat">Category</Label>
-          <NativeSelect id="ex-cat" className="w-full" value={form.category} onChange={(e) => set('category', e.target.value as ExpenseCategory)}>
+          <SearchSelect id="ex-cat" className="w-full" value={form.category} onChange={(e) => set('category', e.target.value as ExpenseCategory)}>
             {EXPENSE_CATEGORIES.map((c) => (
-              <NativeSelectOption key={c} value={c}>
+              <SearchSelectOption key={c} value={c}>
                 {c}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ex-date">Date</Label>
@@ -119,19 +119,19 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
 
       <div className="grid gap-1.5">
         <Label htmlFor="ex-project">Project</Label>
-        <NativeSelect id="ex-project" className="w-full" value={projectId} onChange={(e) => setProjectChoice(e.target.value)}>
+        <SearchSelect id="ex-project" className="w-full" value={projectId} onChange={(e) => setProjectChoice(e.target.value)}>
           {mine.map((p) => (
-            <NativeSelectOption key={p.id} value={p.id}>
+            <SearchSelectOption key={p.id} value={p.id}>
               {p.code} · {p.name}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
           {others.map((p) => (
-            <NativeSelectOption key={p.id} value={p.id}>
+            <SearchSelectOption key={p.id} value={p.id}>
               {p.code} · {p.name}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-          <NativeSelectOption value="">No project (overhead)</NativeSelectOption>
-        </NativeSelect>
+          <SearchSelectOption value="">No project (overhead)</SearchSelectOption>
+        </SearchSelect>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { publishProblems, type StatusReportListItem, type StatusReportView } from '@/data/api'
@@ -286,13 +286,13 @@ function DraftEditor({ view }: { view: StatusReportView }) {
             </Field>
             {(['overall', 'schedule', 'budget'] as const).map((f) => (
               <Field key={f} label={f === 'overall' ? 'Overall status' : f === 'schedule' ? 'Schedule' : 'Budget'} htmlFor={`sr-${f}`}>
-                <NativeSelect id={`sr-${f}`} className="w-full" value={health[f]} onChange={(e) => setHealthField(f, e.target.value as HealthStatus)}>
+                <SearchSelect id={`sr-${f}`} className="w-full" value={health[f]} onChange={(e) => setHealthField(f, e.target.value as HealthStatus)}>
                   {HEALTH_STATUSES.map((s) => (
-                    <NativeSelectOption key={s} value={s}>
+                    <SearchSelectOption key={s} value={s}>
                       {s}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelect>
+                </SearchSelect>
               </Field>
             ))}
             <Field label="Est. completion" htmlFor="sr-est">

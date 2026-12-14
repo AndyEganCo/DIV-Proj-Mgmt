@@ -19,7 +19,7 @@ export const FEATURES = {
   issuePhotos: { label: 'Issue photos', beta: true },
   // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
   voiceIssue: { label: 'Speak an issue', beta: false },
-  myWork: { label: 'My work', beta: false },
+  myWork: { label: 'My work', beta: true },
   dashboard: { label: 'Dashboard', beta: false },
   forecast: { label: 'Forecast', beta: false, microsoft: true },
   projects: { label: 'Projects list and overview', beta: false },
@@ -37,6 +37,7 @@ export const FEATURES = {
   admin: { label: 'Admin: users, teams, project teams, projects, holidays, views, audit log', beta: true },
   adminSettings: { label: 'Admin (demo): lists, people, views, reminders, drawing defaults', beta: false },
   search: { label: 'Global search', beta: false },
+  profile: { label: 'Profile page', beta: true },
   calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
   portal: { label: 'Client portal', beta: false },
   tour: { label: 'Guided demo tour', beta: false },

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { bomLinesToCsv, parseBomCsv, REVISION_PURPOSES, type DocumentSummary, type RevisionDraftContext, type RevisionRecipient } from '@/data/api'
@@ -183,15 +183,15 @@ function RevisionForm({ doc, ctx, onDone }: { doc: DocumentSummary; ctx: Revisio
             <FieldLabel htmlFor="rev-label">Label</FieldLabel>
             <Input id="rev-label" value={label} onChange={(e) => setLabel(e.target.value)} required autoComplete="off" />
           </div>
-          <div className="[&_[data-slot=native-select-wrapper]]:w-full">
+          <div className="[&_[data-slot=search-select]]:w-full">
             <FieldLabel htmlFor="rev-purpose">Purpose</FieldLabel>
-            <NativeSelect id="rev-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value as RevisionPurpose)} className="w-full">
+            <SearchSelect id="rev-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value as RevisionPurpose)} className="w-full">
               {purposes.map((p) => (
-                <NativeSelectOption key={p} value={p}>
+                <SearchSelectOption key={p} value={p}>
                   {p}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           {isCo && (
             <div className="col-span-2 sm:col-span-1">

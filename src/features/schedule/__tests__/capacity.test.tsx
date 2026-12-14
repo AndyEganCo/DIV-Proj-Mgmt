@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
@@ -48,7 +49,7 @@ describe('capacity page', () => {
     const user = userEvent.setup()
     await renderApp('/schedule/capacity')
     await screen.findByRole('region', { name: 'Capacity heat map' })
-    await user.selectOptions(screen.getByLabelText('Region'), 'GCC India')
+    await selectOption(user, screen.getByLabelText('Region'), 'GCC India')
     await waitFor(() => expect(screen.getAllByTestId('heat-row')).toHaveLength(6))
   })
 
@@ -56,7 +57,7 @@ describe('capacity page', () => {
     const user = userEvent.setup()
     await renderApp('/schedule/capacity')
     const finder = await screen.findByRole('region', { name: 'Find who is free' })
-    await user.selectOptions(within(finder).getByLabelText('Skill'), 'Redlines')
+    await selectOption(user, within(finder).getByLabelText('Skill'), 'Redlines')
     await user.click(within(finder).getByRole('switch', { name: 'Show fully booked people' }))
     await waitFor(() => {
       const names = within(finder).queryAllByTestId('free-person').map((li) => li.textContent ?? '')

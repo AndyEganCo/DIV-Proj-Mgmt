@@ -54,7 +54,7 @@ select pg_temp.expect((select app_role from public.profiles where id = '00000000
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect((select count(*) from public.admin_audit) = 0, 'member reads no log');
 select pg_temp.expect_fail($$insert into public.admin_audit (table_name, row_id, action) values ('profiles', 'x', 'update')$$, 'member writes the log');
-update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.expect_fail($$update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-00000000000b'$$, 'member makes themself admin');
 reset role;
 select pg_temp.expect((select app_role from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'member', 'member still cannot make themself admin');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');

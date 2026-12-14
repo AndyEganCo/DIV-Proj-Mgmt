@@ -7,6 +7,7 @@ import { ImportTrackerButton } from '@/features/issue-import/ImportTrackerButton
 import { AddProjectButton } from '@/features/projects/AddProjectDialog'
 import { useProject, useProjects } from '@/features/projects/hooks'
 import { isBeta } from '@/lib/edition'
+import { NewIssueButton } from '@/features/issue-form/NewIssueButton'
 import { IssueList } from './IssueList'
 
 /** Excel import shows once the list is narrowed to one project. */
@@ -48,7 +49,15 @@ export function AllIssuesPage() {
         }
         actions={isBeta() && !empty ? <AddProjectButton /> : undefined}
       />
-      {empty ? <NoProjectsYet /> : <IssueList scope={{}} actions={featureOn('issueImport') ? <ImportForFilteredProject /> : undefined} />}
+      {empty ? <NoProjectsYet /> : <IssueList
+          scope={{}}
+          actions={
+            <>
+              {featureOn('issueImport') && <ImportForFilteredProject />}
+              {isBeta() && <NewIssueButton compact />}
+            </>
+          }
+        />}
     </div>
   )
 }

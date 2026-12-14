@@ -33,3 +33,6 @@ vi.mock('@/components/document-preview/pdf', async () => {
 })
 HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext
 HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,'
+
+// cmdk scrolls the active option into view; jsdom has no layout
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {}

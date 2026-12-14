@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loadTone } from '@/data/api'
 import { WORK_TYPES, type Region, type WorkType } from '@/data/types'
@@ -90,23 +90,23 @@ export function CapacityPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>[data-slot=native-select-wrapper]]:w-full sm:[&>[data-slot=native-select-wrapper]]:w-fit">
-        <NativeSelect aria-label="Region" value={region} onChange={(e) => setRegion(e.target.value as Region | '')} className="rounded-full">
-          <NativeSelectOption value="">All regions</NativeSelectOption>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>[data-slot=search-select]]:w-full sm:[&>[data-slot=search-select]]:w-fit">
+        <SearchSelect aria-label="Region" value={region} onChange={(e) => setRegion(e.target.value as Region | '')} className="rounded-full">
+          <SearchSelectOption value="">All regions</SearchSelectOption>
           {REGION_ORDER.map((r) => (
-            <NativeSelectOption key={r} value={r}>
+            <SearchSelectOption key={r} value={r}>
               {r}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Skill" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
-          <NativeSelectOption value="">All skills</NativeSelectOption>
+        </SearchSelect>
+        <SearchSelect aria-label="Skill" value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
+          <SearchSelectOption value="">All skills</SearchSelectOption>
           {WORK_TYPES.map((w) => (
-            <NativeSelectOption key={w} value={w}>
+            <SearchSelectOption key={w} value={w}>
               {w}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
         <div className="col-span-2 sm:ml-auto">
           <HeatLegend />
         </div>
