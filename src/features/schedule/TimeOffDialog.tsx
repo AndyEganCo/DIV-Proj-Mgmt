@@ -30,7 +30,7 @@ export function TimeOffDialog({ draft, people, onClose }: { draft: TimeOffDraft 
   return (
     <Dialog open={!!draft} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="rounded-xl">
-        {draft && <TimeOffForm key={`${draft.id ?? ''}-${draft.userId}-${draft.start}`} draft={draft} people={people} onClose={onClose} />}
+        {draft && <TimeOffForm key={`${draft.id ?? ''}-${draft.userId}-${draft.start}-${draft.end ?? ''}`} draft={draft} people={people} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   )
