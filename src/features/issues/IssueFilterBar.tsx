@@ -1,5 +1,7 @@
-import { Columns3, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, Columns3, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { SEARCH_FROM } from '@/components/SearchSelect'
+import { matchOptions } from '@/components/search-select-match'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,7 +12,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ISSUE_PRIORITIES, ISSUE_STATUSES } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { ISSUE_COLUMNS } from './columns'
@@ -126,9 +130,22 @@ function OpenToggle({ value, onChange }: { value: OpenState; onChange: (v: OpenS
 
 function MultiFilter({ label, options, selected, onChange }: { label: string; options: Option[]; selected: string[]; onChange: (v: string[]) => void }) {
   const active = selected.length > 0
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const searchable = options.length > SEARCH_FROM
+  const matches = useMemo(() => matchOptions(options.map((o) => ({ ...o, text: o.label })), q), [options, q])
+  const shown = matches.slice(0, 100)
+  const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v])
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o)
+        if (!o) setQ('')
+      }}
+      modal
+    >
+      <PopoverTrigger asChild>
         <Button
           variant="outline"
           size="sm"
@@ -137,30 +154,49 @@ function MultiFilter({ label, options, selected, onChange }: { label: string; op
           {label}
           {active && <span className="rounded-full bg-div-blue px-1.5 text-[11px] leading-4 font-bold text-div-navy">{selected.length}</span>}
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-60 overflow-y-auto">
-        <DropdownMenuLabel>{label}</DropdownMenuLabel>
-        {options.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">Nothing to filter yet</div>}
-        {options.map((o) => (
-          <DropdownMenuCheckboxItem
-            key={o.value}
-            checked={selected.includes(o.value)}
-            onSelect={(e) => e.preventDefault()}
-            onCheckedChange={(on) => onChange(on ? [...selected, o.value] : selected.filter((v) => v !== o.value))}
-          >
-            {o.label}
-          </DropdownMenuCheckboxItem>
-        ))}
-        {active && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onChange([])}>
-              <X /> Clear {label.toLowerCase()}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 max-w-[calc(100vw-1rem)] p-0">
+        <Command shouldFilter={false} loop label={label}>
+          {searchable && <CommandInput placeholder={`Search ${label.toLowerCase()}`} aria-label={`Search ${label.toLowerCase()}`} value={q} onValueChange={setQ} />}
+          <CommandList className="max-h-[min(20rem,50vh)]">
+            <CommandEmpty>{options.length ? `No match for "${q}"` : 'Nothing to filter yet'}</CommandEmpty>
+            <CommandGroup heading={label}>
+              {shown.map((o) => {
+                const on = selected.includes(o.value)
+                return (
+                  <CommandItem key={o.value} value={`opt:${o.value}`} onSelect={() => toggle(o.value)} role="menuitemcheckbox" aria-checked={on}>
+                    <span
+                      className={cn(
+                        'flex size-4 shrink-0 items-center justify-center rounded-[4px] border',
+                        on ? 'border-div-blue bg-div-blue text-div-navy [&_svg]:!text-div-navy' : 'border-input',
+                      )}
+                    >
+                      {on && <Check className="size-3" />}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words">{o.label}</span>
+                  </CommandItem>
+                )
+              })}
+            </CommandGroup>
+            {matches.length > shown.length && (
+              <div className="px-3 py-2 text-xs text-muted-foreground">
+                Showing {shown.length} of {matches.length}. Keep typing to narrow it down.
+              </div>
+            )}
+            {active && (
+              <>
+                <CommandSeparator />
+                <CommandGroup>
+                  <CommandItem value="clear" onSelect={() => onChange([])}>
+                    <X /> Clear {label.toLowerCase()}
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }
 

@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { getCurrentUserId, type LessonInput, type LessonRow, type TemplateRow } from '@/data/api'
 import { LESSON_PHASES, type LessonPhase } from '@/data/types'
@@ -104,20 +104,20 @@ export function AddLessonDialog({ open, onOpenChange, projectId }: { open: boole
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="ls-phase">Phase</Label>
-              <NativeSelect id="ls-phase" className="w-full" value={form.phase} onChange={(e) => set('phase', e.target.value as LessonPhase)}>
+              <SearchSelect id="ls-phase" className="w-full" value={form.phase} onChange={(e) => set('phase', e.target.value as LessonPhase)}>
                 {LESSON_PHASES.map((p) => (
-                  <NativeSelectOption key={p} value={p}>
+                  <SearchSelectOption key={p} value={p}>
                     {p}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="ls-kind">Type</Label>
-              <NativeSelect id="ls-kind" className="w-full" value={form.kind} onChange={(e) => set('kind', e.target.value as LessonInput['kind'])}>
-                <NativeSelectOption value="Repeat">Do again</NativeSelectOption>
-                <NativeSelectOption value="Avoid">Avoid</NativeSelectOption>
-              </NativeSelect>
+              <SearchSelect id="ls-kind" className="w-full" value={form.kind} onChange={(e) => set('kind', e.target.value as LessonInput['kind'])}>
+                <SearchSelectOption value="Repeat">Do again</SearchSelectOption>
+                <SearchSelectOption value="Avoid">Avoid</SearchSelectOption>
+              </SearchSelect>
             </div>
           </div>
           <div className="grid gap-1.5">
@@ -127,19 +127,19 @@ export function AddLessonDialog({ open, onOpenChange, projectId }: { open: boole
           {!projectId && (
             <div className="grid gap-1.5">
               <Label htmlFor="ls-project">From job</Label>
-              <NativeSelect
+              <SearchSelect
                 id="ls-project"
                 className="w-full"
                 value={form.projectId ?? ''}
                 onChange={(e) => set('projectId', e.target.value || null)}
               >
-                <NativeSelectOption value="">General, not one job</NativeSelectOption>
+                <SearchSelectOption value="">General, not one job</SearchSelectOption>
                 {projects.map((p) => (
-                  <NativeSelectOption key={p.id} value={p.id}>
+                  <SearchSelectOption key={p.id} value={p.id}>
                     {p.code} · {p.name}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           )}
           <DialogFooter>
@@ -198,29 +198,29 @@ export function ApplyTemplateDialog({
           {!template && (
             <div className="grid gap-1.5">
               <Label htmlFor="apt-template">Template</Label>
-              <NativeSelect id="apt-template" className="w-full" value={tid} onChange={(e) => setTid(e.target.value)}>
-                <NativeSelectOption value="">Pick a template</NativeSelectOption>
+              <SearchSelect id="apt-template" className="w-full" value={tid} onChange={(e) => setTid(e.target.value)}>
+                <SearchSelectOption value="">Pick a template</SearchSelectOption>
                 {templates?.map((t) => (
-                  <NativeSelectOption key={t.id} value={t.id}>
+                  <SearchSelectOption key={t.id} value={t.id}>
                     {t.name}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           )}
           {!projectId && (
             <div className="grid gap-1.5">
               <Label htmlFor="apt-project">Project</Label>
-              <NativeSelect id="apt-project" className="w-full" value={pid} onChange={(e) => setPid(e.target.value)}>
-                <NativeSelectOption value="">Pick a project</NativeSelectOption>
+              <SearchSelect id="apt-project" className="w-full" value={pid} onChange={(e) => setPid(e.target.value)}>
+                <SearchSelectOption value="">Pick a project</SearchSelectOption>
                 {projects
                   .filter((p) => p.stage === 'handoff' || p.stage === 'engineering')
                   .map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
+                    <SearchSelectOption key={p.id} value={p.id}>
                       {p.code} · {p.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           )}
           {chosen && (

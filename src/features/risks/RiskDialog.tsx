@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { IMPACT_LABEL, LIKELIHOOD_LABEL, riskLevel, type RiskInput, type RiskRow } from '@/data/api'
 import { RISK_CATEGORIES, RISK_STATUSES, type Id, type RiskCategory, type RiskStatus } from '@/data/types'
@@ -122,23 +122,23 @@ function RiskForm({ projectId, risk, onDone, defaultOwnerId }: { projectId: Id; 
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="risk-likelihood">Likelihood</Label>
-          <NativeSelect id="risk-likelihood" className="w-full" value={form.likelihood} onChange={(e) => set('likelihood', Number(e.target.value))}>
+          <SearchSelect id="risk-likelihood" className="w-full" value={form.likelihood} onChange={(e) => set('likelihood', Number(e.target.value))}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <NativeSelectOption key={n} value={n}>
+              <SearchSelectOption key={n} value={n}>
                 {n} {LIKELIHOOD_LABEL[n]}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="risk-impact">Impact</Label>
-          <NativeSelect id="risk-impact" className="w-full" value={form.impact} onChange={(e) => set('impact', Number(e.target.value))}>
+          <SearchSelect id="risk-impact" className="w-full" value={form.impact} onChange={(e) => set('impact', Number(e.target.value))}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <NativeSelectOption key={n} value={n}>
+              <SearchSelectOption key={n} value={n}>
                 {n} {IMPACT_LABEL[n]}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
       </div>
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -148,33 +148,33 @@ function RiskForm({ projectId, risk, onDone, defaultOwnerId }: { projectId: Id; 
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="risk-category">Category</Label>
-          <NativeSelect id="risk-category" className="w-full" value={form.category} onChange={(e) => set('category', e.target.value as RiskCategory)}>
+          <SearchSelect id="risk-category" className="w-full" value={form.category} onChange={(e) => set('category', e.target.value as RiskCategory)}>
             {RISK_CATEGORIES.map((c) => (
-              <NativeSelectOption key={c} value={c}>
+              <SearchSelectOption key={c} value={c}>
                 {c}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="risk-status">Status</Label>
-          <NativeSelect id="risk-status" className="w-full" value={form.status} onChange={(e) => set('status', e.target.value as RiskStatus)}>
+          <SearchSelect id="risk-status" className="w-full" value={form.status} onChange={(e) => set('status', e.target.value as RiskStatus)}>
             {RISK_STATUSES.map((s) => (
-              <NativeSelectOption key={s} value={s}>
+              <SearchSelectOption key={s} value={s}>
                 {s}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="risk-owner">Owner</Label>
-          <NativeSelect id="risk-owner" className="w-full" value={form.ownerId} onChange={(e) => set('ownerId', e.target.value)}>
+          <SearchSelect id="risk-owner" className="w-full" value={form.ownerId} onChange={(e) => set('ownerId', e.target.value)}>
             {people.map((m) => (
-              <NativeSelectOption key={m.userId} value={m.userId}>
+              <SearchSelectOption key={m.userId} value={m.userId}>
                 {m.user.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="risk-due">Mitigation due</Label>

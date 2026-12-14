@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
@@ -15,7 +16,7 @@ describe('team schedule setup page', () => {
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Name'), 'Ravi Kumar')
     await user.type(within(dialog).getByLabelText('Email'), 'ravi.kumar@onediversified.com')
-    await user.selectOptions(within(dialog).getByLabelText('Team'), teams[1].id)
+    await selectOption(user, within(dialog).getByLabelText('Team'), teams[1].id)
     await user.click(within(dialog).getByRole('button', { name: 'Add person' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const ravi = read().users.find((u) => u.email === 'ravi.kumar@onediversified.com')!

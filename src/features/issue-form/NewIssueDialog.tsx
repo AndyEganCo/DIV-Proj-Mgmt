@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectGroup, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -47,7 +47,7 @@ function Field({
   className?: string
 }) {
   return (
-    <div className={cn('grid gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full', className)}>
+    <div className={cn('grid gap-1.5 [&>[data-slot=search-select]]:w-full', className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error && (
@@ -190,6 +190,16 @@ function LoadedForm({
   }
 
   const titleField = register('title')
+  // The pickers are controlled: they read the form value and write it back with setValue
+  const picked = useWatch({ control })
+  const pick = (name: 'projectId' | 'locationId' | 'system' | 'activityArea' | 'assigneeId', after?: () => void) => ({
+    name,
+    value: picked[name] ?? '',
+    onValueChange: (v: string) => {
+      setValue(name, v, { shouldDirty: true, shouldValidate: formState.isSubmitted })
+      after?.()
+    },
+  })
   const members_ = [...members].sort((a, b) => a.user.name.localeCompare(b.user.name))
 
   return (
@@ -215,38 +225,36 @@ function LoadedForm({
             <p className="-mt-2 text-xs text-muted-foreground">Filled from what you said: {filledByVoice.join(', ')}. Check it before you save.</p>
           )}
           <Field label="Project" htmlFor="ni-project" error={errors.projectId?.message}>
-            <NativeSelect
+            <SearchSelect
               id="ni-project"
               className={selectClass}
               aria-invalid={!!errors.projectId}
               aria-describedby={errors.projectId ? 'ni-project-error' : undefined}
-              {...register('projectId', {
-                onChange: () => {
-                  setValue('locationId', '')
-                  setValue('assigneeId', '')
-                },
+              {...pick('projectId', () => {
+                setValue('locationId', '')
+                setValue('assigneeId', '')
               })}
             >
-              <NativeSelectOption value="">Pick a project</NativeSelectOption>
+              <SearchSelectOption value="">Pick a project</SearchSelectOption>
               {projects.mine.length ? (
-                <NativeSelectOptGroup label="My projects">
+                <SearchSelectGroup label="My projects">
                   {projects.mine.map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
+                    <SearchSelectOption key={p.id} value={p.id} keywords={p.client?.name}>
                       {p.code} · {p.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelectOptGroup>
+                </SearchSelectGroup>
               ) : null}
               {projects.other.length ? (
-                <NativeSelectOptGroup label={projects.mine.length ? 'Other projects' : 'Projects'}>
+                <SearchSelectGroup label={projects.mine.length ? 'Other projects' : 'Projects'}>
                   {projects.other.map((p) => (
-                    <NativeSelectOption key={p.id} value={p.id}>
+                    <SearchSelectOption key={p.id} value={p.id} keywords={p.client?.name}>
                       {p.code} · {p.name}
-                    </NativeSelectOption>
+                    </SearchSelectOption>
                   ))}
-                </NativeSelectOptGroup>
+                </SearchSelectGroup>
               ) : null}
-            </NativeSelect>
+            </SearchSelect>
           </Field>
 
           <Field label="Title" htmlFor="ni-title" error={errors.title?.message}>
@@ -309,44 +317,44 @@ function LoadedForm({
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Location" htmlFor="ni-location">
-              <NativeSelect id="ni-location" className={selectClass} disabled={!selectedProject} {...register('locationId')}>
-                <NativeSelectOption value="">{locations.length ? 'No location' : 'No locations on this project'}</NativeSelectOption>
+              <SearchSelect id="ni-location" className={selectClass} disabled={!selectedProject} {...pick('locationId')}>
+                <SearchSelectOption value="">{locations.length ? 'No location' : 'No locations on this project'}</SearchSelectOption>
                 {locations.map((l) => (
-                  <NativeSelectOption key={l.id} value={l.id}>
+                  <SearchSelectOption key={l.id} value={l.id}>
                     {[l.building, l.floor, l.room].filter(Boolean).join(' · ')}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </Field>
             <Field label="System" htmlFor="ni-system">
-              <NativeSelect id="ni-system" className={selectClass} {...register('system')}>
-                <NativeSelectOption value="">Not set</NativeSelectOption>
+              <SearchSelect id="ni-system" className={selectClass} {...pick('system')}>
+                <SearchSelectOption value="">Not set</SearchSelectOption>
                 {systems.map((s) => (
-                  <NativeSelectOption key={s} value={s}>
+                  <SearchSelectOption key={s} value={s}>
                     {s}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </Field>
             <Field label="Activity area" htmlFor="ni-area">
-              <NativeSelect id="ni-area" className={selectClass} {...register('activityArea')}>
-                <NativeSelectOption value="">Not set</NativeSelectOption>
+              <SearchSelect id="ni-area" className={selectClass} {...pick('activityArea')}>
+                <SearchSelectOption value="">Not set</SearchSelectOption>
                 {areas.map((s) => (
-                  <NativeSelectOption key={s} value={s}>
+                  <SearchSelectOption key={s} value={s}>
                     {s}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </Field>
             <Field label="Assignee" htmlFor="ni-assignee">
-              <NativeSelect id="ni-assignee" className={selectClass} disabled={!selectedProject} {...register('assigneeId')}>
-                <NativeSelectOption value="">Unassigned</NativeSelectOption>
+              <SearchSelect id="ni-assignee" className={selectClass} disabled={!selectedProject} {...pick('assigneeId')}>
+                <SearchSelectOption value="">Unassigned</SearchSelectOption>
                 {members_.map((m) => (
-                  <NativeSelectOption key={m.userId} value={m.userId}>
+                  <SearchSelectOption key={m.userId} value={m.userId}>
                     {m.user.name}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </Field>
             <Field label="Due date" htmlFor="ni-due" error={errors.dueDate?.message}>
               <Input

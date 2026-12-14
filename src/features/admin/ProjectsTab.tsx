@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { addProjectMember, PROJECT_ROLES, removeProjectMember, setProjectMemberRole, suggestProjectRole, syncTeamFromD365, type ProjectSummary } from '@/data/api'
 import type { ProjectRole } from '@/data/types'
@@ -27,13 +27,13 @@ export function ProjectsTab() {
     <div className="space-y-4">
       <div className="grid gap-1.5">
         <Label htmlFor="team-project">Project</Label>
-        <NativeSelect id="team-project" value={project?.id ?? ''} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-80">
+        <SearchSelect id="team-project" value={project?.id ?? ''} onChange={(e) => setPicked(e.target.value)} placeholder="Pick a project" searchPlaceholder="Search by D365 ID, name, client or PM" className="w-full sm:w-[32rem]">
           {projects.map((p) => (
-            <NativeSelectOption key={p.id} value={p.id}>
+            <SearchSelectOption key={p.id} value={p.id} keywords={[p.number, p.client.name, p.d365?.programManager].filter(Boolean).join(' ')} hint={p.client.name}>
               {p.code} {p.name}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       </div>
       {isLoading && <Skeleton className="h-96 rounded-3xl" />}
       {project && <TeamCard key={project.id} project={project} />}
@@ -88,7 +88,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
                   {m.user.title && <div className="truncate text-xs text-muted-foreground">{m.user.title}</div>}
                 </div>
                 <div className="ml-auto flex items-center gap-1">
-                  <NativeSelect
+                  <SearchSelect
                     size="sm"
                     aria-label={`Role for ${m.user.name}`}
                     value={m.role}
@@ -96,11 +96,11 @@ function TeamCard({ project }: { project: ProjectSummary }) {
                     className="w-36"
                   >
                     {PROJECT_ROLES.map((r) => (
-                      <NativeSelectOption key={r.role} value={r.role}>
+                      <SearchSelectOption key={r.role} value={r.role}>
                         {r.label}
-                      </NativeSelectOption>
+                      </SearchSelectOption>
                     ))}
-                  </NativeSelect>
+                  </SearchSelect>
                   <Button
                     size="icon-sm"
                     variant="ghost"
@@ -124,7 +124,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
         >
           <div className="grid flex-1 gap-1.5">
             <Label htmlFor="add-person">Add a person</Label>
-            <NativeSelect
+            <SearchSelect
               id="add-person"
               value={userId}
               onChange={(e) => {
@@ -134,23 +134,23 @@ function TeamCard({ project }: { project: ProjectSummary }) {
               }}
               className="w-full"
             >
-              <NativeSelectOption value="">Choose someone</NativeSelectOption>
+              <SearchSelectOption value="">Choose someone</SearchSelectOption>
               {available.map((u) => (
-                <NativeSelectOption key={u.id} value={u.id}>
+                <SearchSelectOption key={u.id} value={u.id}>
                   {u.title ? `${u.name}, ${u.title}` : u.name}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="add-role">Role</Label>
-            <NativeSelect id="add-role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole)} className="w-full sm:w-36">
+            <SearchSelect id="add-role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole)} className="w-full sm:w-36">
               {PROJECT_ROLES.map((r) => (
-                <NativeSelectOption key={r.role} value={r.role}>
+                <SearchSelectOption key={r.role} value={r.role}>
                   {r.label}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           <Button type="submit" variant="outline" disabled={!userId || add.isPending}>
             <UserPlus /> Add to team

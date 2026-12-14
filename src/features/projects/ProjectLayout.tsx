@@ -65,7 +65,7 @@ function ProjectTabs({ focus, active }: { focus: Parameters<typeof splitProjectT
   }, [active])
   return (
     <nav aria-label="Project sections" className="mb-6 flex items-end gap-1 border-b">
-      <div ref={strip} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+      <div ref={strip} className="flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
         {primary.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(tabClass, isActive && 'border-div-blue text-foreground')}>
             {t.label}

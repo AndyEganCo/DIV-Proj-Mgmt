@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+import { photoSrc, subscribePhotos } from '@/data/api'
 import { cn } from '@/lib/utils'
 import type { User } from '@/data/types'
 
@@ -10,8 +12,18 @@ export function initials(name: string) {
     .toUpperCase()
 }
 
-export function UserAvatar({ user, className }: { user: Pick<User, 'name' | 'avatarColor'> | null | undefined; className?: string }) {
+export function UserAvatar({
+  user,
+  className,
+}: {
+  user: (Pick<User, 'name' | 'avatarColor'> & { photoPath?: string | null }) | null | undefined
+  className?: string
+}) {
+  const src = useSyncExternalStore(subscribePhotos, () => photoSrc(user?.photoPath))
   if (!user) return null
+  if (src) {
+    return <img src={src} alt="" title={user.name} className={cn('inline-block size-8 shrink-0 rounded-full object-cover', className)} />
+  }
   return (
     <span
       title={user.name}

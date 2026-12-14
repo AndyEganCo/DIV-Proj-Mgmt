@@ -5,7 +5,8 @@ import { makeQueryClient, Providers } from '@/app/providers'
 import { signInAs } from '@/data/api'
 import { read, resetDemo } from '@/data/store'
 import { makeXlsx } from '@/test/makeXlsx'
-import { ProjectListPage } from '../ProjectListPage'
+import type { ProjectSummary } from '@/data/api'
+import { filterProjects, ProjectListPage, sortProjects } from '../ProjectListPage'
 
 async function renderList(userId: string) {
   resetDemo()
@@ -50,5 +51,37 @@ describe('projects list', () => {
     await renderList('u-marcus-bell')
     expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Import from D365/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('projects list sort and search', () => {
+  const p = (number: string, name: string, client: string, openIssues: number, status?: string) =>
+    ({ number, name, client: { name: client }, openIssues, d365: status ? { status } : undefined }) as unknown as ProjectSummary
+  const list = [
+    p('HOWATLAN-0000010', 'Zion Chapel', 'Alpha Church', 2, 'Integration'),
+    p('HOWATLAN-0000002', 'Atrium', 'Gamma Arts', 9),
+    p('HOWATLAN-0000100', 'Main Hall', 'Beta School', 0, 'Closed'),
+  ]
+
+  it('sorts project IDs as numbers, by any column, with blanks last', () => {
+    expect(sortProjects(list, { key: 'number', dir: 'asc' }).map((x) => x.name)).toEqual(['Atrium', 'Zion Chapel', 'Main Hall'])
+    expect(sortProjects(list, { key: 'openIssues', dir: 'desc' }).map((x) => x.name)).toEqual(['Atrium', 'Zion Chapel', 'Main Hall'])
+    expect(sortProjects(list, { key: 'status', dir: 'desc' }).map((x) => x.name)).toEqual(['Zion Chapel', 'Main Hall', 'Atrium'])
+  })
+
+  it('filters on every word and on D365 status', () => {
+    expect(filterProjects(list, 'church zion', '').map((x) => x.name)).toEqual(['Zion Chapel'])
+    expect(filterProjects(list, '', 'Closed').map((x) => x.name)).toEqual(['Main Hall'])
+    expect(filterProjects(list, '0000002', '').map((x) => x.name)).toEqual(['Atrium'])
+  })
+
+  it('sorts the table from a column header', async () => {
+    const user = userEvent.setup()
+    await renderList('u-andy-egan')
+    const header = await screen.findByRole('button', { name: /Open issues/ })
+    await user.click(header)
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'descending')
+    await user.click(header)
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'ascending')
   })
 })

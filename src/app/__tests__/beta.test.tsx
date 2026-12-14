@@ -31,7 +31,7 @@ async function renderBeta(path: string) {
 describe('beta feature switches', () => {
   it('starts with only the issue tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
-    expect(on.sort()).toEqual(['admin', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'projectList', 'schedule'])
+    expect(on.sort()).toEqual(['admin', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'myWork', 'profile', 'projectList', 'schedule'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
   })
 
@@ -39,8 +39,8 @@ describe('beta feature switches', () => {
     for (const [key, f] of Object.entries(FEATURES)) if ('microsoft' in f && f.microsoft) expect(betaOn(key as keyof typeof FEATURES)).toBe(false)
   })
 
-  it('opens on issues on the beta and on my work in the demo', () => {
-    expect(homePathIn('beta')).toBe('/issues')
+  it('opens on my work in the beta and the demo', () => {
+    expect(homePathIn('beta')).toBe('/home')
     expect(homePathIn('demo')).toBe('/home')
   })
 
@@ -52,13 +52,22 @@ describe('beta feature switches', () => {
   })
 
   it.each(['/', '/home', '/dashboard', '/portal', '/timesheets', '/outbox', '/about', '/tracker', '/tracker/projects/x', '/sign-in', '/nope'])(
-    'sends %s to the issue list on the beta',
+    'sends %s to my work on the beta',
     async (path) => {
       const router = await renderBeta(path)
-      expect(await screen.findByRole('heading', { name: 'All issues' })).toBeInTheDocument()
-      expect(router.state.location.pathname).toBe('/issues')
+      expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/home')
     },
   )
+
+  it('opens my work from the logo, with only switched on cards', async () => {
+    await renderBeta('/issues')
+    await screen.findByRole('heading', { name: 'All issues' })
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: /Project Hub beta, home/ }))
+    expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'My open issues' })).toBeInTheDocument()
+    expect(screen.queryByText("Today's daily logs")).toBeNull()
+  })
 
   it('lists projects with the D365 import for admins', async () => {
     await renderBeta('/projects')
@@ -107,6 +116,13 @@ describe('beta top bar', () => {
     expect(within(nav).getByRole('link', { name: 'Issues' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull()
     expect(screen.queryByText(/Demo build/)).toBeNull()
+    expect(within(banner).queryByRole('button', { name: /New issue/ })).toBeNull()
+  })
+
+  it('puts New issue on the project issue list instead of the top bar', async () => {
+    await renderBeta('/projects/p-p-1042/issues')
+    expect(await screen.findByRole('button', { name: /New issue/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: /New issue/ })).toBeNull()
   })
 
   it('opens the same links from the hamburger menu', async () => {

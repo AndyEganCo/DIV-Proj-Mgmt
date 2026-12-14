@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { NotificationEvent, OutboxMessage } from '@/data/types'
@@ -68,19 +68,19 @@ export function OutboxPage() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        <NativeSelect
+        <SearchSelect
           aria-label="Event"
           value={event}
           onChange={(e) => { setEvent(e.target.value as NotificationEvent | ''); setSelectedId(null); setLimit(PAGE) }}
           className="min-w-44"
         >
-          <NativeSelectOption value="">All events</NativeSelectOption>
+          <SearchSelectOption value="">All events</SearchSelectOption>
           {(Object.keys(EVENT_META) as NotificationEvent[]).map((e) => (
-            <NativeSelectOption key={e} value={e}>
+            <SearchSelectOption key={e} value={e}>
               {EVENT_META[e].label}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
         <span className="text-sm text-muted-foreground">{messages.length} messages</span>
       </div>
 

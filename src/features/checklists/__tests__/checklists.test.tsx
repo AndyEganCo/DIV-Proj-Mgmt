@@ -1,3 +1,4 @@
+import { selectOptionSync } from '@/test/selectOption'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
@@ -66,8 +67,7 @@ describe('checklist page', () => {
     expect(screen.queryByRole('group', { name: 'Result for task 23' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Details for task 23' }))
     const select = screen.getByLabelText('Assigned to, task 23')
-    await waitFor(() => expect(within(select).getByRole('option', { name: 'Lumen Camera Services' })).toBeInTheDocument())
-    fireEvent.change(select, { target: { value: 'Lumen Camera Services' } })
+    await selectOptionSync(select, 'Lumen Camera Services')
     await waitFor(() => expect(item('cl-1042-4', 22).assignee).toEqual({ userId: null, name: 'Lumen Camera Services' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Result for task 23' })).getByRole('button', { name: /Problem/ }))
     await waitFor(() => expect(item('cl-1042-4', 22).result).toBe('fail'))

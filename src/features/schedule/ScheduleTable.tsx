@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronDown, CopyPlus, ExternalLink, Plus } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
+import { SearchSelect } from '@/components/SearchSelect'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -315,11 +316,12 @@ export function ScheduleTable({
                             {!editable ? (
                               <span className="truncate">{g.people.find((p) => p.id === t.userId)?.name}</span>
                             ) : (
-                              <select
+                              <SearchSelect
                                 aria-label={`Assigned to for ${t.title}`}
                                 value={t.userId}
-                                onChange={(e) => onPatch(t, { userId: e.target.value })}
-                                className="h-7 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm outline-none hover:border-border focus:border-div-blue focus:bg-background"
+                                onValueChange={(v) => onPatch(t, { userId: v })}
+                                size="sm"
+                                className="h-7 min-w-0 flex-1 border-transparent bg-transparent px-1 shadow-none hover:border-border data-[size=sm]:h-7 dark:bg-transparent"
                               >
                                 {g.people
                                   .filter((p) => p.id === t.userId || canEdit(p.id))
@@ -328,7 +330,7 @@ export function ScheduleTable({
                                       {p.name}
                                     </option>
                                   ))}
-                              </select>
+                              </SearchSelect>
                             )}
                           </span>
                         </td>

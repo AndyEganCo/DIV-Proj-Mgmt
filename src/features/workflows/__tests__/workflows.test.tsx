@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
@@ -47,8 +48,7 @@ describe('RFI log and detail', () => {
     await user.type(screen.getByLabelText('Subject'), 'Floor box finish')
     await user.type(screen.getByLabelText('Question'), 'Brushed steel or black covers in the sanctuary?')
     const to = screen.getByLabelText('To (must answer)')
-    await waitFor(() => expect(within(to).getAllByRole('option').length).toBeGreaterThan(3))
-    await user.selectOptions(to, 'contact:c-renee-calloway')
+    await selectOption(user, to, 'contact:c-renee-calloway')
     await user.click(screen.getByRole('button', { name: 'Send RFI' }))
     await waitFor(() => expect(read().rfis.some((r) => r.subject === 'Floor box finish' && r.status === 'Open')).toBe(true))
     expect(await screen.findByRole('heading', { name: 'Floor box finish' })).toBeInTheDocument()

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { getCurrentUserId, type ProjectSummary, type SubmittalDetail } from '@/data/api'
@@ -59,13 +59,13 @@ function Composer({ detail, mode, onDone, sharePointBase }: { detail: SubmittalD
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="sub-action">Action</Label>
-            <NativeSelect id="sub-action" className="h-9 w-full text-sm" value={action} onChange={(e) => setAction(e.target.value as SubmittalAction)}>
+            <SearchSelect id="sub-action" className="h-9 w-full text-sm" value={action} onChange={(e) => setAction(e.target.value as SubmittalAction)}>
               {SUBMITTAL_ACTIONS.map((a) => (
-                <NativeSelectOption key={a} value={a}>
+                <SearchSelectOption key={a} value={a}>
                   {a}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
         </div>
       )}

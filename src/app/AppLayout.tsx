@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, Download, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, CircleUser, Download, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -105,7 +105,7 @@ export function AppLayout() {
   const actions = (
     <>
       {featureOn('notifications') && <NotificationBell />}
-      <NewIssueButton compact className={isBeta() ? undefined : 'max-md:hidden'} />
+      {!isBeta() && <NewIssueButton compact className="max-md:hidden" />}
       <Button
         variant="ghost"
         size="icon"
@@ -127,6 +127,11 @@ export function AppLayout() {
             <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {featureOn('profile') && (
+            <DropdownMenuItem onClick={() => navigate('/profile')}>
+              <CircleUser /> My profile
+            </DropdownMenuItem>
+          )}
           {featureOn('demoTools') && (
             <DropdownMenuItem onClick={() => navigate('/tracker')}>
               <ListChecks /> Open the issue tracker
