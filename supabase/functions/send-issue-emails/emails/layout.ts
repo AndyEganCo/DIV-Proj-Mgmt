@@ -81,7 +81,8 @@ export function paragraph(text: Content, opts: { muted?: boolean; small?: boolea
 
 /**
  * A solid navy pill button, the one call to action. Outlook for Windows gets a VML rounded
- * rectangle; everything else gets CSS. Blue stays in the logo, so the email reads calm.
+ * rectangle; everything else gets CSS. Blue stays in the logo, so the email reads calm. The thin
+ * gray edge keeps the pill visible where Outlook dark mode darkens the navy to the page color.
  */
 export function button(label: string, href: string): string {
   const url = safeHref(href)
@@ -96,7 +97,7 @@ export function button(label: string, href: string): string {
 </v:roundrect>
 <![endif]-->
 <!--[if !mso]><!-->
-<a href="${url}" target="_blank" class="em-btn" style="display:inline-block;padding:13px 28px;border-radius:999px;background-color:${EMAIL_BRAND.navy};font-family:${FONT_BODY};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;mso-hide:all;">${text}</a>
+<a href="${url}" target="_blank" class="em-btn" style="display:inline-block;padding:12px 27px;border:1px solid ${EMAIL_BRAND.faint};border-radius:999px;background-color:${EMAIL_BRAND.navy};font-family:${FONT_BODY};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;mso-hide:all;">${text}</a>
 <!--<![endif]-->
 </td></tr>
 </table>`
