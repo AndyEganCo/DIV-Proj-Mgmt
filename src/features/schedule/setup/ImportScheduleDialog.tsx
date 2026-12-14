@@ -22,11 +22,15 @@ export function ImportScheduleDialog({ open, onOpenChange }: { open: boolean; on
   const [plan, setPlan] = useState<ScheduleImportPlan | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [leaveOut, setLeaveOut] = useState<Set<string>>(new Set())
+  const [remove, setRemove] = useState(true)
+  const [update, setUpdate] = useState(true)
   const read = useMutation({
     mutationFn: async (file: File) => previewScheduleImport(file.name, await file.arrayBuffer()),
     onSuccess: (p) => {
       setPlan(p)
       setLeaveOut(new Set())
+      setRemove(true)
+      setUpdate(true)
     },
     onError: (e) => setError(e instanceof Error ? e.message : 'Could not read that file'),
   })
@@ -38,9 +42,11 @@ export function ImportScheduleDialog({ open, onOpenChange }: { open: boolean; on
     onOpenChange(next)
   }
   const save = useMutation({
-    mutationFn: (p: ScheduleImportPlan) => importSchedule(p, [...leaveOut]),
+    mutationFn: (p: ScheduleImportPlan) => importSchedule(p, [...leaveOut], { remove, update }),
     onSuccess: (r) => {
       const parts = [plural(r.bookings, 'booking'), `${r.timeOff} time off`, plural(r.people, 'new person', 'new people'), plural(r.teams, 'new team')]
+      if (r.removed) parts.push(`${r.removed} removed`)
+      if (r.updated) parts.push(`${r.updated} updated`)
       const description = [r.alreadyThere ? `${r.alreadyThere} already there were left as they are.` : '', r.failed.length ? `Not added: ${r.failed.map((f) => f.name).join(', ')}.` : '']
         .filter(Boolean)
         .join(' ')
@@ -57,9 +63,11 @@ export function ImportScheduleDialog({ open, onOpenChange }: { open: boolean; on
       timeOff: plan.timeOff.filter((t) => !t.exists && !left(t.personKey)).length,
       already: plan.bookings.filter((b) => b.exists).length + plan.timeOff.filter((t) => t.exists).length,
       newPeople: plan.people.filter((p) => !p.userId && !left(p.key)).length,
+      removed: remove ? plan.removed.length : 0,
+      updated: update ? plan.updates.length : 0,
     }
-  }, [plan, leaveOut])
-  const nothing = !!counts && !counts.bookings && !counts.timeOff && !counts.newPeople
+  }, [plan, leaveOut, remove, update])
+  const nothing = !!counts && !counts.bookings && !counts.timeOff && !counts.newPeople && !counts.removed && !counts.updated
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
@@ -72,7 +80,16 @@ export function ImportScheduleDialog({ open, onOpenChange }: { open: boolean; on
           </DialogDescription>
         </DialogHeader>
         {plan && counts ? (
-          <PlanStep plan={plan} counts={counts} leaveOut={leaveOut} onToggle={(k) => setLeaveOut((s) => toggle(s, k))} />
+          <PlanStep
+            plan={plan}
+            counts={counts}
+            leaveOut={leaveOut}
+            onToggle={(k) => setLeaveOut((s) => toggle(s, k))}
+            remove={remove}
+            onRemove={setRemove}
+            update={update}
+            onUpdate={setUpdate}
+          />
         ) : (
           <PickStep
             reading={read.isPending}
@@ -173,11 +190,19 @@ function PlanStep({
   counts,
   leaveOut,
   onToggle,
+  remove,
+  onRemove,
+  update,
+  onUpdate,
 }: {
   plan: ScheduleImportPlan
   counts: { bookings: number; timeOff: number; already: number; newPeople: number }
   leaveOut: Set<string>
   onToggle: (key: string) => void
+  remove: boolean
+  onRemove: (on: boolean) => void
+  update: boolean
+  onUpdate: (on: boolean) => void
 }) {
   const newPeople = plan.people.filter((p) => !p.userId)
   const matched = plan.people.filter((p) => p.userId)
@@ -201,6 +226,45 @@ function PlanStep({
           </div>
         ))}
       </dl>
+      {plan.removed.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-start gap-3">
+            <Checkbox id="import-remove" checked={remove} onCheckedChange={(v) => onRemove(v === true)} className="mt-0.5" />
+            <label htmlFor="import-remove" className="cursor-pointer">
+              <span className="block text-sm font-medium">Remove {plural(plan.removed.length, 'row')} no longer in the sheet</span>
+              <span className="block text-sm text-muted-foreground">
+                An earlier import added these, and this file does not have them anymore: they were moved, renamed, given to someone else or deleted in
+                Smartsheet. If one changed, its new version is in this import. Bookings made in the app are never removed.
+              </span>
+            </label>
+          </div>
+          <ul aria-label="No longer in the sheet" className="max-h-48 divide-y overflow-y-auto rounded-lg border">
+            {plan.removed.map((r) => (
+              <li key={r.id} className="px-3 py-2 text-sm">
+                <span className="font-medium">{r.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[r.person, r.kind === 'timeOff' ? 'Time off' : '', `${formatDate(r.start)} to ${formatDate(r.end)}`].filter(Boolean).join(', ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {plan.updates.length > 0 && (
+        <section className="flex items-start gap-3">
+          <Checkbox id="import-update" checked={update} onCheckedChange={(v) => onUpdate(v === true)} className="mt-0.5" />
+          <label htmlFor="import-update" className="cursor-pointer">
+            <span className="block text-sm font-medium">Update status and % complete on {plural(plan.updates.length, 'booking')}</span>
+            <span className="block text-sm text-muted-foreground">
+              {plan.updates
+                .slice(0, 3)
+                .map((u) => `${u.person}, ${u.title}: ${u.was.percentComplete === u.percentComplete ? `${u.was.status} to ${u.status}` : `${u.was.percentComplete}% to ${u.percentComplete}%`}`)
+                .join('. ')}
+              {plan.updates.length > 3 ? `, and ${plan.updates.length - 3} more.` : '.'}
+            </span>
+          </label>
+        </section>
+      )}
       {plan.newTeams.length > 0 && (
         <section className="space-y-1">
           <h3 className="text-sm font-medium">New teams</h3>
