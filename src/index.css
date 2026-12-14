@@ -52,6 +52,8 @@
   --link: var(--div-blue-deep);
 
   --sidebar: var(--div-navy);
+  /* Team schedule bars in one calm color (Andy: project colors were too much) */
+  --schedule-bar: #52648f;
   --sidebar-foreground: #ffffff;
   --sidebar-accent: rgba(255, 255, 255, 0.08);
   --sidebar-border: rgba(255, 255, 255, 0.08);
@@ -92,6 +94,7 @@
   --input: #4a4a52;
   --link: #4cb8fb;
   --sidebar: #161618;
+  --schedule-bar: #5a6c99;
 
   --chart-opened: #5b8cff;
   --chart-closed: #00b3a7;
