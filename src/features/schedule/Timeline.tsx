@@ -142,8 +142,8 @@ export interface TimelineEditHandlers {
    * toUserId is set when a moved bar was dropped on another person's row.
    */
   onDrop: (itemId: string, mode: DragMode, days: number, toUserId?: string) => void
-  /** Click on an empty day in a row */
-  onCreate: (userId: string, day: ISODate) => void
+  /** Click on an empty day in a row, or press and drag across days. end is set when days were dragged over. */
+  onCreate: (userId: string, start: ISODate, end?: ISODate) => void
   /** Live check while dragging. Returns a warning or null. userId is the person it would land on, when not its own. */
   checkRange: (itemId: string, range: { start: ISODate; end: ISODate }, userId?: string) => string | null
   /** Rows whose bars can be dragged. Leave out to allow every row. */
@@ -229,6 +229,20 @@ function edgeScroll(y: number) {
   else if (y > window.innerHeight - edge) window.scrollBy(0, 16)
 }
 
+/** Days painted by pressing on an empty day and dragging: a new task across them */
+interface PaintState {
+  from: number
+  to: number
+  /** Picked up by press and hold on a touch screen */
+  touch?: boolean
+}
+
+/** Painted day indexes in order, clamped to the board */
+export function paintSpan(from: number, to: number, days: number) {
+  const clamp = (d: number) => Math.max(0, Math.min(days - 1, d))
+  return { first: clamp(Math.min(from, to)), last: clamp(Math.max(from, to)) }
+}
+
 /** The line under a name or team: drag it up or down to change the height of every row */
 function RowResizeHandle({ onPointerDown }: { onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void }) {
   return (
@@ -277,6 +291,7 @@ const Row = memo(function Row({
   const height = rowHeight(count, LANE_PX)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
+  const [paint, setPaint] = useState<PaintState | null>(null)
   const justDragged = useRef(false)
   const hold = useRef<{
     timer: ReturnType<typeof setTimeout>
@@ -293,7 +308,7 @@ const Row = memo(function Row({
   useEffect(() => cancelHold, [])
 
   // While a bar is held on a touch screen, the finger moves the bar, not the page
-  const touchDrag = !!drag?.touch
+  const touchDrag = !!drag?.touch || !!paint?.touch
   useEffect(() => {
     if (!touchDrag) return
     const stop = (e: TouchEvent) => e.cancelable && e.preventDefault()
@@ -390,6 +405,64 @@ const Row = memo(function Row({
     setDrag(null)
   }
 
+  const dayISO = (day: number) => isoDate(addDays(parseISO(geo.start), day))
+
+  // Press on an empty day and drag to paint a new task across days. Touch needs a hold first, so a swipe still scrolls.
+  const startPaint = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!createEdit || e.button !== 0 || (e.target as Element).closest('button')) return
+    const day = dayAt(e)
+    if (day < 0 || day >= geo.days) return
+    const target = e.currentTarget
+    const { pointerId, clientX: x, clientY: y } = e
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      cancelHold()
+      hold.current = {
+        x,
+        y,
+        timer: setTimeout(() => {
+          hold.current = null
+          try {
+            target.setPointerCapture(pointerId)
+          } catch {
+            // the pointer may already be gone
+          }
+          navigator.vibrate?.(10)
+          setPaint({ from: day, to: day, touch: true })
+        }, HOLD_MS),
+      }
+      return
+    }
+    try {
+      target.setPointerCapture(pointerId)
+    } catch {
+      // test DOMs: the track still gets its own move events
+    }
+    setPaint({ from: day, to: day })
+  }
+
+  const movePaint = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > DRAG_SLOP) cancelHold()
+    if (!paint) return
+    const to = Math.max(0, Math.min(geo.days - 1, dayAt(e)))
+    if (to !== paint.to) setPaint({ ...paint, to })
+  }
+
+  const endPaint = () => {
+    cancelHold()
+    if (!paint || !createEdit) return setPaint(null)
+    const { first, last } = paintSpan(paint.from, paint.to, geo.days)
+    setPaint(null)
+    // A plain click on one day is left to onClick. A drag, or a touch hold, creates here.
+    if (first === last && !paint.touch) return
+    justDragged.current = true
+    setTimeout(() => (justDragged.current = false), 0)
+    if (first === last) createEdit.onCreate(row.user.id, dayISO(first))
+    else createEdit.onCreate(row.user.id, dayISO(first), dayISO(last))
+  }
+
+  const painted = paint ? paintSpan(paint.from, paint.to, geo.days) : null
+  const showPaint = painted && (painted.last > painted.first || paint?.touch) ? painted : null
+
   // Carried onto another row: that row draws the preview, this one keeps a dim bar where it was
   const leaving = drag?.moved && drag.to ? drag.id : undefined
   const dragging = drag?.moved && !leaving ? row.items.find((a) => a.id === drag.id) : undefined
@@ -436,7 +509,7 @@ const Row = memo(function Row({
         {onResizeStart && <RowResizeHandle onPointerDown={(e) => onResizeStart(e, count)} />}
       </div>
       <div
-        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell', row.hidden && 'opacity-40', ghost && (ghost.allowed ? 'bg-div-blue/5' : 'bg-div-red/5'))}
+        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell select-none', row.hidden && 'opacity-40', ghost && (ghost.allowed ? 'bg-div-blue/5' : 'bg-div-red/5'))}
         style={{
           ...trackBackground(geo.start, dayPx),
           width: geo.days * dayPx,
@@ -447,19 +520,49 @@ const Row = memo(function Row({
         data-drop-user={row.user.id}
         data-drop-name={row.user.name}
         onClick={(e) => {
-          if (!createEdit || (e.target as Element).closest('button')) return
+          if (!createEdit || justDragged.current || (e.target as Element).closest('button')) return
           const day = dayAt(e)
-          if (day >= 0 && day < geo.days) createEdit.onCreate(row.user.id, isoDate(addDays(parseISO(geo.start), day)))
+          if (day >= 0 && day < geo.days) createEdit.onCreate(row.user.id, dayISO(day))
+        }}
+        onPointerDown={startPaint}
+        onPointerUp={endPaint}
+        onPointerCancel={() => {
+          cancelHold()
+          setPaint(null)
+        }}
+        onContextMenu={(e) => {
+          if (hold.current || paint?.touch) e.preventDefault()
         }}
         onPointerMove={(e) => {
-          if (!createEdit || e.pointerType !== 'mouse' || drag || dayPx < 6) return
+          movePaint(e)
+          if (!createEdit || e.pointerType !== 'mouse' || drag || paint || dayPx < 6) return
           const over = (e.target as Element).closest('button') ? null : dayAt(e)
           if (over !== hoverDay) setHoverDay(over)
         }}
         onPointerLeave={() => setHoverDay(null)}
       >
         <OffBlocks off={row.off} start={geo.start} days={geo.days} dayPx={dayPx} textPx={textPx} height={height} />
-        {hoverDay != null && !drag && (
+        {showPaint && (
+          <>
+            <div
+              aria-hidden
+              data-testid="schedule-paint"
+              className="pointer-events-none absolute inset-y-1 z-10 flex items-center justify-center rounded-md border-2 border-dashed border-div-blue bg-div-blue/15 text-div-blue-deep dark:text-div-blue"
+              style={{ left: showPaint.first * dayPx + 1, width: (showPaint.last - showPaint.first + 1) * dayPx - 2 }}
+            >
+              {dayPx >= 12 && <Plus className="size-3.5" />}
+            </div>
+            <div
+              role="status"
+              className="pointer-events-none absolute top-0 z-30 -translate-y-full rounded-full bg-div-navy px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white shadow-md dark:bg-white dark:text-div-navy"
+              style={{ left: Math.max(showPaint.first * dayPx + 1, geo.viewLeft + 24) }}
+            >
+              New task, {formatDate(dayISO(showPaint.first), 'MMM d')}
+              {showPaint.last > showPaint.first && <> to {formatDate(dayISO(showPaint.last), 'MMM d')}</>}
+            </div>
+          </>
+        )}
+        {hoverDay != null && !drag && !paint && (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-md border border-dashed border-div-blue/60 bg-div-blue/10 text-div-blue-deep dark:text-div-blue"
