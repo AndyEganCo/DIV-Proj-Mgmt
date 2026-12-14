@@ -543,6 +543,19 @@ describe('editing on the timeline', () => {
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.onSite).toBe(!target.onSite))
   })
 
+  it('opens a task as a floating card that leaves the board usable and closes with Escape', async () => {
+    const { user, row } = await openFor('Jordan Pike')
+    const target = pastTask()
+    await user.click(barFor(row, target))
+    const card = await screen.findByRole('dialog')
+    expect(card).toHaveAccessibleName(target.title)
+    // No dimmed overlay: the board stays live behind the card
+    expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
+    expect(within(card).getByTestId('task-card-grip')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('edits and removes a task from the side sheet', async () => {
     const { user, row } = await openFor('Jordan Pike')
     const target = pastTask()

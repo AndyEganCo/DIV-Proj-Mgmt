@@ -30,6 +30,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AssignmentForm, type AssignmentDraft } from './AssignmentForm'
 import { AskToMove } from './AskToMove'
+import { TaskCard } from './TaskCard'
 import { editableLook, InPlaceDates, InPlaceText } from './InPlace'
 import { setCopiedBooking, useCopiedBooking } from './BoardMenu'
 import { useAssignmentActivity } from './hooks'
@@ -356,54 +357,48 @@ export function AssignmentSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && close()}>
-      <SheetContent
-        className="w-full overflow-y-auto sm:max-w-md"
-        // Escape in a field being edited puts the value back; it should not close the sheet
-        onEscapeKeyDown={(e) => {
-          if ((document.activeElement as HTMLElement | null)?.closest('[data-in-place]')) e.preventDefault()
-        }}
-      >
-        {state?.kind === 'create' && board && initialDraft && (
-          <>
-            <SheetHeader className="pt-2">
-              <SheetTitle className="font-display text-xl">{insert ? 'Insert task' : 'New task'}</SheetTitle>
-              <SheetDescription>
-                {insert
-                  ? `Goes in on ${formatDate(initialDraft.start, 'EEE MMM d')} for ${userName(initialDraft.userId)}.`
-                  : "Put work on someone's schedule. They get a notice in the app, by email and in Teams."}
-              </SheetDescription>
-            </SheetHeader>
-            <div className="space-y-4 px-4 pb-6">
-              {clip && (
-                <Button type="button" variant="outline" size="sm" onClick={useCopied}>
-                  <ClipboardPaste /> Use copied task <span className="max-w-40 truncate font-normal text-muted-foreground">{clip.title}</span>
-                </Button>
-              )}
-              {insert && (
-                <MakeRoom board={board} draft={initialDraft} insert={insert} push={push} onPush={(p) => setPush({ for: insert, push: p })} />
-              )}
-              <AssignmentForm
-                key={filled?.from === createDraft ? filled.n : 0}
-                board={insert ? { ...board, assignments: previewInsert(board.assignments, initialDraft, { splitId: insert.splitId, push }) } : board}
-                initial={initialDraft}
-                submitLabel={insert ? 'Insert' : 'Book'}
-                saving={saving}
-                onSubmit={(d) => onCreate(d, insert ? { splitId: insert.splitId, push } : undefined)}
-                onCancel={close}
-              />
-            </div>
-          </>
-        )}
+    <>
+      <Sheet open={open && state?.kind === 'create'} onOpenChange={(o) => !o && close()}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          {state?.kind === 'create' && board && initialDraft && (
+            <>
+              <SheetHeader className="pt-2">
+                <SheetTitle className="font-display text-xl">{insert ? 'Insert task' : 'New task'}</SheetTitle>
+                <SheetDescription>
+                  {insert
+                    ? `Goes in on ${formatDate(initialDraft.start, 'EEE MMM d')} for ${userName(initialDraft.userId)}.`
+                    : "Put work on someone's schedule. They get a notice in the app, by email and in Teams."}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="space-y-4 px-4 pb-6">
+                {clip && (
+                  <Button type="button" variant="outline" size="sm" onClick={useCopied}>
+                    <ClipboardPaste /> Use copied task <span className="max-w-40 truncate font-normal text-muted-foreground">{clip.title}</span>
+                  </Button>
+                )}
+                {insert && <MakeRoom board={board} draft={initialDraft} insert={insert} push={push} onPush={(p) => setPush({ for: insert, push: p })} />}
+                <AssignmentForm
+                  key={filled?.from === createDraft ? filled.n : 0}
+                  board={insert ? { ...board, assignments: previewInsert(board.assignments, initialDraft, { splitId: insert.splitId, push }) } : board}
+                  initial={initialDraft}
+                  submitLabel={insert ? 'Insert' : 'Book'}
+                  saving={saving}
+                  onSubmit={(d) => onCreate(d, insert ? { splitId: insert.splitId, push } : undefined)}
+                  onCancel={close}
+                />
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
 
-        {/* One task page for everyone: people with rights change any field where it sits, others read it */}
+      {/* The open task floats beside its bar. One task page for everyone: people with rights change any field where it sits, others read it */}
+      <TaskCard open={open && state?.kind !== 'create'} anchorId={a?.id} onClose={close}>
         {(state?.kind === 'view' || state?.kind === 'edit') && a && (
           <>
             <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: a.project?.color ?? WORK_TYPE_COLOR[a.workType] }} />
             <SheetHeader className="pt-2">
-              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {a.project ? a.project.number : 'Internal work'}
-              </div>
+              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{a.project ? a.project.number : 'Internal work'}</div>
               <SheetTitle className="font-display text-xl">
                 <InPlaceText
                   label="Task name"
@@ -658,7 +653,7 @@ export function AssignmentSheet({
             </div>
           </>
         )}
-      </SheetContent>
-    </Sheet>
+      </TaskCard>
+    </>
   )
 }
