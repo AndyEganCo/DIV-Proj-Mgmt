@@ -78,7 +78,7 @@ reset role;
 -- ---------- the director books anyone, on any project, including ones they are not on
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select pg_temp.expect((select count(*) from public.project_directory) = 3, 'staff see every project name');
-select pg_temp.expect((select count(*) from public.projects) = 0, 'but not the projects themselves');
+select pg_temp.expect((select count(*) from public.projects) = 3, 'and, as staff, the projects themselves');
 insert into public.assignments (id, data) values
   ('as-1', '{"userId":"00000000-0000-0000-0000-00000000000f","projectId":"p-b","title":"B - CD DI","workType":"CD DI","start":"2027-01-04","end":"2027-01-15","allocation":50,"status":"Planned","percentComplete":0}'),
   ('as-2', '{"userId":"00000000-0000-0000-0000-000000000001","projectId":null,"title":"Training","workType":"Training","start":"2027-01-04","end":"2027-01-08","allocation":100,"status":"Planned","percentComplete":0}');
@@ -100,7 +100,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 update public.assignments set data = data || '{"start":"2027-01-11","end":"2027-01-22"}' where id = 'as-1';
 select pg_temp.expect((select data ->> 'start' from public.assignments where id = 'as-1') = '2027-01-11', 'lead moves their engineer');
 insert into public.assignments (id, data) values ('as-3', '{"userId":"00000000-0000-0000-0000-00000000000e","projectId":"p-a","title":"A - BOM","workType":"BOM Review","start":"2027-01-04","end":"2027-01-08","allocation":25,"status":"Planned","percentComplete":0}');
-select pg_temp.expect((select count(*) from public.projects where id = 'p-a') = 0, 'booking yourself never opens a project to you');
+select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-a' and user_id = '00000000-0000-0000-0000-00000000000e') = 0, 'booking yourself never puts you on the team');
 select pg_temp.expect_fail($$insert into public.assignments (id, data) values ('as-x', '{"userId":"00000000-0000-0000-0000-000000000001","start":"2027-01-04","end":"2027-01-08","allocation":50}')$$, 'lead books someone off their team');
 update public.assignments set data = data || '{"allocation":10}' where id = 'as-2';
 select pg_temp.expect_fail($$update public.assignments set data = data || '{"userId":"00000000-0000-0000-0000-000000000001"}' where id = 'as-1'$$, 'lead hands a booking to someone off their team');
@@ -112,8 +112,8 @@ select pg_temp.expect((select count(*) from public.assignments where id = 'as-2'
 -- ---------- an engineer updates progress on their own booking, nothing else
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
 select pg_temp.expect((select count(*) from public.assignments) = 3, 'staff see the whole schedule');
-select pg_temp.expect((select count(*) from public.projects where id = 'p-b') = 1, 'booked engineer opens the project they are booked on');
-select pg_temp.expect((select count(*) from public.projects where id = 'p-a') = 0, 'but not other projects');
+select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-b' and user_id = '00000000-0000-0000-0000-00000000000f') = 1, 'booked engineer is on the team of the project they are booked on');
+select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-a' and user_id = '00000000-0000-0000-0000-00000000000f') = 0, 'but not on other teams');
 update public.assignments set data = data || '{"percentComplete":40,"status":"In Progress"}' where id = 'as-1';
 select pg_temp.expect_fail($$update public.assignments set data = data || '{"end":"2027-02-26"}' where id = 'as-1'$$, 'engineer moves their own booking');
 select pg_temp.expect_fail($$update public.assignments set data = data || '{"percentComplete":40,"allocation":10}' where id = 'as-1'$$, 'engineer sneaks a change in with progress');
@@ -199,7 +199,7 @@ select pg_temp.expect_fail($$insert into public.activity (id, data) values ('a-s
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000001');
 select pg_temp.expect((select count(*) from public.activity where id = 'a-s1') = 1, 'staff read schedule history');
-select pg_temp.expect((select count(*) from public.activity where id = 'a-1') = 0, 'but not project history');
+select pg_temp.expect((select count(*) from public.activity where id = 'a-1') = 1, 'and, as staff, project history');
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
 select pg_temp.expect((select count(*) from public.activity) = 0, 'client sees no schedule history');

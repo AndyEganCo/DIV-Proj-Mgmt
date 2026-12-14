@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   addAttachment,
+  canEditProject,
   createIssue,
   listAttachments,
   listLocations,
@@ -17,11 +18,16 @@ export const useFormProjects = () =>
   useQuery({
     queryKey: ['issue-form', 'projects'],
     queryFn: async () => {
-      const [all, mine] = await Promise.all([listProjects(), listProjects({ mine: true })])
+      // Only projects you can log issues on: your teams first, then the rest you can change (leads, admins)
+      const [all, mine] = await Promise.all([listProjects({ editable: true }), listProjects({ mine: true })])
       const mineIds = new Set(mine.map((p) => p.id))
       return { mine: all.filter((p) => mineIds.has(p.id)), other: all.filter((p) => !mineIds.has(p.id)) }
     },
   })
+
+/** Can the signed in person change this project's issues? Staff off the team only see them. */
+export const useCanEditProject = (projectId: Id | undefined) =>
+  useQuery({ queryKey: ['can-edit-project', projectId], queryFn: () => canEditProject(projectId!), enabled: !!projectId })
 
 export const useProjectMembers = (projectId: Id) =>
   useQuery({ queryKey: ['project-members', projectId], queryFn: () => listProjectMembers(projectId), enabled: !!projectId })
