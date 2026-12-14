@@ -70,3 +70,14 @@ describe('zoom helpers', () => {
     expect(zoomAnchorDay({ ...base, scrollLeft: 1000, today: '2026-12-14' })).toBe(110)
   })
 })
+
+describe('sprint header cells', () => {
+  it('clips a sprint that started before the board so it does not cover the next one', async () => {
+    const { sprintSpan } = await import('../layout')
+    // Board starts Dec 10, three days into a sprint that began Dec 7; the next starts Dec 21
+    expect(sprintSpan('2026-12-10', 60, '2026-12-07', '2026-12-21', 6)).toEqual({ left: 0, width: 11 * 6 })
+    expect(sprintSpan('2026-12-10', 60, '2026-12-21', '2027-01-04', 6)).toEqual({ left: 11 * 6, width: 14 * 6 })
+    // Last sprint runs 14 days, cut at the board end
+    expect(sprintSpan('2026-12-10', 20, '2026-12-21', undefined, 6)).toEqual({ left: 11 * 6, width: 9 * 6 })
+  })
+})

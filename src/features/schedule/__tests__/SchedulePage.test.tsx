@@ -273,7 +273,10 @@ describe('zoom anchor', () => {
     const body = document.querySelector('[data-name-col]')!.parentElement!.parentElement as HTMLDivElement
     let left = 0
     Object.defineProperty(body, 'clientWidth', { configurable: true, value: 600 })
-    Object.defineProperty(body, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => (left = v) })
+    Object.defineProperty(body, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => {
+        left = v
+      },
+    })
     return body
   }
   const dayLeft = (d: string) => parseFloat((screen.getByRole('button', { name: `Capacity on ${formatDate(d, 'EEEE, MMM d')}` }) as HTMLElement).style.left)

@@ -131,6 +131,16 @@ export function spanPx(boardStart: ISODate, boardDays: number, start: ISODate, e
 }
 
 /**
+ * Pixel span of a sprint's header cell, up to the next sprint's start (14 days for the last),
+ * clipped to the board so a sprint that began before the board never spills over the next one.
+ */
+export function sprintSpan(boardStart: ISODate, boardDays: number, sprintStart: ISODate, nextStart: ISODate | undefined, dayPx = DAY_PX) {
+  const from = Math.max(0, dayOffset(boardStart, sprintStart))
+  const to = Math.min(boardDays, nextStart ? dayOffset(boardStart, nextStart) : dayOffset(boardStart, sprintStart) + 14)
+  return { left: from * dayPx, width: Math.max(0, to - from) * dayPx }
+}
+
+/**
  * Stack overlapping items into lanes, first fit, in start order.
  * Returns the lane for each id and how many lanes the row needs.
  */
