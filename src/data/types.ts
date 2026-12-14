@@ -34,6 +34,8 @@ export interface User {
   avatarColor: string
   /** Engineering team on the schedule. Unset for people who are not on one (PMs, installers). */
   teamId?: Id | null
+  /** Department or group (Engineers, Project Managers ...), a company list admins keep. Grants nothing. */
+  departmentId?: Id | null
   /** Work phone, shown on status reports and contact cards */
   phone?: string
   /** Beta: added for the schedule by an admin and cannot sign in until an admin turns it on */
@@ -151,9 +153,11 @@ export interface Location {
 // ---------- Lookups ----------
 
 export type LookupListName = 'activityArea' | 'system' | 'reason'
+/** Departments are a company wide list kept with the pick lists, but people use them, not issues */
+export type LookupStoreList = LookupListName | 'department'
 export interface LookupValue {
   id: Id
-  list: LookupListName
+  list: LookupStoreList
   value: string
   sortOrder: number
   /** null means company wide */

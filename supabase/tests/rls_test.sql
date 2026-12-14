@@ -87,6 +87,10 @@ select pg_temp.expect_fail($$insert into public.project_members (id, data) value
 select pg_temp.expect_fail($$update public.profiles set app_role = 'admin' where id = '00000000-0000-0000-0000-00000000000b'$$, 'member makes themself admin');
 select pg_temp.expect((select app_role from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'member', 'member cannot make themself admin');
 select pg_temp.expect_fail($$insert into public.lookups (id, data) values ('lk-x', '{"list":"system","value":"x"}')$$, 'member edits company pick lists');
+select pg_temp.expect_fail($$insert into public.lookups (id, data) values ('lk-dx', '{"list":"department","value":"x"}')$$, 'member adds a department');
+select pg_temp.expect((select count(*) from public.lookups where data ->> 'list' = 'department') = 3, 'member reads the departments');
+update public.lookups set data = data || '{"value":"Hacked"}' where id = 'lk-department-0';
+select pg_temp.expect((select data ->> 'value' from public.lookups where id = 'lk-department-0') = 'Engineers', 'member cannot rename a department');
 reset role;
 
 -- Contacts: the creator may remove one (undoing an import), nobody else but an admin

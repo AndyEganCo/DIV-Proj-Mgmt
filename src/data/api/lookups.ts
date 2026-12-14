@@ -1,5 +1,5 @@
 import { latency, newId, read, write } from '../store'
-import type { DemoDatabase, Id, LookupListName, LookupValue } from '../types'
+import type { DemoDatabase, Id, LookupListName, LookupStoreList, LookupValue } from '../types'
 import { requireAdmin } from './session'
 
 export const LOOKUP_LISTS: { list: LookupListName; label: string; singular: string }[] = [
@@ -23,10 +23,12 @@ export interface LookupAdminRow extends LookupValue {
 }
 
 function inScope(db: DemoDatabase, v: LookupValue) {
-  return db.issues.filter((i) => (v.projectId === null || i.projectId === v.projectId) && i[v.list] === v.value)
+  const list = v.list
+  if (list === 'department') return []
+  return db.issues.filter((i) => (v.projectId === null || i.projectId === v.projectId) && i[list] === v.value)
 }
 
-function scopeValues(db: DemoDatabase, list: LookupListName, projectId: Id | null) {
+function scopeValues(db: DemoDatabase, list: LookupStoreList, projectId: Id | null) {
   return db.lookups.filter((l) => l.list === list && l.projectId === projectId).sort((a, b) => a.sortOrder - b.sortOrder)
 }
 
@@ -43,7 +45,7 @@ function clean(value: string) {
   return v
 }
 
-function assertUnique(db: DemoDatabase, list: LookupListName, projectId: Id | null, value: string, exceptId?: Id) {
+function assertUnique(db: DemoDatabase, list: LookupStoreList, projectId: Id | null, value: string, exceptId?: Id) {
   const clash = db.lookups.find(
     (l) =>
       l.id !== exceptId &&
@@ -86,7 +88,7 @@ export async function renameLookupValue(id: Id, newValue: string): Promise<{ val
     const affected = inScope(db, row)
     const at = new Date().toISOString()
     affected.forEach((issue) => {
-      issue[row.list] = value
+      if (row.list !== 'department') issue[row.list] = value
       db.activity.push({
         id: newId('a'),
         entity: 'issue',

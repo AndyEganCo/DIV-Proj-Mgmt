@@ -204,13 +204,14 @@ export interface AuditRow {
 }
 
 type Rec = Record<string, unknown>
-type Names = Pick<DemoDatabase, 'users' | 'teams' | 'projects'>
+type Names = Pick<DemoDatabase, 'users' | 'teams' | 'projects'> & Partial<Pick<DemoDatabase, 'lookups'>>
 
 const FIELD_LABEL: Record<string, string> = {
   app_role: 'Role',
   name: 'Name',
   title: 'Title',
-  teamId: 'Team',
+  teamId: 'Schedule team',
+  departmentId: 'Department',
   region: 'Region',
   holidaySet: 'Holidays',
   phone: 'Phone',
@@ -239,6 +240,7 @@ function show(field: string, v: unknown, names: Names): string {
   if (v === null || v === undefined || v === '') return 'blank'
   if (field === 'signInOff') return v ? 'off' : 'on'
   if (field === 'teamId') return names.teams.find((t) => t.id === v)?.name ?? 'a removed team'
+  if (field === 'departmentId') return names.lookups?.find((l) => l.id === v)?.value ?? 'a removed department'
   if (field === 'leadId' || field === 'pmId' || field === 'userId') return names.users.find((u) => u.id === v)?.name ?? 'someone'
   if (field === 'holidaySet') return v === 'IN' ? 'India' : String(v)
   if (field === 'photoPath') return 'a photo'
@@ -276,7 +278,7 @@ function subjectOf(table: string, row: Rec, names: Names): string {
     case 'view_scopes':
       return d.userId ? `${userName(d.userId) ?? 'Someone'}'s view` : `${String(d.role ?? 'Role')} default view`
     case 'lookups':
-      return `${String(d.value ?? '')} in ${String(d.list ?? 'a list')}`
+      return d.list === 'department' ? `${String(d.value ?? '')} department` : `${String(d.value ?? '')} in ${String(d.list ?? 'a list')}`
     default:
       return String(row.id ?? '')
   }

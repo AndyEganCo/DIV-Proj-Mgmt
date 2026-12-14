@@ -36,6 +36,7 @@ select pg_temp.expect((select data ->> 'holidaySet' from public.profiles where i
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
 select pg_temp.expect_fail($$update public.profiles set data = data || '{"title":"Vice President"}' where id = '00000000-0000-0000-0000-00000000000f'$$, 'own title');
 select pg_temp.expect_fail($$update public.profiles set data = data || '{"teamId":"t-2"}' where id = '00000000-0000-0000-0000-00000000000f'$$, 'own team');
+select pg_temp.expect_fail($$update public.profiles set data = data || '{"departmentId":"lk-department-1"}' where id = '00000000-0000-0000-0000-00000000000f'$$, 'own department');
 select pg_temp.expect_fail($$update public.profiles set data = data || '{"signInOff":false}' where id = '00000000-0000-0000-0000-00000000000f'$$, 'own sign in');
 select pg_temp.expect_fail($$update public.profiles set data = data - 'title' where id = '00000000-0000-0000-0000-00000000000f'$$, 'remove own title');
 select pg_temp.expect_fail($$update public.profiles set data = data || '{"region":"Corporate"}' where id = '00000000-0000-0000-0000-00000000000f'$$, 'own region');

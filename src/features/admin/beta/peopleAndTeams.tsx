@@ -15,14 +15,18 @@ import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
+  addDepartment,
   addSchedulePerson,
   createTeam,
   deleteTeam,
   getCurrentUserId,
   isAdmin,
   listEmailAllowed,
+  moveDepartment,
   moveTeam,
   REGIONS,
+  removeDepartment,
+  renameDepartment,
   setEmailAllowed,
   setPersonEmail,
   setScheduleSignIn,
@@ -31,6 +35,7 @@ import {
   STAFF_DOMAIN,
   updateSchedulePerson,
   updateTeam,
+  type Department,
   type NewPersonInput,
   type TeamInput,
 } from '@/data/api'
@@ -53,8 +58,8 @@ export function TeamsCard({ teams, people, onEdit }: { teams: (Team & { members:
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Teams</CardTitle>
-        <CardDescription>The schedule lists teams in this order. A team lead books and moves work for their team.</CardDescription>
+        <CardTitle className="text-base">Schedule teams</CardTitle>
+        <CardDescription>Engineering teams on the schedule, in this order. A team lead books and moves work for their team.</CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" onClick={() => onEdit('new')}>
             Add team
@@ -120,13 +125,18 @@ const FILTERS: { key: PeopleFilter; label: string }[] = [
   { key: 'all', label: 'Active' },
   { key: 'admins', label: 'Admins' },
   { key: 'signInOff', label: 'Sign in off' },
-  { key: 'noTeam', label: 'No team' },
+  { key: 'noTeam', label: 'No schedule team' },
   { key: 'deactivated', label: 'Deactivated' },
 ]
 
-export function filterPeople(people: User[], q: string, filter: PeopleFilter): User[] {
+/** departmentId: '' for everyone, NO_DEPARTMENT for people with none */
+export const ALL_DEPARTMENTS = ''
+export const NO_DEPARTMENT = 'none'
+
+export function filterPeople(people: User[], q: string, filter: PeopleFilter, departmentId: string = ALL_DEPARTMENTS): User[] {
   const s = q.trim().toLowerCase()
   return people.filter((u) => {
+    if (departmentId === NO_DEPARTMENT ? !!u.departmentId : departmentId && u.departmentId !== departmentId) return false
     // People who left show only under Deactivated
     if ((filter === 'deactivated') !== !!u.deactivated) return false
     if (filter === 'admins' && !isAdmin(u)) return false
@@ -136,16 +146,28 @@ export function filterPeople(people: User[], q: string, filter: PeopleFilter): U
   })
 }
 
-export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: User[]; onEdit: (u: User) => void }) {
+export function PeopleCard({
+  teams,
+  departments,
+  people,
+  onEdit,
+}: {
+  teams: Team[]
+  departments: Department[]
+  people: User[]
+  onEdit: (u: User) => void
+}) {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<PeopleFilter>('all')
+  const [dept, setDept] = useState<string>(ALL_DEPARTMENTS)
+  const deptName = (id: string | null | undefined) => departments.find((d) => d.id === id)?.name
   const me = getCurrentUserId()
-  const setTeam = useAdminAction(updateSchedulePerson, (u) => `${u.name} is on ${teams.find((t) => t.id === u.teamId)?.name ?? 'no team'}`)
+  const setTeam = useAdminAction(updateSchedulePerson, (u) => `${u.name} is on ${teams.find((t) => t.id === u.teamId)?.name ?? 'no schedule team'}`)
   const signIn = useAdminAction(setScheduleSignIn, (u) =>
     u.signInOff ? `${u.name} can no longer sign in` : `${u.name} can sign in now. They enter their email on the sign in page to get a link.`,
   )
   // Not memoized: the store updates people in place, so the array can keep its identity
-  const shown = filterPeople(people, q, filter)
+  const shown = filterPeople(people, q, filter, dept)
   const active = people.filter((u) => !u.deactivated)
   const admins = active.filter((u) => isAdmin(u)).length
   return (
@@ -153,7 +175,7 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
       <CardHeader>
         <CardTitle className="text-base">People</CardTitle>
         <CardDescription>
-          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a team shows on the schedule. Titles
+          {active.length} {active.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a schedule team shows on the schedule. Titles
           with director or VP can book anyone.
         </CardDescription>
         <CardAction className="col-span-2 col-start-1 row-start-3 w-full sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:w-56">
@@ -164,7 +186,8 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-3 px-0 sm:px-6">
-        <div role="group" aria-label="Show" className="mx-4 flex w-fit max-w-[calc(100%-2rem)] overflow-x-auto rounded-lg border p-0.5 sm:mx-0">
+        <div className="mx-4 flex flex-wrap items-center gap-2 sm:mx-0">
+        <div role="group" aria-label="Show" className="flex w-fit max-w-full overflow-x-auto rounded-lg border p-0.5">
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -180,12 +203,23 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
             </button>
           ))}
         </div>
+          <SearchSelect aria-label="Department" size="sm" value={dept} onChange={(e) => setDept(e.target.value)} className="w-48">
+            <SearchSelectOption value={ALL_DEPARTMENTS}>All departments</SearchSelectOption>
+            {departments.map((d) => (
+              <SearchSelectOption key={d.id} value={d.id}>
+                {d.name}
+              </SearchSelectOption>
+            ))}
+            <SearchSelectOption value={NO_DEPARTMENT}>No department</SearchSelectOption>
+          </SearchSelect>
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4 sm:pl-2">Person</TableHead>
-              <TableHead>Team</TableHead>
-              <TableHead className="hidden md:table-cell">Holidays</TableHead>
+              <TableHead className="hidden md:table-cell">Department</TableHead>
+              <TableHead>Schedule team</TableHead>
+              <TableHead className="hidden xl:table-cell">Holidays</TableHead>
               <TableHead className="hidden lg:table-cell">Role</TableHead>
               <TableHead className="hidden sm:table-cell">Sign in</TableHead>
               <TableHead className="w-10">
@@ -218,16 +252,19 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
                     </div>
                   </div>
                 </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {deptName(u.departmentId) ?? <span className="text-muted-foreground">None</span>}
+                </TableCell>
                 <TableCell>
                   <SearchSelect
-                    aria-label={`Team for ${u.name}`}
+                    aria-label={`Schedule team for ${u.name}`}
                     size="sm"
                     value={u.teamId ?? NO_TEAM}
                     disabled={!!u.deactivated}
                     onChange={(e) => setTeam.mutate([u.id, { teamId: e.target.value || null }])}
                     className="w-32 sm:w-40"
                   >
-                    <SearchSelectOption value={NO_TEAM}>No team</SearchSelectOption>
+                    <SearchSelectOption value={NO_TEAM}>None</SearchSelectOption>
                     {teams.map((t) => (
                       <SearchSelectOption key={t.id} value={t.id}>
                         {t.name}
@@ -235,7 +272,7 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
                     ))}
                   </SearchSelect>
                 </TableCell>
-                <TableCell className="hidden md:table-cell">{u.holidaySet === 'IN' ? 'India' : 'US'}</TableCell>
+                <TableCell className="hidden xl:table-cell">{u.holidaySet === 'IN' ? 'India' : 'US'}</TableCell>
                 <TableCell className="hidden lg:table-cell">{isAdmin(u) ? <Badge variant="secondary">Admin</Badge> : <span className="text-muted-foreground">Member</span>}</TableCell>
                 <TableCell className="hidden sm:table-cell">
                   {u.id === me ? (
@@ -268,7 +305,7 @@ export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: U
             ))}
             {shown.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
                   {q ? `No one matches ${q}.` : filter === 'all' ? 'No one yet. Add the people you schedule.' : 'No one here.'}
                 </TableCell>
               </TableRow>
@@ -331,8 +368,19 @@ export function TeamDialog({ team, people, onClose }: { team: Team | null; peopl
   )
 }
 
-export function PersonDialog({ person, teams, onClose }: { person: User | null; teams: Team[]; onClose: () => void }) {
+export function PersonDialog({
+  person,
+  teams,
+  departments,
+  onClose,
+}: {
+  person: User | null
+  teams: Team[]
+  departments: Department[]
+  onClose: () => void
+}) {
   const [form, setForm] = useState<NewPersonInput>({
+    departmentId: person?.departmentId ?? null,
     name: person?.name ?? '',
     email: person?.email ?? '',
     title: person?.title ?? '',
@@ -360,7 +408,14 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
           onSubmit={(e) => {
             e.preventDefault()
             if (person) {
-              const details = { name: form.name, title: form.title, teamId: form.teamId, holidaySet: form.holidaySet, region: form.region }
+              const details = {
+                name: form.name,
+                title: form.title,
+                teamId: form.teamId,
+                departmentId: form.departmentId ?? null,
+                holidaySet: form.holidaySet,
+                region: form.region,
+              }
               const email = form.email.trim()
               save.mutate([person.id, details], { onSuccess: () => (needsEmail && email ? saveEmail.mutate([person.id, email], { onSuccess: onClose }) : onClose()) })
             }
@@ -389,11 +444,27 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
               />
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="person-team">Team</Label>
+              <Label htmlFor="person-department">Department</Label>
+              <SearchSelect
+                id="person-department"
+                value={form.departmentId ?? ''}
+                onChange={(e) => setForm({ ...form, departmentId: e.target.value || null })}
+                className="w-full"
+              >
+                <SearchSelectOption value="">No department</SearchSelectOption>
+                {departments.map((d) => (
+                  <SearchSelectOption key={d.id} value={d.id}>
+                    {d.name}
+                  </SearchSelectOption>
+                ))}
+              </SearchSelect>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-team">Schedule team</Label>
               <SearchSelect id="person-team" value={form.teamId ?? ''} onChange={(e) => setForm({ ...form, teamId: e.target.value || null })} className="w-full">
-                <SearchSelectOption value="">No team</SearchSelectOption>
+                <SearchSelectOption value="">No schedule team</SearchSelectOption>
                 {teams.map((t) => (
                   <SearchSelectOption key={t.id} value={t.id}>
                     {t.name}
@@ -401,6 +472,8 @@ export function PersonDialog({ person, teams, onClose }: { person: User | null; 
                 ))}
               </SearchSelect>
             </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="person-holidays">Holidays</Label>
               <SearchSelect
@@ -589,5 +662,113 @@ function LeaveSection({ person, onDone }: { person: User; onDone: () => void }) 
         </div>
       )}
     </section>
+  )
+}
+
+/** The company's departments. People get one in their profile; it grants no access. */
+export function DepartmentsCard({ departments }: { departments: Department[] }) {
+  const [editing, setEditing] = useState<Department | 'new' | null>(null)
+  const move = useAdminAction(moveDepartment)
+  const remove = useAdminAction(removeDepartment, () => 'Department removed')
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Departments</CardTitle>
+        <CardDescription>The group each person works in, like Engineers or Project Managers. Separate from schedule teams, and gives no access.</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
+            Add department
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-0 sm:px-6">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4 sm:pl-2">Department</TableHead>
+              <TableHead className="text-right">People</TableHead>
+              <TableHead className="w-32">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {departments.map((d, i) => (
+              <TableRow key={d.id}>
+                <TableCell className="pl-4 font-medium sm:pl-2">{d.name}</TableCell>
+                <TableCell className="text-right tabular-nums">{d.people}</TableCell>
+                <TableCell className="pr-4 sm:pr-2">
+                  <div className="flex justify-end gap-0.5">
+                    <Button size="icon-sm" variant="ghost" aria-label={`Move ${d.name} up`} disabled={i === 0} onClick={() => move.mutate([d.id, 'up'])}>
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Move ${d.name} down`}
+                      disabled={i === departments.length - 1}
+                      onClick={() => move.mutate([d.id, 'down'])}
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Rename ${d.name}`} onClick={() => setEditing(d)}>
+                      <Pencil />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${d.name}`} disabled={d.people > 0} onClick={() => remove.mutate([d.id])}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+            {departments.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                  No departments yet.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+      {editing && <DepartmentDialog department={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+    </Card>
+  )
+}
+
+function DepartmentDialog({ department, onClose }: { department: Department | null; onClose: () => void }) {
+  const [name, setName] = useState(department?.name ?? '')
+  const save = useAdminAction(
+    (value: string) => (department ? renameDepartment(department.id, value) : addDepartment(value).then(() => undefined)),
+    () => `Saved ${name.trim()}`,
+  )
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{department ? `Rename ${department.name}` : 'Add a department'}</DialogTitle>
+          <DialogDescription>People keep their department when you rename it.</DialogDescription>
+        </DialogHeader>
+        <form
+          id="department-form"
+          className="grid gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save.mutate([name], { onSuccess: onClose })
+          }}
+        >
+          <Label htmlFor="department-name">Name</Label>
+          <Input id="department-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Project Managers" />
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="department-form" disabled={save.isPending}>
+            Save department
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
