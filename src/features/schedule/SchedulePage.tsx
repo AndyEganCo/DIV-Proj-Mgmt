@@ -1,5 +1,5 @@
 import { featureOn } from '@/app/features'
-import { AlertTriangle, CalendarClock, CalendarMinus, ChevronDown, SlidersHorizontal, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpDown, CalendarClock, EyeOff, CalendarMinus, ChevronDown, SlidersHorizontal, CalendarPlus, ChevronLeft, ChevronRight, CopyPlus, GanttChart, Plus, Search, Table2, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -13,6 +13,7 @@ import {
   defaultBookingRange,
   findConflicts,
   getCurrentUser,
+  isAdmin,
   overbookedWeeks,
   overbookingMessage,
   rollup,
@@ -29,13 +30,13 @@ import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
 import { AssignmentSheet, type SheetState } from './AssignmentSheet'
 import { PersonSheet } from './PersonSheet'
-import { useBoardEdits, useMyBookingRights, useMyViewScope, useScheduleBoard } from './hooks'
+import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
 import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES, type RowSize } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
-import { Timeline, type PickedRange, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
+import { Timeline, type PickedRange, type TimelineArrange, type TimelineEditHandlers, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
 
 type View = 'timeline' | 'grid'
@@ -74,6 +75,13 @@ export function SchedulePage() {
   const { data: myScope } = useMyViewScope()
   const [scopePick, setScopePick] = useState<ViewScope | null>(null)
   const [conflictsOnly, setConflictsOnly] = useState(false)
+  // Hiding people is my own view; the order of teams and people is shared and set by admins
+  const [hiddenList, setHiddenList] = useStoredState<string[]>('schedule.hidden', [])
+  const hidden = useMemo(() => new Set(hiddenList), [hiddenList])
+  const [arranging, setArranging] = useState(false)
+  const canReorder = isAdmin(me)
+  const reorderTeams = useReorderTeams()
+  const setMemberOrder = useSetTeamMemberOrder()
   const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
   const [rowSize, setRowSize] = useStoredState<RowSize>('schedule.rowSize', 'comfortable')
@@ -157,6 +165,19 @@ export function SchedulePage() {
       ),
     [setParams],
   )
+  const meOnBoard = !!me && people.some((p) => p.id === me.id)
+  const justMe = !!me && onlyPerson?.id === me.id
+  const toggleJustMe = () => {
+    if (justMe || !me) return showEveryone()
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p)
+        q.set('person', me.id)
+        return q
+      },
+      { replace: true },
+    )
+  }
 
   // What the admin set this person to see by default. They can switch between their choices.
   const scope: ViewScope | null = myScope ? (scopePick && myScope.choices.includes(scopePick) ? scopePick : myScope.scope) : null
@@ -187,18 +208,27 @@ export function SchedulePage() {
         (!q || p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q)) &&
         (!scopeIds || scopeIds.has(p.id)) &&
         (!taskFilter || withTasks.has(p.id)) &&
-        (!conflictsOnly || flagged.has(p.id)),
+        (!conflictsOnly || flagged.has(p.id)) &&
+        (arranging || !!onlyPerson || !hidden.has(p.id)),
     )
-  }, [people, onlyPerson, search, teamId, scopeIds, projectId, workType, visibleTasks, conflictsOnly, conflicts])
+  }, [people, onlyPerson, search, teamId, scopeIds, projectId, workType, visibleTasks, conflictsOnly, conflicts, arranging, hidden])
+  const hiddenCount = useMemo(() => people.filter((p) => hidden.has(p.id)).length, [people, hidden])
 
   const teamGroups = useMemo(() => {
     if (!board) return []
-    const teams = [...board.teams.map((t) => ({ id: t.id, title: t.name, focus: t.focus, leadId: t.leadId })), { id: OTHER, title: 'Not on a team', focus: '', leadId: null }]
+    const teams = [
+      ...board.teams.map((t) => ({ id: t.id, title: t.name, focus: t.focus, leadId: t.leadId, order: t.memberOrder ?? [] })),
+      { id: OTHER, title: 'Not on a team', focus: '', leadId: null, order: [] as string[] },
+    ]
     return teams
       .map((t) => {
+        const rank = (id: string) => {
+          const i = t.order.indexOf(id)
+          return i === -1 ? Infinity : i
+        }
         const members = visiblePeople
           .filter((p) => (t.id === OTHER ? !p.teamId : p.teamId === t.id))
-          .sort((a, b) => (a.id === t.leadId ? -1 : b.id === t.leadId ? 1 : a.name.localeCompare(b.name)))
+          .sort((a, b) => rank(a.id) - rank(b.id) || (a.id === t.leadId ? -1 : b.id === t.leadId ? 1 : a.name.localeCompare(b.name)))
         return { ...t, members, util: rollup(members.map((m) => util.get(m.id)).filter((u): u is Utilization => !!u)) }
       })
       .filter((t) => t.members.length)
@@ -212,9 +242,11 @@ export function SchedulePage() {
       title: t.title,
       subtitle: t.focus || undefined,
       badge: <UtilPill util={t.util} showOpen className="ml-1" />,
+      movable: t.id !== OTHER,
       rows: t.members.map((p) => ({
         id: p.id,
         user: p,
+        hidden: hidden.has(p.id),
         subtitle: p.id === t.leadId ? (p.title ? `${p.title}, team lead` : 'Team lead') : p.title || undefined,
         meta: <UtilPill util={util.get(p.id)} />,
         highlight: p.id === me?.id,
@@ -244,7 +276,7 @@ export function SchedulePage() {
           })),
       })),
     }))
-  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit])
+  }, [board, teamGroups, util, visibleTasks, colorBy, flags, today, me, canEdit, hidden])
 
   // ---------- Grid ----------
   const tableGroups = useMemo<TableGroup[]>(() => {
@@ -420,6 +452,28 @@ export function SchedulePage() {
     }
   }, [board, byId, edits, create, canEdit, me])
 
+  const arrange = useMemo<TimelineArrange | undefined>(() => {
+    if (!arranging || !board) return undefined
+    const toggle = (id: string) => setHiddenList((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
+    if (!canReorder) return { onToggleHidden: toggle }
+    return {
+      onToggleHidden: toggle,
+      // Filters can leave teams or people off screen: they keep their places
+      onReorderGroups: (ids) => reorderTeams.mutate(fillSlots(board.teams.map((t) => t.id), ids)),
+      onReorderRows: (teamId, ids) => {
+        const team = board.teams.find((t) => t.id === teamId)
+        if (!team) return
+        const order = team.memberOrder ?? []
+        const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : Infinity)
+        const all = board.people
+          .filter((p) => p.teamId === teamId)
+          .sort((a, b) => rank(a.id) - rank(b.id) || (a.id === team.leadId ? -1 : b.id === team.leadId ? 1 : a.name.localeCompare(b.name)))
+          .map((p) => p.id)
+        setMemberOrder.mutate({ teamId, ids: fillSlots(all, ids) })
+      },
+    }
+  }, [arranging, board, canReorder, setHiddenList, reorderTeams, setMemberOrder])
+
   const copyForward = (ids: string[]) => {
     edits.copyForward(ids).then(() => setSelected(new Set()), () => undefined)
   }
@@ -496,6 +550,18 @@ export function SchedulePage() {
         <Button variant="outline" size="sm" className="h-9" onClick={goToday}>
           <CalendarClock /> Today
         </Button>
+        {view === 'timeline' && (
+          <Button
+            variant={arranging ? 'secondary' : 'outline'}
+            size="sm"
+            className="h-9"
+            aria-pressed={arranging}
+            onClick={() => setArranging(!arranging)}
+            title={canReorder ? 'Reorder teams and people, hide people' : 'Hide people on your schedule'}
+          >
+            <ArrowUpDown /> <span className="max-sm:sr-only">Arrange</span>
+          </Button>
+        )}
         <Segmented
           label="View"
           value={view}
@@ -510,6 +576,19 @@ export function SchedulePage() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
           </div>
+          {meOnBoard && (
+            <Button
+              size="icon"
+              variant={justMe ? 'secondary' : 'outline'}
+              className={cn('size-9 shrink-0', justMe && 'border-div-blue text-div-blue-deep dark:text-div-blue')}
+              aria-pressed={justMe}
+              aria-label="Just me"
+              title={justMe ? 'Show everyone' : 'Show just me'}
+              onClick={toggleJustMe}
+            >
+              <UserRound />
+            </Button>
+          )}
           <Button variant={activeFilters ? 'secondary' : 'outline'} onClick={() => setControlsOpen(true)} aria-label={activeFilters ? `Filters, ${activeFilters} on` : 'Filters'}>
             <SlidersHorizontal /> <span className="max-sm:sr-only">Filters</span>
             {activeFilters > 0 && (
@@ -521,8 +600,31 @@ export function SchedulePage() {
         </div>
       </div>
 
-      {(onlyPerson || selected.size > 0) && (
+      {arranging && view === 'timeline' && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2 text-sm" role="status">
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            {canReorder
+              ? 'Drag the handles to reorder teams and people for everyone. The eye hides a person on your screen only.'
+              : 'The eye hides a person on your screen only. Admins set the order of teams and people.'}
+          </p>
+          {hiddenCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setHiddenList([])}>
+              Show all {hiddenCount}
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => setArranging(false)}>
+            Done
+          </Button>
+        </div>
+      )}
+
+      {(onlyPerson || selected.size > 0 || (hiddenCount > 0 && !arranging)) && (
         <div className="flex flex-wrap items-center gap-2">
+          {hiddenCount > 0 && !arranging && view === 'timeline' && (
+            <Button variant="ghost" size="sm" onClick={() => setArranging(true)} aria-label={`${hiddenCount} hidden. Show or change`}>
+              <EyeOff /> {hiddenCount} hidden
+            </Button>
+          )}
           {onlyPerson && (
             <Button variant="secondary" size="sm" onClick={showEveryone} aria-label={`Showing only ${onlyPerson.name}. Show everyone`}>
               <UserRound /> Only {onlyPerson.name} <X />
@@ -731,6 +833,7 @@ export function SchedulePage() {
           onPick={pick}
           onOpenPerson={setPersonOpen}
           rowSize={rowSize}
+          arrange={arrange}
           picked={picked ?? (focus ? { start: focus.start, end: focus.end, sprint: focus.start } : null)}
         />
       ) : (
@@ -791,4 +894,11 @@ export function SchedulePage() {
       <TimeOffDialog draft={timeOff} people={timeOffPeople} onClose={() => setTimeOff(null)} />
     </div>
   )
+}
+
+/** Puts the items shown, in their new order, back into the full list in the places they held */
+export function fillSlots(all: string[], shown: string[]): string[] {
+  const set = new Set(shown)
+  const queue = [...shown]
+  return all.map((id) => (set.has(id) ? (queue.shift() ?? id) : id))
 }

@@ -1,5 +1,5 @@
 import { addDays, eachMonthOfInterval, parseISO } from 'date-fns'
-import { AlertTriangle, ChevronDown, GripVertical, MapPin, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Eye, EyeOff, GripVertical, MapPin, Plus } from 'lucide-react'
 import {
   Fragment,
   memo,
@@ -20,7 +20,20 @@ import { resizeRange, shiftRange } from '@/data/api'
 import type { ISODate, Sprint, User } from '@/data/types'
 import { formatDate, isoDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { clampDayPx, dayOffset, headerMode, LANE_GAP, nearestScale, packLanes, ROW_PAD, rowHeight, rowSizeOf, spanPx, zoomFromDrag, type RowSize } from './layout'
+import {
+  clampDayPx,
+  dayOffset,
+  headerMode,
+  LANE_GAP,
+  nearestScale,
+  packLanes,
+  ROW_PAD,
+  rowHeight,
+  rowSizeOf,
+  spanPx,
+  zoomFromDrag,
+  type RowSize,
+} from './layout'
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
@@ -68,6 +81,8 @@ export interface TimelineRow {
   items: TimelineItem[]
   off: TimelineOff[]
   highlight?: boolean
+  /** Hidden on my view, shown dimmed while arranging */
+  hidden?: boolean
 }
 
 export interface TimelineGroup {
@@ -77,6 +92,32 @@ export interface TimelineGroup {
   /** Rollup on the group header */
   badge?: ReactNode
   rows: TimelineRow[]
+  /** Can be dragged to another place (not the catch all group) */
+  movable?: boolean
+}
+
+/** Arrange mode: drag handles to reorder teams and people, an eye button to hide people on my view */
+export interface TimelineArrange {
+  /** New order of the groups on screen. Leave out when the person may not reorder. */
+  onReorderGroups?: (ids: string[]) => void
+  /** New order of the rows on screen in one group */
+  onReorderRows?: (groupId: string, ids: string[]) => void
+  onToggleHidden: (userId: string) => void
+}
+
+type ReorderDrag = {
+  kind: 'group' | 'row'
+  groupId: string
+  id: string
+  ids: string[]
+  to: number
+  line: number
+}
+
+function moveTo(ids: string[], id: string, to: number) {
+  const rest = ids.filter((x) => x !== id)
+  rest.splice(Math.max(0, Math.min(to, rest.length)), 0, id)
+  return rest
 }
 
 export type DragMode = 'move' | 'start' | 'end'
@@ -149,12 +190,17 @@ const Row = memo(function Row({
   onSelect,
   edit,
   onOpenPerson,
+  grip,
+  hideButton,
 }: {
   row: TimelineRow
   geo: Geometry
   onSelect: (id: string) => void
   edit?: TimelineEditHandlers
   onOpenPerson?: (userId: string) => void
+  /** Arrange mode: drag handle and hide button in the name column */
+  grip?: ReactNode
+  hideButton?: ReactNode
 }) {
   const { dayPx } = geo
   const { lanes, count } = packLanes(row.items)
@@ -163,7 +209,11 @@ const Row = memo(function Row({
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
   const justDragged = useRef(false)
-  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
+  const hold = useRef<{
+    timer: ReturnType<typeof setTimeout>
+    x: number
+    y: number
+  } | null>(null)
   const dragEdit = edit && (edit.canDrag?.(row.user.id) ?? true) ? edit : undefined
   const createEdit = edit && (edit.canCreate?.(row.user.id) ?? true) ? edit : undefined
 
@@ -206,7 +256,14 @@ const Row = memo(function Row({
             // the pointer may already be gone
           }
           navigator.vibrate?.(10)
-          setDrag({ id: item.id, mode, originX: x, days: 0, moved: false, touch: true })
+          setDrag({
+            id: item.id,
+            mode,
+            originX: x,
+            days: 0,
+            moved: false,
+            touch: true,
+          })
         }, HOLD_MS),
       }
       return
@@ -244,18 +301,25 @@ const Row = memo(function Row({
   const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
 
   return (
-    <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row">
+    <div
+      className={cn('flex border-b last:border-b-0', row.highlight && 'bg-muted/40')}
+      data-testid="schedule-row"
+      data-reorder-row={row.id}
+    >
       <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
+        {grip}
         {onOpenPerson ? (
           <button
             type="button"
             onClick={() => onOpenPerson(row.user.id)}
             aria-label={`Open ${row.user.name}`}
-            className="-mx-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue"
+            className={cn('-mx-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue', row.hidden && 'opacity-50')}
           >
             <UserAvatar user={row.user} className="size-7" />
             <div className="hidden min-w-0 flex-1 sm:block">
-              <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>{row.user.name}</div>
+              <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>
+                {row.user.name}
+              </div>
               {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
             </div>
           </button>
@@ -263,16 +327,23 @@ const Row = memo(function Row({
           <>
             <UserAvatar user={row.user} className="size-7" />
             <div className="hidden min-w-0 flex-1 sm:block">
-              <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>{row.user.name}</div>
+              <div className="truncate font-semibold" style={{ fontSize: Math.max(14, textPx + 1) }}>
+                {row.user.name}
+              </div>
               {row.subtitle && <div className="truncate text-xs text-muted-foreground">{row.subtitle}</div>}
             </div>
           </>
         )}
-        {row.meta && <div className="hidden shrink-0 sm:block">{row.meta}</div>}
+        {row.meta && !hideButton && <div className="hidden shrink-0 sm:block">{row.meta}</div>}
+        {hideButton}
       </div>
       <div
-        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell')}
-        style={{ ...trackBackground(geo.start, dayPx), width: geo.days * dayPx, height }}
+        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell', row.hidden && 'opacity-40')}
+        style={{
+          ...trackBackground(geo.start, dayPx),
+          width: geo.days * dayPx,
+          height,
+        }}
         data-testid="schedule-track"
         onClick={(e) => {
           if (!createEdit || (e.target as Element).closest('button')) return
@@ -294,7 +365,13 @@ const Row = memo(function Row({
           return (
             <Tag
               key={t.id}
-              {...(t.onOpen ? { type: 'button' as const, onClick: t.onOpen, 'aria-label': `${title}. Change or remove` } : {})}
+              {...(t.onOpen
+                ? {
+                    type: 'button' as const,
+                    onClick: t.onOpen,
+                    'aria-label': `${title}. Change or remove`,
+                  }
+                : {})}
               title={title}
               className={cn(
                 'absolute inset-y-1 flex items-start overflow-hidden rounded-md border border-dashed border-muted-foreground/30 px-1 pt-0.5 text-left',
@@ -302,7 +379,11 @@ const Row = memo(function Row({
               )}
               style={{ ...OFF_BG, left, width }}
             >
-              {width >= 44 && <span className="truncate font-semibold tracking-wide text-muted-foreground uppercase" style={{ fontSize: textPx - 2 }}>{t.label}</span>}
+              {width >= 44 && (
+                <span className="truncate font-semibold tracking-wide text-muted-foreground uppercase" style={{ fontSize: textPx - 2 }}>
+                  {t.label}
+                </span>
+              )}
             </Tag>
           )
         })}
@@ -331,17 +412,22 @@ const Row = memo(function Row({
                   <div
                     aria-hidden
                     className="pointer-events-none absolute rounded-full border-2 border-dashed border-muted-foreground/40"
-                    style={{ ...spanPx(geo.start, geo.days, item.start, item.end, dayPx), top, height: LANE_PX }}
+                    style={{
+                      ...spanPx(geo.start, geo.days, item.start, item.end, dayPx),
+                      top,
+                      height: LANE_PX,
+                    }}
                   />
                   <div
                     role="status"
                     className={cn(
                       'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-md',
                       warning ? 'bg-div-red text-white' : 'bg-div-navy text-white dark:bg-white dark:text-div-navy',
+                      drag?.mode === 'end' && '-translate-x-full',
                     )}
                     style={{
-                      // Dragging the end: just past that edge. Otherwise at the start, kept in view when the bar starts off screen.
-                      left: drag?.mode === 'end' ? left + width + 4 : Math.max(left + 1, geo.viewLeft + 24),
+                      // Above the bar. Dragging the end: right aligned to that edge. Otherwise at the start, kept in view when the bar starts off screen.
+                      left: drag?.mode === 'end' ? Math.max(left + width - 1, geo.viewLeft + 160) : Math.max(left + 1, geo.viewLeft + 24),
                       top: Math.max(0, top - 4),
                     }}
                   >
@@ -434,10 +520,37 @@ export interface PickedRange {
 }
 
 /** A header cell. With onPick it is a button that shows capacity for its day, week or sprint. */
-function PickCell({ onPick, label, className, style, children }: { onPick?: () => void; label: string; className: string; style: CSSProperties; children: ReactNode }) {
-  if (!onPick) return <div className={className} style={style}>{children}</div>
+function PickCell({
+  onPick,
+  label,
+  className,
+  style,
+  children,
+}: {
+  onPick?: () => void
+  label: string
+  className: string
+  style: CSSProperties
+  children: ReactNode
+}) {
+  if (!onPick)
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    )
   return (
-    <button type="button" onClick={onPick} aria-label={label} title={label} className={cn(className, 'cursor-pointer hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue focus-visible:outline-none focus-visible:ring-inset')} style={style}>
+    <button
+      type="button"
+      onClick={onPick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        className,
+        'cursor-pointer hover:bg-accent focus-visible:ring-2 focus-visible:ring-div-blue focus-visible:outline-none focus-visible:ring-inset',
+      )}
+      style={style}
+    >
       {children}
     </button>
   )
@@ -481,12 +594,20 @@ function Header({
     return { ...s, left, width: w, current, focused }
   })
   const end = isoDate(addDays(parseISO(start), days - 1))
-  const months = eachMonthOfInterval({ start: parseISO(start), end: parseISO(end) }).map((m) => {
+  const months = eachMonthOfInterval({
+    start: parseISO(start),
+    end: parseISO(end),
+  }).map((m) => {
     const ms = isoDate(m)
     const from = Math.max(0, dayOffset(start, ms))
     const nextMonth = isoDate(new Date(m.getFullYear(), m.getMonth() + 1, 1))
     const to = Math.min(days, dayOffset(start, nextMonth))
-    return { key: ms, label: formatDate(ms, dayPx >= 3 ? 'MMMM yyyy' : 'MMM yy'), left: from * dayPx, width: (to - from) * dayPx }
+    return {
+      key: ms,
+      label: formatDate(ms, dayPx >= 3 ? 'MMMM yyyy' : 'MMM yy'),
+      left: from * dayPx,
+      width: (to - from) * dayPx,
+    }
   })
   const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => isoDate(addDays(parseISO(start), i * 7)))
 
@@ -496,41 +617,41 @@ function Header({
     <div className="sticky top-0 z-20 border-b bg-card">
       {/* The zoom divider: the line between the names and the timeline */}
       <div className="pointer-events-none sticky left-0 z-40 h-0 w-(--name-w)">
-      <div
-        role="slider"
-        aria-label="Zoom the timeline. Drag right for wider days, left for tighter."
-        aria-valuemin={2}
-        aria-valuemax={72}
-        aria-valuenow={Math.round(dayPx)}
-        aria-valuetext={zoomLabel}
-        tabIndex={0}
-        onPointerDown={onZoomDrag}
-        onKeyDown={onZoomKey}
-        data-testid="zoom-divider"
-        className={cn(
-          'group/zoom pointer-events-auto absolute top-0 right-0 flex h-[3.75rem] w-4 translate-x-1/2 cursor-col-resize touch-none items-center justify-center outline-none',
-        )}
-      >
-        <span
+        <div
+          role="slider"
+          aria-label="Zoom the timeline. Drag right for wider days, left for tighter."
+          aria-valuemin={2}
+          aria-valuemax={72}
+          aria-valuenow={Math.round(dayPx)}
+          aria-valuetext={zoomLabel}
+          tabIndex={0}
+          onPointerDown={onZoomDrag}
+          onKeyDown={onZoomKey}
+          data-testid="zoom-divider"
           className={cn(
-            'h-full w-0.5 bg-border transition-colors group-hover/zoom:bg-div-blue group-focus-visible/zoom:bg-div-blue',
-            dragging && 'bg-div-blue',
-          )}
-        />
-        <span
-          className={cn(
-            'absolute flex h-7 w-3.5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition group-hover/zoom:border-div-blue group-hover/zoom:text-div-blue-deep dark:group-hover/zoom:text-div-blue',
-            dragging && 'border-div-blue text-div-blue-deep dark:text-div-blue',
+            'group/zoom pointer-events-auto absolute top-0 right-0 flex h-[3.75rem] w-4 translate-x-1/2 cursor-col-resize touch-none items-center justify-center outline-none',
           )}
         >
-          <GripVertical className="size-3" />
-        </span>
-        {dragging && (
-          <span className="absolute top-full mt-1 rounded-full bg-div-navy px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white shadow-md dark:bg-white dark:text-div-navy">
-            {zoomLabel}
+          <span
+            className={cn(
+              'h-full w-0.5 bg-border transition-colors group-hover/zoom:bg-div-blue group-focus-visible/zoom:bg-div-blue',
+              dragging && 'bg-div-blue',
+            )}
+          />
+          <span
+            className={cn(
+              'absolute flex h-7 w-3.5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition group-hover/zoom:border-div-blue group-hover/zoom:text-div-blue-deep dark:group-hover/zoom:text-div-blue',
+              dragging && 'border-div-blue text-div-blue-deep dark:text-div-blue',
+            )}
+          >
+            <GripVertical className="size-3" />
           </span>
-        )}
-      </div>
+          {dragging && (
+            <span className="absolute top-full mt-1 rounded-full bg-div-navy px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white shadow-md dark:bg-white dark:text-div-navy">
+              {zoomLabel}
+            </span>
+          )}
+        </div>
       </div>
       <div className="flex h-8 border-b">
         <div className="sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center border-r bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3">
@@ -670,6 +791,7 @@ export function Timeline({
   picked,
   onOpenPerson,
   rowSize,
+  arrange,
 }: {
   start: ISODate
   days: number
@@ -693,6 +815,8 @@ export function Timeline({
   onOpenPerson?: (userId: string) => void
   /** Vertical zoom: bar height and text size */
   rowSize?: RowSize
+  /** Arrange mode */
+  arrange?: TimelineArrange
 }) {
   const [viewLeft, setViewLeft] = useState(0)
   const { lanePx, textPx } = rowSizeOf(rowSize)
@@ -713,10 +837,103 @@ export function Timeline({
       el.removeEventListener('scroll', onScroll)
     }
   }, [scrollerRef])
+  // ---------- Arrange: drag handles reorder teams and people ----------
+  const listRef = useRef<HTMLDivElement>(null)
+  const [reorder, setReorder] = useState<ReorderDrag | null>(null)
+  const siblings = (kind: ReorderDrag['kind'], groupId: string) => {
+    const box = listRef.current
+    if (!box) return []
+    const sel = kind === 'group' ? '[data-reorder-group]' : `section[data-group-id="${CSS.escape(groupId)}"] [data-reorder-row]`
+    return [...box.querySelectorAll<HTMLElement>(sel)]
+  }
+  const targetAt = (kind: ReorderDrag['kind'], groupId: string, id: string, y: number) => {
+    const box = listRef.current
+    const els = siblings(kind, groupId)
+    if (!box || !els.length) return null
+    const top = box.getBoundingClientRect().top
+    const others = els.filter((el) => (kind === 'group' ? el.dataset.reorderGroup : el.dataset.reorderRow) !== id)
+    let to = 0
+    for (const el of others) {
+      const r = el.getBoundingClientRect()
+      if (y > r.top + r.height / 2) to++
+    }
+    const ref = others[to] ?? others[others.length - 1]
+    const r = ref?.getBoundingClientRect()
+    const line = !r ? 0 : to < others.length ? r.top - top : r.bottom - top
+    return { to, line }
+  }
+  const startReorder = (e: ReactPointerEvent, kind: ReorderDrag['kind'], groupId: string, id: string, ids: string[]) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    try {
+      ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    } catch {
+      // test DOMs
+    }
+    const t = targetAt(kind, groupId, id, e.clientY)
+    setReorder({
+      kind,
+      groupId,
+      id,
+      ids,
+      to: t?.to ?? ids.indexOf(id),
+      line: t?.line ?? 0,
+    })
+  }
+  const moveReorder = (e: ReactPointerEvent) => {
+    if (!reorder) return
+    const t = targetAt(reorder.kind, reorder.groupId, reorder.id, e.clientY)
+    if (t && (t.to !== reorder.to || t.line !== reorder.line)) setReorder({ ...reorder, ...t })
+  }
+  const commitReorder = (kind: ReorderDrag['kind'], groupId: string, ids: string[], id: string, to: number) => {
+    const next = moveTo(ids, id, to)
+    if (next.join() === ids.join()) return
+    if (kind === 'group') arrange?.onReorderGroups?.(next)
+    else arrange?.onReorderRows?.(groupId, next)
+  }
+  const endReorder = () => {
+    if (!reorder) return
+    commitReorder(reorder.kind, reorder.groupId, reorder.ids, reorder.id, reorder.to)
+    setReorder(null)
+  }
+  const gripFor = (kind: ReorderDrag['kind'], groupId: string, id: string, ids: string[], name: string) => (
+    <button
+      type="button"
+      aria-label={`Move ${name}. Drag, or use the up and down arrow keys`}
+      title="Drag to reorder"
+      className={cn(
+        '-ml-1 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-div-blue active:cursor-grabbing',
+        reorder?.id === id && 'bg-accent text-foreground',
+      )}
+      onPointerDown={(e) => startReorder(e, kind, groupId, id, ids)}
+      onPointerMove={moveReorder}
+      onPointerUp={endReorder}
+      onPointerCancel={() => setReorder(null)}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        const i = ids.indexOf(id)
+        if (e.key === 'ArrowUp' && i > 0) {
+          e.preventDefault()
+          commitReorder(kind, groupId, ids, id, i - 1)
+        } else if (e.key === 'ArrowDown' && i < ids.length - 1) {
+          e.preventDefault()
+          commitReorder(kind, groupId, ids, id, i + 1)
+        }
+      }}
+    >
+      <GripVertical className="size-4" />
+    </button>
+  )
+  const movableGroups = groups.filter((g) => g.movable).map((g) => g.id)
+
   const width = days * dayPx
   const todayIdx = dayOffset(start, today)
   const showToday = todayIdx >= 0 && todayIdx < days
-  const sprintLines = sprints.map((s) => ({ id: s.id, left: spanPx(start, days, s.start, s.start, dayPx).left }))
+  const sprintLines = sprints.map((s) => ({
+    id: s.id,
+    left: spanPx(start, days, s.start, s.start, dayPx).left,
+  }))
   const [zooming, setZooming] = useState(false)
   const scale = nearestScale(dayPx)
   const zoomLabel = `${scale.label} view`
@@ -846,31 +1063,79 @@ export function Timeline({
       }}
     >
       <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
-        <Header geo={geo} sprints={sprints} focus={focus} nameLabel={nameLabel} onZoomDrag={onZoomDrag} onLineDrag={onLineDrag} onZoomKey={onZoomKey} zoomLabel={zoomLabel} dragging={zooming} onPick={onPick} picked={picked} />
+        <Header
+          geo={geo}
+          sprints={sprints}
+          focus={focus}
+          nameLabel={nameLabel}
+          onZoomDrag={onZoomDrag}
+          onLineDrag={onLineDrag}
+          onZoomKey={onZoomKey}
+          zoomLabel={zoomLabel}
+          dragging={zooming}
+          onPick={onPick}
+          picked={picked}
+        />
         <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
 
-        <div className="relative">
+        <div className="relative" ref={listRef}>
+          {reorder && (
+            <div aria-hidden className="pointer-events-none sticky left-0 z-30 h-0 w-(--name-w)">
+              <div className="absolute inset-x-1 h-0.5 -translate-y-px rounded-full bg-div-blue" style={{ top: reorder.line }} />
+            </div>
+          )}
           {groups.map((g) => {
             const isCollapsed = collapsed.has(g.id)
+            const rowIds = g.rows.map((r) => r.id)
+            const canMoveRows = !!arrange?.onReorderRows && g.movable && g.rows.length > 1
             return (
-              <section key={g.id} aria-label={g.title}>
+              <section key={g.id} aria-label={g.title} data-group-id={g.id} {...(g.movable && arrange?.onReorderGroups ? { 'data-reorder-group': g.id } : {})}>
                 <div className="flex border-b bg-muted/60">
-                  <button
-                    type="button"
-                    onClick={() => onToggleGroup(g.id)}
-                    aria-expanded={!isCollapsed}
-                    className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center gap-2 px-2 py-1.5 text-left sm:px-3"
-                  >
-                    <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isCollapsed && '-rotate-90')} />
-                    <span className="font-display text-sm font-bold whitespace-nowrap text-div-navy dark:text-white">{g.title}</span>
-                    <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
-                      {g.rows.length} {g.rows.length === 1 ? 'person' : 'people'}
-                      {g.subtitle ? ` · ${g.subtitle}` : ''}
-                    </span>
-                    {g.badge}
-                  </button>
+                  <div className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center">
+                    {arrange?.onReorderGroups && g.movable && movableGroups.length > 1 && (
+                      <div className="flex items-center pl-2 sm:pl-3">{gripFor('group', '', g.id, movableGroups, g.title)}</div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onToggleGroup(g.id)}
+                      aria-expanded={!isCollapsed}
+                      className="flex w-max items-center gap-2 px-2 py-1.5 text-left sm:px-3"
+                    >
+                      <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', isCollapsed && '-rotate-90')} />
+                      <span className="font-display text-sm font-bold whitespace-nowrap text-div-navy dark:text-white">{g.title}</span>
+                      <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
+                        {g.rows.length} {g.rows.length === 1 ? 'person' : 'people'}
+                        {g.subtitle ? ` · ${g.subtitle}` : ''}
+                      </span>
+                      {g.badge}
+                    </button>
+                  </div>
                 </div>
-                {!isCollapsed && g.rows.map((row) => <Row key={row.id} row={row} geo={geo} onSelect={onSelect} edit={edit} onOpenPerson={onOpenPerson} />)}
+                {!isCollapsed &&
+                  g.rows.map((row) => (
+                    <Row
+                      key={row.id}
+                      row={row}
+                      geo={geo}
+                      onSelect={onSelect}
+                      edit={arrange ? undefined : edit}
+                      onOpenPerson={onOpenPerson}
+                      grip={canMoveRows ? gripFor('row', g.id, row.id, rowIds, row.user.name) : undefined}
+                      hideButton={
+                        arrange ? (
+                          <button
+                            type="button"
+                            onClick={() => arrange.onToggleHidden(row.user.id)}
+                            aria-label={row.hidden ? `Show ${row.user.name}` : `Hide ${row.user.name}`}
+                            title={row.hidden ? 'Show on my schedule' : 'Hide on my schedule'}
+                            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-div-blue"
+                          >
+                            {row.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                          </button>
+                        ) : undefined
+                      }
+                    />
+                  ))}
               </section>
             )
           })}
@@ -879,12 +1144,7 @@ export function Timeline({
             {sprintLines.map((s) => (
               <div key={s.id} className="absolute inset-y-0 w-px bg-div-blue/25" style={{ left: s.left }} />
             ))}
-            {focus && (
-              <div
-                className="absolute inset-y-0 border-x-2 border-foreground/15"
-                style={spanPx(start, days, focus.start, focus.end, dayPx)}
-              />
-            )}
+            {focus && <div className="absolute inset-y-0 border-x-2 border-foreground/15" style={spanPx(start, days, focus.start, focus.end, dayPx)} />}
             {picked && !picked.sprint && (
               <div
                 data-testid="picked-range"
