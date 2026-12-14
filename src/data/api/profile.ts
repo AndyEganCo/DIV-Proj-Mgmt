@@ -3,6 +3,7 @@ import { downloadAvatar, removeAvatar, uploadAvatar } from '../cloud/avatars'
 import { cloudConfigured } from '../cloud/sync'
 import { latency, read, write } from '../store'
 import type { Id, Region, User } from '../types'
+import { dataUrlToBlob } from './attachments'
 import { getCurrentUser, isAdmin, requireCurrentUser } from './session'
 
 /**
@@ -87,7 +88,8 @@ export async function setProfilePhoto(id: Id, file: Blob): Promise<User> {
   const old = read().users.find((u) => u.id === id)?.photoPath ?? null
   let path = dataUrl
   if (cloud) {
-    const blob = await (await fetch(dataUrl)).blob()
+    // Not fetch(dataUrl): the site's CSP (connect-src) blocks data: URLs, which broke uploads
+    const blob = dataUrlToBlob(dataUrl)
     path = await uploadAvatar(id, blob)
   }
   const user = write((db) => {
