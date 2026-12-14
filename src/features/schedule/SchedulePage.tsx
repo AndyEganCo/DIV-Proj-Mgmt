@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   defaultBookingRange,
   findConflicts,
+  isNoTravel,
   getCurrentUser,
   isAdmin,
   overbookedWeeks,
@@ -281,6 +282,7 @@ export function SchedulePage() {
             start: a.start,
             end: a.end,
             label: a.title,
+            noTravel: isNoTravel(a),
             color:
               colorBy === 'plain'
                 ? 'var(--schedule-bar)'

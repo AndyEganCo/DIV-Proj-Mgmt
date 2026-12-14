@@ -2,7 +2,7 @@ import { addDays, differenceInCalendarDays, isWeekend, parseISO, startOfWeek } f
 import { isoDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
-import { memberSpan, ROLE_VIEW } from './scheduleMath'
+import { loadBookings, memberSpan, ROLE_VIEW } from './scheduleMath'
 import { personScheduleMode, projectTeamDepartments } from './departments'
 
 /**
@@ -91,7 +91,7 @@ export function timeOffFor(user: Pick<User, 'id' | 'holidaySet'>, timeOff: TimeO
 export function computeWeekLoad(
   user: Pick<User, 'id' | 'holidaySet'>,
   weekStart: ISODate,
-  assignments: Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'>[],
+  assignments: (Pick<Assignment, 'userId' | 'start' | 'end' | 'allocation'> & { title?: string; projectId?: Id | null })[],
   timeOff: TimeOff[],
 ): WeekLoad {
   const monday = weekStartOf(weekStart)
@@ -99,7 +99,7 @@ export function computeWeekLoad(
   const off = timeOffFor(user, timeOff)
   const isOff = (d: ISODate) => off.some((t) => t.start <= d && d <= t.end)
   const working = days.filter((d) => !isOff(d))
-  const mine = assignments.filter((a) => a.userId === user.id)
+  const mine = loadBookings(assignments).filter((a) => a.userId === user.id)
   let booked = 0
   for (const d of working) {
     for (const a of mine) if (a.start <= d && d <= a.end) booked += a.allocation / 100
