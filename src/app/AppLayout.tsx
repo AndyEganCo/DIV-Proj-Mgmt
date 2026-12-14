@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 import { useNewConversionCount } from '@/features/new-projects/hooks'
 import { featureOn, homePath } from './features'
 import { navItems } from './nav'
+import { TopBar } from './TopBar'
 import { isBeta } from '@/lib/edition'
 
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
@@ -101,13 +102,108 @@ export function AppLayout() {
   // Signed out mid render (Switch person): RequireAuth sends them to sign in next
   if (!user) return null
 
+  const actions = (
+    <>
+      {featureOn('notifications') && <NotificationBell />}
+      <NewIssueButton compact className={isBeta() ? undefined : 'max-md:hidden'} />
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Toggle dark mode"
+        onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
+      >
+        {resolved === 'dark' ? <Sun /> : <Moon />}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="flex items-center gap-2 rounded-full p-1 hover:bg-muted sm:pr-3" aria-label="Account">
+            <UserAvatar user={user} className={isBeta() ? 'ring-1 ring-white/40' : undefined} />
+            <span className="hidden text-sm font-medium sm:inline">{user.name}</span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel>
+            <div>{user.name}</div>
+            <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {featureOn('demoTools') && (
+            <DropdownMenuItem onClick={() => navigate('/tracker')}>
+              <ListChecks /> Open the issue tracker
+            </DropdownMenuItem>
+          )}
+          {featureOn('calendarSync') && (
+            <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
+              <CalendarPlus /> My calendars
+            </DropdownMenuItem>
+          )}
+          {featureOn('demoTools') && (
+            <DropdownMenuItem
+              onClick={async () => {
+                await signOut()
+                navigate('/sign-in')
+              }}
+            >
+              <LogOut /> Switch person
+            </DropdownMenuItem>
+          )}
+          {cloudConfigured() && (
+            <DropdownMenuItem onClick={() => void cloudSignOut()}>
+              <LogOut /> Sign out
+            </DropdownMenuItem>
+          )}
+          {canInstall && (
+            <DropdownMenuItem
+              onClick={async () => {
+                if (await promptInstall()) toast.success('Project Hub is on your home screen')
+              }}
+            >
+              <Download /> Install app
+            </DropdownMenuItem>
+          )}
+          {featureOn('demoTools') && (
+            <DropdownMenuItem
+              onClick={() => {
+                resetDemo()
+                toast.success('Demo data reset')
+              }}
+            >
+              <RotateCcw /> Reset demo data
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+  const main = (
+    <main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8 print:p-0">
+      <DarkModeSuggestion />
+      <Outlet />
+    </main>
+  )
+  const newIssueDialog = <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={projectMatch?.params.projectId} />
+
+  // The beta has few screens, so it uses a top bar with a hamburger on phones instead of the side nav
+  if (isBeta()) {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <TopBar actions={actions} />
+        <main className="mx-auto w-full max-w-screen-2xl min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0">
+          <DarkModeSuggestion />
+          <Outlet />
+        </main>
+        {newIssueDialog}
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-dvh">
       <aside data-print="hide" className="bg-sidebar sticky top-0 hidden h-dvh w-64 shrink-0 flex-col md:flex">
         <Brand />
         <div className="h-3" />
         <SideNav />
-        <div className="border-t border-sidebar-border px-5 py-3 text-xs text-white/40">{isBeta() ? 'Beta. More features turn on as they are ready.' : 'Demo build. Data resets on request.'}</div>
+        <div className="border-t border-sidebar-border px-5 py-3 text-xs text-white/40">Demo build. Data resets on request.</div>
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -127,85 +223,14 @@ export function AppLayout() {
           </NavLink>
           {featureOn('search') && <GlobalSearch />}
           <div className="flex-1" />
-          {featureOn('notifications') && <NotificationBell />}
-          <NewIssueButton compact className="max-md:hidden" />
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Toggle dark mode"
-            onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-          >
-            {resolved === 'dark' ? <Sun /> : <Moon />}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-muted" aria-label="Account">
-                <UserAvatar user={user} />
-                <span className="hidden text-sm font-medium sm:inline">{user.name}</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>
-                <div>{user.name}</div>
-                <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {featureOn('demoTools') && (
-                <DropdownMenuItem onClick={() => navigate('/tracker')}>
-                  <ListChecks /> Open the issue tracker
-                </DropdownMenuItem>
-              )}
-              {featureOn('calendarSync') && (
-                <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
-                  <CalendarPlus /> My calendars
-                </DropdownMenuItem>
-              )}
-              {featureOn('demoTools') && (
-                <DropdownMenuItem
-                  onClick={async () => {
-                    await signOut()
-                    navigate('/sign-in')
-                  }}
-                >
-                  <LogOut /> Switch person
-                </DropdownMenuItem>
-              )}
-              {cloudConfigured() && (
-                <DropdownMenuItem onClick={() => void cloudSignOut()}>
-                  <LogOut /> Sign out
-                </DropdownMenuItem>
-              )}
-              {canInstall && (
-                <DropdownMenuItem
-                  onClick={async () => {
-                    if (await promptInstall()) toast.success('Project Hub is on your home screen')
-                  }}
-                >
-                  <Download /> Install app
-                </DropdownMenuItem>
-              )}
-              {featureOn('demoTools') && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    resetDemo()
-                    toast.success('Demo data reset')
-                  }}
-                >
-                  <RotateCcw /> Reset demo data
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {actions}
         </header>
-        <main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8 print:p-0">
-          <DarkModeSuggestion />
-          <Outlet />
-        </main>
+        {main}
         {featureOn('tour') && <DemoTour />}
       </div>
 
       <MobileTabBar onNew={() => setNewIssueOpen(true)} onMore={() => setOpen(true)} />
-      <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={projectMatch?.params.projectId} />
+      {newIssueDialog}
     </div>
   )
 }

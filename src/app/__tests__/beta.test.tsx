@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { FEATURES, featureOnIn, homePathIn } from '@/app/features'
 import { makeQueryClient, Providers } from '@/app/providers'
@@ -70,6 +71,33 @@ describe('beta feature switches', () => {
     const router = await renderBeta('/projects/p-p-1042/rfis')
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/p-p-1042/issues'))
     expect(await screen.findByRole('navigation', { name: 'Project sections' })).toBeInTheDocument()
+  })
+})
+
+describe('beta top bar', () => {
+  it('shows Project Hub with a BETA tag and only switched on screens, with no side nav or phone tab bar', async () => {
+    await renderBeta('/issues')
+    await screen.findByRole('heading', { name: 'All issues' })
+    const banner = screen.getByRole('banner')
+    expect(within(banner).getByRole('link', { name: /Project Hub beta, home/ })).toBeInTheDocument()
+    expect(within(banner).getAllByText('BETA').length).toBeGreaterThan(0)
+    const nav = within(banner).getByRole('navigation', { name: 'Main' })
+    const links = within(nav).getAllByRole('link').map((a) => a.textContent)
+    expect(links).toEqual(expect.arrayContaining(['Issues', 'Admin']))
+    expect(links).not.toContain('Dashboard')
+    expect(within(nav).getByRole('link', { name: 'Issues' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull()
+    expect(screen.queryByText(/Demo build/)).toBeNull()
+  })
+
+  it('opens the same links from the hamburger menu', async () => {
+    await renderBeta('/issues')
+    await screen.findByRole('heading', { name: 'All issues' })
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const menu = await screen.findByRole('dialog')
+    expect(within(menu).getByRole('link', { name: 'Issues' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Admin' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Dashboard' })).toBeNull()
   })
 })
 
