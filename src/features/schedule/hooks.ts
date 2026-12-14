@@ -91,22 +91,29 @@ export function useBoardEdits() {
   const undoDates = useCallback(
     (before: Assignment) => {
       placeBar(before.id, before)
-      updateAssignment(before.id, { start: before.start, end: before.end })
-        .then(() => toast('Change undone', { description: `${before.title} is back to ${span(before)}` }))
+      updateAssignment(before.id, { start: before.start, end: before.end, userId: before.userId })
+        .then(() => toast('Change undone', { description: `${before.title} is back with ${userName(before.userId)}, ${span(before)}` }))
         .catch(errorToast)
     },
     [placeBar],
   )
 
+  /** A dragged bar: new dates, and a new person when it was dropped on someone else's row */
   const drop = useCallback(
-    (a: ScheduledAssignment, mode: DragMode, days: number) => {
+    (a: ScheduledAssignment, mode: DragMode, days: number, toUserId?: Id) => {
       const range = mode === 'move' ? shiftRange(a, days) : resizeRange(a, mode, days)
-      if (range.start === a.start && range.end === a.end) return
-      placeBar(a.id, range)
+      const reassign = !!toUserId && toUserId !== a.userId
+      if (!reassign && range.start === a.start && range.end === a.end) return
+      const patch: AssignmentPatch = reassign ? { ...range, userId: toUserId } : range
+      placeBar(a.id, patch)
       move(
-        { id: a.id, patch: range },
+        { id: a.id, patch },
         {
-          onSuccess: (r) => announce(mode === 'move' ? 'Booking moved' : 'Dates changed', r, { label: 'Undo', onClick: () => undoDates(a) }),
+          onSuccess: (r) =>
+            announce(reassign ? `Booking moved to ${userName(r.assignment.userId)}` : mode === 'move' ? 'Booking moved' : 'Dates changed', r, {
+              label: 'Undo',
+              onClick: () => undoDates(a),
+            }),
           onError: (e) => {
             placeBar(a.id, a)
             errorToast(e)

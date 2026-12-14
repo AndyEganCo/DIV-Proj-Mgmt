@@ -27,6 +27,7 @@ import {
   LANE_GAP,
   nearestScale,
   packLanes,
+  freeLane,
   ROW_PAD,
   readableBarColor,
   rowHeight,
@@ -136,12 +137,15 @@ function moveTo(ids: string[], id: string, to: number) {
 export type DragMode = 'move' | 'start' | 'end'
 
 export interface TimelineEditHandlers {
-  /** Commit a drag. days is the whole day shift for the bar or the dragged edge. */
-  onDrop: (itemId: string, mode: DragMode, days: number) => void
+  /**
+   * Commit a drag. days is the whole day shift for the bar or the dragged edge.
+   * toUserId is set when a moved bar was dropped on another person's row.
+   */
+  onDrop: (itemId: string, mode: DragMode, days: number, toUserId?: string) => void
   /** Click on an empty day in a row */
   onCreate: (userId: string, day: ISODate) => void
-  /** Live check while dragging. Returns a warning or null. */
-  checkRange: (itemId: string, range: { start: ISODate; end: ISODate }) => string | null
+  /** Live check while dragging. Returns a warning or null. userId is the person it would land on, when not its own. */
+  checkRange: (itemId: string, range: { start: ISODate; end: ISODate }, userId?: string) => string | null
   /** Rows whose bars can be dragged. Leave out to allow every row. */
   canDrag?: (userId: string) => boolean
   /** Rows where a click on an empty day calls onCreate. Leave out to allow every row. */
@@ -189,10 +193,40 @@ interface DragState {
   id: string
   mode: DragMode
   originX: number
+  originY: number
   days: number
   moved: boolean
   /** Picked up by press and hold on a touch screen */
   touch?: boolean
+  /** The row under the pointer while moving a bar, when it is not the bar's own */
+  to?: { rowId: string; userId: string; name: string }
+}
+
+/** A bar carried onto another person's row: that row draws where it would land */
+export interface CrossDrop {
+  rowId: string
+  userId: string
+  name: string
+  item: TimelineItem
+  range: { start: ISODate; end: ISODate }
+  /** False when the person dragging cannot book work for this person */
+  allowed: boolean
+  warning: string | null
+}
+
+/** The row track under a point on screen, for moving a bar to another person */
+function rowAt(x: number, y: number): DragState['to'] | undefined {
+  const els = typeof document.elementsFromPoint === 'function' ? document.elementsFromPoint(x, y) : []
+  const track = els.find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.dropRow)
+  if (!track) return undefined
+  return { rowId: track.dataset.dropRow!, userId: track.dataset.dropUser!, name: track.dataset.dropName ?? '' }
+}
+
+/** While carrying a bar near the top or bottom of the window, scroll so far away rows can be reached */
+function edgeScroll(y: number) {
+  const edge = 56
+  if (y < edge + 56) window.scrollBy(0, -16)
+  else if (y > window.innerHeight - edge) window.scrollBy(0, 16)
 }
 
 /** The line under a name or team: drag it up or down to change the height of every row */
@@ -219,6 +253,8 @@ const Row = memo(function Row({
   grip,
   hideButton,
   onResizeStart,
+  onCrossDrag,
+  ghost,
 }: {
   row: TimelineRow
   geo: Geometry
@@ -230,6 +266,10 @@ const Row = memo(function Row({
   hideButton?: ReactNode
   /** Pointer down on the line under the row: vertical zoom */
   onResizeStart?: (e: ReactPointerEvent<HTMLDivElement>, lanes: number) => void
+  /** A bar from this row is over another person's row (null when it is back or dropped) */
+  onCrossDrag?: (drop: CrossDrop | null) => void
+  /** A bar from another row would land here */
+  ghost?: CrossDrop
 }) {
   const { dayPx } = geo
   const { lanes, count } = packLanes(row.items)
@@ -289,6 +329,7 @@ const Row = memo(function Row({
             id: item.id,
             mode,
             originX: x,
+            originY: y,
             days: 0,
             moved: false,
             touch: true,
@@ -302,32 +343,60 @@ const Row = memo(function Row({
     } catch {
       // test DOMs: the bar still gets its own move events
     }
-    setDrag({ id: item.id, mode, originX: e.clientX, days: 0, moved: false })
+    setDrag({ id: item.id, mode, originX: e.clientX, originY: e.clientY, days: 0, moved: false })
   }
+
+  /** Can this bar land on that person: the same rights as dragging their own bars */
+  const canLand = (userId: string) => edit?.canDrag?.(userId) ?? true
 
   const onDragMove = (e: ReactPointerEvent) => {
     if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > DRAG_SLOP) cancelHold()
     if (!drag) return
     const dx = e.clientX - drag.originX
-    const moved = drag.moved || Math.abs(dx) > DRAG_SLOP
+    const dy = e.clientY - drag.originY
+    // A whole bar can also go up or down to another person. Edges only change dates.
+    const vertical = drag.mode === 'move'
+    const moved = drag.moved || Math.abs(dx) > DRAG_SLOP || (vertical && Math.abs(dy) > DRAG_SLOP)
     const days = Math.round(dx / dayPx)
-    if (moved !== drag.moved || days !== drag.days) setDrag({ ...drag, moved, days })
+    let to = drag.to
+    if (vertical && moved) {
+      edgeScroll(e.clientY)
+      const over = rowAt(e.clientX, e.clientY)
+      // Over a team header or the column of names: keep the last row so the preview does not flicker
+      if (over) to = over.rowId === row.id ? undefined : over
+    }
+    if (moved === drag.moved && days === drag.days && to?.rowId === drag.to?.rowId) return
+    setDrag({ ...drag, moved, days, to })
+    const item = row.items.find((a) => a.id === drag.id)
+    if (!onCrossDrag || !item) return
+    if (!to) return onCrossDrag(null)
+    const range = shiftRange(item, days)
+    const allowed = canLand(to.userId)
+    onCrossDrag({ ...to, item, range, allowed, warning: allowed ? (dragEdit?.checkRange(item.id, range, to.userId) ?? null) : null })
   }
 
   const endDrag = (item: TimelineItem) => {
     cancelHold()
     if (!drag) return
+    onCrossDrag?.(null)
     if (drag.moved || drag.touch) {
       justDragged.current = true
       setTimeout(() => (justDragged.current = false), 0)
-      if (drag.moved && drag.days !== 0) dragEdit?.onDrop(item.id, drag.mode, drag.days)
+      if (drag.moved && drag.to) {
+        // Dropped on someone else. Without rights there it snaps back.
+        if (canLand(drag.to.userId)) dragEdit?.onDrop(item.id, 'move', drag.days, drag.to.userId)
+      } else if (drag.moved && drag.days !== 0) dragEdit?.onDrop(item.id, drag.mode, drag.days)
     }
     setDrag(null)
   }
 
-  const dragging = drag?.moved ? row.items.find((a) => a.id === drag.id) : undefined
+  // Carried onto another row: that row draws the preview, this one keeps a dim bar where it was
+  const leaving = drag?.moved && drag.to ? drag.id : undefined
+  const dragging = drag?.moved && !leaving ? row.items.find((a) => a.id === drag.id) : undefined
   const preview = dragging && drag ? dragRange(dragging, drag.mode, drag.days) : null
   const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
+  const ghostPos = ghost && spanPx(geo.start, geo.days, ghost.range.start, ghost.range.end, dayPx)
+  const ghostTop = ghost ? ROW_PAD + freeLane(row.items, lanes, ghost.range) * (LANE_PX + LANE_GAP) : 0
 
   return (
     <div className={cn('flex border-b border-foreground/15 last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
@@ -367,13 +436,16 @@ const Row = memo(function Row({
         {onResizeStart && <RowResizeHandle onPointerDown={(e) => onResizeStart(e, count)} />}
       </div>
       <div
-        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell', row.hidden && 'opacity-40')}
+        className={cn('relative isolate shrink-0', createEdit && 'cursor-cell', row.hidden && 'opacity-40', ghost && (ghost.allowed ? 'bg-div-blue/5' : 'bg-div-red/5'))}
         style={{
           ...trackBackground(geo.start, dayPx),
           width: geo.days * dayPx,
           height,
         }}
         data-testid="schedule-track"
+        data-drop-row={row.id}
+        data-drop-user={row.user.id}
+        data-drop-name={row.user.name}
         onClick={(e) => {
           if (!createEdit || (e.target as Element).closest('button')) return
           const day = dayAt(e)
@@ -398,6 +470,7 @@ const Row = memo(function Row({
         )}
         {row.items.map((item) => {
           const isDragging = dragging?.id === item.id && preview
+          const isLeaving = leaving === item.id
           const span = isDragging ? preview : item
           const { left, width } = spanPx(geo.start, geo.days, span.start, span.end, dayPx)
           if (!width) return null
@@ -407,6 +480,13 @@ const Row = memo(function Row({
           const labelShift = Math.max(0, Math.min(geo.viewLeft - left, width - 120))
           return (
             <Fragment key={item.id}>
+              {isLeaving && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute rounded-full border-2 border-dashed border-muted-foreground/40"
+                  style={{ left, width, top, height: LANE_PX }}
+                />
+              )}
               {isDragging && (
                 <>
                   <div
@@ -463,6 +543,7 @@ const Row = memo(function Row({
                   item.flag && 'ring-2 ring-div-red ring-offset-0',
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
                   isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
+                  isLeaving && 'opacity-30',
                 )}
                 style={{
                   left: left + 1,
@@ -506,6 +587,46 @@ const Row = memo(function Row({
             </Fragment>
           )
         })}
+        {ghost && ghostPos && ghostPos.width > 0 && (
+          <>
+            <div
+              role="status"
+              className={cn(
+                'pointer-events-none absolute z-30 -translate-y-full rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-md',
+                !ghost.allowed || ghost.warning ? 'bg-div-red text-white' : 'bg-div-navy text-white dark:bg-white dark:text-div-navy',
+              )}
+              style={{ left: Math.max(ghostPos.left + 1, geo.viewLeft + 24), top: Math.max(0, ghostTop - 4) }}
+            >
+              {ghost.allowed ? (
+                <>
+                  To {ghost.name.split(' ')[0]}, {formatDate(ghost.range.start, 'MMM d')} to {formatDate(ghost.range.end, 'MMM d')}
+                  {ghost.warning && <span className="font-normal">, {ghost.warning.charAt(0).toLowerCase() + ghost.warning.slice(1)}</span>}
+                </>
+              ) : (
+                <>You can't move work to {ghost.name}</>
+              )}
+            </div>
+            <div
+              aria-hidden
+              data-testid="drop-preview"
+              className={cn(
+                'pointer-events-none absolute z-20 flex items-center overflow-hidden rounded-full px-2 font-semibold whitespace-nowrap text-white shadow-lg ring-2',
+                !ghost.allowed || ghost.warning ? 'ring-div-red' : 'ring-div-blue',
+                !ghost.allowed && 'opacity-50',
+              )}
+              style={{
+                left: ghostPos.left + 1,
+                width: Math.max(2, ghostPos.width - 2),
+                top: ghostTop,
+                height: LANE_PX,
+                fontSize: textPx,
+                backgroundColor: readableBarColor(ghost.item.color),
+              }}
+            >
+              {ghostPos.width >= 36 && <span className="truncate">{ghost.item.label}</span>}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )
@@ -827,6 +948,8 @@ export function Timeline({
   arrange?: TimelineArrange
 }) {
   const [viewLeft, setViewLeft] = useState(0)
+  /** A bar being moved onto another person's row */
+  const [cross, setCross] = useState<CrossDrop | null>(null)
   // The body's scroll before the browser clamps it to a narrower board, for zoom anchoring
   const lastScroll = useRef(0)
   const { lanePx, textPx } = rowSizeOf(rowSize)
@@ -1207,6 +1330,8 @@ export function Timeline({
                         onOpenPerson={onOpenPerson}
                         grip={canMoveRows ? gripFor('row', g.id, row.id, rowIds, row.user.name) : undefined}
                         onResizeStart={onRowZoom ? startRowZoom : undefined}
+                        onCrossDrag={edit && !arrange ? setCross : undefined}
+                        ghost={cross?.rowId === row.id ? cross : undefined}
                         hideButton={
                           arrange ? (
                             <button
