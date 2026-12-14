@@ -40,8 +40,8 @@ Deno.serve(async (req) => {
   })
   const { data: caller, error: callerError } = await admin.auth.getUser(token)
   if (callerError || !caller.user) return reply(401, { error: 'Sign in first' })
-  const { data: me } = await admin.from('profiles').select('app_role').eq('id', caller.user.id).single()
-  if (me?.app_role !== 'admin') return reply(403, { error: 'Only an admin can do this' })
+  const { data: me } = await admin.from('profiles').select('app_role, data').eq('id', caller.user.id).single()
+  if (me?.app_role !== 'admin' || me?.data?.deactivated === true) return reply(403, { error: 'Only an admin can do this' })
 
   let body: Record<string, unknown>
   try {
@@ -107,6 +107,7 @@ Deno.serve(async (req) => {
     const { data: profile } = await admin.from('profiles').select('email, data').eq('id', userId).single()
     if (!profile) return reply(404, { error: 'Person not found' })
     if (on && !String(profile.email).endsWith(STAFF_DOMAIN)) return reply(400, { error: `Only ${STAFF_DOMAIN} people can sign in this way` })
+    if (on && profile.data?.deactivated === true) return reply(400, { error: 'Reactivate them first' })
     const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: on ? 'none' : NO_SIGN_IN })
     if (error) return reply(500, { error: 'Could not change sign in' })
     // A banned account cannot refresh its session, so turning sign in off locks them out within

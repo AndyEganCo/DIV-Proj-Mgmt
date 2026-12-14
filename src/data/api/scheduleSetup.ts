@@ -186,6 +186,7 @@ export async function setScheduleSignIn(userId: Id, on: boolean): Promise<User> 
   await latency()
   const me = requireAdmin()
   if (userId === me.id) throw new Error('You cannot change your own sign in')
+  if (on && read().users.find((u) => u.id === userId)?.deactivated) throw new Error('Reactivate them first')
   if (cloudConfigured()) await callCloudFunction('schedule-people', { action: 'signIn', userId, on })
   return write((db) => {
     const u = db.users.find((x) => x.id === userId)
