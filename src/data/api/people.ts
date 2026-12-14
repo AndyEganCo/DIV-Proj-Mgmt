@@ -18,6 +18,8 @@ export async function listProjectMembers(projectId: Id): Promise<(ProjectMember 
   return db.projectMembers
     .filter((m) => m.projectId === projectId)
     .map((m) => ({ ...m, user: db.users.find((u) => u.id === m.userId)! }))
+    // People who left stay in history, not on the team
+    .filter((m) => m.user && !m.user.deactivated)
 }
 
 /** Sync lookups for rendering names inside already loaded data. */

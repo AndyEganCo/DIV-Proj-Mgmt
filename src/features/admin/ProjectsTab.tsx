@@ -51,7 +51,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
   const remove = useAdminAction(removeProjectMember, () => 'Removed from the team')
 
   const sorted = [...team].sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.user.name.localeCompare(b.user.name))
-  const available = users.filter((u) => !team.some((m) => m.userId === u.id))
+  const available = users.filter((u) => !u.deactivated && !team.some((m) => m.userId === u.id))
 
   return (
     <Card className="gap-4 overflow-hidden rounded-3xl pt-0">

@@ -64,6 +64,22 @@ describe('beta admin area', () => {
     await waitFor(() => expect(emails).not.toBeChecked())
   })
 
+  it('deactivates someone after a check and lists them under Deactivated', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=users')
+    await user.click(await screen.findByRole('button', { name: 'Edit Jordan Pike' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Deactivate Jordan Pike?')
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate Jordan' }))
+    await waitFor(() => expect(read().users.find((u) => u.id === 'u-jordan-pike')?.deactivated).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Jordan Pike' })).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Deactivated' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit Jordan Pike' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reactivate' }))
+    await waitFor(() => expect(read().users.find((u) => u.id === 'u-jordan-pike')?.deactivated).toBe(false))
+  })
+
   it('does not offer you your own admin switch', async () => {
     const user = userEvent.setup()
     await renderBetaAdmin('/admin?tab=users')

@@ -22,8 +22,8 @@ export async function getScheduleSetup(): Promise<ScheduleSetup> {
   const db = read()
   const teams = [...db.teams]
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((t) => ({ ...t, members: db.users.filter((u) => u.teamId === t.id).length }))
-  const people = db.users.filter((u) => u.orgId === 'org-div' || u.email.endsWith(STAFF_DOMAIN)).sort((a, b) => a.name.localeCompare(b.name))
+    .map((t) => ({ ...t, members: db.users.filter((u) => u.teamId === t.id && !u.deactivated).length }))
+  const people = db.users.filter((u) => !u.deactivated && (u.orgId === 'org-div' || u.email.endsWith(STAFF_DOMAIN))).sort((a, b) => a.name.localeCompare(b.name))
   return { teams, people }
 }
 
@@ -93,7 +93,7 @@ export async function deleteTeam(id: Id): Promise<void> {
   await latency()
   requireAdmin()
   write((db) => {
-    const members = db.users.filter((u) => u.teamId === id).length
+    const members = db.users.filter((u) => u.teamId === id && !u.deactivated).length
     if (members) throw new Error(`Move the ${members === 1 ? 'person' : `${members} people`} on this team first`)
     const i = db.teams.findIndex((t) => t.id === id)
     if (i === -1) throw new Error('Team not found')
@@ -186,6 +186,7 @@ export async function setScheduleSignIn(userId: Id, on: boolean): Promise<User> 
   await latency()
   const me = requireAdmin()
   if (userId === me.id) throw new Error('You cannot change your own sign in')
+  if (on && read().users.find((u) => u.id === userId)?.deactivated) throw new Error('Reactivate them first')
   if (cloudConfigured()) await callCloudFunction('schedule-people', { action: 'signIn', userId, on })
   return write((db) => {
     const u = db.users.find((x) => x.id === userId)

@@ -90,3 +90,31 @@ describe('audit log', () => {
     await expect(listAuditLog()).rejects.toThrow(/Only admins/)
   })
 })
+
+describe('people who leave', () => {
+  it('deactivates someone: no sign in, no admin, no emails, off teams and the schedule, history kept', async () => {
+    const { listEmailAllowed, setEmailAllowed, setUserDeactivated, listProjectMembers, getScheduleSetup } = await import('@/data/api')
+    await setUserAdmin('u-jordan-pike', true)
+    await setEmailAllowed('u-jordan-pike', true)
+    const projectId = read().projectMembers.find((m) => m.userId === 'u-jordan-pike')!.projectId
+    const u = await setUserDeactivated('u-jordan-pike', true)
+    expect(u).toMatchObject({ deactivated: true, signInOff: true, appRole: 'member' })
+    expect(await listEmailAllowed()).not.toContain('u-jordan-pike')
+    expect((await listProjectMembers(projectId)).some((m) => m.userId === 'u-jordan-pike')).toBe(false)
+    expect((await getScheduleSetup()).people.some((p) => p.id === 'u-jordan-pike')).toBe(false)
+    // History keeps them
+    expect(read().projectMembers.some((m) => m.userId === 'u-jordan-pike')).toBe(true)
+    expect(read().users.some((p) => p.id === 'u-jordan-pike')).toBe(true)
+    await expect(setEmailAllowed('u-jordan-pike', true)).rejects.toThrow(/Reactivate/)
+    const back = await setUserDeactivated('u-jordan-pike', false)
+    expect(back).toMatchObject({ deactivated: false, signInOff: true })
+    expect((await listProjectMembers(projectId)).some((m) => m.userId === 'u-jordan-pike')).toBe(true)
+  })
+
+  it('never deactivates yourself, and only admins can', async () => {
+    const { setUserDeactivated } = await import('@/data/api')
+    await expect(setUserDeactivated('u-andy-egan', true)).rejects.toThrow(/yourself/)
+    await signInAs('u-marcus-bell')
+    await expect(setUserDeactivated('u-jordan-pike', true)).rejects.toThrow(/Only admins/)
+  })
+})

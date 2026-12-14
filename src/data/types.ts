@@ -38,6 +38,8 @@ export interface User {
   phone?: string
   /** Beta: added for the schedule by an admin and cannot sign in until an admin turns it on */
   signInOff?: boolean
+  /** Left the company. Kept for history; hidden from pickers, teams and the schedule. */
+  deactivated?: boolean
   /** Demo only: which issue emails they get. The beta keeps this in notification_prefs. */
   emailPrefs?: { email: Record<string, boolean> }
   /**

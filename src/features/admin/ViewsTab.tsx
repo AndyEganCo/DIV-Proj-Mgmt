@@ -33,7 +33,7 @@ export function ViewsTab() {
   if (!data) return null
   const byId = new Map(users.map((u) => [u.id, u]))
   const overridden = new Set(data.people.map((p) => p.userId))
-  const candidates = users.filter((u) => u.orgId === 'org-div' && !overridden.has(u.id)).sort((a, b) => a.name.localeCompare(b.name))
+  const candidates = users.filter((u) => u.orgId === 'org-div' && !u.deactivated && !overridden.has(u.id)).sort((a, b) => a.name.localeCompare(b.name))
 
   return (
     <div className="space-y-6">
