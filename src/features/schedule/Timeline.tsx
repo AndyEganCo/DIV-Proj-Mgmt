@@ -458,6 +458,10 @@ const Row = memo(function Row({
           height,
         }}
         data-testid="schedule-track"
+        // Read by BoardMenu: right click and paste find the person and day under the pointer
+        data-user-id={row.user.id}
+        data-track-start={geo.start}
+        data-day-px={dayPx}
         onClick={(e) => {
           if (!createEdit || justDragged.current || (e.target as Element).closest('button')) return
           const day = dayAt(e)
@@ -565,6 +569,7 @@ const Row = memo(function Row({
                 onContextMenu={(e) => {
                   if (hold.current || drag?.touch) e.preventDefault()
                 }}
+                data-item-id={item.id}
                 aria-label={item.flag ? `${item.ariaLabel}. ${item.flag}` : item.ariaLabel}
                 title={item.flag ? `${item.label}\n${item.flag}` : item.label}
                 className={cn(
@@ -1249,12 +1254,12 @@ export function Timeline({
         }
       }}
     >
-      {/* The page is the only vertical scroller. The header sticks under the top bar and
+      {/* The page is the only vertical scroller. The header sticks under the top bar and the pinned schedule header, and
           follows the body's horizontal scroll; only the body scrolls sideways. */}
       <div
         ref={headRef}
         data-testid="timeline-head"
-        className="sticky top-14 z-20 overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-width:none] print:static [&::-webkit-scrollbar]:hidden"
+        className="sticky top-[calc(3.5rem+var(--schedule-top,0px))] z-20 overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-width:none] print:static [&::-webkit-scrollbar]:hidden"
         onScroll={(e) => syncScroll(e.currentTarget, scrollerRef.current)}
       >
         <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>

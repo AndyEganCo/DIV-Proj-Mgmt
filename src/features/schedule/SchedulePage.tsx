@@ -28,7 +28,8 @@ import { addDays, parseISO } from 'date-fns'
 import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { AssignmentDraft } from './AssignmentForm'
-import { AssignmentSheet, type SheetState } from './AssignmentSheet'
+import { AssignmentSheet, type InsertState, type SheetState } from './AssignmentSheet'
+import { BoardMenu } from './BoardMenu'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
@@ -94,6 +95,7 @@ export function SchedulePage() {
   )
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [creating, setCreating] = useState<AssignmentDraft | null>(null)
+  const [inserting, setInserting] = useState<InsertState | null>(null)
   const [editing, setEditing] = useState(false)
   const [timeOff, setTimeOff] = useState<TimeOffDraft | null>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
@@ -403,10 +405,11 @@ export function SchedulePage() {
 
   // ---------- Sheet ----------
   const openId = params.get('assignment')
-  const sheet: SheetState = creating ? { kind: 'create', draft: creating } : openId ? { kind: editing ? 'edit' : 'view', id: openId } : null
+  const sheet: SheetState = creating ? { kind: 'create', draft: creating, insert: inserting ?? undefined } : openId ? { kind: editing ? 'edit' : 'view', id: openId } : null
   const setSheet = useCallback(
     (next: SheetState) => {
       setCreating(next?.kind === 'create' ? next.draft : null)
+      setInserting(next?.kind === 'create' ? (next.insert ?? null) : null)
       setEditing(next?.kind === 'edit')
       setParams(
         (p) => {
@@ -450,6 +453,15 @@ export function SchedulePage() {
       if (d) setSheet({ kind: 'create', draft: d })
     },
     [newDraft, setSheet, canEdit, me],
+  )
+  /** New task in the middle of someone's work: splits the booking it lands in and pushes later work out */
+  const insertAt = useCallback(
+    (userId: string, day: ISODate, split: ScheduledAssignment | null) => {
+      const d = newDraft(board?.people.find((p) => p.id === userId), day)
+      if (!d) return
+      setSheet({ kind: 'create', draft: d, insert: { splitId: split?.id ?? null } })
+    },
+    [newDraft, board, setSheet],
   )
   const timeOffPeople = useMemo(() => {
     if (!board || !me) return []
@@ -547,7 +559,7 @@ export function SchedulePage() {
         actions={
           <>
             {featureOn('calendarSync') && (
-              <Button variant="outline" asChild>
+              <Button variant="outline" className="max-sm:hidden" asChild>
                 <Link to="/settings/calendars" aria-label="Add to my calendar" title="Add to my calendar">
                   <CalendarPlus /> <span className="hidden sm:inline">Add to my calendar</span>
                 </Link>
@@ -570,8 +582,7 @@ export function SchedulePage() {
             )}
           </>
         }
-      />
-
+      >
       {/* One compact toolbar: sprint, search, filters, view. Everything else lives in the Filters sheet. */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex h-9 items-center justify-between rounded-lg border bg-card max-sm:flex-1">
@@ -602,16 +613,19 @@ export function SchedulePage() {
             <ArrowUpDown /> <span className="max-sm:sr-only">Arrange</span>
           </Button>
         )}
-        <Segmented
-          label="View"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> <span className="max-sm:sr-only">Timeline</span></>) },
-            { value: 'grid', label: (<><Table2 className="size-3.5" /> <span className="max-sm:sr-only">Grid</span></>) },
-          ]}
-        />
-        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+        {/* On a phone the view switch sits after search, so the toolbar is two rows */}
+        <div className="max-sm:order-last">
+          <Segmented
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'timeline', label: (<><GanttChart className="size-3.5" /> <span className="max-sm:sr-only">Timeline</span></>) },
+              { value: 'grid', label: (<><Table2 className="size-3.5" /> <span className="max-sm:sr-only">Grid</span></>) },
+            ]}
+          />
+        </div>
+        <div className="flex items-center gap-2 max-sm:min-w-56 max-sm:flex-1 sm:ml-auto">
           <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
@@ -680,7 +694,7 @@ export function SchedulePage() {
 
       {/* Sprint numbers: managers see the team rollup and conflicts, everyone else sees their own load */}
       {manager ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Sprint summary">
+        <div className="flex items-center gap-x-4 gap-y-1 overflow-x-auto text-xs whitespace-nowrap text-muted-foreground [scrollbar-width:none] sm:flex-wrap" aria-label="Sprint summary">
           {picked && (
             <Button variant="secondary" size="sm" className="h-6 px-2 text-xs" onClick={() => setPicked(null)} aria-label={`Showing ${rangeLabel}. Back to Sprint ${focus?.number}`}>
               {rangeLabel} <X />
@@ -700,7 +714,7 @@ export function SchedulePage() {
               type="button"
               aria-expanded={showConflicts}
               onClick={() => setShowConflicts(!showConflicts)}
-              className="inline-flex items-center gap-1 rounded-md border border-div-red/30 bg-div-red/5 px-2 py-0.5 font-semibold text-foreground hover:bg-div-red/10"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-div-red/30 bg-div-red/5 px-2 py-0.5 font-semibold text-foreground hover:bg-div-red/10"
             >
               <AlertTriangle className="size-3.5 text-div-red" />
               {focusConflicts.length === 1 ? '1 conflict' : `${focusConflicts.length} conflicts`}
@@ -718,7 +732,7 @@ export function SchedulePage() {
       )}
 
       {manager && showConflicts && focusConflicts.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={`Conflicts in Sprint ${focus?.number}`}>
+        <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto" aria-label={`Conflicts in Sprint ${focus?.number}`}>
           {focusConflicts.map((c) => {
             const p = people.find((x) => x.id === c.userId)
             return (
@@ -735,6 +749,8 @@ export function SchedulePage() {
           })}
         </ul>
       )}
+
+      </ScheduleHeader>
 
       <Sheet open={controlsOpen} onOpenChange={setControlsOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-sm">
@@ -917,13 +933,33 @@ export function SchedulePage() {
         board={board}
         saving={edits.saving}
         onStateChange={setSheet}
-        onCreate={(d) => edits.book(d).then((r) => setSheet({ kind: 'view', id: r.assignment.id }), () => undefined)}
+        onCreate={(d, plan) =>
+          (plan ? edits.insert(d, plan).then((c) => c.created[0].id) : edits.book(d).then((r) => r.assignment.id)).then(
+            (id) => setSheet({ kind: 'view', id }),
+            () => undefined,
+          )
+        }
+        onSplit={(a, day) => edits.split(a, day).catch(() => undefined)}
+        onInsertAt={(a, day) => insertAt(a.userId, day, a)}
+        onDuplicate={(a) => edits.duplicate(a).catch(() => undefined)}
         onSave={(id, d) => edits.save(id, d).then(() => setSheet({ kind: 'view', id }), () => undefined)}
         onDelete={(id) => edits.unbook(id).then(() => setSheet(null), () => undefined)}
         onCopyForward={(id) => copyForward([id])}
         canEdit={canEdit}
         canAskMove={canAskMove}
       />
+      {view === 'timeline' && (
+        <BoardMenu
+          board={board}
+          manager={manager}
+          canEdit={canEdit}
+          edits={edits}
+          openId={openId}
+          onOpen={(id) => setSheet({ kind: 'view', id })}
+          onNew={(userId, day) => create(board?.people.find((p) => p.id === userId), day)}
+          onInsert={insertAt}
+        />
+      )}
       <PersonSheet
         person={personOpen ? (people.find((p) => p.id === personOpen) ?? null) : null}
         board={board}

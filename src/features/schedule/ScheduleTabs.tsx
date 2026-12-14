@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { featureOn } from '@/app/features'
@@ -58,16 +58,42 @@ export function ScheduleTabs() {
   )
 }
 
+/** CSS variable with the pinned header's height, so sticky parts below it (the timeline days) sit under it */
+export const SCHEDULE_TOP_VAR = '--schedule-top'
+
 /**
  * The one header every Team schedule tab shares: the same title, the tab's own
- * actions on the right, then the tabs. Keeps the four tabs looking like one page.
+ * actions on the right, then the tabs, then the tab's toolbar (children). It stays
+ * pinned under the top bar while the page scrolls, and publishes its height in
+ * --schedule-top so the timeline's day header can stick right below it.
  */
-export function ScheduleHeader({ actions }: { actions?: ReactNode }) {
+export function ScheduleHeader({ actions, children }: { actions?: ReactNode; children?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const set = () => root.style.setProperty(SCHEDULE_TOP_VAR, `${Math.round(el.getBoundingClientRect().height)}px`)
+    set()
+    if (typeof ResizeObserver === 'undefined') return () => root.style.removeProperty(SCHEDULE_TOP_VAR)
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.style.removeProperty(SCHEDULE_TOP_VAR)
+    }
+  }, [])
   return (
-    <>
+    <div
+      ref={ref}
+      data-testid="schedule-top"
+      // Full bleed over the page padding so rows scrolling underneath never peek out at the sides
+      className="sticky top-14 z-30 -mx-4 -mt-6 space-y-2.5 bg-background px-4 pt-3 pb-3 sm:space-y-3 md:-mx-8 md:-mt-8 md:px-8 md:pt-6 print:static"
+    >
       {/* Same height with or without actions, so the tabs never jump between pages */}
-      <PageHeader title="Team schedule" actions={actions} className="min-h-14" />
+      <PageHeader title="Team schedule" actions={actions} className="min-h-9 flex-nowrap items-center pb-0 sm:min-h-14 sm:flex-wrap sm:items-end sm:pb-1" />
       <ScheduleTabs />
-    </>
+      {children}
+    </div>
   )
 }
