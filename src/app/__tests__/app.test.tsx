@@ -3,7 +3,7 @@ import { renderApp } from '@/test/render'
 
 describe('app shell', () => {
   it('sends signed out people to the demo sign in', async () => {
-    await renderApp('/', null)
+    await renderApp('/home', null)
     expect(await screen.findByText('Every project in one place')).toBeInTheDocument()
     expect(await screen.findByText('Marcus Bell')).toBeInTheDocument()
   })

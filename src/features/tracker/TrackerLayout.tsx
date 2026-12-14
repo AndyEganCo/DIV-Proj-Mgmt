@@ -1,6 +1,7 @@
-import { ArrowUpRight, LogOut, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
-import { Link, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
+import { Check, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
+import { useEffect, useSyncExternalStore } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, Outlet, useMatch, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { DivLogo, DivMark } from '@/components/DivMark'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -13,22 +14,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { getCurrentUser, getCurrentUserId, resetDemo, signOut, subscribeSession } from '@/data/api'
+import { DEMO_PERSONAS, getCurrentUser, getCurrentUserId, isExternalUser, listUsers, resetDemo, signInAs, subscribeSession } from '@/data/api'
 import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
 import { useTheme } from '@/lib/theme'
 import { TRACKER_BASE } from './base'
 
-/** Where the full platform lives once the tracker is the home page. */
-export const FULL_HUB_PATH = '/home'
+/** People who can use the tracker in the demo: Diversified staff, not portal accounts. */
+export const TRACKER_PERSONAS = DEMO_PERSONAS.filter((p) => !p.client)
 
 /**
  * The standalone issue tracker: one slim top bar and the issue screens, nothing else.
- * The full Project Hub stays one click away in the account menu.
+ * It links to no other page of the Project Hub, so it can be shared on its own.
+ * It signs in the first demo person by itself and switches people in place.
  */
 export function TrackerLayout() {
   useSyncExternalStore(subscribeSession, getCurrentUserId)
   const user = getCurrentUser()
-  const navigate = useNavigate()
+  const needsUser = !user || isExternalUser(user)
+  useEffect(() => {
+    if (needsUser) void signInAs(TRACKER_PERSONAS[0].userId)
+  }, [needsUser])
+  const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
   const { resolved, setTheme } = useTheme()
   // ?new=issue opens the new issue form, so the home screen shortcut works here too
   const [params, setParams] = useSearchParams()
@@ -46,7 +52,7 @@ export function TrackerLayout() {
       },
       { replace: !next },
     )
-  if (!user) return null
+  if (!user || needsUser) return null
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -84,17 +90,20 @@ export function TrackerLayout() {
                 <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate(FULL_HUB_PATH)}>
-                <ArrowUpRight /> Open the full Project Hub
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={async () => {
-                  await signOut()
-                  navigate('/sign-in')
-                }}
-              >
-                <LogOut /> Switch person
-              </DropdownMenuItem>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">View as</DropdownMenuLabel>
+              {TRACKER_PERSONAS.map((p) => {
+                const u = users.find((x) => x.id === p.userId)
+                if (!u) return null
+                const current = u.id === user.id
+                return (
+                  <DropdownMenuItem key={p.userId} onClick={() => !current && signInAs(p.userId)}>
+                    <UserAvatar user={u} className="size-5 text-[9px]" />
+                    <span className="flex-1">{u.name}</span>
+                    {current && <Check className="text-div-blue-deep" aria-label="Current" />}
+                  </DropdownMenuItem>
+                )
+              })}
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => {
                   resetDemo()
@@ -111,10 +120,7 @@ export function TrackerLayout() {
         <Outlet />
       </main>
       <footer data-print="hide" className="border-t px-4 py-4 text-center text-xs text-muted-foreground">
-        Demo build with sample projects.{' '}
-        <Link to={FULL_HUB_PATH} className="font-medium text-link hover:underline">
-          See the full Project Hub
-        </Link>
+        Demo build with sample projects.
       </footer>
       <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={preselect} />
     </div>

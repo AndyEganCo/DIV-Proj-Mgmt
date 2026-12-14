@@ -33,7 +33,7 @@ export default defineConfig({
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'New issue', short_name: 'New issue', url: '/?new=issue', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'New issue', short_name: 'New issue', url: '/home?new=issue', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
           { name: 'My work', short_name: 'My work', url: '/home', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
         ],
       },
