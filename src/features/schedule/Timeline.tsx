@@ -34,6 +34,10 @@ import {
   clampLanePx,
   spanPx,
   zoomFromDrag,
+  zoomAnchorDay,
+  dayLabelFormat,
+  MIN_DAY_PX,
+  MAX_DAY_PX,
   type RowSize,
 } from './layout'
 
@@ -640,8 +644,8 @@ function Header({
         <div
           role="slider"
           aria-label="Zoom the timeline. Drag right for wider days, left for tighter."
-          aria-valuemin={2}
-          aria-valuemax={72}
+          aria-valuemin={MIN_DAY_PX}
+          aria-valuemax={MAX_DAY_PX}
           aria-valuenow={Math.round(dayPx)}
           aria-valuetext={zoomLabel}
           tabIndex={0}
@@ -701,17 +705,20 @@ function Header({
                   key={s.id}
                   onPick={onPick && (() => onPick({ start: s.start, end: s.end, sprint: s.start }))}
                   label={`Capacity for Sprint ${s.number}`}
-                  className={cn(cell, 'gap-2 border-l-2 border-div-blue/40', s.focused && 'bg-muted')}
+                  className={cn(cell, 'overflow-clip border-l-2 border-div-blue/40', s.focused && 'bg-muted')}
                   style={{ left: s.left, width: s.width }}
                 >
-                  <span className={cn('font-display font-bold', s.current ? 'text-div-blue-deep dark:text-div-blue' : 'text-foreground')}>
-                    {s.width >= 60 ? `Sprint ${s.number}` : s.number}
-                  </span>
-                  {s.width >= 170 && (
-                    <span className="text-muted-foreground">
-                      {formatDate(s.start, 'MMM d')} to {formatDate(s.end, 'MMM d')}
+                  {/* Sticks beside the names so the sprint stays labeled when zoomed in close */}
+                  <span className="sticky left-[calc(var(--name-w)+0.375rem)] flex gap-2">
+                    <span className={cn('font-display font-bold', s.current ? 'text-div-blue-deep dark:text-div-blue' : 'text-foreground')}>
+                      {s.width >= 60 ? `Sprint ${s.number}` : s.number}
                     </span>
-                  )}
+                    {s.width >= 170 && (
+                      <span className="text-muted-foreground">
+                        {formatDate(s.start, 'MMM d')} to {formatDate(s.end, 'MMM d')}
+                      </span>
+                    )}
+                  </span>
                 </PickCell>
               ))
             : months.map((m) => (
@@ -745,7 +752,7 @@ function Header({
                   )}
                   style={{ left: i * dayPx, width: dayPx }}
                 >
-                  {dayPx >= 34 ? formatDate(d, 'EEEEE d') : formatDate(d, 'd')}
+                  {formatDate(d, dayLabelFormat(dayPx))}
                 </PickCell>
               )
             })}
@@ -810,6 +817,7 @@ export function Timeline({
   onPick,
   picked,
   onOpenPerson,
+  zoomAnchor,
   rowSize,
   onRowZoom,
   arrange,
@@ -834,6 +842,8 @@ export function Timeline({
   picked?: PickedRange | null
   /** Click a name to open the person */
   onOpenPerson?: (userId: string) => void
+  /** The day, week or sprint someone picked: zooming keeps it still on screen (else today) */
+  zoomAnchor?: { start: ISODate; end: ISODate } | null
   /** Vertical zoom: bar height and text size */
   rowSize?: RowSize | number
   /** Drag the line under a name or team to make every row taller or shorter */
@@ -842,6 +852,8 @@ export function Timeline({
   arrange?: TimelineArrange
 }) {
   const [viewLeft, setViewLeft] = useState(0)
+  // The body's scroll before the browser clamps it to a narrower board, for zoom anchoring
+  const lastScroll = useRef(0)
   const { lanePx, textPx } = rowSizeOf(rowSize)
   const geo = useMemo<Geometry>(() => ({ start, days, dayPx, today, viewLeft, lanePx, textPx }), [start, days, dayPx, today, viewLeft, lanePx, textPx])
   useEffect(() => {
@@ -849,6 +861,7 @@ export function Timeline({
     if (!el) return
     let frame = 0
     const onScroll = () => {
+      lastScroll.current = el.scrollLeft
       cancelAnimationFrame(frame)
       // Round to a few days so rows only re-render when it matters
       frame = requestAnimationFrame(() => setViewLeft(Math.round(el.scrollLeft / 40) * 40))
@@ -961,33 +974,42 @@ export function Timeline({
   const scale = nearestScale(dayPx)
   const zoomLabel = `${scale.label} view`
 
-  // Keep the date under the anchor still while zooming
+  // Keep one date still on screen while zooming: the picked day, week or sprint,
+  // else today, else the middle. A dragged sprint line passes its own spot instead.
+  // Any change to dayPx is anchored, the Filters presets included.
   const anchor = useRef<{ day: number; x: number } | null>(null)
   const pxRef = useRef(dayPx)
-  useLayoutEffect(() => {
-    pxRef.current = dayPx
-  }, [dayPx])
+  const anchorRef = useRef(zoomAnchor)
+  anchorRef.current = zoomAnchor
   const zoomAround = useCallback(
     (next: number, x?: number) => {
       const el = scrollerRef.current
       const px = clampDayPx(next)
       if (px === pxRef.current) return
-      if (el) {
-        const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
-        const ax = x ?? (el.clientWidth - nameW) / 2
-        anchor.current = { day: (el.scrollLeft + ax) / pxRef.current, x: ax }
-      }
+      if (el && x !== undefined) anchor.current = { day: (el.scrollLeft + x) / pxRef.current, x }
       onZoom(px)
     },
     [onZoom, scrollerRef],
   )
   useLayoutEffect(() => {
+    const prev = pxRef.current
+    pxRef.current = dayPx
     const el = scrollerRef.current
-    const a = anchor.current
-    if (!el || !a) return
+    let a = anchor.current
     anchor.current = null
+    if (!el || prev === dayPx) return
+    if (!a) {
+      const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
+      const scrollLeft = lastScroll.current
+      const viewWidth = Math.max(1, el.clientWidth - nameW)
+      const day = zoomAnchorDay({ boardStart: start, dayPx: prev, scrollLeft, viewWidth, selection: anchorRef.current, today })
+      a = { day, x: day * prev - scrollLeft }
+      // Safety net: never anchor on a spot that is off screen
+      if (a.x < 0 || a.x > viewWidth) a.x = viewWidth / 2
+    }
     el.scrollLeft = Math.max(0, a.day * dayPx - a.x)
-  }, [dayPx, scrollerRef])
+    lastScroll.current = el.scrollLeft
+  }, [dayPx, scrollerRef, start, today])
 
   // Divider drag: every 120px doubles or halves the day width
   const onZoomDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -1097,9 +1119,7 @@ export function Timeline({
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
-      const rect = el.getBoundingClientRect()
-      const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
-      zoomAround(pxRef.current * Math.exp(-e.deltaY / 300), e.clientX - rect.left - nameW)
+      zoomAround(pxRef.current * Math.exp(-e.deltaY / 300))
     }
     const head = headRef.current
     el.addEventListener('wheel', onWheel, { passive: false })
