@@ -44,6 +44,9 @@ export default defineConfig({
         // Vercel Web Analytics endpoints must reach the network, never the app shell
         navigateFallbackDenylist: [/^\/_vercel\//],
         cleanupOutdatedCaches: true,
+        // A new deploy takes over open tabs at once, instead of waiting until every tab is closed
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],
