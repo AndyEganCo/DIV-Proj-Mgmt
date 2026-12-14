@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { AUTH_TEMPLATES } from '../auth'
-import { APP_ORIGIN, LOGO_URL, button, esc, safeHref } from '../layout'
+import { APP_ORIGIN, HEADER_URL, button, esc, safeHref } from '../layout'
 import { issueAssignedEmail, issueClosedEmail, issueMentionedEmail, issueStatusChangedEmail, issueUrl } from '../notifications'
 import { SAMPLE_ISSUE } from '../samples'
 
@@ -39,8 +39,8 @@ describe('Supabase auth templates', () => {
     for (const t of AUTH_TEMPLATES) {
       for (const u of urls(t.html)) expect(u.startsWith(APP_ORIGIN), `${t.file}: ${u}`).toBe(true)
       expect(t.html).not.toContain('ConfirmationURL')
-      expect(t.html).toContain(LOGO_URL)
-      expect(t.html).toMatch(/alt="diversified"/)
+      expect(t.html).toContain(HEADER_URL)
+      expect(t.html).toMatch(/alt="Diversified Project Hub"/)
       expect(EMOJI.test(t.html + t.subject)).toBe(false)
       // Supabase fills only Go template fields; any other {{ would break the template
       for (const m of t.html.matchAll(/\{\{[^}]*\}\}/g)) expect(m[0]).toMatch(/^\{\{ \.(Token|TokenHash|Email|NewEmail) \}\}$/)

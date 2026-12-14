@@ -29,6 +29,11 @@ export const EMAIL_BRAND = {
 /** Every link in an email points here. Beta only for now. */
 export const APP_ORIGIN = 'https://beta.divprojmgmt.com'
 export const LOGO_URL = `${APP_ORIGIN}/email/diversified-logo-white@2x.png`
+/**
+ * The whole navy top bar as one picture (scripts/build-email-header.cjs). Outlook for Mac repaints
+ * navy backgrounds purple in dark mode but never touches images, so the brand bar stays navy.
+ */
+export const HEADER_URL = `${APP_ORIGIN}/email/header-bar@2x.png`
 
 const FONT_BODY = "Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 const FONT_HEAD = "Montserrat, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -164,7 +169,6 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
   .em-wrap { padding: 0 !important; }
   .em-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; }
   .em-pad { padding: 24px 20px !important; }
-  .em-bar { padding: 16px 20px !important; }
   .em-foot { padding: 20px 20px 32px !important; }
 }
 `
@@ -194,11 +198,8 @@ export function emailLayout({ title, preheader, body, reason }: LayoutInput): st
 <tr><td class="em-wrap" align="center" style="padding:32px 12px;">
 <!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" align="center"><tr><td><![endif]-->
 <table role="presentation" class="em-card" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="${EMAIL_BRAND.card}" style="max-width:600px;background-color:${EMAIL_BRAND.card};border:1px solid ${EMAIL_BRAND.border};border-radius:10px;border-collapse:separate;overflow:hidden;">
-<tr><td class="em-bar" bgcolor="${EMAIL_BRAND.navy}" style="padding:18px 32px;background-color:${EMAIL_BRAND.navy};background-image:linear-gradient(${EMAIL_BRAND.navy},${EMAIL_BRAND.navy});border-radius:10px 10px 0 0;">
-<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:middle;"><a href="${APP_ORIGIN}" target="_blank" style="text-decoration:none;color:#ffffff;"><img src="${LOGO_URL}" width="146" height="30" alt="diversified" style="display:block;width:146px;height:30px;border:0;font-family:${FONT_HEAD};font-size:20px;line-height:30px;font-weight:700;color:#ffffff;"></a></td>
-<td style="vertical-align:middle;padding-left:12px;"><span style="display:inline-block;padding-left:12px;border-left:1px solid #3A417A;font-family:${FONT_BODY};font-size:13px;line-height:20px;font-weight:500;color:#C4C9E8;white-space:nowrap;">Project Hub</span></td>
-</tr></table>
+<tr><td class="em-bar" bgcolor="${EMAIL_BRAND.navy}" style="padding:0;background-color:${EMAIL_BRAND.navy};border-radius:10px 10px 0 0;font-size:0;line-height:0;">
+<a href="${APP_ORIGIN}" target="_blank" style="display:block;text-decoration:none;"><img src="${HEADER_URL}" width="600" height="66" alt="Diversified Project Hub" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:10px 10px 0 0;font-family:${FONT_HEAD};font-size:18px;line-height:66px;font-weight:700;color:#ffffff;text-align:left;"></a>
 </td></tr>
 <tr><td class="em-pad" style="padding:32px 32px 16px;">
 ${body}
