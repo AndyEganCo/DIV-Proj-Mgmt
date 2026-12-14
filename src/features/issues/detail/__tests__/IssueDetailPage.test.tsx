@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getIssue, listMyNotifications, signInAs } from '@/data/api'
+import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
 
 const PATH = '/projects/p-p-1042/issues/i-p-1042-2'
@@ -15,6 +16,21 @@ describe('issue detail page', () => {
     expect(screen.getByLabelText('Priority')).toHaveValue(detail.issue.priority)
     await waitFor(() => expect(screen.getByRole('region', { name: 'Inform on complete' })).toHaveTextContent('Marcus Bell'))
     expect(screen.getByLabelText('Write an update')).toBeInTheDocument()
+  })
+
+  it('assigns the issue to someone off the team, found by search, and puts them on the team', async () => {
+    const user = userEvent.setup()
+    await renderApp(PATH)
+    const db = read()
+    const onTeam = (id: string) => read().projectMembers.some((m) => m.projectId === 'p-p-1042' && m.userId === id)
+    const person = db.users.find((u) => u.orgId === 'org-div' && !u.deactivated && u.appRole !== 'admin' && !onTeam(u.id))!
+    await user.click(await screen.findByLabelText('Assignee'))
+    expect(screen.getByText('Project team')).toBeInTheDocument()
+    expect(screen.getByText(/Everyone else/)).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Type to search'), person.name)
+    await user.click(screen.getByRole('option', { name: new RegExp(person.name) }))
+    await waitFor(() => expect(onTeam(person.id)).toBe(true))
+    expect(read().issues.find((i) => i.id === 'i-p-1042-2')!.assigneeId).toBe(person.id)
   })
 
   it('posts an update with an @mention that notifies the person', async () => {

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { issuePeopleChoices } from '../people'
 import { addIssuePerson, PERSON_ROLE_LABELS, removeIssuePerson } from '@/data/api'
 import type { Contact, IssuePersonRole, User } from '@/data/types'
 import { useAction, type IssueDetailData } from './hooks'
@@ -19,12 +20,15 @@ const ROLES: { role: IssuePersonRole; hint: string }[] = [
 function AddPerson({
   role,
   team,
+  others,
   contacts,
   exclude,
   onPick,
 }: {
   role: IssuePersonRole
   team: User[]
+  /** Everyone else in the company: picking one adds them to the project team */
+  others: User[]
   contacts: Contact[]
   exclude: Set<string>
   onPick: (id: string) => void
@@ -61,6 +65,26 @@ function AddPerson({
                   </CommandItem>
                 ))}
             </CommandGroup>
+            {others.some((u) => !exclude.has(u.id)) && (
+              <CommandGroup heading="Everyone else, joins the team">
+                {others
+                  .filter((u) => !exclude.has(u.id))
+                  .map((u) => (
+                    <CommandItem
+                      key={u.id}
+                      value={`${u.name} ${u.title} ${u.email}`}
+                      onSelect={() => {
+                        onPick(u.id)
+                        setOpen(false)
+                      }}
+                    >
+                      <PersonAvatar person={u} className="size-6 text-[10px]" />
+                      <span className="flex-1 truncate">{u.name}</span>
+                      <span className="truncate text-xs text-muted-foreground">{u.title}</span>
+                    </CommandItem>
+                  ))}
+              </CommandGroup>
+            )}
             {role !== 'watcher' && (
               <CommandGroup heading="Outside contacts">
                 {contacts
@@ -94,6 +118,7 @@ export function IssuePeople({ detail, team, users, contacts }: { detail: IssueDe
   const { issue, people } = detail
   const add = useAction(addIssuePerson)
   const remove = useAction(removeIssuePerson)
+  const choices = issuePeopleChoices(team, users)
   const find = (id: string): User | Contact | undefined => users.find((u) => u.id === id) ?? contacts.find((c) => c.id === id)
 
   return (
@@ -110,7 +135,7 @@ export function IssuePeople({ detail, team, users, contacts }: { detail: IssueDe
                 <h3 className="text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase">{PERSON_ROLE_LABELS[role]}</h3>
                 <span className="truncate text-xs text-muted-foreground">{hint}</span>
                 <span className="ml-auto">
-                  <AddPerson role={role} team={team} contacts={contacts} exclude={new Set(here.map((p) => p.personId))} onPick={(id) => add.mutate([issue.id, id, role])} />
+                  <AddPerson role={role} team={choices.team} others={choices.others} contacts={contacts} exclude={new Set(here.map((p) => p.personId))} onPick={(id) => add.mutate([issue.id, id, role])} />
                 </span>
               </div>
               {here.length === 0 ? (
