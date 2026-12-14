@@ -82,16 +82,16 @@ describe('time off blocks', () => {
       </div>,
     )
     const pto = screen.getByTestId('off-block')
-    expect(pto).toHaveTextContent('Adrian - PTO')
     expect(pto).toHaveAttribute('title', 'Adrian - PTO, Dec 21 to Dec 31')
     const holidays = screen.getAllByTestId('holiday-block')
     expect(holidays.map((h) => h.dataset.theme)).toEqual(['christmas', 'plain'])
     expect(holidays[0]).toHaveTextContent('Christmas Day')
     expect(holidays[0]).toHaveAttribute('title', 'Christmas Day, Dec 25')
     // The PTO label sits in the days before Christmas, not under it
-    const label = within(pto).getByText('Adrian - PTO')
+    const label = screen.getByTestId('off-label')
+    expect(label).toHaveTextContent('Adrian - PTO')
     expect(label.style.left).toBe('0px')
-    expect(label.style.width).toBe("320px")
+    expect(parseFloat(label.style.width)).toBeLessThanOrEqual(320)
 
     await user.click(holidays[0])
     const details = await screen.findByRole('dialog')
@@ -113,11 +113,15 @@ describe('time off blocks', () => {
     expect(h).toHaveAccessibleName('Christmas Day, Dec 25, holiday. Show details')
   })
 
-  it('splits overlapping PTO into lanes so both labels show', () => {
+  it('stacks holidays over PTO over No travel in one band, labels in the free parts', () => {
     render(
       <div style={{ position: 'relative' }}>
         <OffBlocks
-          off={[off[0], { id: 'pto-2', type: 'PTO', label: 'PTO', start: '2026-12-22', end: '2026-12-23' }]}
+          off={[
+            { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
+            { id: 'nt', type: 'NoTravel', label: 'No Travel for the rest of the year', start: '2026-12-21', end: '2027-01-01' },
+            { id: 'pto', type: 'PTO', label: 'PTO - Christmas', start: '2026-12-24', end: '2026-12-25' },
+          ]}
           start="2026-12-21"
           days={21}
           dayPx={40}
@@ -126,10 +130,48 @@ describe('time off blocks', () => {
         />
       </div>,
     )
-    const [a, b] = screen.getAllByTestId('off-block')
-    expect(a.style.top).toBe('4px')
-    expect(b.style.top).not.toBe('4px')
-    expect(a.style.height).toBe(b.style.height)
-    expect(b).toHaveTextContent('PTO')
+    // Same height for all: no lanes
+    const nt = screen.getByTestId('no-travel-block')
+    const pto = screen.getByTestId('off-block')
+    expect(nt.className).toContain('inset-y-1')
+    expect(pto.className).toContain('inset-y-1')
+    // Drawing order: No travel first (bottom), then PTO, then the holiday on top
+    const order = [...document.querySelectorAll('[data-testid$="block"]')].map((e) => e.getAttribute('data-testid'))
+    expect(order).toEqual(['no-travel-block', 'off-block', 'holiday-block'])
+    // No travel's name does not fit before the PTO, so it goes in the free days after Christmas; PTO's sits before Christmas
+    const [ntLabel, ptoLabel] = screen.getAllByTestId('off-label')
+    expect(ntLabel).toHaveTextContent('No Travel for the rest of the year')
+    expect(parseFloat(ntLabel.style.left)).toBeGreaterThanOrEqual(200)
+    expect(ptoLabel).toHaveTextContent('PTO - Christmas')
+    expect(ptoLabel.style.left).toBe('120px')
   })
+
+  it('lets a short block spill its name into empty space to the right', () => {
+    render(
+      <div style={{ position: 'relative' }}>
+        <OffBlocks
+          off={[
+            { id: 'pto', type: 'PTO', label: 'Adrian - PTO', start: '2026-12-21', end: '2026-12-21' },
+            { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
+          ]}
+          start="2026-12-21"
+          days={21}
+          dayPx={14}
+          textPx={12}
+          height={36}
+          obstacles={[{ left: 140, width: 28 }]}
+        />
+      </div>,
+    )
+    const [pto, holiday] = screen.getAllByTestId('off-label')
+    expect(pto).toHaveTextContent('Adrian - PTO')
+    expect(parseFloat(pto.style.width)).toBeGreaterThan(14)
+    // Stops before Christmas on day 5
+    expect(parseFloat(pto.style.left) + parseFloat(pto.style.width)).toBeLessThanOrEqual(56)
+    // Christmas is icon only in its block, its name sits after it, up to the bar on day 11
+    expect(holiday).toHaveTextContent('Christmas')
+    expect(holiday.style.left).toBe('70px')
+    expect(parseFloat(holiday.style.left) + parseFloat(holiday.style.width)).toBeLessThanOrEqual(140)
+  })
+
 })

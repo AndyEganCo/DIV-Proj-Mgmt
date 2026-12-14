@@ -36,8 +36,9 @@ describe('team schedule', () => {
         start, end: shiftISO(start, 4), allocation: 100, onSite: true, status: 'Planned', percentComplete: 0, notes: '', requestedById: null, approvedById: null,
       })
     })
-    const bar = await screen.findByRole('button', { name: /^Jordan - No Travel for Jordan Pike/ })
-    expect(bar).toHaveAttribute('data-no-travel', 'true')
+    const block = await screen.findByRole('button', { name: /^Jordan - No Travel, .*Can still be booked for remote work. Open$/ })
+    expect(block).toHaveAttribute('data-testid', 'no-travel-block')
+    expect(screen.queryByRole('button', { name: /^Jordan - No Travel for Jordan Pike/ })).not.toBeInTheDocument()
     expect(within(row()).getByLabelText(/^Utilization /).getAttribute('aria-label')).toBe(before)
   })
 
