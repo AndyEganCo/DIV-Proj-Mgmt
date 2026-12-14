@@ -31,7 +31,7 @@ async function renderBeta(path: string) {
 describe('beta feature switches', () => {
   it('starts with only the issue tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
-    expect(on.sort()).toEqual(['admin', 'emailSettings', 'issueImport', 'issuePhotos', 'issues', 'projectList', 'schedule'])
+    expect(on.sort()).toEqual(['admin', 'emailSettings', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'projectList', 'schedule'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
   })
 

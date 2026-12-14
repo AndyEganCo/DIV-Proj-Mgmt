@@ -176,14 +176,20 @@ export type TrackerRow = Record<TrackerHeader, TrackerCell>
 
 export const TRACKER_DATE_COLUMNS: TrackerHeader[] = ['START DATE', 'DUE DATE', 'CLOSED', 'DATE CREATED']
 
+/** Added after the tracker columns when an export spans more than one project. The import ignores them. */
+export const PROJECT_HEADERS = ['PROJECT ID', 'PROJECT'] as const
+export type ExportHeader = TrackerHeader | (typeof PROJECT_HEADERS)[number]
+
 export interface TrackerExport {
   fileName: string
   sheetName: string
+  /** Columns in order. Leave out for the tracker's own columns. */
+  headers?: readonly ExportHeader[]
   /** Row 1 of the sheet is the header row, same as the tracker, so it imports back cleanly */
-  rows: TrackerRow[]
+  rows: (TrackerRow & Partial<Record<ExportHeader, TrackerCell>>)[]
 }
 
-function trackerRow(db: DemoDatabase, issue: Issue, today: ISODate): TrackerRow {
+export function trackerRow(db: DemoDatabase, issue: Issue, today: ISODate): TrackerRow {
   const person = (id: Id | null | undefined) => (id ? (db.users.find((u) => u.id === id) ?? db.contacts.find((c) => c.id === id) ?? null) : null)
   const role = (r: IssuePersonRole) =>
     db.issuePeople
