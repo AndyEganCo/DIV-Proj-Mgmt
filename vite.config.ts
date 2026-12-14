@@ -34,7 +34,7 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: 'New issue', short_name: 'New issue', url: '/?new=issue', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-          { name: 'My work', short_name: 'My work', url: '/', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'My work', short_name: 'My work', url: '/home', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
         ],
       },
       workbox: {

@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { IssueColumn } from './columns'
 import { displayNumber, type SortKey } from './query'
+import { useTrackerBase } from '../tracker/base'
 
 export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${r.projectId}/issues/${r.id}`
 
@@ -34,6 +35,7 @@ export function IssueTable(props: Props) {
 
 function DesktopTable({ rows, columns, withProject, sort, dir, onSort }: Props) {
   const navigate = useNavigate()
+  const base = useTrackerBase()
   return (
     <div className="hidden overflow-hidden rounded-2xl border bg-card md:block" data-testid="issue-table">
       <Table>
@@ -62,11 +64,11 @@ function DesktopTable({ rows, columns, withProject, sort, dir, onSort }: Props) 
         </TableHeader>
         <TableBody>
           {rows.map((r) => (
-            <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(issueLink(r))}>
+            <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(base + issueLink(r))}>
               {columns.map((c) => (
                 <TableCell key={c.id} className={cn('px-3 py-2.5 whitespace-normal', c.className)}>
                   {c.id === 'title' ? (
-                    <Link to={issueLink(r)} className="hover:text-link hover:underline" onClick={(e) => e.stopPropagation()}>
+                    <Link to={base + issueLink(r)} className="hover:text-link hover:underline" onClick={(e) => e.stopPropagation()}>
                       {r.title}
                     </Link>
                   ) : (
@@ -83,11 +85,12 @@ function DesktopTable({ rows, columns, withProject, sort, dir, onSort }: Props) 
 }
 
 function MobileCards({ rows, withProject }: { rows: IssueRow[]; withProject: boolean }) {
+  const base = useTrackerBase()
   return (
     <ul className="space-y-2 md:hidden" data-testid="issue-cards">
       {rows.map((r) => (
         <li key={r.id}>
-          <Link to={issueLink(r)} className="block rounded-2xl border bg-card p-4 transition-colors hover:bg-muted/50 active:bg-muted">
+          <Link to={base + issueLink(r)} className="block rounded-2xl border bg-card p-4 transition-colors hover:bg-muted/50 active:bg-muted">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground tabular-nums">{displayNumber(r, withProject)}</span>
               <PriorityBadge priority={r.priority} />

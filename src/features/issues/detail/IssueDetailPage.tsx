@@ -1,6 +1,7 @@
 import { ArrowLeft, MessageSquare, History } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router'
+import { TRACKER_BASE, useInTracker, useTrackerBase } from '@/features/tracker/base'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -81,10 +82,14 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
     .sort((a, b) => a.name.localeCompare(b.name))
   const label = `${project?.code ?? ''} ${issueNumber(issue.seq)}`.trim()
   const creator = users.find((u) => u.id === issue.createdById)
+  const inTracker = useInTracker()
 
   return (
     <div className="grid gap-6">
-      <Link to={`/projects/${issue.projectId}/issues`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
+      <Link
+        to={inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${issue.projectId}/issues`}
+        className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline"
+      >
         <ArrowLeft className="size-4" /> All issues on this project
       </Link>
 
@@ -123,9 +128,11 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
           <IssueFields detail={detail} team={team} />
           <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
           <IssueChangeOrdersCard issue={issue} />
-          <Link to={`/projects/${issue.projectId}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
-            Show on the floor plan
-          </Link>
+          {!inTracker && (
+            <Link to={`/projects/${issue.projectId}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
+              Show on the floor plan
+            </Link>
+          )}
           <p className="px-2 text-xs text-muted-foreground">
             Logged by {creator?.name ?? 'Unknown'} on {formatDate(issue.createdAt.slice(0, 10))}.
           </p>
@@ -138,6 +145,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
 /** /projects/:projectId/issues/:issueId */
 export function IssueDetailPage() {
   const { projectId, issueId } = useParams()
+  const base = useTrackerBase()
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const { data, isLoading } = useIssueDetail(issueId)
 
@@ -155,7 +163,7 @@ export function IssueDetailPage() {
           <h2 className="font-display text-lg font-bold">Issue not found</h2>
           <p className="max-w-sm text-sm text-muted-foreground">It may have been moved to another project, or the link is wrong.</p>
           <Button variant="outline" asChild>
-            <Link to={`/projects/${projectId}/issues`}>Back to issues</Link>
+            <Link to={base ? `${base}?project=${projectId}` : `/projects/${projectId}/issues`}>Back to issues</Link>
           </Button>
         </CardContent>
       </Card>

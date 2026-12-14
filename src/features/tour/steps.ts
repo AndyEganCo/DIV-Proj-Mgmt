@@ -19,7 +19,7 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'Start as the PM',
     body: 'You are Marcus Bell, PM on Grace Fellowship. My work shows what is assigned to you across every project, past due first. No spreadsheet to open.',
     userId: 'u-marcus-bell',
-    to: '/',
+    to: '/home',
   },
   {
     title: 'One page per project',

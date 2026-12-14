@@ -21,7 +21,7 @@ describe('daily site logs', () => {
 
   it('lets the install lead write and sign today from the home page', async () => {
     const user = userEvent.setup()
-    await renderApp('/', 'u-wes-harlan')
+    await renderApp('/home', 'u-wes-harlan')
     const card = (await screen.findByText("Today's daily logs")).closest('[data-slot="card"]') as HTMLElement
     await user.click(within(card).getAllByRole('button', { name: /Start log/ })[0])
     expect(await screen.findByRole('heading', { name: /Daily log,/ })).toBeInTheDocument()

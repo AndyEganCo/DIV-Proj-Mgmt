@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 import { boardColumns, boardKey, GROUP_LABELS, moveMessage, type BoardColumn } from './board'
 import { CloseIssueDialog } from './detail/CloseIssueDialog'
 import { issueLink } from './IssueTable'
+import { useTrackerBase } from '../tracker/base'
 import { displayNumber, type OpenState } from './query'
 
 interface Props {
@@ -207,6 +208,7 @@ interface CardProps {
 function DraggableCard({ row, withProject, groupBy, columns, currentKey, onMove, onStatus, saving }: CardProps) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: row.id })
   const navigate = useNavigate()
+  const base = useTrackerBase()
   const dragged = useRef(false)
   useEffect(() => {
     if (isDragging) dragged.current = true
@@ -226,7 +228,7 @@ function DraggableCard({ row, withProject, groupBy, columns, currentKey, onMove,
           return
         }
         if ((e.target as HTMLElement).closest('a,button,[role="menu"]')) return
-        navigate(issueLink(row))
+        navigate(base + issueLink(row))
       }}
       className={cn('touch-manipulation select-none', isDragging && 'opacity-40', saving && 'animate-pulse')}
     >
@@ -271,6 +273,7 @@ function DraggableCard({ row, withProject, groupBy, columns, currentKey, onMove,
 }
 
 function CardBody({ row, withProject, menu, className }: { row: IssueRow; withProject: boolean; menu?: React.ReactNode; className?: string }) {
+  const base = useTrackerBase()
   const pastDue = (row.pastDueDays ?? 0) > 0
   return (
     <article className={cn('group cursor-grab rounded-2xl border bg-card p-3 shadow-xs transition-colors hover:border-div-blue/50 active:cursor-grabbing', className)}>
@@ -280,7 +283,7 @@ function CardBody({ row, withProject, menu, className }: { row: IssueRow; withPr
         <PriorityBadge priority={row.priority} className="ml-auto px-2 text-[11px]" />
         {menu}
       </div>
-      <Link to={issueLink(row)} className="mt-1.5 line-clamp-3 block text-sm leading-snug font-semibold hover:text-link hover:underline" draggable={false}>
+      <Link to={base + issueLink(row)} className="mt-1.5 line-clamp-3 block text-sm leading-snug font-semibold hover:text-link hover:underline" draggable={false}>
         {row.title}
       </Link>
       <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">

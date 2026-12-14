@@ -21,7 +21,7 @@ async function openPalette() {
 
 describe('global search', () => {
   it('opens with Ctrl K and shows quick actions before typing', async () => {
-    await renderApp('/')
+    await renderApp('/home')
     const dialog = await openPalette()
     expect(within(dialog).getByText('New issue')).toBeInTheDocument()
     expect(within(dialog).getByText('Start punch walk')).toBeInTheDocument()
@@ -30,7 +30,7 @@ describe('global search', () => {
 
   it('finds an issue by number and opens it with the keyboard only', async () => {
     const user = userEvent.setup()
-    await renderApp('/')
+    await renderApp('/home')
     await openPalette()
     const issue = read().issues.find((i) => i.projectId === 'p-p-1042' && i.seq === 12)!
     await user.keyboard('HOWATLAN-0021142-012')
@@ -45,7 +45,7 @@ describe('global search', () => {
 
   it('picks a project for a punch walk with arrows and Enter', async () => {
     const user = userEvent.setup()
-    await renderApp('/')
+    await renderApp('/home')
     await openPalette()
     await user.keyboard('punch')
     await user.keyboard('{Enter}')
@@ -57,7 +57,7 @@ describe('global search', () => {
 
   it('says so when nothing matches', async () => {
     const user = userEvent.setup()
-    await renderApp('/')
+    await renderApp('/home')
     await openPalette()
     await user.keyboard('qqzzxx')
     expect(await screen.findByText(/No matches for "qqzzxx"/)).toBeInTheDocument()
@@ -65,7 +65,7 @@ describe('global search', () => {
 
   it('opens from the top bar button', async () => {
     const user = userEvent.setup()
-    await renderApp('/')
+    await renderApp('/home')
     await user.click(await screen.findByRole('button', { name: 'Search' }))
     expect(await screen.findByPlaceholderText(/Search issues, projects/)).toHaveFocus()
   })
