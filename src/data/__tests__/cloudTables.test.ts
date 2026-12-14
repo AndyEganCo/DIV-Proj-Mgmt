@@ -28,6 +28,21 @@ describe('cloud tables', () => {
     expect(c.deletes).toEqual(['i-2'])
   })
 
+  it('sends a new photo row without image data, never a change, and deletes a removed one', () => {
+    const db = fresh()
+    const photo = { id: 'at-1', issueId: 'i-1', name: 'Rack.jpg', kind: 'photo' as const, url: 'blob:x', path: 'p-1/i-1/at-1.jpg', uploadedById: 'u', uploadedAt: '2026-12-14T10:00:00Z' }
+    const empty = snapshotOf(db)
+    db.attachments.push(photo)
+    const [add] = diff(db, empty)
+    expect(add.table.table).toBe('issue_attachments')
+    expect(add.upserts[0].data).not.toHaveProperty('url')
+    const snap = snapshotOf(db)
+    db.attachments[0].name = 'Renamed.jpg'
+    expect(diff(db, snap)).toEqual([])
+    db.attachments.splice(0, 1)
+    expect(diff(db, snap)[0].deletes).toEqual(['at-1'])
+  })
+
   it('never sends a change or delete of history', () => {
     const db = fresh()
     db.activity.push({ id: 'a-1', entity: 'issue', entityId: 'i-1', projectId: 'p-1', actorId: 'u', action: 'created', at: '2026-12-14T10:00:00Z' })
