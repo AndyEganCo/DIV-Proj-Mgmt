@@ -30,6 +30,7 @@ import {
   ROW_PAD,
   readableBarColor,
   rowHeight,
+  nameColumnPx,
   rowSizeOf,
   clampLanePx,
   spanPx,
@@ -156,6 +157,9 @@ interface Geometry {
 const DRAG_SLOP = 4
 /** On touch screens a bar has to be held this long before it moves, so a swipe scrolls the board instead */
 export const HOLD_MS = 400
+
+/** Hard edge between the names column and the timeline: a solid line plus a soft shadow the bars slide under */
+const NAME_EDGE = 'border-r border-r-foreground/35 shadow-[5px_0_6px_-4px_rgb(0_0_0/0.28)]'
 
 const OFF_BG: CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
@@ -326,7 +330,7 @@ const Row = memo(function Row({
 
   return (
     <div className={cn('flex border-b border-foreground/15 last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
-      <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
+      <div className={`sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 ${NAME_EDGE} bg-card px-2 sm:px-3`} style={{ height }}>
         {grip}
         {onOpenPerson ? (
           <button
@@ -678,7 +682,7 @@ function Header({
         </div>
       </div>
       <div className="flex h-8 border-b">
-        <div className="sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center border-r bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3">
+        <div className={`sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center ${NAME_EDGE} bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3`}>
           <span className="hidden sm:inline">{mode.top === 'months' ? 'Month' : 'Sprint'}</span>
         </div>
         <div className="relative shrink-0" style={{ width }}>
@@ -729,7 +733,7 @@ function Header({
         </div>
       </div>
       <div className="flex h-7">
-        <div className="sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center border-r bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3">
+        <div className={`sticky left-0 z-30 flex w-(--name-w) shrink-0 items-center ${NAME_EDGE} bg-card px-2 text-xs font-semibold text-muted-foreground sm:px-3`}>
           <span className="hidden truncate sm:inline">{nameLabel}</span>
         </div>
         <div className="relative shrink-0" style={{ width }}>
@@ -1132,7 +1136,13 @@ export function Timeline({
 
   return (
     <div
-      className={cn('relative rounded-xl border bg-card [--name-w:3.25rem] sm:[--name-w:17rem]', zooming && 'cursor-col-resize select-none')}
+      className={cn(
+        // Phones show only the avatar. Bigger screens size the names column to the text, at least 15rem
+        // and a fifth of the screen on wide monitors, at most about a third of the screen.
+        'relative rounded-xl border bg-card [--name-w:3.25rem] sm:[--name-w:clamp(15rem,max(var(--name-fit),18vw),min(36vw,34rem))]',
+        zooming && 'cursor-col-resize select-none',
+      )}
+      style={{ '--name-fit': `${nameColumnPx(textPx)}px` } as CSSProperties}
       role="region"
       aria-label={ariaLabel}
       tabIndex={0}
