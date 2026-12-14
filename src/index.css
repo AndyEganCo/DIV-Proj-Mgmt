@@ -54,6 +54,8 @@
   --sidebar: var(--div-navy);
   /* Team schedule bars in one calm color (Andy: project colors were too much) */
   --schedule-bar: #52648f;
+  /* Saturday and Sunday columns on the schedule timeline: neutral grey, never blue */
+  --schedule-weekend: #dcdcdf;
   /* Holiday blocks on the team schedule: muted festive accents, decoration for holidays only */
   --holiday-winter: #2f7559;
   --holiday-gold: #a77a1f;
@@ -103,6 +105,7 @@
   --link: #4cb8fb;
   --sidebar: #161618;
   --schedule-bar: #5a6c99;
+  --schedule-weekend: #141416;
   --holiday-winter: #5fae8c;
   --holiday-gold: #d6ac55;
   --holiday-harvest: #d48a57;
@@ -137,6 +140,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-schedule-weekend: var(--schedule-weekend);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
