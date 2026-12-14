@@ -17,7 +17,7 @@ export const FEATURES = {
   issuePhotos: { label: 'Issue photos', beta: false },
   // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
   voiceIssue: { label: 'Speak an issue', beta: false },
-  myWork: { label: 'My work', beta: false },
+  myWork: { label: 'My work', beta: true },
   dashboard: { label: 'Dashboard', beta: false },
   forecast: { label: 'Forecast', beta: false, microsoft: true },
   projects: { label: 'Projects list and overview', beta: false },
