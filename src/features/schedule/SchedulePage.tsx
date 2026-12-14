@@ -116,8 +116,12 @@ export function SchedulePage() {
   const linkedSprint = params.get('sprint')
   const linkedIdx = linkedSprint ? sprints.findIndex((s) => s.start === linkedSprint) : -1
   const [focusIdx, setFocusIdx] = useState<number | null>(null)
+  // A sprint someone chose (header click, stepper or link), not one reached by scrolling. Zoom anchors on it.
+  const [chosenIdx, setChosenIdx] = useState<number | null>(null)
   const fi = focusIdx ?? (linkedIdx >= 0 ? linkedIdx : currentIdx)
   const focus: Sprint | undefined = sprints[fi]
+  const chosen = chosenIdx ?? (linkedIdx >= 0 ? linkedIdx : null)
+  const chosenSprint: Sprint | undefined = chosen === null ? undefined : sprints[chosen]
   const nextSprint: Sprint | undefined = sprints[fi + 1]
   // A day or week clicked in the timeline header: the % by each name shows that time frame
   const [picked, setPicked] = useState<PickedRange | null>(null)
@@ -335,12 +339,14 @@ export function SchedulePage() {
     const s = sprints[idx]
     if (!s) return
     setFocusIdx(idx)
+    setChosenIdx(idx)
     setPicked(null)
     setSelected(new Set())
     if (scroll && view === 'timeline') scrollToDate(s.start)
   }
   const goToday = () => {
     goSprint(currentIdx, false)
+    setChosenIdx(null)
     if (view === 'timeline') scrollToDate(today)
   }
   const pick = (r: PickedRange) => {
@@ -858,6 +864,7 @@ export function SchedulePage() {
           onRowZoom={setLanePx}
           arrange={arrange}
           picked={picked ?? (focus ? { start: focus.start, end: focus.end, sprint: focus.start } : null)}
+          zoomAnchor={picked ?? chosenSprint ?? null}
         />
       ) : (
         focus && (

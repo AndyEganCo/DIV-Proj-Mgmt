@@ -30,3 +30,36 @@ describe('board layout', () => {
     expect(spanPx('2026-12-07', 14, '2027-02-01', '2027-02-02').width).toBe(0)
   })
 })
+
+describe('zoom helpers', () => {
+  it('labels days with more of the name as they get wider', async () => {
+    const { dayLabelFormat } = await import('../layout')
+    const { format, parseISO } = await import('date-fns')
+    const label = (px: number) => format(parseISO('2026-12-14'), dayLabelFormat(px))
+    expect(label(20)).toBe('14')
+    expect(label(45)).toBe('M 14')
+    expect(label(70)).toBe('Mon 14')
+    expect(label(120)).toBe('Monday 14')
+    expect(label(160)).toBe('Monday, Dec 14')
+    expect(label(400)).toBe('Monday, December 14')
+  })
+
+  it('lets zoom in go far past a day per column', async () => {
+    const { clampDayPx, MAX_DAY_PX } = await import('../layout')
+    expect(MAX_DAY_PX).toBeGreaterThanOrEqual(1000)
+    expect(clampDayPx(900)).toBe(900)
+  })
+
+  it('anchors zoom on the picked range, then today, then the middle', async () => {
+    const { zoomAnchorDay } = await import('../layout')
+    const base = { boardStart: '2026-12-07', dayPx: 10, scrollLeft: 0, viewWidth: 200 }
+    // Picked Dec 10 (day 3): its middle
+    expect(zoomAnchorDay({ ...base, selection: { start: '2026-12-10', end: '2026-12-10' }, today: '2026-12-14' })).toBe(3.5)
+    // Nothing picked: today (day 7)
+    expect(zoomAnchorDay({ ...base, today: '2026-12-14' })).toBe(7.5)
+    // Picked range off screen: today
+    expect(zoomAnchorDay({ ...base, selection: { start: '2027-03-01', end: '2027-03-12' }, today: '2026-12-14' })).toBe(7.5)
+    // Neither on screen: the middle of the view
+    expect(zoomAnchorDay({ ...base, scrollLeft: 1000, today: '2026-12-14' })).toBe(110)
+  })
+})
