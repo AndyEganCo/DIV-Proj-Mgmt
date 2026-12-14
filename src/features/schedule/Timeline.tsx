@@ -321,7 +321,7 @@ const Row = memo(function Row({
   const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
 
   return (
-    <div className={cn('flex border-b last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
+    <div className={cn('flex border-b border-foreground/15 last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
       <div className="sticky left-0 z-10 flex w-(--name-w) shrink-0 items-center gap-2.5 border-r bg-card px-2 sm:px-3" style={{ height }}>
         {grip}
         {onOpenPerson ? (
@@ -1171,7 +1171,7 @@ export function Timeline({
                   data-group-id={g.id}
                   {...(g.movable && arrange?.onReorderGroups ? { 'data-reorder-group': g.id } : {})}
                 >
-                  <div className="relative flex border-b bg-muted/60">
+                  <div className="relative flex border-t-2 border-b border-t-foreground/35 border-b-foreground/15 bg-muted">
                     {onRowZoom && <RowResizeHandle onPointerDown={(e) => startRowZoom(e, 1)} />}
                     <div className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center">
                       {arrange?.onReorderGroups && g.movable && movableGroups.length > 1 && (

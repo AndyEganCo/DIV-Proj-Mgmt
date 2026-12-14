@@ -40,7 +40,7 @@ import { Timeline, type PickedRange, type TimelineArrange, type TimelineEditHand
 import { useStoredState } from './useStoredState'
 
 type View = 'timeline' | 'grid'
-type ColorBy = 'project' | 'workType'
+type ColorBy = 'plain' | 'project' | 'workType'
 
 const OTHER = 'other'
 
@@ -82,7 +82,7 @@ export function SchedulePage() {
   const canReorder = isAdmin(me)
   const reorderTeams = useReorderTeams()
   const setMemberOrder = useSetTeamMemberOrder()
-  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.colorBy', 'project')
+  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.barColor', 'plain')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
   // Bar height in px: the Filters presets set it, and so does dragging the line under a name or team
   const [lanePx, setLanePx] = useStoredState<number>('schedule.lanePx', 32)
@@ -258,7 +258,12 @@ export function SchedulePage() {
             start: a.start,
             end: a.end,
             label: a.title,
-            color: colorBy === 'project' ? (a.project?.color ?? WORK_TYPE_COLOR[a.workType]) : WORK_TYPE_COLOR[a.workType],
+            color:
+              colorBy === 'plain'
+                ? 'var(--schedule-bar)'
+                : colorBy === 'project'
+                  ? (a.project?.color ?? WORK_TYPE_COLOR[a.workType])
+                  : WORK_TYPE_COLOR[a.workType],
             progress: a.percentComplete,
             allocation: a.allocation,
             onSite: a.onSite,
@@ -480,7 +485,9 @@ export function SchedulePage() {
   }
 
   const legend =
-    colorBy === 'project'
+    colorBy === 'plain'
+      ? []
+      : colorBy === 'project'
       ? (board?.projects ?? [])
           .filter((p) => visibleTasks.some((a) => a.projectId === p.id))
           .map((p) => ({ key: p.id, label: p.code, title: p.name, color: p.color }))
@@ -791,6 +798,7 @@ export function SchedulePage() {
                   value={colorBy}
                   onChange={setColorBy}
                   options={[
+                    { value: 'plain', label: 'One color' },
                     { value: 'project', label: 'By project' },
                     { value: 'workType', label: 'By work type' },
                   ]}
