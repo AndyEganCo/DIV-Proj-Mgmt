@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
+import { PageHeader } from '@/components/PageHeader'
 import { featureOn } from '@/app/features'
 import { canApproveRequests, getCurrentUser, isAdmin } from '@/data/api'
 import { cn } from '@/lib/utils'
@@ -53,5 +55,19 @@ export function ScheduleTabs() {
         </NavLink>
       ))}
     </nav>
+  )
+}
+
+/**
+ * The one header every Team schedule tab shares: the same title, the tab's own
+ * actions on the right, then the tabs. Keeps the four tabs looking like one page.
+ */
+export function ScheduleHeader({ actions }: { actions?: ReactNode }) {
+  return (
+    <>
+      {/* Same height with or without actions, so the tabs never jump between pages */}
+      <PageHeader title="Team schedule" actions={actions} className="min-h-14" />
+      <ScheduleTabs />
+    </>
   )
 }

@@ -3,28 +3,24 @@ import { featureOn } from '@/app/features'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loadTone } from '@/data/api'
 import { WORK_TYPES, type Region, type WorkType } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { REGION_ORDER } from '../layout'
-import { ScheduleTabs } from '../ScheduleTabs'
+import { ScheduleHeader } from '../ScheduleTabs'
 import { FindFree } from './FindFree'
 import { HeatLegend, HeatMap } from './HeatMap'
 import { useHeatMap, useQueueSummaries } from './hooks'
 
+/** One number in the summary line, styled like the Schedule tab's sprint summary */
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <Card className="gap-0 rounded-2xl py-0">
-      <CardContent className="px-4 py-2.5 sm:py-3">
-        <div className={cn('font-display text-xl font-bold tabular-nums sm:text-2xl', tone)}>{value}</div>
-        <div className="text-xs text-muted-foreground">{label}</div>
-      </CardContent>
-    </Card>
+    <span>
+      <span className={cn('font-semibold text-foreground tabular-nums', tone)}>{value}</span> {label}
+    </span>
   )
 }
 
@@ -55,10 +51,7 @@ export function CapacityPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Team capacity"
-        highlight="capacity"
-        description="Load by sprint for everyone on the schedule. Spot over booking before the sprint starts."
+      <ScheduleHeader
         actions={
           // Sprint summaries go out by email, which comes later on the beta
           featureOn('outbox') && (
@@ -79,14 +72,14 @@ export function CapacityPage() {
           )
         }
       />
-      <ScheduleTabs />
 
       {stats && next && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label={`Over booked in Sprint ${next.number}`} value={stats.over} tone={stats.over ? 'text-div-red' : undefined} />
-          <Stat label={`Over 80% in Sprint ${next.number}`} value={stats.busy} tone={stats.busy ? 'text-[#a35a00] dark:text-div-orange' : undefined} />
-          <Stat label={`Have room in Sprint ${next.number}`} value={stats.room} tone="text-div-blue-deep dark:text-div-blue" />
-          <Stat label={`Out all of Sprint ${next.number}`} value={stats.out} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label={`Sprint ${next.number} summary`}>
+          <span className="font-semibold text-foreground">Sprint {next.number}</span>
+          <Stat label="over booked" value={stats.over} tone={stats.over ? 'text-div-red' : undefined} />
+          <Stat label="over 80%" value={stats.busy} tone={stats.busy ? 'text-[#a35a00] dark:text-div-orange' : undefined} />
+          <Stat label="have room" value={stats.room} />
+          <Stat label="out all sprint" value={stats.out} />
         </div>
       )}
 

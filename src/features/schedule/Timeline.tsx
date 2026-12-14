@@ -1110,7 +1110,7 @@ export function Timeline({
       className={cn(
         // Phones show only the avatar. Bigger screens size the names column to the text, at least 15rem
         // and a fifth of the screen on wide monitors, at most about a third of the screen.
-        'relative rounded-xl border bg-card [--name-w:3.25rem] sm:[--name-w:clamp(15rem,max(var(--name-fit),18vw),min(36vw,34rem))]',
+        'relative rounded-xl border bg-card [--name-w:3.25rem] sm:[--name-w:clamp(15rem,max(var(--name-fit),15vw),min(34vw,30rem))]',
         zooming && 'cursor-col-resize select-none',
       )}
       style={{ '--name-fit': `${nameColumnPx(textPx)}px` } as CSSProperties}

@@ -91,8 +91,8 @@ export function AppLayout() {
   const [params, setParams] = useSearchParams()
   const newIssueOpen = params.get('new') === 'issue'
   const projectMatch = useMatch('/projects/:projectId/*')
-  // The team schedule timeline uses the whole window width
-  const wide = !!useMatch('/schedule')
+  // The team schedule tabs use the whole window width, so they all line up
+  const wide = !!useMatch('/schedule/*')
   const setNewIssueOpen = (next: boolean) =>
     setParams(
       (prev) => {
