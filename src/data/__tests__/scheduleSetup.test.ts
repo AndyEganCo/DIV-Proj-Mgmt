@@ -6,6 +6,8 @@ import {
   getScheduleBoard,
   getScheduleSetup,
   moveTeam,
+  reorderTeams,
+  setTeamMemberOrder,
   projectRef,
   setScheduleSignIn,
   signInAs,
@@ -73,6 +75,26 @@ describe('team schedule setup', () => {
     await updateSchedulePerson(lead.id, { teamId: null })
     await deleteTeam(t.id)
     expect(read().teams.some((x) => x.id === t.id)).toBe(false)
+  })
+
+  it('reorders teams and the people on a team for everyone', async () => {
+    const teams = (await getScheduleSetup()).teams.map((t) => t.id)
+    const last = teams[teams.length - 1]
+    await reorderTeams([last, teams[0]])
+    const after = (await getScheduleSetup()).teams.map((t) => t.id)
+    expect(after.slice(0, 2)).toEqual([last, teams[0]])
+    expect(after).toHaveLength(teams.length)
+
+    const team = read().teams[0]
+    const members = read().users.filter((u) => u.teamId === team.id).map((u) => u.id)
+    const reversed = [...members].reverse()
+    await setTeamMemberOrder(team.id, [...reversed, 'u-not-on-team', reversed[0]])
+    expect(read().teams.find((t) => t.id === team.id)?.memberOrder).toEqual(reversed)
+    expect((await getScheduleBoard()).teams.find((t) => t.id === team.id)?.memberOrder).toEqual(reversed)
+
+    await signInAs(DANA)
+    await expect(reorderTeams(teams)).rejects.toThrow('Only admins')
+    await expect(setTeamMemberOrder(team.id, members)).rejects.toThrow('Only admins')
   })
 
   it('is admin only', async () => {

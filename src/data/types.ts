@@ -445,6 +445,8 @@ export interface Team {
   focus: string
   leadId: Id | null
   sortOrder: number
+  /** Order of people on the schedule, set by an admin. People not listed follow, lead first, then by name. */
+  memberOrder?: Id[]
 }
 
 export interface Sprint {

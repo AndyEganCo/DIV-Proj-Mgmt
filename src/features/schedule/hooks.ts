@@ -7,6 +7,8 @@ import {
   listMyTimeOff,
   removeTimeOff,
   updateTimeOff,
+  reorderTeams,
+  setTeamMemberOrder,
   type TimeOffInput,
   getMyViewScope,
   copyAssignmentsForward,
@@ -221,3 +223,8 @@ export const useAddTimeOff = () => useMutation({ mutationFn: (input: TimeOffInpu
 export const useUpdateTimeOff = () =>
   useMutation({ mutationFn: ({ id, input }: { id: Id; input: Omit<TimeOffInput, 'userId'> }) => updateTimeOff(id, input), onError: errorToast })
 export const useRemoveTimeOff = () => useMutation({ mutationFn: (id: Id) => removeTimeOff(id), onError: errorToast })
+
+/** Admins: the order of teams and of the people on a team, shared by everyone */
+export const useReorderTeams = () => useMutation({ mutationFn: (ids: Id[]) => reorderTeams(ids), onError: errorToast })
+export const useSetTeamMemberOrder = () =>
+  useMutation({ mutationFn: ({ teamId, ids }: { teamId: Id; ids: Id[] }) => setTeamMemberOrder(teamId, ids), onError: errorToast })

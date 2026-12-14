@@ -88,6 +88,31 @@ export async function moveTeam(id: Id, direction: -1 | 1): Promise<void> {
   })
 }
 
+/** Puts the teams in this order on the schedule. Teams left out keep their place after the listed ones. */
+export async function reorderTeams(ids: Id[]): Promise<void> {
+  await latency()
+  requireAdmin()
+  write((db) => {
+    const sorted = [...db.teams].sort((a, b) => a.sortOrder - b.sortOrder)
+    const listed = ids.map((id) => sorted.find((t) => t.id === id)).filter((t): t is Team => !!t)
+    const order = [...new Set([...listed, ...sorted])].map((t) => t.id)
+    // New objects, so the screens see the change
+    db.teams = db.teams.map((t) => (t.sortOrder === order.indexOf(t.id) ? t : { ...t, sortOrder: order.indexOf(t.id) }))
+  })
+}
+
+/** Sets the order of the people on a team, for everyone who sees the schedule */
+export async function setTeamMemberOrder(teamId: Id, ids: Id[]): Promise<void> {
+  await latency()
+  requireAdmin()
+  write((db) => {
+    const i = db.teams.findIndex((t) => t.id === teamId)
+    if (i === -1) throw new Error('Team not found')
+    const members = new Set(db.users.filter((u) => u.teamId === teamId).map((u) => u.id))
+    db.teams[i] = { ...db.teams[i], memberOrder: [...new Set(ids)].filter((id) => members.has(id)) }
+  })
+}
+
 /** Removes an empty team. Move its people first, so nobody drops off the schedule by accident. */
 export async function deleteTeam(id: Id): Promise<void> {
   await latency()

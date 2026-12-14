@@ -119,6 +119,49 @@ describe('team schedule', () => {
     expect(within(sheet).getByRole('button', { name: 'Add time off' })).toBeInTheDocument()
   })
 
+  it('hides people on my screen only, and shows them again', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-marcus-bell')
+    await screen.findByRole('region', { name: TIMELINE })
+    const before = screen.getAllByTestId('schedule-row').length
+    await user.click(screen.getByRole('button', { name: 'Arrange' }))
+    // Not an admin: no drag handles, only the eye
+    expect(screen.queryAllByRole('button', { name: /^Move / })).toHaveLength(0)
+    const hide = screen.getAllByRole('button', { name: /^Hide / })[0]
+    const name = hide.getAttribute('aria-label')!.replace(/^Hide /, '')
+    await user.click(hide)
+    expect(screen.getByRole('button', { name: `Show ${name}` })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getAllByTestId('schedule-row')).toHaveLength(before - 1)
+    expect(screen.queryByRole('button', { name: `Open ${name}` })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '1 hidden. Show or change' }))
+    await user.click(screen.getByRole('button', { name: 'Show all 1' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getAllByTestId('schedule-row')).toHaveLength(before)
+  })
+
+  it('lets an admin reorder teams and people for everyone', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule', 'u-andy-egan')
+    await screen.findByRole('region', { name: TIMELINE })
+    await user.click(screen.getByRole('button', { name: 'Arrange' }))
+    const green = screen.getByRole('region', { name: 'Green Team' })
+    const names = within(green)
+      .getAllByRole('button', { name: /^Open / })
+      .map((b) => b.getAttribute('aria-label')!.replace(/^Open /, ''))
+    within(green).getByRole('button', { name: `Move ${names[0]}. Drag, or use the up and down arrow keys` }).focus()
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => {
+      const team = read().teams.find((t) => t.name === 'Green Team')!
+      const order = team.memberOrder!.map((id) => read().users.find((u) => u.id === id)!.name)
+      expect(order.slice(0, 2)).toEqual([names[1], names[0]])
+    })
+    const firstTeam = read().teams.sort((a, b) => a.sortOrder - b.sortOrder)[0]
+    screen.getByRole('button', { name: `Move ${firstTeam.name}. Drag, or use the up and down arrow keys` }).focus()
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => expect([...read().teams].sort((a, b) => a.sortOrder - b.sortOrder)[1].id).toBe(firstTeam.id))
+  })
+
   it('collapses a team', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
