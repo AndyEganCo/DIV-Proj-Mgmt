@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router'
 import { EquipmentTab } from '@/features/equipment/EquipmentTab'
 import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
@@ -73,43 +73,107 @@ import { TrackerLayout } from '@/features/tracker/TrackerLayout'
 import { StartPage } from '@/features/tracker/StartPage'
 import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
+import { EDITION, type Edition } from '@/lib/edition'
+import { featureOnIn, homePathIn, type FeatureKey } from './features'
 import { RequireAuth } from './RequireAuth'
 
+/** Sends a switched off or unknown project tab to the project's first tab. */
+function ToProject() {
+  const { projectId } = useParams()
+  return <Navigate to={`/projects/${projectId}`} replace />
+}
+
 /**
- * Route table. Each placeholder names the backlog area that replaces it.
- * Keep paths stable: notifications link to them.
+ * Route table. Keep paths stable: notifications link to them.
+ * A route tied to a feature exists only while that feature is on (see ./features.ts), so a
+ * switched off screen cannot be reached by link or typed address: it lands on the home path.
  */
-export const routes: RouteObject[] = [
-  { path: '/sign-in', element: <SignInPage /> },
-  // Portal invite link from the email. Works before sign in.
-  { path: '/invite/:token', element: <InvitePage /> },
-  // First screen after the site password: issue tracker on its own, or the full Project Hub
-  { index: true, element: <StartPage /> },
-  // Path 1: the standalone issue tracker. It signs in a demo person itself and links nowhere else.
-  {
-    path: '/tracker',
-    element: <TrackerLayout />,
-    children: [
-      { index: true, element: <TrackerHomePage /> },
-      {
-        path: 'projects/:projectId',
-        element: <TrackerProjectOutlet />,
-        children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
-      },
-      { path: '*', element: <Navigate to="/tracker" replace /> },
-    ],
-  },
-  {
-    element: <RequireAuth />,
-    children: [
-      // Full screen field and print views, outside the app chrome
-      { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> },
-      { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> },
-      { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> },
-      { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> },
-      // QR label target on a rack or room door, built for a phone
-      { path: 'scan/:kind/:targetId', element: <ScanPage /> },
-      // Client portal: client accounts only, with its own lighter chrome
+export function buildRoutes(edition: Edition = EDITION): RouteObject[] {
+  const on = (key: FeatureKey) => featureOnIn(edition, key)
+  const home = homePathIn(edition)
+  const demo = edition === 'demo'
+  /** Keep the routes whose feature is on. A route with no feature is always on. */
+  const pick = (list: [FeatureKey | null, RouteObject][]): RouteObject[] => list.filter(([key]) => key === null || on(key)).map(([, r]) => r)
+
+  const projectChildren = pick([
+    [null, { index: true, element: on('projects') ? <ProjectOverviewPage /> : <Navigate to="issues" replace /> }],
+    ['issues', { path: 'issues', element: <ProjectIssuesPage /> }],
+    ['issues', { path: 'issues/:issueId', element: <IssueDetailPage /> }],
+    ['punch', { path: 'punch', element: <PunchListPage /> }],
+    ['drawings', { path: 'drawings', element: <DrawingsTab /> }],
+    ['checklists', { path: 'checklists', element: <ChecklistsTab /> }],
+    ['siteLogs', { path: 'logs', element: <SiteLogsTab /> }],
+    ['siteLogs', { path: 'logs/:logId', element: <SiteLogPage /> }],
+    ['checklists', { path: 'checklists/:checklistId', element: <ChecklistPage /> }],
+    ['meeting', { path: 'meeting', element: <MeetingPage /> }],
+    ['meeting', { path: 'meeting/minutes', element: <MinutesListPage /> }],
+    ['meeting', { path: 'meeting/minutes/:minutesId', element: <MinutesPage /> }],
+    ['documents', { path: 'documents', element: <DocumentsTab /> }],
+    ['documents', { path: 'documents/:documentId', element: <DocumentPage /> }],
+    ['generate', { path: 'generate', element: <GeneratePage /> }],
+    ['generate', { path: 'generate/:docId', element: <DocEditorPage /> }],
+    ['rfis', { path: 'rfis', element: <RfiLogPage /> }],
+    ['rfis', { path: 'rfis/:rfiId', element: <RfiDetailPage /> }],
+    ['submittals', { path: 'submittals', element: <SubmittalLogPage /> }],
+    ['submittals', { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> }],
+    ['equipment', { path: 'equipment', element: <EquipmentTab /> }],
+    ['shipping', { path: 'shipping', element: <ProjectShippingPage /> }],
+    ['projectSchedule', { path: 'schedule', element: <ProjectSchedulePage /> }],
+    ['changeOrders', { path: 'change-orders', element: <ChangeOrdersTab /> }],
+    ['changeOrders', { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> }],
+    ['budget', { path: 'budget', element: <BudgetTab /> }],
+    ['statusReports', { path: 'status', element: <StatusReportsTab /> }],
+    ['statusReports', { path: 'status/:reportId', element: <StatusReportsTab /> }],
+    ['risks', { path: 'risks', element: <RisksTab /> }],
+    ['labels', { path: 'labels', element: <LabelsTab /> }],
+    ['closeout', { path: 'closeout', element: <CloseoutTab /> }],
+    ['service', { path: 'service', element: <ServiceTab /> }],
+    ['portal', { path: 'client', element: <ClientPortalTab /> }],
+    ['lessons', { path: 'lessons', element: <ProjectLessonsTab /> }],
+    ['plans', { path: 'plans', element: <PlansTab /> }],
+    // Old tab, kept so saved links land on the team schedule
+    ['schedule', { path: 'team', element: <Navigate to="/schedule" replace /> }],
+    // A switched off tab, or a typo, lands on the project's first tab
+    [null, { path: '*', element: <ToProject /> }],
+  ])
+
+  const appChildren = pick([
+    ['myWork', { path: 'home', element: <HomePage /> }],
+    ['dashboard', { path: 'dashboard', element: <DashboardPage /> }],
+    ['forecast', { path: 'forecast', element: <ForecastPage /> }],
+    ['projects', { path: 'projects', element: <ProjectsPage /> }],
+    [null, { path: 'projects/:projectId', element: <ProjectLayout />, children: projectChildren }],
+    ['newProjects', { path: 'new-projects', element: <NewProjectsPage /> }],
+    ['issues', { path: 'issues', element: <AllIssuesPage /> }],
+    ['schedule', { path: 'schedule', element: <SchedulePage /> }],
+    ['schedule', { path: 'schedule/teams', element: <TeamsPage /> }],
+    ['schedule', { path: 'schedule/capacity', element: <CapacityPage /> }],
+    ['schedule', { path: 'schedule/requests', element: <RequestsPage /> }],
+    ['timesheets', { path: 'schedule/utilization', element: <UtilizationPage /> }],
+    ['timesheets', { path: 'timesheets', element: <TimesheetPage /> }],
+    ['expenses', { path: 'expenses', element: <ExpensesPage /> }],
+    ['lessons', { path: 'lessons', element: <LessonsPage /> }],
+    ['timesheets', { path: 'timesheets/approvals', element: <ApprovalsPage /> }],
+    ['shipping', { path: 'shipping', element: <ShippingPage /> }],
+    ['notifications', { path: 'notifications', element: <NotificationsPage /> }],
+    ['calendarSync', { path: 'settings/calendars', element: <CalendarSyncPage /> }],
+    ['outbox', { path: 'outbox', element: <OutboxPage /> }],
+    ['roadmap', { path: 'about', element: <AboutPage /> }],
+    ['admin', { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] }],
+    [null, { path: '*', element: <Navigate to={home} replace /> }],
+  ])
+
+  const signedIn = pick([
+    // Full screen field and print views, outside the app chrome
+    ['punch', { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> }],
+    ['punch', { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> }],
+    ['statusReports', { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> }],
+    ['generate', { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> }],
+    // QR label target on a rack or room door, built for a phone
+    ['labels', { path: 'scan/:kind/:targetId', element: <ScanPage /> }],
+    // Client portal: client accounts only, with its own lighter chrome
+    [
+      'portal',
       {
         path: 'portal',
         element: <RequirePortal />,
@@ -126,78 +190,43 @@ export const routes: RouteObject[] = [
           },
         ],
       },
-      {
-        element: <AppLayout />,
-        children: [
-          { path: 'home', element: <HomePage /> },
-          { path: 'dashboard', element: <DashboardPage /> },
-          { path: 'forecast', element: <ForecastPage /> },
-          { path: 'projects', element: <ProjectsPage /> },
-          {
-            path: 'projects/:projectId',
-            element: <ProjectLayout />,
-            children: [
-              { index: true, element: <ProjectOverviewPage /> },
-              { path: 'issues', element: <ProjectIssuesPage /> },
-              { path: 'issues/:issueId', element: <IssueDetailPage /> },
-              { path: 'punch', element: <PunchListPage /> },
-              { path: 'drawings', element: <DrawingsTab /> },
-              { path: 'checklists', element: <ChecklistsTab /> },
-              { path: 'logs', element: <SiteLogsTab /> },
-              { path: 'logs/:logId', element: <SiteLogPage /> },
-              { path: 'checklists/:checklistId', element: <ChecklistPage /> },
-              { path: 'meeting', element: <MeetingPage /> },
-              { path: 'meeting/minutes', element: <MinutesListPage /> },
-              { path: 'meeting/minutes/:minutesId', element: <MinutesPage /> },
-              { path: 'documents', element: <DocumentsTab /> },
-              { path: 'documents/:documentId', element: <DocumentPage /> },
-              { path: 'generate', element: <GeneratePage /> },
-              { path: 'generate/:docId', element: <DocEditorPage /> },
-              { path: 'rfis', element: <RfiLogPage /> },
-              { path: 'rfis/:rfiId', element: <RfiDetailPage /> },
-              { path: 'submittals', element: <SubmittalLogPage /> },
-              { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> },
-              { path: 'equipment', element: <EquipmentTab /> },
-              { path: 'shipping', element: <ProjectShippingPage /> },
-              { path: 'schedule', element: <ProjectSchedulePage /> },
-              { path: 'change-orders', element: <ChangeOrdersTab /> },
-              { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> },
-              { path: 'budget', element: <BudgetTab /> },
-              { path: 'status', element: <StatusReportsTab /> },
-              { path: 'status/:reportId', element: <StatusReportsTab /> },
-              { path: 'risks', element: <RisksTab /> },
-              { path: 'labels', element: <LabelsTab /> },
-              { path: 'closeout', element: <CloseoutTab /> },
-              { path: 'service', element: <ServiceTab /> },
-              { path: 'client', element: <ClientPortalTab /> },
-              { path: 'lessons', element: <ProjectLessonsTab /> },
-              { path: 'plans', element: <PlansTab /> },
-              // Old tab, kept so saved links land on the team schedule
-              { path: 'team', element: <Navigate to="/schedule" replace /> },
-            ],
-          },
-          { path: 'new-projects', element: <NewProjectsPage /> },
-          { path: 'issues', element: <AllIssuesPage /> },
-          { path: 'schedule', element: <SchedulePage /> },
-          { path: 'schedule/teams', element: <TeamsPage /> },
-          { path: 'schedule/capacity', element: <CapacityPage /> },
-          { path: 'schedule/requests', element: <RequestsPage /> },
-          { path: 'schedule/utilization', element: <UtilizationPage /> },
-          { path: 'timesheets', element: <TimesheetPage /> },
-          { path: 'expenses', element: <ExpensesPage /> },
-          { path: 'lessons', element: <LessonsPage /> },
-          { path: 'timesheets/approvals', element: <ApprovalsPage /> },
-          { path: 'shipping', element: <ShippingPage /> },
-          { path: 'notifications', element: <NotificationsPage /> },
-          { path: 'settings/calendars', element: <CalendarSyncPage /> },
-          { path: 'outbox', element: <OutboxPage /> },
-          { path: 'about', element: <AboutPage /> },
-          { path: 'admin', element: <RequireAdmin />, children: [{ index: true, element: <AdminPage /> }] },
-          { path: '*', element: <Navigate to="/home" replace /> },
-        ],
-      },
     ],
-  },
-]
+    [null, { element: <AppLayout />, children: appChildren }],
+  ])
+
+  // The demo opens on a choice: the standalone issue tracker or the full Project Hub.
+  // The beta is one site: the Project Hub, with only the switched on features.
+  const entry: RouteObject[] = demo
+    ? [
+        { index: true, element: <StartPage /> },
+        {
+          path: '/tracker',
+          element: <TrackerLayout />,
+          children: [
+            { index: true, element: <TrackerHomePage /> },
+            {
+              path: 'projects/:projectId',
+              element: <TrackerProjectOutlet />,
+              children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
+            },
+            { path: '*', element: <Navigate to="/tracker" replace /> },
+          ],
+        },
+      ]
+    : [
+        { index: true, element: <Navigate to={home} replace /> },
+        { path: '/tracker/*', element: <Navigate to={home} replace /> },
+      ]
+
+  return [
+    { path: '/sign-in', element: on('demoTools') ? <SignInPage /> : <Navigate to={home} replace /> },
+    // Portal invite link from the email. Works before sign in.
+    ...(on('portal') ? [{ path: '/invite/:token', element: <InvitePage /> }] : []),
+    ...entry,
+    { element: <RequireAuth />, children: signedIn },
+  ]
+}
+
+export const routes = buildRoutes()
 
 export const createRouter = () => createBrowserRouter(routes)

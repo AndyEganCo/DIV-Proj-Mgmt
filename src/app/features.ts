@@ -1,0 +1,74 @@
+import { EDITION, type Edition } from '@/lib/edition'
+
+/**
+ * Feature switches. On the beta, a feature shows only once it works on real data, one at a
+ * time. A switched off feature has no route, no nav item, no project tab and no link to it.
+ * The demo build (and the test suite) keeps every feature on.
+ *
+ * To turn a feature on for the beta: make it work on real data, then set `beta: true`.
+ * Features marked `microsoft` need Microsoft access (Graph, SharePoint, D365, Teams,
+ * Outlook) and stay off until IT approves it.
+ */
+export const FEATURES = {
+  // Hub screens
+  issues: { label: 'Issues', beta: true },
+  issueImport: { label: 'Excel tracker import', beta: true },
+  // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
+  voiceIssue: { label: 'Speak an issue', beta: false },
+  myWork: { label: 'My work', beta: false },
+  dashboard: { label: 'Dashboard', beta: false },
+  forecast: { label: 'Forecast', beta: false, microsoft: true },
+  projects: { label: 'Projects list and overview', beta: false },
+  newProjects: { label: 'New projects (sales handoff)', beta: false, microsoft: true },
+  schedule: { label: 'Team schedule', beta: false },
+  timesheets: { label: 'Timesheets', beta: false },
+  expenses: { label: 'Expenses', beta: false },
+  shipping: { label: 'Shipping', beta: false, microsoft: true },
+  notifications: { label: 'Notifications', beta: false },
+  outbox: { label: 'Email and Teams outbox', beta: false, microsoft: true },
+  lessons: { label: 'Lessons learned', beta: false },
+  roadmap: { label: 'Roadmap', beta: false },
+  admin: { label: 'Admin', beta: false },
+  search: { label: 'Global search', beta: false },
+  calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
+  portal: { label: 'Client portal', beta: false },
+  tour: { label: 'Guided demo tour', beta: false },
+  demoTools: { label: 'Demo sign in and reset', beta: false },
+  // Project tabs
+  punch: { label: 'Punch list', beta: false },
+  checklists: { label: 'Checklists', beta: false },
+  siteLogs: { label: 'Daily logs', beta: false },
+  projectSchedule: { label: 'Project schedule', beta: false },
+  drawings: { label: 'Drawings', beta: false },
+  plans: { label: 'Floor plans', beta: false },
+  meeting: { label: 'Meeting and minutes', beta: false },
+  rfis: { label: 'RFIs', beta: false },
+  submittals: { label: 'Submittals', beta: false },
+  documents: { label: 'Documents', beta: false, microsoft: true },
+  generate: { label: 'Generate documents', beta: false },
+  equipment: { label: 'Equipment (D365 IR)', beta: false, microsoft: true },
+  changeOrders: { label: 'Change orders', beta: false },
+  budget: { label: 'Budget', beta: false, microsoft: true },
+  statusReports: { label: 'Status report', beta: false },
+  risks: { label: 'Risks', beta: false },
+  labels: { label: 'QR labels', beta: false },
+  closeout: { label: 'Closeout', beta: false },
+  service: { label: 'Warranty and service', beta: false },
+} as const satisfies Record<string, { label: string; beta: boolean; microsoft?: boolean }>
+
+export type FeatureKey = keyof typeof FEATURES
+
+/** Whether a feature is on in a given build. */
+export function featureOnIn(edition: Edition, key: FeatureKey): boolean {
+  return edition === 'demo' || FEATURES[key].beta
+}
+
+/** Whether a feature is on in this build. */
+export const featureOn = (key: FeatureKey) => featureOnIn(EDITION, key)
+
+/** Where the app opens, and where unknown or switched off paths land. */
+export function homePathIn(edition: Edition): string {
+  return featureOnIn(edition, 'myWork') ? '/home' : '/issues'
+}
+
+export const homePath = () => homePathIn(EDITION)

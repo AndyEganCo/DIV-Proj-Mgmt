@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { useParams } from 'react-router'
 import { ImportTrackerButton } from '../issue-import/ImportTrackerButton'
 import { useProject } from '../projects/hooks'
@@ -11,7 +12,7 @@ export function ProjectIssuesPage() {
     <IssueList
       key={projectId}
       scope={{ projectId }}
-      actions={project ? <ImportTrackerButton projectId={project.id} projectCode={project.code} /> : null}
+      actions={project && featureOn('issueImport') ? <ImportTrackerButton projectId={project.id} projectCode={project.code} /> : null}
     />
   )
 }

@@ -98,6 +98,113 @@ function keepRandomStream(r: Random, engineers: number, today: string) {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
+/** Every table, empty. Both the demo seed and the beta start from it. */
+export function emptyDatabase(): DemoDatabase {
+  return {
+  version: DB_VERSION,
+  organizations: [{ id: 'org-div', name: 'Diversified', kind: 'diversified' }],
+  users: [],
+  contacts: [],
+  projects: [],
+  projectMembers: [],
+  locations: [],
+  lookups: [],
+  issues: [],
+  issuePeople: [],
+  comments: [],
+  activity: [],
+  attachments: [],
+  notifications: [],
+  outbox: [],
+  notificationPrefs: [],
+  sprints: [],
+  teams: [],
+  viewScopes: DEFAULT_VIEW_SCOPES.map((r) => ({ ...r })),
+  assignments: [],
+  assignmentRequests: [],
+  moveRequests: [],
+  timeOff: [],
+  documents: [],
+  revisions: [],
+  transmittals: [],
+  purchaseOrders: [],
+  poLines: [],
+  shipments: [],
+  inboundEmails: [],
+  imports: [],
+  checklistTemplates: [],
+  checklists: [],
+  jobRuns: [],
+  clientApprovals: [],
+  calendarFeeds: [],
+  conversions: [],
+  milestones: [],
+  billingLines: [],
+  statusReports: [],
+  generatedDocuments: [],
+  scheduleTasks: [],
+  siteLogs: [],
+  rfis: [],
+  submittals: [],
+  workflowMessages: [],
+  d365Projects: [],
+  itemRequirements: [],
+  risks: [],
+  minutes: [],
+  racks: [],
+  expenses: [],
+  clientUpdates: [],
+  warranties: [],
+  serviceHandoffs: [],
+  serviceTickets: [],
+  lessons: [],
+  projectTemplates: [],
+  issuePins: [],
+  timesheets: [],
+  designCategories: [],
+  designDefaults: [],
+  drawingItems: [],
+  drawingStatus: [],
+  changeOrders: [],
+  projectBudgets: [],
+  closeouts: [],
+  portalInvites: [],
+  portalMessages: [],
+  portalResources: [],
+  portalSignInCodes: [],
+}
+}
+
+/** The beta's owner and only admin until real sign in adds people. */
+export const BETA_OWNER_ID = 'u-andy-egan'
+
+/**
+ * The beta starts with no demo data: no sample projects, people, issues or history.
+ * It keeps only what the app needs to work: Diversified as the org, the owner as admin,
+ * and the company wide pick lists (activity area, system, reason) from the Div issue tracker.
+ */
+export function buildBetaSeed(): DemoDatabase {
+  const db = emptyDatabase()
+  db.users.push({
+    id: BETA_OWNER_ID,
+    name: 'Andy Egan',
+    email: '',
+    title: 'Product Owner',
+    region: 'Faith & Performance',
+    orgId: 'org-div',
+    appRole: 'admin',
+    holidaySet: 'US',
+    skills: [],
+    avatarColor: AVATAR_COLORS[0],
+  })
+  const addLookups = (list: 'activityArea' | 'system' | 'reason', values: string[]) =>
+    values.forEach((value, i) => db.lookups.push({ id: `lk-${list}-${i}`, list, value, sortOrder: i, projectId: null }))
+  addLookups('activityArea', ACTIVITY_AREAS)
+  addLookups('system', SYSTEMS)
+  addLookups('reason', REASONS)
+  return db
+}
+
 /**
  * Builds the full demo database. Dates are relative to today so the demo always
  * looks current. Deterministic: the same day always produces the same data.
@@ -108,79 +215,7 @@ export function buildSeed(): DemoDatabase {
   const iso = (offset: number) => shiftISO(today, offset)
   const ts = (offset: number, hour = 10) => `${iso(offset)}T${String(hour).padStart(2, '0')}:${String(r.int(0, 59)).padStart(2, '0')}:00.000Z`
 
-  const db: DemoDatabase = {
-    version: DB_VERSION,
-    organizations: [{ id: 'org-div', name: 'Diversified', kind: 'diversified' }],
-    users: [],
-    contacts: [],
-    projects: [],
-    projectMembers: [],
-    locations: [],
-    lookups: [],
-    issues: [],
-    issuePeople: [],
-    comments: [],
-    activity: [],
-    attachments: [],
-    notifications: [],
-    outbox: [],
-    notificationPrefs: [],
-    sprints: [],
-    teams: [],
-    viewScopes: DEFAULT_VIEW_SCOPES.map((r) => ({ ...r })),
-    assignments: [],
-    assignmentRequests: [],
-    moveRequests: [],
-    timeOff: [],
-    documents: [],
-    revisions: [],
-    transmittals: [],
-    purchaseOrders: [],
-    poLines: [],
-    shipments: [],
-    inboundEmails: [],
-    imports: [],
-    checklistTemplates: [],
-    checklists: [],
-    jobRuns: [],
-    clientApprovals: [],
-    calendarFeeds: [],
-    conversions: [],
-    milestones: [],
-    billingLines: [],
-    statusReports: [],
-    generatedDocuments: [],
-    scheduleTasks: [],
-    siteLogs: [],
-    rfis: [],
-    submittals: [],
-    workflowMessages: [],
-    d365Projects: [],
-    itemRequirements: [],
-    risks: [],
-    minutes: [],
-    racks: [],
-    expenses: [],
-    clientUpdates: [],
-    warranties: [],
-    serviceHandoffs: [],
-    serviceTickets: [],
-    lessons: [],
-    projectTemplates: [],
-    issuePins: [],
-    timesheets: [],
-    designCategories: [],
-    designDefaults: [],
-    drawingItems: [],
-    drawingStatus: [],
-    changeOrders: [],
-    projectBudgets: [],
-    closeouts: [],
-    portalInvites: [],
-    portalMessages: [],
-    portalResources: [],
-    portalSignInCodes: [],
-  }
+  const db = emptyDatabase()
 
   // ---------- Users ----------
   PEOPLE.forEach((p, i) => {

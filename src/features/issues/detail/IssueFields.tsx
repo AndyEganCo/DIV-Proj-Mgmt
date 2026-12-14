@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -126,36 +127,44 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
         <Row label="Next step" htmlFor="f-next" className="col-span-2">
           <BlurSaveTextarea key={issue.nextStep} id="f-next" value={issue.nextStep} onSave={(nextStep) => patch({ nextStep })} placeholder="What happens next, and who does it" />
         </Row>
-        <Row label="Found on drawing" htmlFor="f-rev" className="col-span-2">
-          <NativeSelect id="f-rev" size="sm" value={issue.documentRevisionId ?? ''} onChange={(e) => patch({ documentRevisionId: e.target.value || null })} className="w-full">
-            <NativeSelectOption value="">Not linked to a drawing</NativeSelectOption>
-            {revisions.map((r) => (
-              <NativeSelectOption key={r.id} value={r.id}>
-                {r.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <SupersededRevisionHint revisionId={issue.documentRevisionId} />
-        </Row>
+        {featureOn('documents') && (
+          <Row label="Found on drawing" htmlFor="f-rev" className="col-span-2">
+            <NativeSelect id="f-rev" size="sm" value={issue.documentRevisionId ?? ''} onChange={(e) => patch({ documentRevisionId: e.target.value || null })} className="w-full">
+              <NativeSelectOption value="">Not linked to a drawing</NativeSelectOption>
+              {revisions.map((r) => (
+                <NativeSelectOption key={r.id} value={r.id}>
+                  {r.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <SupersededRevisionHint revisionId={issue.documentRevisionId} />
+          </Row>
+        )}
         <Row label="Tags" className="col-span-2">
           <TagEditor tags={issue.tags} onChange={(tags) => patch({ tags })} />
         </Row>
-        <div className="col-span-2 grid gap-3 rounded-2xl bg-muted/60 p-3">
-          <label className="flex items-center justify-between gap-3 text-sm font-medium">
-            <span>
-              On the meeting agenda
-              <span className="block text-xs font-normal text-muted-foreground">Shows in the weekly meeting view</span>
-            </span>
-            <Switch checked={issue.meetingAgenda} onCheckedChange={(meetingAgenda) => patch({ meetingAgenda })} />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm font-medium">
-            <span>
-              Client visible
-              <span className="block text-xs font-normal text-muted-foreground">The owner and GC can see this issue</span>
-            </span>
-            <Switch checked={issue.clientVisible} onCheckedChange={(clientVisible) => patch({ clientVisible })} />
-          </label>
-        </div>
+        {(featureOn('meeting') || featureOn('portal')) && (
+          <div className="col-span-2 grid gap-3 rounded-2xl bg-muted/60 p-3">
+            {featureOn('meeting') && (
+              <label className="flex items-center justify-between gap-3 text-sm font-medium">
+                <span>
+                  On the meeting agenda
+                  <span className="block text-xs font-normal text-muted-foreground">Shows in the weekly meeting view</span>
+                </span>
+                <Switch checked={issue.meetingAgenda} onCheckedChange={(meetingAgenda) => patch({ meetingAgenda })} />
+              </label>
+            )}
+            {featureOn('portal') && (
+              <label className="flex items-center justify-between gap-3 text-sm font-medium">
+                <span>
+                  Client visible
+                  <span className="block text-xs font-normal text-muted-foreground">The owner and GC can see this issue</span>
+                </span>
+                <Switch checked={issue.clientVisible} onCheckedChange={(clientVisible) => patch({ clientVisible })} />
+              </label>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   )

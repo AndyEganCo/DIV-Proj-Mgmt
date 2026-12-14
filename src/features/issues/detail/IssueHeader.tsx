@@ -1,3 +1,4 @@
+import { featureOn } from '@/app/features'
 import { Bell, BellOff, Check, CheckCircle2, ClipboardList, Pencil, RotateCcw, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { useInTracker } from '@/features/tracker/base'
@@ -83,6 +84,7 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
   const { issue, people } = detail
   const me = getCurrentUser()!
   const inTracker = useInTracker()
+  const checklistLink = !inTracker && featureOn('checklists')
   const update = useAction(updateIssue)
   const watch = useAction(setWatching)
   const [closing, setClosing] = useState<'Complete' | 'Cancelled' | null>(null)
@@ -113,12 +115,12 @@ export function IssueHeader({ detail, label, team }: { detail: IssueDetailData; 
         {pastDue > 0 && <PastDueBadge days={pastDue} />}
         {blocking && <span className="rounded-full bg-div-red/15 px-2.5 py-0.5 text-xs font-semibold text-div-red">Blocking commissioning</span>}
         {issue.clientVisible && <span className="rounded-full bg-div-plum/15 px-2.5 py-0.5 text-xs font-semibold text-div-plum">Client visible</span>}
-        {issue.checklistSource && inTracker && (
+        {issue.checklistSource && !checklistLink && (
           <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
             <ClipboardList className="size-3" aria-hidden /> From checklist
           </span>
         )}
-        {issue.checklistSource && !inTracker && (
+        {issue.checklistSource && checklistLink && (
           <Link
             to={`/projects/${issue.projectId}/checklists/${issue.checklistSource.checklistId}#line-${issue.checklistSource.itemId}`}
             className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-link hover:underline"

@@ -37,11 +37,11 @@ export const useRunDailyJobs = () => useMutation({ mutationFn: () => runDailyJob
  * Stands in for the 7 AM cron in the demo: the first time anyone opens the app
  * on a new day, the reminder job runs once and says what went out.
  */
-export function useDailyJobsOnLoad() {
+export function useDailyJobsOnLoad(enabled = true) {
   const client = useQueryClient()
   const started = useRef(false)
   useEffect(() => {
-    if (started.current) return
+    if (!enabled || started.current) return
     started.current = true
     const go = () =>
       runDailyJobsIfDue()
@@ -58,5 +58,5 @@ export function useDailyJobsOnLoad() {
     // Let the first screen finish loading so the bell and lists pick up the new reminders
     const whenIdle = () => (client.isFetching() ? setTimeout(whenIdle, 50) : void go())
     setTimeout(whenIdle, 50)
-  }, [client])
+  }, [client, enabled])
 }

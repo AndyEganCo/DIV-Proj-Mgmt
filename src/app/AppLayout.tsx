@@ -28,7 +28,9 @@ import { DemoTour } from '@/features/tour/DemoTour'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { useNewConversionCount } from '@/features/new-projects/hooks'
-import { NAV } from './nav'
+import { featureOn, homePath } from './features'
+import { navItems } from './nav'
+import { isBeta } from '@/lib/edition'
 
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { data: notifications = [] } = useQuery({ queryKey: ['notifications', 'mine'], queryFn: listMyNotifications })
@@ -36,7 +38,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { data: newProjects = 0 } = useNewConversionCount()
   return (
     <nav className="flex flex-1 flex-col gap-0.5 px-3">
-      {NAV.filter((item) => (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio())).map(({ to, label, icon: Icon, ...rest }) => (
+      {navItems().filter((item) => (!('adminOnly' in item) || isAdmin()) && (!('leadershipOnly' in item) || canViewPortfolio())).map(({ to, label, icon: Icon, ...rest }) => (
         <NavLink
           key={to}
           to={to}
@@ -80,7 +82,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
-  useDailyJobsOnLoad()
+  useDailyJobsOnLoad(featureOn('notifications'))
   const canInstall = useCanInstall()
   // ?new=issue opens the new issue form: the tab bar's New button and the home screen shortcut use it
   const [params, setParams] = useSearchParams()
@@ -105,7 +107,7 @@ export function AppLayout() {
         <Brand />
         <div className="h-3" />
         <SideNav />
-        <div className="border-t border-sidebar-border px-5 py-3 text-xs text-white/40">Demo build. Data resets on request.</div>
+        <div className="border-t border-sidebar-border px-5 py-3 text-xs text-white/40">{isBeta() ? 'Beta. More features turn on as they are ready.' : 'Demo build. Data resets on request.'}</div>
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -119,13 +121,13 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header data-print="hide" className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-4 md:px-8">
-          <NavLink to="/home" className="flex items-center gap-2 md:hidden" aria-label="Diversified Project Hub, my work">
+          <NavLink to={homePath()} className="flex items-center gap-2 md:hidden" aria-label="Diversified Project Hub, home">
             <DivMark className="size-7" />
             <span className="font-display text-sm font-bold text-div-navy dark:text-white">Project Hub</span>
           </NavLink>
-          <GlobalSearch />
+          {featureOn('search') && <GlobalSearch />}
           <div className="flex-1" />
-          <NotificationBell />
+          {featureOn('notifications') && <NotificationBell />}
           <NewIssueButton compact className="max-md:hidden" />
           <Button
             variant="ghost"
@@ -148,20 +150,26 @@ export function AppLayout() {
                 <div className="text-xs font-normal text-muted-foreground">{user.title}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/tracker')}>
-                <ListChecks /> Open the issue tracker
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
-                <CalendarPlus /> My calendars
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={async () => {
-                  await signOut()
-                  navigate('/sign-in')
-                }}
-              >
-                <LogOut /> Switch person
-              </DropdownMenuItem>
+              {featureOn('demoTools') && (
+                <DropdownMenuItem onClick={() => navigate('/tracker')}>
+                  <ListChecks /> Open the issue tracker
+                </DropdownMenuItem>
+              )}
+              {featureOn('calendarSync') && (
+                <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
+                  <CalendarPlus /> My calendars
+                </DropdownMenuItem>
+              )}
+              {featureOn('demoTools') && (
+                <DropdownMenuItem
+                  onClick={async () => {
+                    await signOut()
+                    navigate('/sign-in')
+                  }}
+                >
+                  <LogOut /> Switch person
+                </DropdownMenuItem>
+              )}
               {canInstall && (
                 <DropdownMenuItem
                   onClick={async () => {
@@ -171,14 +179,16 @@ export function AppLayout() {
                   <Download /> Install app
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem
-                onClick={() => {
-                  resetDemo()
-                  toast.success('Demo data reset')
-                }}
-              >
-                <RotateCcw /> Reset demo data
-              </DropdownMenuItem>
+              {featureOn('demoTools') && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    resetDemo()
+                    toast.success('Demo data reset')
+                  }}
+                >
+                  <RotateCcw /> Reset demo data
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
@@ -186,7 +196,7 @@ export function AppLayout() {
           <DarkModeSuggestion />
           <Outlet />
         </main>
-        <DemoTour />
+        {featureOn('tour') && <DemoTour />}
       </div>
 
       <MobileTabBar onNew={() => setNewIssueOpen(true)} onMore={() => setOpen(true)} />
