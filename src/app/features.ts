@@ -21,6 +21,8 @@ export const FEATURES = {
   dashboard: { label: 'Dashboard', beta: false },
   forecast: { label: 'Forecast', beta: false, microsoft: true },
   projects: { label: 'Projects list and overview', beta: false },
+  // The beta's projects page: a plain list, and admins add or update projects from a D365 export
+  projectList: { label: 'Projects list and D365 export import', beta: true },
   newProjects: { label: 'New projects (sales handoff)', beta: false, microsoft: true },
   schedule: { label: 'Team schedule', beta: true },
   timesheets: { label: 'Timesheets', beta: false },

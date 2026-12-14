@@ -20,6 +20,9 @@ export interface Workbook {
   date1904: boolean
 }
 
+/** Largest single part of a workbook we unpack (a sheet with tens of thousands of rows is well under this). */
+const MAX_PART_BYTES = 64 * 1024 * 1024
+
 const parser = () => new DOMParser()
 
 function xml(files: Record<string, Uint8Array>, path: string): Document | null {
@@ -60,11 +63,21 @@ function resolveTarget(target: string) {
 
 export function readXlsx(data: ArrayBuffer | Uint8Array): Workbook {
   let files: Record<string, Uint8Array>
+  let tooBig = false
   try {
-    files = unzipSync(data instanceof Uint8Array ? data : new Uint8Array(data))
+    // Only the XML parts are read, and none may unpack past MAX_PART_BYTES, so a crafted
+    // file cannot blow up memory in the browser
+    files = unzipSync(data instanceof Uint8Array ? data : new Uint8Array(data), {
+      filter: (f) => {
+        if (!f.name.endsWith('.xml') && !f.name.endsWith('.rels')) return false
+        if (f.originalSize > MAX_PART_BYTES) tooBig = true
+        return !tooBig
+      },
+    })
   } catch {
     throw new Error('This file is not an Excel workbook. Save it as .xlsx and try again.')
   }
+  if (tooBig) throw new Error('This workbook is too large to read here. Save a smaller copy and try again.')
   const workbook = xml(files, 'xl/workbook.xml')
   if (!workbook) throw new Error('This file is not an Excel workbook. Save it as .xlsx and try again.')
 

@@ -26,6 +26,7 @@ import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { ProjectListPage } from '@/features/projects/ProjectListPage'
 import { ProjectSchedulePage } from '@/features/project-schedule/ProjectSchedulePage'
 import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
 import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
@@ -142,7 +143,8 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['myWork', { path: 'home', element: <HomePage /> }],
     ['dashboard', { path: 'dashboard', element: <DashboardPage /> }],
     ['forecast', { path: 'forecast', element: <ForecastPage /> }],
-    ['projects', { path: 'projects', element: <ProjectsPage /> }],
+    // The demo's card overview, or on the beta the plain list with the D365 export import
+    on('projects') ? ['projects', { path: 'projects', element: <ProjectsPage /> }] : ['projectList', { path: 'projects', element: <ProjectListPage /> }],
     [null, { path: 'projects/:projectId', element: <ProjectLayout />, children: projectChildren }],
     ['newProjects', { path: 'new-projects', element: <NewProjectsPage /> }],
     ['issues', { path: 'issues', element: <AllIssuesPage /> }],
