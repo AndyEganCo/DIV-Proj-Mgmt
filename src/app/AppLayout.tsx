@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, CircleUser, Download, KeyRound, ListChecks, LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, CircleUser, Download, KeyRound, ListChecks, LogOut, Mail, Moon, RotateCcw, Sun } from 'lucide-react'
 import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
@@ -142,6 +142,11 @@ export function AppLayout() {
           {featureOn('calendarSync') && (
             <DropdownMenuItem onClick={() => navigate('/settings/calendars')}>
               <CalendarPlus /> My calendars
+            </DropdownMenuItem>
+          )}
+          {featureOn('emailSettings') && (
+            <DropdownMenuItem onClick={() => navigate('/settings/email')}>
+              <Mail /> Email notifications
             </DropdownMenuItem>
           )}
           {featureOn('demoTools') && (

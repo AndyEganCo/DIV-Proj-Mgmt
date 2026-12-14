@@ -37,6 +37,7 @@ export const FEATURES = {
   admin: { label: 'Admin: project teams', beta: true },
   adminSettings: { label: 'Admin: lists, people, views, reminders, drawing defaults', beta: false },
   search: { label: 'Global search', beta: false },
+  emailSettings: { label: 'Email notification settings', beta: true },
   profile: { label: 'Profile page', beta: true },
   calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
   portal: { label: 'Client portal', beta: false },

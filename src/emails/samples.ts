@@ -5,7 +5,7 @@ export const SAMPLE_ISSUE: IssueEmailData = {
   projectId: 'p-1042',
   projectLabel: 'HOWATLAN-0020648 The Village Phase 2',
   issueId: 'i-0042',
-  key: 'T-0042',
+  key: '#42',
   title: 'FOH rack power not on a dedicated circuit',
   status: 'Waiting on Info',
   priority: 'High',

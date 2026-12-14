@@ -38,6 +38,8 @@ export interface User {
   phone?: string
   /** Beta: added for the schedule by an admin and cannot sign in until an admin turns it on */
   signInOff?: boolean
+  /** Demo only: which issue emails they get. The beta keeps this in notification_prefs. */
+  emailPrefs?: { email: Record<string, boolean> }
   /**
    * Profile photo. On the beta with Supabase, a file in the private avatars bucket at
    * "{user id}/{file}.jpg"; in the demo and local beta, a small JPEG data URL.
