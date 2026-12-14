@@ -13,7 +13,7 @@ export interface IssueEmailData {
   /** As people say it, such as "HOWATLAN-0020648 The Village Phase 2" */
   projectLabel: string
   issueId: string
-  /** Display key, such as T-0042 */
+  /** The issue's number on its project, shown as #42 */
   key: string
   title: string
   status: string
@@ -30,6 +30,9 @@ export interface RenderedEmail {
   html: string
   text: string
 }
+
+/** Where people turn issue emails on and off. */
+export const EMAIL_SETTINGS_URL = `${APP_ORIGIN}/settings/email`
 
 export const issueUrl = (i: Pick<IssueEmailData, 'projectId' | 'issueId'>) =>
   `${APP_ORIGIN}/projects/${encodeURIComponent(i.projectId)}/issues/${encodeURIComponent(i.issueId)}`
@@ -111,7 +114,9 @@ function render(input: {
     ]
       .filter(Boolean)
       .join('\n'),
-    reason: input.reason,
+    reason: raw(
+      `${esc(input.reason)} <a href="${EMAIL_SETTINGS_URL}" style="color:#8A90A6;text-decoration:underline;">Choose which emails you get</a>.`,
+    ),
   })
   const text = textBlock([
     input.headline,
@@ -124,15 +129,30 @@ function render(input: {
     `Open issue: ${url}`,
     '',
     input.reason,
+    `Choose which emails you get: ${EMAIL_SETTINGS_URL}`,
     FOOTER_TEXT,
   ])
   return { subject: input.subject, html, text }
 }
 
+export function issueCreatedEmail(p: { issue: IssueEmailData; actor: string }): RenderedEmail {
+  const { issue, actor } = p
+  return render({
+    subject: `New issue: ${issue.title}`,
+    preheader: `${actor} logged a new issue on ${issue.projectLabel}.`,
+    issue,
+    headline: `${actor} logged a new issue`,
+    intro: 'You own this issue as the project PM.',
+    extra: [['Status', badge(issue.status)]],
+    reason: 'You got this email because a new issue names you as its owner.',
+    text: [`Status: ${issue.status}`],
+  })
+}
+
 export function issueAssignedEmail(p: { issue: IssueEmailData; actor: string }): RenderedEmail {
   const { issue, actor } = p
   return render({
-    subject: `${issue.key} assigned to you: ${issue.title}`,
+    subject: `Assigned to you: ${issue.title}`,
     preheader: `${actor} assigned you an issue on ${issue.projectLabel}.`,
     issue,
     headline: `${actor} assigned you an issue`,
@@ -146,7 +166,7 @@ export function issueMentionedEmail(p: { issue: IssueEmailData; actor: string; c
   const { issue, actor, comment } = p
   const short = comment.length > 1200 ? `${comment.slice(0, 1200).trimEnd()}...` : comment
   return render({
-    subject: `${actor} mentioned you on ${issue.key}: ${issue.title}`,
+    subject: `${actor} mentioned you: ${issue.title}`,
     preheader: short.replace(/\s+/g, ' ').slice(0, 120),
     issue,
     headline: `${actor} mentioned you`,
@@ -160,10 +180,10 @@ export function issueMentionedEmail(p: { issue: IssueEmailData; actor: string; c
 export function issueStatusChangedEmail(p: { issue: IssueEmailData; actor: string; from: string; note?: string | null }): RenderedEmail {
   const { issue, actor, from, note } = p
   return render({
-    subject: `${issue.key} is now ${issue.status}: ${issue.title}`,
+    subject: `Now ${issue.status}: ${issue.title}`,
     preheader: `${actor} moved it from ${from} to ${issue.status}.`,
     issue,
-    headline: `${issue.key} is now ${issue.status}`,
+    headline: `Status is now ${issue.status}`,
     intro: `${actor} changed the status from ${from} to ${issue.status}.`,
     block: note ? quote(note, actor) : '',
     extra: [['Status', raw(`${esc(from)} &nbsp;to&nbsp; ${(badge(issue.status) as { __html: string }).__html}`)]],
@@ -177,10 +197,10 @@ export function issueClosedEmail(p: { issue: IssueEmailData; actor: string; note
   const cancelled = issue.status === 'Cancelled'
   const verb = cancelled ? 'cancelled' : 'closed'
   return render({
-    subject: `${issue.key} ${verb}: ${issue.title}`,
+    subject: `${cancelled ? 'Cancelled' : 'Closed'}: ${issue.title}`,
     preheader: `${actor} ${verb} it${closedOn ? ` on ${closedOn}` : ''}.`,
     issue,
-    headline: `${issue.key} was ${verb}`,
+    headline: `This issue was ${verb}`,
     intro: cancelled ? `${actor} cancelled this issue. No more work is planned on it.` : `${actor} marked this issue complete.`,
     block: note ? quote(note, actor) : '',
     extra: [

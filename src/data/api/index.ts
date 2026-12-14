@@ -4,6 +4,7 @@
  * can replace each module without changing its signature.
  */
 export * from './calendarFeeds'
+export * from './emailPrefs'
 export * from './checklists'
 export * from './conversions'
 export * from './documents'

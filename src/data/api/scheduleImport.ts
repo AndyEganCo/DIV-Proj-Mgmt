@@ -13,8 +13,10 @@ import { requireAdmin } from './session'
  * has yet become people with no email and sign in off.
  *
  * Nothing is saved until the admin has seen the preview. Ids come from the row's content, so
- * uploading the same file again adds only what is new and never duplicates or overwrites a
- * booking someone has since edited. Nothing in an import sends a notification or an email.
+ * uploading the same file again adds only what is new and never duplicates a row. A newer export
+ * can also, if the admin leaves it ticked, remove rows an earlier import added that the sheet no
+ * longer has (moved, renamed or deleted) and copy status and % complete onto rows it still has.
+ * Bookings made in the app are never touched. Nothing in an import sends a notification or an email.
  */
 
 export interface ScheduleImportBooking {
@@ -80,7 +82,36 @@ export interface ScheduleImportPlan {
   skipped: ScheduleImportSkip[]
   /** Rows with a person but no task: empty slots in future sprints, used only for teams */
   placeholders: number
+  /**
+   * Bookings and time off an earlier import added that are no longer in the file: the row was
+   * moved, renamed, given to someone else or deleted in Smartsheet. Only for people in this
+   * file and inside the file's dates, and never anything made in the app.
+   */
+  removed: ScheduleImportRemoved[]
+  /** Bookings already imported whose status or % complete changed in the sheet */
+  updates: ScheduleImportUpdate[]
 }
+
+export interface ScheduleImportRemoved {
+  id: Id
+  kind: 'booking' | 'timeOff'
+  person: string
+  title: string
+  start: string
+  end: string
+}
+
+export interface ScheduleImportUpdate {
+  id: Id
+  person: string
+  title: string
+  status: AssignmentStatus
+  percentComplete: number
+  was: { status: AssignmentStatus; percentComplete: number }
+}
+
+/** Ids an import gives rows: only rows that came from the sheet carry them */
+const FROM_SHEET = /^fp(to)?-/
 
 type Cells = Record<'pct' | 'task' | 'start' | 'finish' | 'assigned' | 'status' | 'pm' | 'comments' | 'allocation', CellValue>
 
@@ -355,6 +386,27 @@ export function planScheduleImport(
   const used = new Set([...teamOf.values()].map((t) => t.toLowerCase()))
   const newTeams = teamsSeen.filter((t) => !known.has(t.toLowerCase()) && used.has(t.toLowerCase()))
   const sorted = [...new Set(sprintStarts)].sort()
+
+  // What an earlier import added that this file no longer has, and status changes on what it has
+  const nameById = new Map(db.users.map((u) => [u.id, u.name]))
+  const inFile = new Set(people.flatMap((p) => (p.userId ? [p.userId] : [])))
+  const rowsIn = [...bookings, ...timeOff]
+  const fileIds = new Set(rowsIn.map((r) => r.id))
+  const lo = [sorted[0], ...rowsIn.map((r) => r.start)].filter(Boolean).sort()[0] ?? ''
+  const hi = rowsIn.map((r) => r.end).sort().at(-1) ?? ''
+  const gone = (r: { id: Id; userId: Id | null; start: string }) =>
+    FROM_SHEET.test(r.id) && !fileIds.has(r.id) && !!r.userId && inFile.has(r.userId) && !!lo && r.start >= lo && r.start <= hi
+  const removed: ScheduleImportRemoved[] = [
+    ...db.assignments.filter(gone).map((a) => ({ id: a.id, kind: 'booking' as const, person: nameById.get(a.userId) ?? '', title: a.title, start: a.start, end: a.end })),
+    ...db.timeOff.filter(gone).map((t) => ({ id: t.id, kind: 'timeOff' as const, person: nameById.get(t.userId ?? '') ?? '', title: t.label, start: t.start, end: t.end })),
+  ].sort((a, b) => a.start.localeCompare(b.start) || a.person.localeCompare(b.person))
+  const byId = new Map(db.assignments.map((a) => [a.id, a]))
+  const updates: ScheduleImportUpdate[] = bookings.flatMap((b) => {
+    const a = b.exists ? byId.get(b.id) : undefined
+    if (!a || (a.status === b.status && a.percentComplete === b.percentComplete)) return []
+    return [{ id: b.id, person: nameById.get(a.userId) ?? '', title: a.title, status: b.status, percentComplete: b.percentComplete, was: { status: a.status, percentComplete: a.percentComplete } }]
+  })
+
   return {
     fileName,
     from: sorted[0] ?? null,
@@ -366,6 +418,8 @@ export function planScheduleImport(
     newTeams,
     skipped,
     placeholders,
+    removed,
+    updates,
   }
 }
 
@@ -390,15 +444,28 @@ export interface ScheduleImportResult {
   people: number
   teams: number
   alreadyThere: number
+  removed: number
+  updated: number
   /** People the server would not add: their rows were left out */
   failed: { name: string; reason: string }[]
+}
+
+export interface ScheduleImportOptions {
+  /** Delete `plan.removed` (rows the sheet no longer has) */
+  remove?: boolean
+  /** Apply `plan.updates` (status and % complete from the sheet) */
+  update?: boolean
 }
 
 /**
  * Saves the plan. `skipPeople` lists new names (by key) the admin chose to leave out, with
  * their rows. New people get no email and sign in off. No notifications are sent.
  */
-export async function importSchedule(plan: ScheduleImportPlan, skipPeople: string[] = []): Promise<ScheduleImportResult> {
+export async function importSchedule(
+  plan: ScheduleImportPlan,
+  skipPeople: string[] = [],
+  options: ScheduleImportOptions = {},
+): Promise<ScheduleImportResult> {
   await latency()
   requireAdmin()
   const skip = new Set(skipPeople)
@@ -515,7 +582,30 @@ export async function importSchedule(plan: ScheduleImportPlan, skipPeople: strin
       haveOff.add(t.id)
       off++
     }
-    return { bookings, timeOff: off, people: added, teams, alreadyThere, failed }
+    // Rows the sheet no longer has: with the adds above, a row that moved is swapped, not doubled
+    let removed = 0
+    if (options.remove) {
+      const drop = new Set(plan.removed.filter((r) => FROM_SHEET.test(r.id)).map((r) => r.id))
+      for (const list of [db.assignments, db.timeOff] as { id: Id }[][]) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (drop.has(list[i].id)) {
+            list.splice(i, 1)
+            removed++
+          }
+        }
+      }
+    }
+    let updated = 0
+    if (options.update) {
+      for (const u of plan.updates) {
+        const a = db.assignments.find((x) => x.id === u.id)
+        if (!a || (a.status === u.status && a.percentComplete === u.percentComplete)) continue
+        a.status = u.status
+        a.percentComplete = u.percentComplete
+        updated++
+      }
+    }
+    return { bookings, timeOff: off, people: added, teams, alreadyThere, removed, updated, failed }
   })
 
   if (cloudConfigured()) {
