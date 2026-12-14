@@ -130,6 +130,7 @@ export interface SchedulePersonPatch {
   name?: string
   title?: string
   teamId?: Id | null
+  departmentId?: Id | null
   holidaySet?: User['holidaySet']
   region?: Region
 }
@@ -150,6 +151,10 @@ export async function updateSchedulePerson(id: Id, patch: SchedulePersonPatch): 
       if (patch.teamId && !db.teams.some((t) => t.id === patch.teamId)) throw new Error('Team not found')
       u.teamId = patch.teamId || null
     }
+    if (patch.departmentId !== undefined) {
+      if (patch.departmentId && !db.lookups.some((l) => l.id === patch.departmentId && l.list === 'department' && !l.hidden)) throw new Error('Department not found')
+      u.departmentId = patch.departmentId || null
+    }
     if (patch.holidaySet) u.holidaySet = patch.holidaySet
     if (patch.region) u.region = patch.region
     return { ...u }
@@ -161,6 +166,8 @@ export interface NewPersonInput {
   email: string
   title: string
   teamId: Id | null
+  /** Saved right after the account is made */
+  departmentId?: Id | null
   holidaySet: User['holidaySet']
   region: Region
 }
@@ -180,13 +187,14 @@ export async function addSchedulePerson(input: NewPersonInput): Promise<User> {
   requireAdmin()
   const problem = validateNewPerson(input, read().users)
   if (problem) throw new Error(problem)
-  const clean = { ...input, name: input.name.trim(), email: input.email.trim().toLowerCase(), title: input.title.trim() }
+  const { departmentId, ...rest } = input
+  const clean = { ...rest, name: input.name.trim(), email: input.email.trim().toLowerCase(), title: input.title.trim() }
   let id: Id = newId('u')
   if (cloudConfigured()) {
     const made = await callCloudFunction<{ id: Id }>('schedule-people', { action: 'add', ...clean })
     id = made.id
   }
-  return write((db) => {
+  const made = write((db) => {
     const user: User = {
       id,
       name: clean.name,
@@ -204,6 +212,7 @@ export async function addSchedulePerson(input: NewPersonInput): Promise<User> {
     db.users.push(user)
     return { ...user }
   })
+  return departmentId ? updateSchedulePerson(made.id, { departmentId }) : made
 }
 
 /** Lets a person sign in (they ask for a link on the sign in page), or stops them signing in. */

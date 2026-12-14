@@ -16,12 +16,12 @@ describe('team schedule setup page', () => {
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Name'), 'Ravi Kumar')
     await user.type(within(dialog).getByLabelText('Email'), 'ravi.kumar@onediversified.com')
-    await selectOption(user, within(dialog).getByLabelText('Team'), teams[1].id)
+    await selectOption(user, within(dialog).getByLabelText('Schedule team'), teams[1].id)
     await user.click(within(dialog).getByRole('button', { name: 'Add person' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const ravi = read().users.find((u) => u.email === 'ravi.kumar@onediversified.com')!
     expect(ravi).toMatchObject({ teamId: teams[1].id, signInOff: true })
-    expect(await screen.findByRole('combobox', { name: 'Team for Ravi Kumar' })).toHaveValue(teams[1].id)
+    expect(await screen.findByRole('combobox', { name: 'Schedule team for Ravi Kumar' })).toHaveValue(teams[1].id)
   })
 
   it('adds people from an uploaded template after showing every row', async () => {

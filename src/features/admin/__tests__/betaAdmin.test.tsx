@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { selectOption } from '@/test/selectOption'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient, Providers } from '@/app/providers'
@@ -36,7 +37,7 @@ describe('beta admin area', () => {
     await renderBetaAdmin('/admin')
     expect(await screen.findByRole('heading', { name: 'Admin' })).toBeInTheDocument()
     const sections = screen.getByRole('navigation', { name: 'Admin sections' })
-    for (const t of ['Users', 'Teams', 'Project teams', 'Projects', 'Holidays', 'Schedule views', 'Settings', 'Audit log'])
+    for (const t of ['Users', 'Departments', 'Schedule teams', 'Project teams', 'Projects', 'Holidays', 'Schedule views', 'Settings', 'Audit log'])
       expect(within(sections).getByRole('button', { name: t })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Add from Excel' })).toBeInTheDocument()
     await user.type(screen.getByLabelText('Search people'), 'Jordan')
@@ -47,6 +48,24 @@ describe('beta admin area', () => {
     expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('member')
     await user.click(within(dialog).getByRole('button', { name: 'Make admin' }))
     await waitFor(() => expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('admin'))
+  })
+
+  it('keeps departments apart from schedule teams', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=departments')
+    await user.click(await screen.findByRole('button', { name: 'Add department' }))
+    await user.type(await screen.findByLabelText('Name'), 'Project Managers')
+    await user.click(screen.getByRole('button', { name: 'Save department' }))
+    expect(await screen.findByRole('cell', { name: 'Project Managers' })).toBeInTheDocument()
+    const dept = read().lookups.find((l) => l.list === 'department')!
+
+    await user.click(screen.getByRole('button', { name: 'Users' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit Marcus Bell' }))
+    const dialog = await screen.findByRole('dialog')
+    await selectOption(user, within(dialog).getByLabelText('Department'), dept.id)
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(read().users.find((u) => u.id === 'u-marcus-bell')?.departmentId).toBe(dept.id))
+    expect(read().users.find((u) => u.id === 'u-marcus-bell')?.teamId ?? null).toBeNull()
   })
 
   it('turns issue emails on for one person, off by default', async () => {

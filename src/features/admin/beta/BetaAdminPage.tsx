@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useUsers } from '@/features/admin/hooks'
+import { useDepartments, useUsers } from '@/features/admin/hooks'
 import { ProjectsTab } from '@/features/admin/ProjectsTab'
 import { ViewsTab } from '@/features/admin/ViewsTab'
 import { ImportPeopleDialog } from '@/features/schedule/setup/ImportPeopleDialog'
@@ -14,13 +14,14 @@ import type { Team, User } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { AuditTab } from './AuditTab'
 import { HolidaysTab } from './HolidaysTab'
-import { PeopleCard, PersonDialog, TeamDialog, TeamsCard } from './peopleAndTeams'
+import { DepartmentsCard, PeopleCard, PersonDialog, TeamDialog, TeamsCard } from './peopleAndTeams'
 import { ProjectsImportTab } from './ProjectsImportTab'
 import { SettingsTab } from './SettingsTab'
 
 export const ADMIN_TABS = [
   { key: 'users', label: 'Users' },
-  { key: 'teams', label: 'Teams' },
+  { key: 'departments', label: 'Departments' },
+  { key: 'teams', label: 'Schedule teams' },
   { key: 'project-teams', label: 'Project teams' },
   { key: 'projects', label: 'Projects' },
   { key: 'holidays', label: 'Holidays' },
@@ -71,6 +72,7 @@ export function BetaAdminPage() {
         ))}
       </nav>
       {tab === 'users' && <UsersTab />}
+      {tab === 'departments' && <DepartmentsTab />}
       {tab === 'teams' && <TeamsTab />}
       {tab === 'project-teams' && <ProjectsTab />}
       {tab === 'projects' && <ProjectsImportTab />}
@@ -85,10 +87,11 @@ export function BetaAdminPage() {
 function UsersTab() {
   const { data: setup } = useScheduleSetup()
   const { data: users } = useUsers()
+  const { data: departments } = useDepartments()
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
   const [importingSchedule, setImportingSchedule] = useState(false)
-  if (!setup || !users) return <Skeleton className="h-64 rounded-xl" />
+  if (!setup || !users || !departments) return <Skeleton className="h-64 rounded-xl" />
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap justify-end gap-2">
@@ -102,10 +105,10 @@ function UsersTab() {
         </Button>
         <Button onClick={() => setEditing('new')}>Add person</Button>
       </div>
-      <PeopleCard teams={setup.teams} people={users} onEdit={setEditing} />
+      <PeopleCard teams={setup.teams} departments={departments} people={users} onEdit={setEditing} />
       <ImportPeopleDialog open={importing} onOpenChange={setImporting} />
       <ImportScheduleDialog open={importingSchedule} onOpenChange={setImportingSchedule} />
-      {editing && <PersonDialog person={editing === 'new' ? null : editing} teams={setup.teams} onClose={() => setEditing(null)} />}
+      {editing && <PersonDialog person={editing === 'new' ? null : editing} teams={setup.teams} departments={departments} onClose={() => setEditing(null)} />}
     </div>
   )
 }
@@ -120,4 +123,10 @@ function TeamsTab() {
       {editing && <TeamDialog team={editing === 'new' ? null : editing} people={setup.people} onClose={() => setEditing(null)} />}
     </>
   )
+}
+
+function DepartmentsTab() {
+  const { data: departments } = useDepartments()
+  if (!departments) return <Skeleton className="h-64 rounded-xl" />
+  return <DepartmentsCard departments={departments} />
 }
