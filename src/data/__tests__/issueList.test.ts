@@ -33,6 +33,15 @@ describe('issue list api', () => {
     expect(rows.every((r) => mine.has(r.projectId))).toBe(true)
   })
 
+  it('shows an admin every issue, even on projects they are not on', async () => {
+    const db = read()
+    const admin = db.users.find((u) => u.appRole === 'admin')!
+    db.projectMembers = db.projectMembers.filter((m) => m.userId !== admin.id)
+    await signInAs(admin.id)
+    const rows = await listIssueRows()
+    expect(rows.length).toBe(read().issues.length)
+  })
+
   it('blanks past due once an issue closes', async () => {
     const late = read().issues.find((i) => i.projectId === 'p-p-1042' && i.status !== 'Complete' && i.status !== 'Cancelled')!
     await updateIssue(late.id, { dueDate: '2020-01-01' })

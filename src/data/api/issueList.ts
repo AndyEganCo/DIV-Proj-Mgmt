@@ -1,7 +1,7 @@
 import { daysPast, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
 import type { Id, ISODate, Issue } from '../types'
-import { getCurrentUserId } from './session'
+import { getCurrentUserId, isAdmin } from './session'
 import { isClosed } from './issues'
 
 /**
@@ -41,9 +41,13 @@ export async function listIssueRows(scope: IssueRowScope = {}): Promise<IssueRow
   const db = read()
   const me = getCurrentUserId()
   const today = todayISO()
+  // Admins see every project (as on the Projects page), so they see every issue even on projects
+  // whose team they are not on. Everyone else sees the projects they are on.
   const projectIds = scope.projectId
     ? new Set([scope.projectId])
-    : new Set(db.projectMembers.filter((m) => m.userId === me).map((m) => m.projectId))
+    : isAdmin()
+      ? new Set(db.projects.map((p) => p.id))
+      : new Set(db.projectMembers.filter((m) => m.userId === me).map((m) => m.projectId))
   const projects = new Map(db.projects.map((p) => [p.id, p]))
   const names = new Map(db.users.map((u) => [u.id, u.name]))
   const colors = new Map(db.users.map((u) => [u.id, u.avatarColor]))
