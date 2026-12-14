@@ -1,4 +1,5 @@
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { addDays, differenceInCalendarDays, parseISO } from 'date-fns'
+import { isoDate } from '@/lib/dates'
 import type { ISODate, Region, WorkType } from '@/data/types'
 
 /** Default width of one day on the timeline. The zoom control changes it. */
@@ -155,6 +156,68 @@ export function packLanes<T extends { id: string; start: ISODate; end: ISODate }
     lanes.set(item.id, lane)
   }
   return { lanes, count: Math.max(1, laneEnds.length) }
+}
+
+/** A stretch of days on the board, inclusive. */
+export interface DayRange {
+  start: ISODate
+  end: ISODate
+}
+
+const touches = (a: DayRange, b: DayRange) => a.start <= b.end && b.start <= a.end
+
+/**
+ * Lanes for only what is on screen, so a row is as tall as the work in view:
+ * three stacked tasks in sprint 1 do not make the row tall in sprint 24.
+ *
+ * - `view` is the settled window (what was on screen once scrolling stopped).
+ *   Bars in it are packed from scratch, and only they set the lane count.
+ * - `live` is what is on screen right now while scrolling. Bars coming into
+ *   view fit around the settled ones and add a lane only when they must, so
+ *   nothing jumps while the board moves; the row grows at once and shrinks
+ *   once scrolling settles.
+ * - Bars off screen take a free lane inside the row, or the last lane.
+ *
+ * With no view (width not known yet, tests) it packs the whole board.
+ */
+export function packLanesInView<T extends { id: string; start: ISODate; end: ISODate }>(items: T[], view?: DayRange | null, live?: DayRange | null) {
+  if (!view) return packLanes(items)
+  const inView = items.filter((i) => touches(i, view))
+  const { lanes } = packLanes(inView)
+  let count = inView.length ? Math.max(...lanes.values()) + 1 : 0
+  const placed: T[] = [...inView]
+  const fit = (item: T) => {
+    for (let lane = 0; lane < count; lane++) {
+      if (!placed.some((p) => lanes.get(p.id) === lane && touches(p, item))) return lane
+    }
+    return -1
+  }
+  const rest = items.filter((i) => !lanes.has(i.id)).sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end))
+  for (const item of rest) {
+    if (!live || !touches(item, live)) continue
+    let lane = fit(item)
+    if (lane === -1) lane = count++
+    lanes.set(item.id, lane)
+    placed.push(item)
+  }
+  for (const item of rest) {
+    if (lanes.has(item.id)) continue
+    const lane = fit(item)
+    lanes.set(item.id, lane === -1 ? Math.max(0, count - 1) : lane)
+    if (lane !== -1) placed.push(item)
+  }
+  return { lanes, count: Math.max(1, count) }
+}
+
+/**
+ * The days a stretch of the board covers, padded a little each side so a bar
+ * just past the edge is already in place when it scrolls in.
+ */
+export function viewDays(boardStart: ISODate, boardDays: number, scrollLeft: number, viewWidth: number, dayPx: number, padPx = 120): DayRange {
+  const from = Math.max(0, Math.floor((scrollLeft - padPx) / dayPx))
+  const to = Math.min(boardDays - 1, Math.ceil((scrollLeft + viewWidth + padPx) / dayPx))
+  const at = (d: number) => isoDate(addDays(parseISO(boardStart), d))
+  return { start: at(from), end: at(Math.max(from, to)) }
 }
 
 /**
