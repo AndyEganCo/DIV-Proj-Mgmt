@@ -22,7 +22,7 @@ export const FEATURES = {
   forecast: { label: 'Forecast', beta: false, microsoft: true },
   projects: { label: 'Projects list and overview', beta: false },
   newProjects: { label: 'New projects (sales handoff)', beta: false, microsoft: true },
-  schedule: { label: 'Team schedule', beta: false },
+  schedule: { label: 'Team schedule', beta: true },
   timesheets: { label: 'Timesheets', beta: false },
   expenses: { label: 'Expenses', beta: false },
   shipping: { label: 'Shipping', beta: false, microsoft: true },

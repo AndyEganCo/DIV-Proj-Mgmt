@@ -21,7 +21,10 @@ export interface AssignmentFilters {
   region?: Region
 }
 
-export type ProjectRef = Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color' | 'pmId'>
+export type ProjectRef = Pick<Project, 'id' | 'code' | 'name' | 'number' | 'color' | 'pmId'> & {
+  /** Known only from the directory: the person is not on this project and cannot open it */
+  directoryOnly?: boolean
+}
 
 export interface ScheduledAssignment extends Assignment {
   /** null for internal work such as training or bid support */
@@ -134,10 +137,24 @@ function schedulablePeople(db: DemoDatabase): User[] {
   return db.users.filter((u) => u.teamId || ids.has(u.id))
 }
 
-function projectRef(db: DemoDatabase, id: Id | null): ProjectRef | null {
-  const p = id ? db.projects.find((x) => x.id === id) : undefined
-  if (!p) return null
-  return { id: p.id, code: p.code, name: p.name, number: p.number, color: p.color, pmId: p.pmId }
+/** Projects not loaded in full (the person is not on them) show from the directory */
+const DIRECTORY_COLOR = '#141A55'
+
+type DirectoryDb = Pick<DemoDatabase, 'projects'> & Partial<Pick<DemoDatabase, 'projectDirectory'>>
+
+export function projectRef(db: DirectoryDb, id: Id | null): ProjectRef | null {
+  if (!id) return null
+  const p = db.projects.find((x) => x.id === id)
+  if (p) return { id: p.id, code: p.code, name: p.name, number: p.number, color: p.color, pmId: p.pmId }
+  const d = (db.projectDirectory ?? []).find((x) => x.id === id)
+  return d ? { id: d.id, code: d.number, name: d.name, number: d.number, color: DIRECTORY_COLOR, pmId: '', directoryOnly: true } : null
+}
+
+/** Every project work can be booked on: the loaded ones, plus the directory on the beta. */
+export function bookableProjects(db: DirectoryDb): ProjectRef[] {
+  const ids = new Set(db.projects.map((p) => p.id))
+  for (const d of db.projectDirectory ?? []) ids.add(d.id)
+  return [...ids].map((id) => projectRef(db, id)!).sort((a, b) => a.number.localeCompare(b.number))
 }
 
 function applyFilters(db: DemoDatabase, list: Assignment[], range?: DateRange, filters: AssignmentFilters = {}) {
@@ -243,7 +260,7 @@ export async function getScheduleBoard(range?: DateRange): Promise<ScheduleBoard
     assignments,
     timeOff,
     loads,
-    projects: db.projects.map((p) => projectRef(db, p.id)!),
+    projects: bookableProjects(db),
     projectTeams: Object.fromEntries(
       db.projects.map((p) => [p.id, db.projectMembers.filter((m) => m.projectId === p.id && m.role !== 'viewer').map((m) => ({ userId: m.userId, role: m.role }))]),
     ),

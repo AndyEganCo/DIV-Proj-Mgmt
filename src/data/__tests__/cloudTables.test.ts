@@ -62,3 +62,37 @@ describe('cloud tables', () => {
     expect(u).toMatchObject({ id: 'uid-1', email: 'a@onediversified.com', appRole: 'member', name: 'Pat Lee' })
   })
 })
+
+describe('cloud tables: team schedule and people', () => {
+  const user = { id: 'u-1', name: 'Ravi', email: 'ravi@onediversified.com', appRole: 'member', title: 'DE', teamId: null } as never
+
+  it('only updates people, never adds or deletes them, and never sends email or role', () => {
+    const db = fresh()
+    db.users = [user]
+    const snap = snapshotOf(db)
+    const added = structuredClone(db)
+    added.users.push({ ...(user as object), id: 'u-2' } as never)
+    expect(diff(added, snap)).toEqual([])
+    db.users[0].teamId = 'team-1'
+    db.users[0].appRole = 'admin'
+    const [c] = diff(db, snap)
+    expect(c.table.table).toBe('profiles')
+    expect(c.upserts).toEqual([{ id: 'u-1', data: { name: 'Ravi', title: 'DE', teamId: 'team-1' } }])
+    db.users[0].appRole = 'member'
+    db.users.splice(db.users.length - 1, 1)
+    expect(diff(db, snap).flatMap((x) => x.deletes)).toEqual([])
+  })
+
+  it('maps bookings, time off and requests to their tables, after their parents', () => {
+    const order = CLOUD_TABLES.map((t) => t.table)
+    for (const t of ['teams', 'assignments', 'time_off', 'move_requests', 'assignment_requests', 'view_scopes']) expect(order).toContain(t)
+    expect(order.indexOf('profiles')).toBe(0)
+    expect(order.indexOf('assignments')).toBeLessThan(order.indexOf('move_requests'))
+    const db = fresh()
+    const snap = snapshotOf(db)
+    db.assignments.push({ id: 'as-1', userId: 'u-1', projectId: null } as never)
+    const [c] = diff(db, snap)
+    expect(c.table.table).toBe('assignments')
+    expect(c.upserts[0]).toEqual({ id: 'as-1', data: { id: 'as-1', userId: 'u-1', projectId: null } })
+  })
+})

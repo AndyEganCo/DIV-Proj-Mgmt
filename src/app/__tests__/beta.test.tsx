@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { FEATURES, featureOnIn, homePathIn } from '@/app/features'
 import { makeQueryClient, Providers } from '@/app/providers'
@@ -30,7 +30,7 @@ async function renderBeta(path: string) {
 describe('beta feature switches', () => {
   it('starts with only the issue tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
-    expect(on.sort()).toEqual(['admin', 'issueImport', 'issues'])
+    expect(on.sort()).toEqual(['admin', 'issueImport', 'issues', 'schedule'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
   })
 
@@ -50,7 +50,7 @@ describe('beta feature switches', () => {
     expect(splitProjectTabs('pm', null, () => true).primary.length + splitProjectTabs('pm', null, () => true).more.length).toBe(PROJECT_TABS.length)
   })
 
-  it.each(['/', '/home', '/dashboard', '/projects', '/schedule', '/portal', '/timesheets', '/outbox', '/about', '/tracker', '/tracker/projects/x', '/sign-in', '/nope'])(
+  it.each(['/', '/home', '/dashboard', '/projects', '/portal', '/timesheets', '/outbox', '/about', '/tracker', '/tracker/projects/x', '/sign-in', '/nope'])(
     'sends %s to the issue list on the beta',
     async (path) => {
       const router = await renderBeta(path)
@@ -64,6 +64,15 @@ describe('beta feature switches', () => {
     expect(await screen.findByRole('heading', { name: 'Project teams' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Lists/ })).toBeNull()
     expect(screen.queryByText(/Sync from D365/i)).toBeNull()
+  })
+
+  it('opens the team schedule, without the views that need switched off features', async () => {
+    await renderBeta('/schedule/capacity')
+    expect(await screen.findByRole('heading', { name: 'Team capacity' })).toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Schedule views' })
+    expect(within(tabs).getByRole('link', { name: 'Setup' })).toBeInTheDocument()
+    expect(within(tabs).queryByRole('link', { name: 'Utilization' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Monday summaries/ })).toBeNull()
   })
 
   it('sends a switched off project tab to the project issues', async () => {

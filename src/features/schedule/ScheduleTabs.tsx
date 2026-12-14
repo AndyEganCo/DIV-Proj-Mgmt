@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
-import { canApproveRequests, getCurrentUser } from '@/data/api'
+import { featureOn } from '@/app/features'
+import { canApproveRequests, getCurrentUser, isAdmin } from '@/data/api'
 import { cn } from '@/lib/utils'
 import { usePendingCount } from './capacity/hooks'
 
@@ -9,7 +10,15 @@ const TABS = [
   { to: '/schedule/capacity', label: 'Capacity', end: false },
   { to: '/schedule/requests', label: 'Requests', end: false },
   { to: '/schedule/utilization', label: 'Utilization', end: false },
+  { to: '/schedule/setup', label: 'Setup', end: false },
 ] as const
+
+/** Utilization comes with timesheets; setup is for admins */
+function shown(to: string) {
+  if (to === '/schedule/utilization') return featureOn('timesheets')
+  if (to === '/schedule/setup') return isAdmin()
+  return true
+}
 
 /** Board, capacity and requests share /schedule. Directors see how many requests wait on them. */
 export function ScheduleTabs() {
@@ -17,7 +26,7 @@ export function ScheduleTabs() {
   const approver = canApproveRequests(getCurrentUser())
   return (
     <nav aria-label="Schedule views" className="flex w-fit max-w-full overflow-x-auto rounded-lg border bg-card p-0.5">
-      {TABS.map((t) => (
+      {TABS.filter((t) => shown(t.to)).map((t) => (
         <NavLink
           key={t.to}
           to={t.to}

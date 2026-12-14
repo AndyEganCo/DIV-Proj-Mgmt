@@ -9,7 +9,7 @@ import type { ISODate, Sprint, TimeOff, User } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { WORK_TYPE_COLOR } from './layout'
-import { EditCell, UtilPill } from './parts'
+import { canOpenProject, EditCell, UtilPill } from './parts'
 
 /**
  * The text view of one sprint, like the Smartsheet: teams as collapsible
@@ -333,7 +333,12 @@ export function ScheduleTable({
                           </span>
                         </td>
                         <td className="px-2">
-                          {t.project ? (
+                          {t.project && !canOpenProject(t.project) ? (
+                            <span title={t.project.name} className="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap">
+                              <span className="size-2 rounded-full" style={{ backgroundColor: t.project.color }} />
+                              {t.project.code}
+                            </span>
+                          ) : t.project ? (
                             <Link
                               to={`/projects/${t.project.id}`}
                               title={t.project.name}

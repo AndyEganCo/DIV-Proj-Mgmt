@@ -1,4 +1,5 @@
 import { Mail } from 'lucide-react'
+import { featureOn } from '@/app/features'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -59,6 +60,8 @@ export function CapacityPage() {
         highlight="capacity"
         description="Load by sprint for everyone on the schedule. Spot over booking before the sprint starts."
         actions={
+          // Sprint summaries go out by email, which comes later on the beta
+          featureOn('outbox') && (
           <Button
             variant="outline"
             disabled={queue.isPending}
@@ -73,6 +76,7 @@ export function CapacityPage() {
           >
             <Mail /> Preview Monday summaries
           </Button>
+          )
         }
       />
       <ScheduleTabs />

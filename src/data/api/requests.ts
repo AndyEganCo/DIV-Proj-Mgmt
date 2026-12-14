@@ -6,6 +6,7 @@ import { WORK_TYPES } from '../types'
 import { rankFreePeople, type FreePerson } from './capacity'
 import { notify } from './notify'
 import { taskTitle } from './scheduleMath'
+import { projectRef } from './scheduling'
 import { getCurrentUser, requireCurrentUser } from './session'
 
 /**
@@ -47,7 +48,7 @@ function approvers(db: DemoDatabase) {
 }
 
 function view(db: DemoDatabase, r: AssignmentRequest): RequestView {
-  const p = db.projects.find((x) => x.id === r.projectId)!
+  const p = projectRef(db, r.projectId) ?? { id: r.projectId, code: 'Project', name: 'Project', number: '', color: '#141A55' }
   const by = db.users.find((u) => u.id === r.requestedById)
   const decided = r.decidedById ? db.users.find((u) => u.id === r.decidedById) : undefined
   const booked = r.assignedUserId ? db.users.find((u) => u.id === r.assignedUserId) : undefined
@@ -181,7 +182,7 @@ export async function getRequestCandidates(id: Id, edits: RequestChanges = {}): 
 /** Plain words for what changed, for the PM and the audit log */
 export function describeRequestChanges(db: Pick<DemoDatabase, 'projects'>, before: AssignmentRequest, after: AssignmentRequest): string[] {
   const out: string[] = []
-  const code = (id: Id) => db.projects.find((p) => p.id === id)?.code ?? id
+  const code = (id: Id) => projectRef(db, id)?.code ?? id
   if (before.projectId !== after.projectId) out.push(`Project ${code(before.projectId)} to ${code(after.projectId)}`)
   if (before.workType !== after.workType) out.push(`Work type ${before.workType} to ${after.workType}`)
   if (before.start !== after.start || before.end !== after.end)
@@ -210,13 +211,13 @@ export async function approveAssignmentRequest(
     if (!next.start || !next.end) throw new Error('Put dates on the request to book it')
     const error = validateRequest({ ...next, notes: next.notes }, '0000-01-01')
     if (error) throw new Error(error)
-    if (!db.projects.some((p) => p.id === next.projectId)) throw new Error('Project not found')
+    if (!projectRef(db, next.projectId)) throw new Error('Project not found')
     const changes = describeRequestChanges(db, before, next)
     Object.assign(r, { projectId: next.projectId, workType: next.workType, start: next.start, end: next.end, allocation: next.allocation, notes: next.notes.trim() })
     r.changes = changes
     const start = next.start
     const end = next.end
-    const project = db.projects.find((p) => p.id === r.projectId)!
+    const project = projectRef(db, r.projectId)!
     const today = todayISO()
     const at = new Date().toISOString()
     const assignment: Assignment = {
@@ -298,7 +299,7 @@ export async function declineAssignmentRequest(id: Id, reason: string): Promise<
   if (!reason.trim()) throw new Error('Add a reason so the PM knows what to do next')
   return write((db) => {
     const r = pendingRequest(db, id)
-    const project = db.projects.find((p) => p.id === r.projectId)!
+    const project = projectRef(db, r.projectId) ?? { id: r.projectId, code: 'the project' }
     r.status = 'Declined'
     r.decidedById = me.id
     r.decidedAt = new Date().toISOString()

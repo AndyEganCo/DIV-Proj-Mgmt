@@ -18,6 +18,13 @@ export interface CloudTable {
   appendOnly?: boolean
   /** Read only from the browser (people are managed in Supabase Auth) */
   readOnly?: boolean
+  /**
+   * Rows the server creates (profiles, made when a person is added in Supabase Auth). The
+   * browser only updates `data`, and loads them itself (see loadFromCloud).
+   */
+  updateOnly?: boolean
+  /** The record as sent in `data`, when it differs from the store's record */
+  toData?: (record: unknown) => Rec
 }
 
 type Rec = Record<string, unknown>
@@ -25,6 +32,17 @@ const str = (r: unknown, k: string) => String((r as Rec)[k] ?? '')
 
 /** In push order: a row's parents go first. Deletes run in reverse. */
 export const CLOUD_TABLES: CloudTable[] = [
+  {
+    key: 'users',
+    table: 'profiles',
+    id: (r) => str(r, 'id'),
+    updateOnly: true,
+    // id, email and app role are columns the server guards; title, team and the rest are data
+    toData: (r) => {
+      const { id: _id, email: _email, appRole: _role, ...data } = r as Rec
+      return data
+    },
+  },
   { key: 'organizations', table: 'organizations', id: (r) => str(r, 'id') },
   { key: 'projects', table: 'projects', id: (r) => str(r, 'id') },
   { key: 'projectMembers', table: 'project_members', id: (r) => `${str(r, 'projectId')}|${str(r, 'userId')}`, projectId: (r) => str(r, 'projectId') },
@@ -40,6 +58,13 @@ export const CLOUD_TABLES: CloudTable[] = [
   { key: 'comments', table: 'issue_comments', id: (r) => str(r, 'id') },
   { key: 'activity', table: 'activity', id: (r) => str(r, 'id'), appendOnly: true },
   { key: 'imports', table: 'imports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
+  // Team schedule. The server sets the person, project and requester columns from the record.
+  { key: 'teams', table: 'teams', id: (r) => str(r, 'id') },
+  { key: 'viewScopes', table: 'view_scopes', id: (r) => str(r, 'id') },
+  { key: 'assignments', table: 'assignments', id: (r) => str(r, 'id') },
+  { key: 'timeOff', table: 'time_off', id: (r) => str(r, 'id') },
+  { key: 'moveRequests', table: 'move_requests', id: (r) => str(r, 'id') },
+  { key: 'assignmentRequests', table: 'assignment_requests', id: (r) => str(r, 'id') },
 ]
 
 export interface CloudRow {
@@ -50,7 +75,7 @@ export interface CloudRow {
 
 /** The row to send for a record. */
 export function toRow(t: CloudTable, record: unknown): CloudRow {
-  const row: CloudRow = { id: t.id(record), data: record as Rec }
+  const row: CloudRow = { id: t.id(record), data: t.toData ? t.toData(record) : (record as Rec) }
   if (t.projectId) row.project_id = t.projectId(record)
   return row
 }
@@ -90,9 +115,11 @@ export function diff(db: DemoDatabase, snap: Snapshot): TableChanges[] {
       if (old === json) continue
       // History is written once and never changed
       if (t.appendOnly && old !== undefined) continue
+      // People are added on the server, never from here
+      if (t.updateOnly && old === undefined) continue
       upserts.push(toRow(t, r))
     }
-    const deletes = t.appendOnly ? [] : [...before.keys()].filter((id) => !seen.has(id))
+    const deletes = t.appendOnly || t.updateOnly ? [] : [...before.keys()].filter((id) => !seen.has(id))
     if (upserts.length || deletes.length) out.push({ table: t, upserts, deletes })
   }
   return out

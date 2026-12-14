@@ -17,6 +17,7 @@ import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useRoleTimeline, useScheduleBoard } from './hooks'
 import { dayOffset, nearestScale, ZOOM_SCALES } from './layout'
+import { featureOn } from '@/app/features'
 import { EditCell, Segmented } from './parts'
 import { ScheduleTabs } from './ScheduleTabs'
 import { Timeline, type TimelineGroup } from './Timeline'
@@ -272,7 +273,7 @@ export function TeamsPage() {
           groups={groups}
           collapsed={collapsed}
           onToggleGroup={toggleGroup}
-          onSelect={(id) => navigate(`/projects/${id.split(':')[0]}`)}
+          onSelect={(id) => featureOn('projects') && navigate(`/projects/${id.split(':')[0]}`)}
           scrollerRef={scrollerRef}
           nameLabel="Person"
           ariaLabel="Project teams timeline"
@@ -327,10 +328,17 @@ export function TeamsPage() {
                               </span>
                             </td>
                             <td className="px-2">
-                              <Link to={`/projects/${p.id}`} className="inline-flex items-center gap-1.5 font-semibold text-div-blue-deep hover:underline dark:text-div-blue">
-                                <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
-                                {p.code} <span className="font-normal text-foreground">{p.name}</span>
-                              </Link>
+                              {featureOn('projects') ? (
+                                <Link to={`/projects/${p.id}`} className="inline-flex items-center gap-1.5 font-semibold text-div-blue-deep hover:underline dark:text-div-blue">
+                                  <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
+                                  {p.code} <span className="font-normal text-foreground">{p.name}</span>
+                                </Link>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 font-semibold">
+                                  <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
+                                  {p.code} <span className="font-normal text-foreground">{p.name}</span>
+                                </span>
+                              )}
                             </td>
                             <td className="px-2 text-xs capitalize text-muted-foreground">{p.stage}</td>
                             <td className="px-1">
