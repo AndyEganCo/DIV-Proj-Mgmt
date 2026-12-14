@@ -12,7 +12,8 @@ export const REGION_ORDER: Region[] = ['Faith & Performance', 'Media & Entertain
 // ---------- Zoom ----------
 
 export const MIN_DAY_PX = 2
-export const MAX_DAY_PX = 72
+/** Zoom in as far as anyone wants: at the top a single day is wider than most screens */
+export const MAX_DAY_PX = 2400
 
 /** Named zoom levels. Dragging the divider moves smoothly between them. */
 export const ZOOM_SCALES = [
@@ -36,6 +37,54 @@ export function nearestScale(dayPx: number) {
  */
 export function zoomFromDrag(startPx: number, dx: number) {
   return clampDayPx(startPx * 2 ** (dx / 120))
+}
+
+/**
+ * How a day is labeled in the header at a given day width, widening as there is room:
+ * 14, then M 14, Mon 14, Monday 14, Monday, Dec 14 and Monday, December 14.
+ * Widths fit the longest name (Wednesday) at the header text size.
+ */
+export function dayLabelFormat(dayPx: number) {
+  if (dayPx >= 200) return 'EEEE, MMMM d'
+  if (dayPx >= 150) return 'EEEE, MMM d'
+  if (dayPx >= 110) return 'EEEE d'
+  if (dayPx >= 64) return 'EEE d'
+  if (dayPx >= 40) return 'EEEEE d'
+  return 'd'
+}
+
+/**
+ * The day (fractional, from the board start) that stays put on screen while zooming.
+ * The picked day, week or sprint wins when any of it is on screen, then today,
+ * then the middle of what is showing.
+ */
+export function zoomAnchorDay({
+  boardStart,
+  dayPx,
+  scrollLeft,
+  viewWidth,
+  selection,
+  today,
+}: {
+  boardStart: ISODate
+  dayPx: number
+  scrollLeft: number
+  viewWidth: number
+  selection?: { start: ISODate; end: ISODate } | null
+  today?: ISODate
+}) {
+  const from = scrollLeft / dayPx
+  const to = (scrollLeft + viewWidth) / dayPx
+  if (selection) {
+    const a = dayOffset(boardStart, selection.start)
+    const b = dayOffset(boardStart, selection.end) + 1
+    if (a < to && b > from) return (Math.max(a, from) + Math.min(b, to)) / 2
+  }
+  if (today) {
+    const t = dayOffset(boardStart, today) + 0.5
+    if (t >= from && t <= to) return t
+  }
+  return (from + to) / 2
 }
 
 /** What the header shows at a day width. */
