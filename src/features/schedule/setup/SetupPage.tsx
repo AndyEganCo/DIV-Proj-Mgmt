@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Search, Trash2, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
@@ -31,6 +31,7 @@ import { useAdminAction } from '@/features/admin/hooks'
 import { featureOn } from '@/app/features'
 import { ScheduleTabs } from '../ScheduleTabs'
 import { useScheduleSetup } from './hooks'
+import { ImportPeopleDialog } from './ImportPeopleDialog'
 
 const NO_TEAM = ''
 
@@ -39,13 +40,22 @@ export function SetupPage() {
   const { data, isLoading } = useScheduleSetup()
   const [teamDialog, setTeamDialog] = useState<Team | 'new' | null>(null)
   const [personDialog, setPersonDialog] = useState<User | 'new' | null>(null)
+  const [importing, setImporting] = useState(false)
   if (!isAdmin()) return <Navigate to="/schedule" replace />
   return (
     <div className="space-y-4">
       <PageHeader
         title="Team schedule setup"
         description="Teams, leads and the people on the schedule."
-        actions={<Button onClick={() => setPersonDialog('new')}>Add person</Button>}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              <Upload />
+              <span className="max-sm:sr-only">Add from Excel</span>
+            </Button>
+            <Button onClick={() => setPersonDialog('new')}>Add person</Button>
+          </>
+        }
         className="pb-0"
       />
       <ScheduleTabs />
@@ -58,6 +68,7 @@ export function SetupPage() {
         </>
       )}
       {teamDialog && data && <TeamDialog team={teamDialog === 'new' ? null : teamDialog} people={data.people} onClose={() => setTeamDialog(null)} />}
+      <ImportPeopleDialog open={importing} onOpenChange={setImporting} />
       {personDialog && data && (
         <PersonDialog person={personDialog === 'new' ? null : personDialog} teams={data.teams} onClose={() => setPersonDialog(null)} />
       )}

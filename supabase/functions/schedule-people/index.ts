@@ -13,6 +13,7 @@ const STAFF_DOMAIN = '@onediversified.com'
 // About a hundred years: "no sign in" until an admin turns it on
 const NO_SIGN_IN = '876000h'
 const HOLIDAY_SETS = new Set(['US', 'IN'])
+const MAX_BATCH = 200
 const REGIONS = new Set(['Faith & Performance', 'Media & Entertainment', 'Corporate', 'GCC India'])
 
 function cors(origin: string | null): Record<string, string> {
@@ -48,31 +49,53 @@ Deno.serve(async (req) => {
     return reply(400, { error: 'Bad request' })
   }
 
-  if (body.action === 'add') {
-    const email = text(body.email, 254).toLowerCase()
-    const name = text(body.name, 120)
-    const title = text(body.title, 120)
-    const teamId = text(body.teamId, 64) || null
-    const holidaySet = HOLIDAY_SETS.has(String(body.holidaySet)) ? String(body.holidaySet) : 'US'
-    const region = REGIONS.has(String(body.region)) ? String(body.region) : holidaySet === 'IN' ? 'GCC India' : 'Faith & Performance'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !email.endsWith(STAFF_DOMAIN)) return reply(400, { error: `Use a ${STAFF_DOMAIN} email` })
-    if (!name) return reply(400, { error: 'Enter a name' })
+  // Adds one person with sign in off. Returns their id, or a plain reason they were not added.
+  async function addPerson(input: Record<string, unknown>): Promise<{ id: string } | { error: string; status: number }> {
+    const email = text(input.email, 254).toLowerCase()
+    const name = text(input.name, 120)
+    const title = text(input.title, 120)
+    const phone = text(input.phone, 40)
+    const teamId = text(input.teamId, 64) || null
+    const holidaySet = HOLIDAY_SETS.has(String(input.holidaySet)) ? String(input.holidaySet) : 'US'
+    const region = REGIONS.has(String(input.region)) ? String(input.region) : holidaySet === 'IN' ? 'GCC India' : 'Faith & Performance'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !email.endsWith(STAFF_DOMAIN)) return { error: `Use a ${STAFF_DOMAIN} email`, status: 400 }
+    if (!name) return { error: 'Enter a name', status: 400 }
     if (teamId) {
       const { data: team } = await admin.from('teams').select('id').eq('id', teamId).maybeSingle()
-      if (!team) return reply(400, { error: 'That team does not exist' })
+      if (!team) return { error: 'That team does not exist', status: 400 }
     }
     const { data: created, error } = await admin.auth.admin.createUser({ email, email_confirm: true, ban_duration: NO_SIGN_IN })
     if (error || !created.user) {
       const taken = /already|exists|registered/i.test(error?.message ?? '')
-      return reply(taken ? 409 : 500, { error: taken ? 'That person is already on the schedule' : 'Could not add that person' })
+      return taken ? { error: 'Already on the schedule', status: 409 } : { error: 'Could not add this person', status: 500 }
     }
     const id = created.user.id
     // The auth trigger made the profile; fill in what the admin entered
     const { data: profile } = await admin.from('profiles').select('data').eq('id', id).single()
-    const data = { ...(profile?.data ?? {}), name, title, teamId, holidaySet, region, signInOff: true }
+    const data = { ...(profile?.data ?? {}), name, title, teamId, holidaySet, region, signInOff: true, ...(phone ? { phone } : {}) }
     const { error: saveError } = await admin.from('profiles').update({ data }).eq('id', id)
-    if (saveError) return reply(500, { error: 'Added, but could not save their details' })
-    return reply(200, { id, email, data })
+    if (saveError) return { error: 'Added, but could not save their details', status: 500 }
+    return { id }
+  }
+
+  if (body.action === 'add') {
+    const r = await addPerson(body)
+    return 'id' in r ? reply(200, { id: r.id }) : reply(r.status, { error: r.error })
+  }
+
+  if (body.action === 'addMany') {
+    const people = Array.isArray(body.people) ? body.people : null
+    if (!people || !people.length) return reply(400, { error: 'No people to add' })
+    if (people.length > MAX_BATCH) return reply(400, { error: `Add at most ${MAX_BATCH} people at a time` })
+    const results: { email: string; id?: string; error?: string }[] = []
+    // One at a time: Auth rate limits bursts, and a failure on one row must not stop the rest
+    for (const p of people) {
+      const input = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>
+      const email = text(input.email, 254).toLowerCase()
+      const r = await addPerson(input)
+      results.push('id' in r ? { email, id: r.id } : { email, error: r.error })
+    }
+    return reply(200, { results })
   }
 
   if (body.action === 'signIn') {
