@@ -1,17 +1,16 @@
 import { CalendarPlus, Check, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { canApproveRequests, getCurrentUser, requestSpan, workingDaysIn, type RequestView } from '@/data/api'
+import { canApproveRequests, getCurrentUser, requestSpan, type RequestView } from '@/data/api'
 import type { AssignmentRequestStatus } from '@/data/types'
-import { todayISO } from '@/lib/dates'
+import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { timeAgo } from '@/features/notifications/events'
-import { useHeatMap, useMoveRequests, useRequests } from '../capacity/hooks'
-import { sprintSpan } from '../capacity/HeatMap'
+import { useMoveRequests, useRequests } from '../capacity/hooks'
 import { ScheduleHeader } from '../ScheduleTabs'
 import { ApproveDialog, DeclineDialog, NewRequestDialog } from './RequestDialogs'
 import { MoveRequestList } from './MoveRequests'
@@ -43,7 +42,6 @@ function RequestCard({
   onApprove: () => void
   onDecline: () => void
 }) {
-  const days = r.start && r.end ? workingDaysIn({ start: r.start, end: r.end }) : null
   return (
     <Card className="gap-0 overflow-hidden rounded-xl py-0" data-testid="request-card" aria-label={`${r.project.code} ${r.workType} request`} role="article">
       <div className="h-1.5" style={{ backgroundColor: r.project.color }} />
@@ -62,8 +60,8 @@ function RequestCard({
 
         <dl className="grid grid-cols-3 gap-2 text-sm">
           <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Dates</dt>
-            <dd className={cn('font-medium', !r.start && 'text-muted-foreground')}>{requestSpan(r)}</dd>
+            <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Due by</dt>
+            <dd className={cn('font-medium', !r.dueBy && 'text-muted-foreground')}>{r.dueBy ? formatDate(r.dueBy, 'MMM d') : 'No date'}</dd>
           </div>
           <div>
             <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Time</dt>
@@ -71,7 +69,7 @@ function RequestCard({
           </div>
           <div>
             <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Days</dt>
-            <dd className="font-medium tabular-nums">{days ?? 'Not set'}</dd>
+            <dd className="font-medium tabular-nums">{r.daysNeeded ?? 'Not set'}</dd>
           </div>
         </dl>
 
@@ -88,7 +86,9 @@ function RequestCard({
           <div className="flex items-center gap-2 rounded-lg border border-div-capri/40 px-3 py-2 text-sm">
             <UserAvatar user={r.assignedUser} className="size-7 text-[10px]" />
             <div className="min-w-0">
-              <div className="truncate font-semibold">{r.assignedUser.name} booked</div>
+              <div className="truncate font-semibold">
+                {r.assignedUser.name} booked{r.start && r.end ? `, ${requestSpan(r)}` : ''}
+              </div>
               <div className="truncate text-xs text-muted-foreground">
                 by {r.decidedBy?.name}
                 {r.decidedAt && `, ${timeAgo(r.decidedAt)}`}
@@ -135,7 +135,6 @@ export function RequestsPage() {
   const me = getCurrentUser()
   const approver = canApproveRequests(me)
   const { data = [], isLoading } = useRequests()
-  const { data: heat } = useHeatMap({})
   const { data: moves = [] } = useMoveRequests()
   const [params] = useSearchParams()
   const [view, setView] = useState<View>(params.get('tab') === 'moves' ? 'moves' : approver ? 'pending' : 'mine')
@@ -143,11 +142,6 @@ export function RequestsPage() {
   const [approving, setApproving] = useState<RequestView | null>(null)
   const [declining, setDeclining] = useState<RequestView | null>(null)
 
-  const nextSprint = useMemo(() => {
-    const today = todayISO()
-    return heat?.sprints.find((s) => s.start > today) ?? null
-  }, [heat])
-  const defaultRange = nextSprint ? { start: nextSprint.start, end: nextSprint.end } : { start: todayISO(), end: todayISO() }
 
   const pending = data.filter((r) => r.status === 'Pending')
   const movesWaiting = moves.filter((m) => m.canDecide).length
@@ -225,13 +219,7 @@ export function RequestsPage() {
         </div>
       )}
 
-      {nextSprint && (
-        <p className="text-xs text-muted-foreground">
-          New requests default to the next sprint, Sprint {nextSprint.number}, {sprintSpan(nextSprint)}.
-        </p>
-      )}
-
-      <NewRequestDialog open={creating} onOpenChange={setCreating} defaultRange={defaultRange} />
+      <NewRequestDialog open={creating} onOpenChange={setCreating} />
       <ApproveDialog request={approving} onOpenChange={(o) => !o && setApproving(null)} />
       <DeclineDialog request={declining} onOpenChange={(o) => !o && setDeclining(null)} />
     </div>
