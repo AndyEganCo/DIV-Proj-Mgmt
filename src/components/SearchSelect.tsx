@@ -103,6 +103,11 @@ export interface SearchSelectProps {
   'aria-invalid'?: boolean
   'aria-describedby'?: string
   title?: string
+  /**
+   * Your own element to open the list, in place of the select box. Click to edit text in a
+   * detail view uses it so the value stays where it was and the list opens right there.
+   */
+  trigger?: React.ReactElement
 }
 
 export function SearchSelect({
@@ -119,6 +124,7 @@ export function SearchSelect({
   searchPlaceholder = 'Type to search',
   searchable,
   title,
+  trigger,
   ...aria
 }: SearchSelectProps) {
   const [open, setOpen] = React.useState(false)
@@ -194,40 +200,42 @@ export function SearchSelect({
       modal
     >
       <PopoverTrigger asChild disabled={disabled}>
-        <button
-          type="button"
-          id={id}
-          role="combobox"
-          aria-expanded={open}
-          aria-haspopup="listbox"
-          data-slot="search-select"
-          data-size={size}
-          data-value={current}
-          // Mirrors a native select, so form code and tests can read the picked value
-          value={current}
-          title={title}
-          disabled={disabled}
-          {...aria}
-          onKeyDown={(e) => {
-            // Typing on the closed picker opens it with that letter in the search box
-            if (showSearch && !open && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== ' ') {
-              e.preventDefault()
-              openWith(e.key)
-            } else if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-              e.preventDefault()
-              setOpen(true)
-            }
-          }}
-          className={cn(
-            'flex h-9 w-fit min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm shadow-xs transition-[color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[size=sm]:h-8 data-[size=sm]:py-1 dark:bg-input/30 dark:hover:bg-input/50',
-            'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-            'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
-            className,
-          )}
-        >
-          <span className={cn('min-w-0 flex-1 truncate', !selected && 'text-muted-foreground')}>{selected ? selected.text || selected.label : placeholder}</span>
-          <ChevronDown className="size-4 shrink-0 text-muted-foreground opacity-50" aria-hidden />
-        </button>
+        {trigger ?? (
+          <button
+            type="button"
+            id={id}
+            role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            data-slot="search-select"
+            data-size={size}
+            data-value={current}
+            // Mirrors a native select, so form code and tests can read the picked value
+            value={current}
+            title={title}
+            disabled={disabled}
+            {...aria}
+            onKeyDown={(e) => {
+              // Typing on the closed picker opens it with that letter in the search box
+              if (showSearch && !open && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== ' ') {
+                e.preventDefault()
+                openWith(e.key)
+              } else if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault()
+                setOpen(true)
+              }
+            }}
+            className={cn(
+              'flex h-9 w-fit min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm shadow-xs transition-[color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[size=sm]:h-8 data-[size=sm]:py-1 dark:bg-input/30 dark:hover:bg-input/50',
+              'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
+              className,
+            )}
+          >
+            <span className={cn('min-w-0 flex-1 truncate', !selected && 'text-muted-foreground')}>{selected ? selected.text || selected.label : placeholder}</span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground opacity-50" aria-hidden />
+          </button>
+        )}
       </PopoverTrigger>
       {name && <input type="hidden" name={name} value={current} />}
       <PopoverContent
