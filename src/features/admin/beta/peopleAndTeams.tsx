@@ -1,0 +1,474 @@
+import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { UserAvatar } from '@/components/UserAvatar'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Switch } from '@/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  addSchedulePerson,
+  createTeam,
+  deleteTeam,
+  getCurrentUserId,
+  isAdmin,
+  moveTeam,
+  REGIONS,
+  setScheduleSignIn,
+  setUserAdmin,
+  STAFF_DOMAIN,
+  updateSchedulePerson,
+  updateTeam,
+  type NewPersonInput,
+  type TeamInput,
+} from '@/data/api'
+import type { Region, Team, User } from '@/data/types'
+import { useAdminAction } from '@/features/admin/hooks'
+import { cn } from '@/lib/utils'
+
+/**
+ * People and teams, managed by admins: the Users and Teams tabs of the admin area, also used
+ * by the demo's schedule setup page. Every change is checked again by the server.
+ */
+
+const NO_TEAM = ''
+
+export function TeamsCard({ teams, people, onEdit }: { teams: (Team & { members: number })[]; people: User[]; onEdit: (t: Team | 'new') => void }) {
+  const move = useAdminAction(moveTeam)
+  const remove = useAdminAction(deleteTeam, () => 'Team removed')
+  const name = (id: string | null) => people.find((p) => p.id === id)?.name
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Teams</CardTitle>
+        <CardDescription>The schedule lists teams in this order. A team lead books and moves work for their team.</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" onClick={() => onEdit('new')}>
+            Add team
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-0 sm:px-6">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4 sm:pl-2">Team</TableHead>
+              <TableHead className="hidden sm:table-cell">Lead</TableHead>
+              <TableHead className="text-right">People</TableHead>
+              <TableHead className="w-32">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {teams.map((t, i) => (
+              <TableRow key={t.id}>
+                <TableCell className="pl-4 sm:pl-2">
+                  <div className="font-medium">{t.name}</div>
+                  <div className="text-xs text-muted-foreground sm:hidden">{name(t.leadId) ?? 'No lead'}</div>
+                  {t.focus && <div className="hidden text-xs text-muted-foreground sm:block">{t.focus}</div>}
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">{name(t.leadId) ?? <span className="text-muted-foreground">No lead</span>}</TableCell>
+                <TableCell className="text-right tabular-nums">{t.members}</TableCell>
+                <TableCell className="pr-4 sm:pr-2">
+                  <div className="flex justify-end gap-0.5">
+                    <Button size="icon-sm" variant="ghost" aria-label={`Move ${t.name} up`} disabled={i === 0} onClick={() => move.mutate([t.id, -1])}>
+                      <ArrowUp />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Move ${t.name} down`} disabled={i === teams.length - 1} onClick={() => move.mutate([t.id, 1])}>
+                      <ArrowDown />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Edit ${t.name}`} onClick={() => onEdit(t)}>
+                      <Pencil />
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${t.name}`} disabled={t.members > 0} onClick={() => remove.mutate([t.id])}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+            {teams.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
+                  No teams yet. Add one for each engineering team, then put people on them.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  )
+}
+
+export type PeopleFilter = 'all' | 'admins' | 'signInOff' | 'noTeam'
+const FILTERS: { key: PeopleFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'admins', label: 'Admins' },
+  { key: 'signInOff', label: 'Sign in off' },
+  { key: 'noTeam', label: 'No team' },
+]
+
+export function filterPeople(people: User[], q: string, filter: PeopleFilter): User[] {
+  const s = q.trim().toLowerCase()
+  return people.filter((u) => {
+    if (filter === 'admins' && !isAdmin(u)) return false
+    if (filter === 'signInOff' && !u.signInOff) return false
+    if (filter === 'noTeam' && u.teamId) return false
+    return !s || [u.name, u.title, u.email].some((f) => f.toLowerCase().includes(s))
+  })
+}
+
+export function PeopleCard({ teams, people, onEdit }: { teams: Team[]; people: User[]; onEdit: (u: User) => void }) {
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState<PeopleFilter>('all')
+  const me = getCurrentUserId()
+  const setTeam = useAdminAction(updateSchedulePerson, (u) => `${u.name} is on ${teams.find((t) => t.id === u.teamId)?.name ?? 'no team'}`)
+  const signIn = useAdminAction(setScheduleSignIn, (u) =>
+    u.signInOff ? `${u.name} can no longer sign in` : `${u.name} can sign in now. They enter their email on the sign in page to get a link.`,
+  )
+  const shown = useMemo(() => filterPeople(people, q, filter), [people, q, filter])
+  const admins = people.filter((u) => isAdmin(u)).length
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">People</CardTitle>
+        <CardDescription>
+          {people.length} {people.length === 1 ? 'person' : 'people'}, {admins} {admins === 1 ? 'admin' : 'admins'}. Everyone on a team shows on the schedule. Titles
+          with director or VP can book anyone.
+        </CardDescription>
+        <CardAction className="col-span-2 col-start-1 row-start-3 w-full sm:col-span-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:w-56">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
+          </div>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="space-y-3 px-0 sm:px-6">
+        <div role="group" aria-label="Show" className="mx-4 flex w-fit max-w-[calc(100%-2rem)] overflow-x-auto rounded-lg border p-0.5 sm:mx-0">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
+              className={cn(
+                'rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
+                filter === f.key && 'bg-div-navy text-white hover:text-white dark:bg-accent',
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4 sm:pl-2">Person</TableHead>
+              <TableHead>Team</TableHead>
+              <TableHead className="hidden md:table-cell">Holidays</TableHead>
+              <TableHead className="hidden lg:table-cell">Role</TableHead>
+              <TableHead className="hidden sm:table-cell">Sign in</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">Edit</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map((u) => (
+              <TableRow key={u.id}>
+                <TableCell className="pl-4 sm:pl-2">
+                  <div className="flex items-center gap-3">
+                    <UserAvatar user={u} className="hidden sm:inline-flex" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 truncate font-medium">
+                        {u.name}
+                        {isAdmin(u) && (
+                          <Badge variant="secondary" className="lg:hidden">
+                            Admin
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">{u.title || u.email}</div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <NativeSelect
+                    aria-label={`Team for ${u.name}`}
+                    size="sm"
+                    value={u.teamId ?? NO_TEAM}
+                    onChange={(e) => setTeam.mutate([u.id, { teamId: e.target.value || null }])}
+                    className="w-32 sm:w-40"
+                  >
+                    <NativeSelectOption value={NO_TEAM}>No team</NativeSelectOption>
+                    {teams.map((t) => (
+                      <NativeSelectOption key={t.id} value={t.id}>
+                        {t.name}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">{u.holidaySet === 'IN' ? 'India' : 'US'}</TableCell>
+                <TableCell className="hidden lg:table-cell">{isAdmin(u) ? <Badge variant="secondary">Admin</Badge> : <span className="text-muted-foreground">Member</span>}</TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  {u.id === me ? (
+                    <span className="text-sm text-muted-foreground">You</span>
+                  ) : u.signInOff ? (
+                    <Button variant="outline" size="sm" disabled={signIn.isPending} onClick={() => signIn.mutate([u.id, true])}>
+                      Turn on
+                    </Button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-sm text-div-blue-deep hover:underline disabled:opacity-50 dark:text-div-blue"
+                      disabled={signIn.isPending}
+                      onClick={() => signIn.mutate([u.id, false])}
+                    >
+                      On, turn off
+                    </button>
+                  )}
+                </TableCell>
+                <TableCell className="pr-4 sm:pr-2">
+                  <Button size="icon-sm" variant="ghost" aria-label={`Edit ${u.name}`} onClick={() => onEdit(u)}>
+                    <Pencil />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {shown.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                  {q ? `No one matches ${q}.` : filter === 'all' ? 'No one yet. Add the people you schedule.' : 'No one here.'}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function TeamDialog({ team, people, onClose }: { team: Team | null; people: User[]; onClose: () => void }) {
+  const [form, setForm] = useState<TeamInput>({ name: team?.name ?? '', focus: team?.focus ?? '', leadId: team?.leadId ?? null })
+  const save = useAdminAction((input: TeamInput) => (team ? updateTeam(team.id, input) : createTeam(input)), (t) => `Saved ${t.name}`)
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{team ? `Edit ${team.name}` : 'Add a team'}</DialogTitle>
+          <DialogDescription>The lead books and moves work for the people on this team.</DialogDescription>
+        </DialogHeader>
+        <form
+          id="team-form"
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save.mutate([form], { onSuccess: onClose })
+          }}
+        >
+          <div className="grid gap-1.5">
+            <Label htmlFor="team-name">Name</Label>
+            <Input id="team-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Team 1" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="team-focus">Focus</Label>
+            <Input id="team-focus" value={form.focus} onChange={(e) => setForm({ ...form, focus: e.target.value })} placeholder="Worship DI and BOMs" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="team-lead">Lead</Label>
+            <NativeSelect id="team-lead" value={form.leadId ?? ''} onChange={(e) => setForm({ ...form, leadId: e.target.value || null })} className="w-full">
+              <NativeSelectOption value="">No lead</NativeSelectOption>
+              {people.map((p) => (
+                <NativeSelectOption key={p.id} value={p.id}>
+                  {p.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="team-form" disabled={save.isPending}>
+            Save team
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function PersonDialog({ person, teams, onClose }: { person: User | null; teams: Team[]; onClose: () => void }) {
+  const [form, setForm] = useState<NewPersonInput>({
+    name: person?.name ?? '',
+    email: person?.email ?? '',
+    title: person?.title ?? '',
+    teamId: person?.teamId ?? null,
+    holidaySet: person?.holidaySet ?? 'US',
+    region: person?.region ?? 'Faith & Performance',
+  })
+  const add = useAdminAction(addSchedulePerson, (u) => `Added ${u.name}. Sign in stays off until you turn it on.`)
+  const save = useAdminAction(updateSchedulePerson, (u) => `Saved ${u.name}`)
+  const pending = add.isPending || save.isPending
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{person ? person.name : 'Add a person'}</DialogTitle>
+          <DialogDescription>
+            {person ? person.email : 'They show on the schedule right away. They cannot sign in until you turn sign in on, and nobody gets an email.'}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="person-form"
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (person) save.mutate([person.id, { name: form.name, title: form.title, teamId: form.teamId, holidaySet: form.holidaySet, region: form.region }], { onSuccess: onClose })
+            else add.mutate([form], { onSuccess: onClose })
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-name">Name</Label>
+              <Input id="person-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-title">Title</Label>
+              <Input id="person-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Design Engineer" />
+            </div>
+          </div>
+          {!person && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-email">Email</Label>
+              <Input
+                id="person-email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder={`name${STAFF_DOMAIN}`}
+              />
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-team">Team</Label>
+              <NativeSelect id="person-team" value={form.teamId ?? ''} onChange={(e) => setForm({ ...form, teamId: e.target.value || null })} className="w-full">
+                <NativeSelectOption value="">No team</NativeSelectOption>
+                {teams.map((t) => (
+                  <NativeSelectOption key={t.id} value={t.id}>
+                    {t.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-holidays">Holidays</Label>
+              <NativeSelect
+                id="person-holidays"
+                value={form.holidaySet}
+                onChange={(e) => setForm({ ...form, holidaySet: e.target.value as User['holidaySet'] })}
+                className="w-full"
+              >
+                <NativeSelectOption value="US">US</NativeSelectOption>
+                <NativeSelectOption value="IN">India</NativeSelectOption>
+              </NativeSelect>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-region">Region</Label>
+              <NativeSelect id="person-region" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value as Region })} className="w-full">
+                {REGIONS.map((r) => (
+                  <NativeSelectOption key={r} value={r}>
+                    {r}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+        </form>
+        {person && person.id !== getCurrentUserId() && <AccessSection person={person} />}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="person-form" disabled={pending}>
+            {person ? 'Save' : 'Add person'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Sign in and admin, for someone other than yourself. Each switch saves on its own. */
+function AccessSection({ person }: { person: User }) {
+  const [signInOn, setSignInOn] = useState(!person.signInOff)
+  const [admin, setAdmin] = useState(isAdmin(person))
+  const [confirming, setConfirming] = useState(false)
+  const signIn = useAdminAction(setScheduleSignIn, (u) => (u.signInOff ? `${u.name} can no longer sign in` : `${u.name} can sign in now`))
+  const role = useAdminAction(setUserAdmin, (u) => (isAdmin(u) ? `${u.name} is an admin` : `${u.name} is no longer an admin`))
+  const first = person.name.split(' ')[0]
+  return (
+    <section aria-label="Access" className="space-y-3 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="person-sign-in">Sign in</Label>
+          <p className="text-xs text-muted-foreground">{signInOn ? `${first} can get a sign in link.` : `${first} cannot sign in. Nobody is emailed.`}</p>
+        </div>
+        <Switch
+          id="person-sign-in"
+          checked={signInOn}
+          disabled={signIn.isPending}
+          onCheckedChange={(on) => signIn.mutate([person.id, on], { onSuccess: (u) => setSignInOn(!u.signInOff) })}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="person-admin">Admin</Label>
+          <p className="text-xs text-muted-foreground">Admins see every project and manage people, teams and access.</p>
+        </div>
+        <Switch
+          id="person-admin"
+          checked={admin}
+          disabled={role.isPending || confirming}
+          onCheckedChange={(on) => (on ? setConfirming(true) : role.mutate([person.id, false], { onSuccess: () => setAdmin(false) }))}
+        />
+      </div>
+      {confirming && (
+        <div role="alert" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+          <p>
+            Make {person.name} an admin? They will see every project and can change anyone&apos;s access, including yours.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={role.isPending}
+              onClick={() =>
+                role.mutate([person.id, true], {
+                  onSuccess: () => {
+                    setAdmin(true)
+                    setConfirming(false)
+                  },
+                })
+              }
+            >
+              Make admin
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

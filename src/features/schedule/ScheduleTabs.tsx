@@ -13,10 +13,10 @@ const TABS = [
   { to: '/schedule/setup', label: 'Setup', end: false },
 ] as const
 
-/** Utilization comes with timesheets; setup is for admins */
+/** Utilization comes with timesheets; setup is for admins, and on the beta it lives in Admin */
 function shown(to: string) {
   if (to === '/schedule/utilization') return featureOn('timesheets')
-  if (to === '/schedule/setup') return isAdmin()
+  if (to === '/schedule/setup') return isAdmin() && featureOn('adminSettings')
   return true
 }
 

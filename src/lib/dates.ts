@@ -25,3 +25,8 @@ export function daysPast(date: ISODate, ref: ISODate = todayISO()): number {
 export function formatDate(date: ISODate | null | undefined, pattern = 'MMM d, yyyy'): string {
   return date ? format(parseISO(date), pattern) : ''
 }
+
+/** A moment in the reader's own time zone, "Dec 14, 2026 1:23 PM" */
+export function formatDateTime(at: string | null | undefined, pattern = 'MMM d, yyyy h:mm a'): string {
+  return at ? format(new Date(at), pattern) : ''
+}

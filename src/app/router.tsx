@@ -153,7 +153,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['schedule', { path: 'schedule/teams', element: <TeamsPage /> }],
     ['schedule', { path: 'schedule/capacity', element: <CapacityPage /> }],
     ['schedule', { path: 'schedule/requests', element: <RequestsPage /> }],
-    ['schedule', { path: 'schedule/setup', element: <SetupPage /> }],
+    ['schedule', { path: 'schedule/setup', element: on('adminSettings') ? <SetupPage /> : <Navigate to="/admin?tab=users" replace /> }],
     ['timesheets', { path: 'schedule/utilization', element: <UtilizationPage /> }],
     ['timesheets', { path: 'timesheets', element: <TimesheetPage /> }],
     ['expenses', { path: 'expenses', element: <ExpensesPage /> }],
