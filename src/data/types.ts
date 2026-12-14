@@ -241,8 +241,10 @@ export interface Attachment {
   issueId: Id
   name: string
   kind: 'photo' | 'file'
-  /** data: URL or public path in the demo */
+  /** data: URL or public path in the demo. On the beta a blob: URL filled in when listed. */
   url: string
+  /** Beta: where the photo is in Supabase Storage, {project}/{issue}/{id}.jpg (set by the server) */
+  path?: string
   uploadedById: Id
   uploadedAt: ISODateTime
 }
