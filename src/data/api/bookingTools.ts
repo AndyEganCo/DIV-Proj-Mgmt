@@ -265,3 +265,29 @@ export async function undoBookingChange(change: Pick<BookingChange, 'created' | 
     }
   })
 }
+
+/**
+ * Redo a split or insert after an undo: the bookings it made come back with the
+ * same ids, and the ones it changed get its dates again.
+ */
+export async function redoBookingChange(change: Pick<BookingChange, 'created' | 'updated'>): Promise<void> {
+  await latency()
+  const me = requireCurrentUser()
+  return write((db) => {
+    requireBookingRights(db, me, [...new Set([...change.created, ...change.updated].map((a) => a.userId))])
+    const at = new Date().toISOString()
+    for (const u of change.updated) {
+      const a = db.assignments.find((x) => x.id === u.id)
+      if (!a) throw new Error(`${u.title} is no longer on the schedule`)
+      for (const field of ['start', 'end'] as const) {
+        if (a[field] !== u[field]) audit(db, a, me.id, 'updated', { field, oldValue: a[field], newValue: u[field] }, at)
+      }
+      Object.assign(a, { start: u.start, end: u.end })
+    }
+    for (const c of change.created) {
+      if (db.assignments.some((x) => x.id === c.id)) continue
+      db.assignments.push({ ...c })
+      audit(db, c, me.id, 'restored', { newValue: `${c.title}, ${range(c)}` }, at)
+    }
+  })
+}

@@ -21,6 +21,9 @@ import {
   type BookingChange,
   type InsertPlan,
   getRoleTimeline,
+  getTimeOff,
+  redoBookingChange,
+  restoreTimeOff,
   deleteAssignment,
   getAssignmentActivity,
   getScheduleBoard,
@@ -36,9 +39,10 @@ import {
   type ScheduleBoard,
   type ScheduledAssignment,
 } from '@/data/api'
-import type { Assignment, Id, ISODate } from '@/data/types'
+import type { Assignment, Id, ISODate, TimeOff } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import type { DragMode } from './Timeline'
+import { recordUndo, undoStep, type UndoStep } from './undoHistory'
 
 const BOARD_KEY = ['schedule', 'board'] as const
 
@@ -77,6 +81,55 @@ const span = (a: Pick<Assignment, 'start' | 'end'>) => `${formatDate(a.start, 'M
 
 const errorToast = (e: unknown) => toast.error(e instanceof Error ? e.message : 'Something went wrong')
 
+const firstName = (id: Id) => userName(id).split(' ')[0]
+
+/** The Undo button on an edit's toast. It undoes through the shared history. */
+const undoAction = (step: UndoStep) => ({ label: 'Undo', onClick: () => void undoStep(step) })
+
+const FIELD_NAMES: Partial<Record<keyof AssignmentPatch, string>> = {
+  userId: 'person',
+  projectId: 'project',
+  workType: 'work type',
+  title: 'title',
+  start: 'date',
+  end: 'date',
+  allocation: 'allocation',
+  onSite: 'on site',
+  notes: 'notes',
+  status: 'status',
+  percentComplete: '% complete',
+}
+
+/** "% complete change on Rack build", or "changes to Rack build" for several fields */
+export function patchLabel(title: string, patch: AssignmentPatch): string {
+  const names = [...new Set(Object.keys(patch).map((k) => FIELD_NAMES[k as keyof AssignmentPatch] ?? k))]
+  return names.length === 1 ? `${names[0]} change on ${title}` : `changes to ${title}`
+}
+
+const pick = (a: Assignment, keys: (keyof AssignmentPatch)[]): AssignmentPatch => Object.fromEntries(keys.map((k) => [k, a[k]]))
+
+/**
+ * History step for a booking edit: undo writes back only the fields the edit
+ * changed, as they were, and redo writes them as the edit left them. Only those
+ * fields, so someone who may change just their own progress can undo it too.
+ */
+function recordUpdate(label: string, before: Assignment, after: Assignment, patch: AssignmentPatch): UndoStep {
+  const keys = Object.keys(patch) as (keyof AssignmentPatch)[]
+  return recordUndo(
+    label,
+    () => updateAssignment(before.id, pick(before, keys)),
+    () => updateAssignment(before.id, pick(after, keys)),
+  )
+}
+
+/** History step for a booking that was made: undo removes it, redo puts the same one back */
+const recordCreate = (label: string, made: Assignment) =>
+  recordUndo(
+    label,
+    () => deleteAssignment(made.id),
+    () => restoreAssignment(made),
+  )
+
 /** Toast a saved booking, as a warning when it over books the person. */
 function announce(title: string, r: AssignmentResult, action?: { label: string; onClick: () => void }) {
   const who = userName(r.assignment.userId)
@@ -100,22 +153,21 @@ export function useBoardEdits() {
     [client],
   )
 
+  /** A booking as the board has it, for undo before a sheet save */
+  const getBooking = useCallback(
+    async (id: Id): Promise<Assignment | undefined> => {
+      const fromBoard = client.getQueryData<ScheduleBoard>(BOARD_KEY)?.assignments.find((x) => x.id === id)
+      return fromBoard ?? (await getScheduleBoard()).assignments.find((x) => x.id === id)
+    },
+    [client],
+  )
+
   const { mutate: move, mutateAsync: updateAsync, isPending: updating } = useMutation({
     mutationFn: ({ id, patch }: { id: Id; patch: AssignmentPatch }) => updateAssignment(id, patch),
   })
   const { mutateAsync: createAsync, isPending: creating } = useMutation({ mutationFn: (input: AssignmentInput) => createAssignment(input) })
   const { mutateAsync: removeAsync, isPending: removing } = useMutation({ mutationFn: (id: Id) => deleteAssignment(id) })
   const { mutateAsync: copyAsync, isPending: copying } = useMutation({ mutationFn: (ids: Id[]) => copyAssignmentsForward(ids) })
-
-  const undoDates = useCallback(
-    (before: Assignment) => {
-      placeBar(before.id, before)
-      updateAssignment(before.id, { start: before.start, end: before.end, userId: before.userId })
-        .then(() => toast('Change undone', { description: `${before.title} is back with ${userName(before.userId)}, ${span(before)}` }))
-        .catch(errorToast)
-    },
-    [placeBar],
-  )
 
   /** A dragged bar: new dates, and a new person when it was dropped on someone else's row */
   const drop = useCallback(
@@ -128,11 +180,11 @@ export function useBoardEdits() {
       move(
         { id: a.id, patch },
         {
-          onSuccess: (r) =>
-            announce(reassign ? `Booking moved to ${userName(r.assignment.userId)}` : mode === 'move' ? 'Booking moved' : 'Dates changed', r, {
-              label: 'Undo',
-              onClick: () => undoDates(a),
-            }),
+          onSuccess: (r) => {
+            const label = reassign ? `move of ${a.title} to ${firstName(r.assignment.userId)}` : mode === 'move' ? `move of ${a.title}` : `date change on ${a.title}`
+            const step = recordUpdate(label, a, r.assignment, patch)
+            announce(reassign ? `Booking moved to ${userName(r.assignment.userId)}` : mode === 'move' ? 'Booking moved' : 'Dates changed', r, undoAction(step))
+          },
           onError: (e) => {
             placeBar(a.id, a)
             errorToast(e)
@@ -140,28 +192,31 @@ export function useBoardEdits() {
         },
       )
     },
-    [placeBar, move, undoDates],
+    [placeBar, move],
   )
 
   const save = useCallback(
     async (id: Id, patch: AssignmentPatch) => {
       try {
+        const before = await getBooking(id)
         const r = await updateAsync({ id, patch })
-        announce('Booking saved', r)
+        const step = before ? recordUpdate(patchLabel(before.title, patch), before, r.assignment, patch) : undefined
+        announce('Booking saved', r, step && undoAction(step))
         return r
       } catch (e) {
         errorToast(e)
         throw e
       }
     },
-    [updateAsync],
+    [updateAsync, getBooking],
   )
 
   const book = useCallback(
     async (input: AssignmentInput) => {
       try {
         const r = await createAsync(input)
-        announce(`${userName(r.assignment.userId)} booked on ${r.assignment.title}`, r)
+        const step = recordCreate(`new task ${r.assignment.title} for ${firstName(r.assignment.userId)}`, r.assignment)
+        announce(`${userName(r.assignment.userId)} booked on ${r.assignment.title}`, r, undoAction(step))
         return r
       } catch (e) {
         errorToast(e)
@@ -175,15 +230,14 @@ export function useBoardEdits() {
     async (id: Id) => {
       try {
         const removed = await removeAsync(id)
+        const step = recordUndo(
+          `delete of ${removed.title}`,
+          () => restoreAssignment(removed),
+          () => deleteAssignment(removed.id),
+        )
         toast('Booking removed', {
           description: `${removed.title} for ${userName(removed.userId)}, ${span(removed)}`,
-          action: {
-            label: 'Undo',
-            onClick: () =>
-              restoreAssignment(removed)
-                .then(() => toast.success('Booking restored'))
-                .catch(errorToast),
-          },
+          action: undoAction(step),
         })
         return removed
       } catch (e) {
@@ -202,6 +256,7 @@ export function useBoardEdits() {
         { id: a.id, patch: change },
         {
           onSuccess: (r) => {
+            recordUpdate(patchLabel(a.title, change), a, r.assignment, change)
             const warning = overbookingMessage(r.overbooked)
             if (warning) toast.warning('Saved', { description: `${userName(r.assignment.userId)} is now ${warning.charAt(0).toLowerCase()}${warning.slice(1)}` })
           },
@@ -219,10 +274,20 @@ export function useBoardEdits() {
     async (ids: Id[]) => {
       try {
         const made = await copyAsync(ids)
+        const rows = made.map((r) => r.assignment)
+        const step = recordUndo(
+          rows.length === 1 ? `copy of ${rows[0].title} to next sprint` : `copy of ${rows.length} tasks to next sprint`,
+          async () => {
+            for (const a of rows) await deleteAssignment(a.id)
+          },
+          async () => {
+            for (const a of rows) await restoreAssignment(a)
+          },
+        )
         const over = made.filter((r) => r.overbooked.length).length
         const desc = `${made.length === 1 ? made[0].assignment.title : `${made.length} tasks`}, starting ${formatDate(made[0].assignment.start, 'MMM d')}`
-        if (over) toast.warning(`Copied to next sprint`, { description: `${desc}. ${over} over books someone.` })
-        else toast.success('Copied to next sprint', { description: desc })
+        if (over) toast.warning(`Copied to next sprint`, { description: `${desc}. ${over} over books someone.`, action: undoAction(step) })
+        else toast.success('Copied to next sprint', { description: desc, action: undoAction(step) })
         return made
       } catch (e) {
         errorToast(e)
@@ -232,11 +297,14 @@ export function useBoardEdits() {
     [copyAsync],
   )
 
-  const undoChange = useCallback(
-    (change: BookingChange, what: string) =>
-      undoBookingChange(change)
-        .then(() => toast(`${what} undone`))
-        .catch(errorToast),
+  /** History step for a split or insert */
+  const recordChange = useCallback(
+    (label: string, change: BookingChange) =>
+      recordUndo(
+        label,
+        () => undoBookingChange(change),
+        () => redoBookingChange(change),
+      ),
     [],
   )
 
@@ -249,7 +317,7 @@ export function useBoardEdits() {
         const [second] = change.created
         toast.success('Task split', {
           description: `${a.title}: ${span(first)} and ${span(second)}`,
-          action: { label: 'Undo', onClick: () => undoChange(change, 'Split') },
+          action: undoAction(recordChange(`split of ${a.title}`, change)),
         })
         return change
       } catch (e) {
@@ -257,7 +325,7 @@ export function useBoardEdits() {
         throw e
       }
     },
-    [undoChange],
+    [recordChange],
   )
 
   /** Book a task in the middle of someone's work, pushing later work out */
@@ -271,14 +339,14 @@ export function useBoardEdits() {
         const description = [`${userName(task.userId)}, ${span(task)}`, moved ? `${moved} ${moved === 1 ? 'booking' : 'bookings'} pushed later` : '', warning ?? '']
           .filter(Boolean)
           .join('. ')
-        ;(warning ? toast.warning : toast.success)('Task inserted', { description, action: { label: 'Undo', onClick: () => undoChange(change, 'Insert') } })
+        ;(warning ? toast.warning : toast.success)('Task inserted', { description, action: undoAction(recordChange(`insert of ${task.title}`, change)) })
         return change
       } catch (e) {
         errorToast(e)
         throw e
       }
     },
-    [undoChange],
+    [recordChange],
   )
 
   /** A copy of a booking on this person, starting on this day, same working length */
@@ -286,13 +354,8 @@ export function useBoardEdits() {
     async (src: BookingCopy, userId: Id, day: ISODate, title = 'Pasted') => {
       try {
         const r = await createAsync({ ...copyInput(src), userId, ...placeLike(src, day) })
-        announce(title, r, {
-          label: 'Undo',
-          onClick: () =>
-            deleteAssignment(r.assignment.id)
-              .then(() => toast(`${title === 'Pasted' ? 'Paste' : title} undone`))
-              .catch(errorToast),
-        })
+        const step = recordCreate(`${title === 'Pasted' ? 'paste' : 'duplicate'} of ${r.assignment.title}`, r.assignment)
+        announce(title, r, undoAction(step))
         return r
       } catch (e) {
         errorToast(e)
@@ -318,10 +381,46 @@ export const useMyBookingRights = () => useQuery({ queryKey: ['schedule', 'right
 export const useTimeOffFor = (userId: Id | undefined) =>
   useQuery({ queryKey: ['schedule', 'timeOff', userId], queryFn: () => listMyTimeOff(userId), enabled: !!userId })
 
-export const useAddTimeOff = () => useMutation({ mutationFn: (input: TimeOffInput) => addTimeOff(input), onError: errorToast })
+const timeOffInput = (t: TimeOff): Omit<TimeOffInput, 'userId'> => ({ type: t.type, label: t.label, start: t.start, end: t.end })
+const whose = (t: TimeOff) => (t.userId ? ` for ${firstName(t.userId)}` : '')
+
+/** Add PTO or comp time, with a step in the schedule's undo history */
+export async function addTimeOffWithUndo(input: TimeOffInput): Promise<TimeOff> {
+  const t = await addTimeOff(input)
+  recordUndo(
+    `${t.type}${whose(t)}`,
+    () => removeTimeOff(t.id),
+    () => restoreTimeOff(t),
+  )
+  return t
+}
+
+export async function updateTimeOffWithUndo(id: Id, input: Omit<TimeOffInput, 'userId'>): Promise<TimeOff> {
+  const before = await getTimeOff(id)
+  const t = await updateTimeOff(id, input)
+  if (before)
+    recordUndo(
+      `time off change${whose(t)}`,
+      () => updateTimeOff(id, timeOffInput(before)),
+      () => updateTimeOff(id, input),
+    )
+  return t
+}
+
+export async function removeTimeOffWithUndo(id: Id): Promise<TimeOff> {
+  const t = await removeTimeOff(id)
+  recordUndo(
+    `time off removal${whose(t)}`,
+    () => restoreTimeOff(t),
+    () => removeTimeOff(t.id),
+  )
+  return t
+}
+
+export const useAddTimeOff = () => useMutation({ mutationFn: addTimeOffWithUndo, onError: errorToast })
 export const useUpdateTimeOff = () =>
-  useMutation({ mutationFn: ({ id, input }: { id: Id; input: Omit<TimeOffInput, 'userId'> }) => updateTimeOff(id, input), onError: errorToast })
-export const useRemoveTimeOff = () => useMutation({ mutationFn: (id: Id) => removeTimeOff(id), onError: errorToast })
+  useMutation({ mutationFn: ({ id, input }: { id: Id; input: Omit<TimeOffInput, 'userId'> }) => updateTimeOffWithUndo(id, input), onError: errorToast })
+export const useRemoveTimeOff = () => useMutation({ mutationFn: removeTimeOffWithUndo, onError: errorToast })
 
 /** Admins: the order of teams and of the people on a team, shared by everyone */
 export const useReorderTeams = () => useMutation({ mutationFn: (ids: Id[]) => reorderTeams(ids), onError: errorToast })
