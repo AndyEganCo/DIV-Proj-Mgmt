@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { newActionItem, type MinutesView } from '@/data/api'
@@ -215,19 +215,19 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pl-7">
-                      <NativeSelect
+                      <SearchSelect
                         size="sm"
                         aria-label="Owner"
                         value={a.ownerId ?? ''}
                         onChange={(e) => setAction(a.id, { ownerId: e.target.value || null })}
                       >
-                        <NativeSelectOption value="">No owner</NativeSelectOption>
+                        <SearchSelectOption value="">No owner</SearchSelectOption>
                         {people.map((m) => (
-                          <NativeSelectOption key={m.userId} value={m.userId}>
+                          <SearchSelectOption key={m.userId} value={m.userId}>
                             {m.user.name}
-                          </NativeSelectOption>
+                          </SearchSelectOption>
                         ))}
-                      </NativeSelect>
+                      </SearchSelect>
                       <Input
                         type="date"
                         aria-label="Due"

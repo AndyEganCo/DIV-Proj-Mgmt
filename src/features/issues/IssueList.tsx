@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { featureOn } from '@/app/features'
 import { useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BOARD_GROUPS, getCurrentUserId, type BoardGroupBy, type IssueRowScope } from '@/data/api'
@@ -173,13 +173,13 @@ function GroupPicker({ value, onChange }: { value: BoardGroupBy; onChange: (v: B
   return (
     <label className="inline-flex items-center gap-1.5 text-xs font-semibold">
       Group by
-      <NativeSelect size="sm" value={value} onChange={(e) => onChange(e.target.value as BoardGroupBy)} className="rounded-full bg-card text-xs font-semibold">
+      <SearchSelect size="sm" value={value} onChange={(e) => onChange(e.target.value as BoardGroupBy)} className="rounded-full bg-card text-xs font-semibold">
         {BOARD_GROUPS.map((g) => (
-          <NativeSelectOption key={g} value={g}>
+          <SearchSelectOption key={g} value={g}>
             {GROUP_LABELS[g]}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelect>
+      </SearchSelect>
     </label>
   )
 }

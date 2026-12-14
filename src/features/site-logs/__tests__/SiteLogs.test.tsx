@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
@@ -31,7 +32,7 @@ describe('daily site logs', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Clear' }))
     await user.click(screen.getByRole('button', { name: /Add work/ }))
-    await user.selectOptions(screen.getByLabelText('Room or system'), 'Stage')
+    await selectOption(user, screen.getByLabelText('Room or system'), 'Stage')
     await user.type(screen.getByLabelText('What got done'), 'Set stage boxes')
     await user.click(screen.getByRole('button', { name: /Sign and submit/ }))
     await waitFor(() => expect(read().siteLogs.find((l) => l.date === todayISO() && l.status === 'signed')).toBeTruthy())

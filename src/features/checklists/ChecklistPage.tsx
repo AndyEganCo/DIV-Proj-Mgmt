@@ -26,7 +26,7 @@ import { initials, UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectGroup, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -453,30 +453,30 @@ function AssigneeSelect({ item, number, assignees, onChange }: { item: Checklist
   // Keep a name that is no longer on the list, so it is never silently dropped
   const missing = current && !assignees.some((a) => a.name === current)
   return (
-    <NativeSelect
+    <SearchSelect
       size="sm"
       aria-label={`Assigned to, task ${number}`}
       value={current}
       onChange={(e) => onChange(assignees.find((a) => a.name === e.target.value) ?? null)}
       className="h-9 max-w-52 text-xs sm:h-8"
     >
-      <NativeSelectOption value="">Not assigned</NativeSelectOption>
-      {missing && <NativeSelectOption value={current}>{current}</NativeSelectOption>}
-      <NativeSelectOptGroup label="Project team">
+      <SearchSelectOption value="">Not assigned</SearchSelectOption>
+      {missing && <SearchSelectOption value={current}>{current}</SearchSelectOption>}
+      <SearchSelectGroup label="Project team">
         {team.map((a) => (
-          <NativeSelectOption key={a.name} value={a.name}>
+          <SearchSelectOption key={a.name} value={a.name}>
             {a.name}, {a.detail}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelectOptGroup>
-      <NativeSelectOptGroup label="Client and partners">
+      </SearchSelectGroup>
+      <SearchSelectGroup label="Client and partners">
         {outside.map((a) => (
-          <NativeSelectOption key={a.name} value={a.name}>
+          <SearchSelectOption key={a.name} value={a.name}>
             {a.name}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelectOptGroup>
-    </NativeSelect>
+      </SearchSelectGroup>
+    </SearchSelect>
   )
 }
 

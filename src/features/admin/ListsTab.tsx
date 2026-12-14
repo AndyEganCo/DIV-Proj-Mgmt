@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { addLookupValue, LOOKUP_LISTS, moveLookupValue, renameLookupValue, setLookupHidden, type LookupAdminRow } from '@/data/api'
 import type { Id, LookupListName } from '@/data/types'
@@ -25,14 +25,14 @@ export function ListsTab() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="list-scope">Scope</Label>
-          <NativeSelect id="list-scope" value={scope} onChange={(e) => setScope(e.target.value)} className="min-w-64">
-            <NativeSelectOption value={COMPANY}>Company wide</NativeSelectOption>
+          <SearchSelect id="list-scope" value={scope} onChange={(e) => setScope(e.target.value)} className="min-w-64">
+            <SearchSelectOption value={COMPANY}>Company wide</SearchSelectOption>
             {projects.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>
+              <SearchSelectOption key={p.id} value={p.id}>
                 {p.code} {p.name}
-              </NativeSelectOption>
+              </SearchSelectOption>
             ))}
-          </NativeSelect>
+          </SearchSelect>
         </div>
         <p className="max-w-xl flex-1 text-sm text-muted-foreground">
           {project

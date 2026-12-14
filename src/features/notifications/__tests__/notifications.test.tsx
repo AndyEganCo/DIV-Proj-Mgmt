@@ -1,3 +1,4 @@
+import { selectOptionSync } from '@/test/selectOption'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 
@@ -40,13 +41,13 @@ describe('email and Teams outbox', () => {
     expect(await screen.findByRole('heading', { name: 'Email and Teams outbox' })).toBeInTheDocument()
     const list = await screen.findByRole('list', { name: 'Sent messages' })
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(5)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Event' }), { target: { value: 'issue.closed' } })
+    await selectOptionSync(screen.getByRole('combobox', { name: 'Event' }), 'issue.closed')
     await waitFor(() => expect(screen.getAllByText('Issue closed').length).toBeGreaterThan(0))
   })
 
   it('previews the weekly meeting digest with its agenda items', async () => {
     await renderApp('/outbox', 'u-andy-egan')
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Event' }), { target: { value: 'meeting.digest' } })
+    await selectOptionSync(await screen.findByRole('combobox', { name: 'Event' }), 'meeting.digest')
     const list = await screen.findByRole('list', { name: 'Sent messages' })
     await waitFor(() => within(list).getAllByText(/weekly meeting:/))
     expect(screen.getAllByText('Weekly meeting digest').length).toBeGreaterThan(0)

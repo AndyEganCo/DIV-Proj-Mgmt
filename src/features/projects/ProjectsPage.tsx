@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { VIEW_SCOPE_MINE } from '@/data/api'
 import type { ViewScope } from '@/data/types'
@@ -29,13 +29,13 @@ export function ProjectsPage() {
         description={everyone ? 'Every active Diversified job in the pilot.' : `${VIEW_SCOPE_MINE[scope!]}, as set for you by an admin.`}
         actions={
           myScope && myScope.choices.length > 1 ? (
-            <NativeSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setPick(e.target.value as ViewScope)}>
+            <SearchSelect aria-label="Show" value={scope ?? ''} onChange={(e) => setPick(e.target.value as ViewScope)}>
               {myScope.choices.map((c) => (
-                <NativeSelectOption key={c} value={c}>
+                <SearchSelectOption key={c} value={c}>
                   {VIEW_SCOPE_MINE[c]}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           ) : undefined
         }
       />

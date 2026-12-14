@@ -1,3 +1,4 @@
+import { selectOption } from '@/test/selectOption'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
@@ -48,10 +49,7 @@ describe('new issue dialog', () => {
     await user.type(title, 'Rack 2 rear door will not latch')
     await user.click(within(dialog).getByRole('radio', { name: 'High' }))
 
-    const assignee = within(dialog).getByLabelText('Assignee') as HTMLSelectElement
-    await waitFor(() => expect(assignee.options.length).toBeGreaterThan(1))
-    const assigneeId = Array.from(assignee.options).find((o) => o.value && o.value !== 'u-wes-harlan')!.value
-    await user.selectOptions(assignee, assigneeId)
+    const assigneeId = await selectOption(user, within(dialog).getByLabelText('Assignee'), (o) => !!o.value && o.value !== 'u-wes-harlan')
 
     const file = new File(['x'], 'IMG_2231.jpg', { type: 'image/jpeg' })
     await user.upload(within(dialog).getByTestId('photo-library-input'), file)

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getViewScopeSettings, setPersonViewScope, setRoleViewScope, VIEW_ROLE_LABEL, VIEW_SCOPE_LABEL } from '@/data/api'
@@ -13,13 +13,13 @@ import { useAdminAction, useUsers } from './hooks'
 
 function ScopeSelect({ label, value, onChange }: { label: string; value: ViewScope; onChange: (v: ViewScope) => void }) {
   return (
-    <NativeSelect size="sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value as ViewScope)}>
+    <SearchSelect size="sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value as ViewScope)}>
       {VIEW_SCOPES.map((s) => (
-        <NativeSelectOption key={s} value={s}>
+        <SearchSelectOption key={s} value={s}>
           {VIEW_SCOPE_LABEL[s]}
-        </NativeSelectOption>
+        </SearchSelectOption>
       ))}
-    </NativeSelect>
+    </SearchSelect>
   )
 }
 
@@ -139,14 +139,14 @@ export function ViewsTab() {
             </Table>
           )}
           <div className="flex flex-wrap items-center gap-2 px-6 sm:px-0">
-            <NativeSelect aria-label="Person to give their own view" value={adding} onChange={(e) => setAdding(e.target.value)} className="sm:w-72">
-              <NativeSelectOption value="">Pick a person</NativeSelectOption>
+            <SearchSelect aria-label="Person to give their own view" value={adding} onChange={(e) => setAdding(e.target.value)} className="sm:w-72">
+              <SearchSelectOption value="">Pick a person</SearchSelectOption>
               {candidates.map((u) => (
-                <NativeSelectOption key={u.id} value={u.id}>
+                <SearchSelectOption key={u.id} value={u.id}>
                   {u.name}, {u.title}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
             <Button
               variant="outline"
               disabled={!adding}

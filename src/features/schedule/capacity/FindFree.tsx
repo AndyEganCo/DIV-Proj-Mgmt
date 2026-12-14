@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { loadTone, type FreePerson } from '@/data/api'
@@ -75,24 +75,24 @@ export function FindFree({ defaultRange }: { defaultRange: { start: ISODate; end
           </label>
           <label className="grid gap-1 text-xs font-semibold text-muted-foreground [&>div]:w-full">
             Skill
-            <NativeSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
-              <NativeSelectOption value="">Any skill</NativeSelectOption>
+            <SearchSelect value={workType} onChange={(e) => setWorkType(e.target.value as WorkType | '')} className="rounded-full">
+              <SearchSelectOption value="">Any skill</SearchSelectOption>
               {WORK_TYPES.map((w) => (
-                <NativeSelectOption key={w} value={w}>
+                <SearchSelectOption key={w} value={w}>
                   {w}
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </label>
           <label className="grid gap-1 text-xs font-semibold text-muted-foreground [&>div]:w-full">
             Needs
-            <NativeSelect value={allocation} onChange={(e) => setAllocation(Number(e.target.value))} className="rounded-full">
+            <SearchSelect value={allocation} onChange={(e) => setAllocation(Number(e.target.value))} className="rounded-full">
               {ALLOCATIONS.map((a) => (
-                <NativeSelectOption key={a} value={a}>
+                <SearchSelectOption key={a} value={a}>
                   {a}% of their time
-                </NativeSelectOption>
+                </SearchSelectOption>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </label>
         </div>
 

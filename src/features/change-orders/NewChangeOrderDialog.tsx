@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { CHANGE_ORDER_REASONS, CHANGE_ORDER_SOURCE_LABEL, createChangeOrder, issueNumber, rfiNumber } from '@/data/api'
 import type { ChangeOrderReason, ChangeOrderSourceKind } from '@/data/types'
@@ -90,49 +90,49 @@ export function NewChangeOrderDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="co-source">Requested from</Label>
-              <NativeSelect id="co-source" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as ChangeOrderSourceKind)}>
+              <SearchSelect id="co-source" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as ChangeOrderSourceKind)}>
                 {SOURCES.map((s) => (
-                  <NativeSelectOption key={s} value={s}>
+                  <SearchSelectOption key={s} value={s}>
                     {CHANGE_ORDER_SOURCE_LABEL[s]}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="co-reason">Reason</Label>
-              <NativeSelect id="co-reason" className="w-full" value={reason} onChange={(e) => setReason(e.target.value as ChangeOrderReason)}>
+              <SearchSelect id="co-reason" className="w-full" value={reason} onChange={(e) => setReason(e.target.value as ChangeOrderReason)}>
                 {CHANGE_ORDER_REASONS.map((r) => (
-                  <NativeSelectOption key={r} value={r}>
+                  <SearchSelectOption key={r} value={r}>
                     {r}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           </div>
           {kind === 'issue' ? (
             <div className="grid gap-1.5">
               <Label htmlFor="co-issue">Issue</Label>
-              <NativeSelect id="co-issue" className="w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
-                <NativeSelectOption value="">Pick an issue</NativeSelectOption>
+              <SearchSelect id="co-issue" className="w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
+                <SearchSelectOption value="">Pick an issue</SearchSelectOption>
                 {issues.map((i) => (
-                  <NativeSelectOption key={i.id} value={i.id}>
+                  <SearchSelectOption key={i.id} value={i.id}>
                     {issueNumber(i.seq)} {i.title}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           ) : kind === 'rfi' && rfis.length > 0 ? (
             <div className="grid gap-1.5">
               <Label htmlFor="co-rfi">RFI</Label>
-              <NativeSelect id="co-rfi" className="w-full" value={pickedRfi} onChange={(e) => setPickedRfi(e.target.value)}>
-                <NativeSelectOption value="">Pick an RFI</NativeSelectOption>
+              <SearchSelect id="co-rfi" className="w-full" value={pickedRfi} onChange={(e) => setPickedRfi(e.target.value)}>
+                <SearchSelectOption value="">Pick an RFI</SearchSelectOption>
                 {rfis.map((r) => (
-                  <NativeSelectOption key={r.id} value={r.id}>
+                  <SearchSelectOption key={r.id} value={r.id}>
                     {rfiNumber(r.seq)} {r.subject}
                     {r.costImpact === 'Yes' ? ', cost impact' : ''}
-                  </NativeSelectOption>
+                  </SearchSelectOption>
                 ))}
-              </NativeSelect>
+              </SearchSelect>
             </div>
           ) : (
             <div className="grid gap-1.5">

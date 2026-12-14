@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   CONVERSION_WINDOWS,
@@ -158,22 +158,22 @@ function Filters({
           </button>
         ))}
       </div>
-      <NativeSelect aria-label="Region" size="sm" className="rounded-lg" value={filter.region ?? ''} onChange={(e) => onChange('region', e.target.value || null)}>
-        <NativeSelectOption value="">All regions</NativeSelectOption>
+      <SearchSelect aria-label="Region" size="sm" className="rounded-lg" value={filter.region ?? ''} onChange={(e) => onChange('region', e.target.value || null)}>
+        <SearchSelectOption value="">All regions</SearchSelectOption>
         {regions.map((r) => (
-          <NativeSelectOption key={r} value={r}>
+          <SearchSelectOption key={r} value={r}>
             {r}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelect>
-      <NativeSelect aria-label="Handoff stage" size="sm" className="rounded-lg" value={filter.stage ?? ''} onChange={(e) => onChange('stage', e.target.value || null)}>
-        <NativeSelectOption value="">Any handoff stage</NativeSelectOption>
+      </SearchSelect>
+      <SearchSelect aria-label="Handoff stage" size="sm" className="rounded-lg" value={filter.stage ?? ''} onChange={(e) => onChange('stage', e.target.value || null)}>
+        <SearchSelectOption value="">Any handoff stage</SearchSelectOption>
         {HANDOFF_STAGES.map((s) => (
-          <NativeSelectOption key={s} value={s}>
+          <SearchSelectOption key={s} value={s}>
             {s}
-          </NativeSelectOption>
+          </SearchSelectOption>
         ))}
-      </NativeSelect>
+      </SearchSelect>
       <div className="inline-flex rounded-lg border bg-card p-0.5">
         <button type="button" aria-pressed={!!filter.unfilledOnly} className={pill(!!filter.unfilledOnly)} onClick={() => onChange('unfilled', filter.unfilledOnly ? null : '1')}>
           Roles to fill
@@ -342,7 +342,7 @@ function TeamRow({ row, role, edits }: { row: ConversionRow; role: HandoffRole; 
         {open && <span className={cn(pillCls, 'bg-div-orange/15 text-[#a35a00] dark:text-div-orange')}>Unassigned</span>}
       </div>
       {showPicker ? (
-        <NativeSelect
+        <SearchSelect
           aria-label={`Assign ${label}`}
           size="sm"
           value=""
@@ -354,13 +354,13 @@ function TeamRow({ row, role, edits }: { row: ConversionRow; role: HandoffRole; 
             setPicking(false)
           }}
         >
-          <NativeSelectOption value="">{open ? `Assign ${label}` : `Add ${label}`}</NativeSelectOption>
+          <SearchSelectOption value="">{open ? `Assign ${label}` : `Add ${label}`}</SearchSelectOption>
           {candidates.map((u) => (
-            <NativeSelectOption key={u.id} value={u.id}>
+            <SearchSelectOption key={u.id} value={u.id}>
               {u.name}, {u.region}
-            </NativeSelectOption>
+            </SearchSelectOption>
           ))}
-        </NativeSelect>
+        </SearchSelect>
       ) : (
         canPick &&
         role !== 'pm' && (

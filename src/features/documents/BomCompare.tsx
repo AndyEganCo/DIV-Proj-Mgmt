@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { NativeSelect } from '@/components/ui/native-select'
+import { SearchSelect } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
@@ -49,26 +49,26 @@ export function BomCompare({ revisions, currentId }: { revisions: DocumentRevisi
             <Label htmlFor="bom-from" className="text-xs text-muted-foreground">
               From
             </Label>
-            <NativeSelect id="bom-from" value={fromId} onChange={(e) => setFromId(e.target.value)}>
+            <SearchSelect id="bom-from" value={fromId} onChange={(e) => setFromId(e.target.value)}>
               {boms.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.label}
                 </option>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           <ArrowRight className="mb-2.5 size-4 text-muted-foreground" />
           <div className="space-y-1">
             <Label htmlFor="bom-to" className="text-xs text-muted-foreground">
               To
             </Label>
-            <NativeSelect id="bom-to" value={toId} onChange={(e) => setToId(e.target.value)}>
+            <SearchSelect id="bom-to" value={toId} onChange={(e) => setToId(e.target.value)}>
               {boms.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.label}
                 </option>
               ))}
-            </NativeSelect>
+            </SearchSelect>
           </div>
           <div className="mb-2 ml-auto flex items-center gap-2">
             <Switch id="bom-all" checked={showAll} onCheckedChange={setShowAll} />
