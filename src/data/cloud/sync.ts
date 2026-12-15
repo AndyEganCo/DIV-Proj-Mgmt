@@ -70,10 +70,12 @@ export function subscribeCloud(l: () => void) {
 
 const PAGE = 1000
 
-async function fetchAll(table: string, columns: string): Promise<Record<string, unknown>[]> {
+async function fetchAll(table: string, columns: string, changedSince?: string): Promise<Record<string, unknown>[]> {
   const out: Record<string, unknown>[] = []
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase().from(table).select(columns).order('id').range(from, from + PAGE - 1)
+    let q = supabase().from(table).select(columns)
+    if (changedSince) q = q.gte('updated_at', changedSince)
+    const { data, error } = await q.order('id').range(from, from + PAGE - 1)
     if (error) throw error
     out.push(...(data as unknown as Record<string, unknown>[]))
     if (!data || data.length < PAGE) return out
@@ -105,23 +107,98 @@ async function loadPeople(): Promise<User[]> {
   return profiles.map((p) => profileToUser(p as never))
 }
 
+/** The tables the store keeps, in this build. */
+const syncedTables = () => CLOUD_TABLES.filter((t) => !t.updateOnly && cloudTableOn(t))
+const columnsOf = (table: string) => (NORMALIZED_TABLES.has(table) ? 'id, data, created_at, updated_at' : 'id, data, updated_at')
+const directoryEntry = (r: Record<string, unknown>) => ({ id: String(r.id), number: String(r.number), name: String(r.name), clientName: (r.client_name as string | null) ?? null })
+
+/**
+ * Where the last load got to, so a refresh asks only for what changed since: the newest
+ * updated_at the store holds, and the last entry of the delete log (public.sync_deletes) it has
+ * seen. null when the server has no delete log yet: refreshes then load everything.
+ */
+let syncedAt: string | null = null
+let deleteCursor: number | null = null
+let fullLoadAt = 0
+/** A full load at least this often, which also catches rows that became hidden from this person. */
+const FULL_EVERY_MS = 30 * 60_000
+/** Rows saved in a transaction that started earlier can show up late: ask again for a margin. */
+const CHANGE_MARGIN_MS = 2 * 60_000
+
+const newest = (a: string | null, b: unknown) => (typeof b === 'string' && (!a || b > a) ? b : a)
+
+async function lastDelete(): Promise<number | null> {
+  const { data, error } = await supabase().from('sync_deletes').select('id').order('id', { ascending: false }).limit(1)
+  if (error) return null
+  return Number((data as { id: number }[])[0]?.id ?? 0)
+}
+
 /**
  * Every other table this person may see, fetched in parallel. Resolves to a function that fills
  * them into a database, so the caller decides when the screen changes.
  */
 async function loadTables(): Promise<(db: DemoDatabase) => void> {
-  const parts = await Promise.all([
-    fetchAll('project_directory', 'id, number, name, client_name').then((rows) => (db: DemoDatabase) => {
-      db.projectDirectory = rows.map((r) => ({ id: String(r.id), number: String(r.number), name: String(r.name), clientName: (r.client_name as string | null) ?? null }))
-    }),
-    ...CLOUD_TABLES.filter((t) => !t.updateOnly && cloudTableOn(t)).map(async (t) => {
-      const rows = await fetchAll(t.table, NORMALIZED_TABLES.has(t.table) ? 'id, data, created_at, updated_at' : 'id, data')
-      return (db: DemoDatabase) => {
-        ;(db[t.key] as unknown[]) = rows.map((r) => normalizeRow(t.table, r.data, r))
-      }
-    }),
+  const [cursor, directory, ...tables] = await Promise.all([
+    lastDelete(),
+    fetchAll('project_directory', 'id, number, name, client_name'),
+    ...syncedTables().map(async (t) => ({ t, rows: await fetchAll(t.table, columnsOf(t.table)) })),
   ])
-  return (db) => parts.forEach((fill) => fill(db))
+  return (db) => {
+    db.projectDirectory = directory.map(directoryEntry)
+    let at: string | null = null
+    for (const { t, rows } of tables) {
+      ;(db[t.key] as unknown[]) = rows.map((r) => normalizeRow(t.table, r.data, r))
+      for (const r of rows) at = newest(at, r.updated_at)
+    }
+    syncedAt = at
+    deleteCursor = cursor
+    fullLoadAt = Date.now()
+  }
+}
+
+/**
+ * What changed since the last load: rows saved since then, rows deleted since then, and the
+ * people and project directory in full (both small). Resolves to a function that applies the
+ * changes to a database, or null when only a full load will do.
+ */
+export async function loadChanges(): Promise<((db: DemoDatabase) => void) | null> {
+  if (deleteCursor === null || !syncedAt || Date.now() - fullLoadAt > FULL_EVERY_MS) return null
+  const since = new Date(Date.parse(syncedAt) - CHANGE_MARGIN_MS).toISOString()
+  const fromCursor = deleteCursor
+  const [deletes, people, directory, ...tables] = await Promise.all([
+    supabase().from('sync_deletes').select('id, table_name, row_id').gt('id', fromCursor).order('id').limit(5000),
+    loadPeople(),
+    fetchAll('project_directory', 'id, number, name, client_name'),
+    ...syncedTables().map(async (t) => ({ t, rows: await fetchAll(t.table, columnsOf(t.table), since) })),
+  ])
+  // An error, or more deletes than one page: load everything instead
+  if (deletes.error || (deletes.data?.length ?? 0) >= 5000) return null
+  const gone = (deletes.data ?? []) as { id: number; table_name: string; row_id: string }[]
+  return (db) => {
+    db.users = people
+    db.projectDirectory = directory.map(directoryEntry)
+    let at = syncedAt
+    for (const { t, rows } of tables) {
+      const removed = new Set(gone.filter((d) => d.table_name === t.table).map((d) => d.row_id))
+      if (!rows.length && !removed.size) continue
+      const byId = new Map((db[t.key] as unknown[]).map((r) => [t.id(r), r]))
+      for (const r of rows) {
+        byId.set(String(r.id), normalizeRow(t.table, r.data, r))
+        at = newest(at, r.updated_at)
+      }
+      for (const id of removed) byId.delete(id)
+      ;(db[t.key] as unknown[]) = [...byId.values()]
+    }
+    // A task that was deleted takes its updates, people and photos with it
+    if (gone.some((d) => d.table_name === 'issues')) {
+      const issues = new Set(db.issues.map((i) => i.id))
+      db.comments = db.comments.filter((c) => issues.has(c.issueId))
+      db.issuePeople = db.issuePeople.filter((p) => issues.has(p.issueId))
+      db.attachments = db.attachments.filter((a) => issues.has(a.issueId))
+    }
+    syncedAt = at
+    deleteCursor = gone.length ? gone[gone.length - 1].id : fromCursor
+  }
 }
 
 /** A database with only what ships with the app, ready for the loaded rows. */
@@ -347,13 +424,16 @@ async function enter(session: Session | null) {
 
 /**
  * Picks up what teammates changed. Runs when the tab comes back into view and every two
- * minutes, but never over changes of this person's that are still being saved.
+ * minutes, but never over changes of this person's that are still being saved. Asks only for
+ * rows changed since the last load (see loadChanges), with a full load every half hour.
  */
 export async function refreshFromCloud(): Promise<void> {
   if (state.status !== 'ready' || !state.loaded || state.outside || flushing || diff(read(), snapshot).length) return
   try {
-    const db = await loadFromCloud()
+    const apply = await loadChanges()
+    const db = apply ? { ...read() } : await loadFromCloud()
     if (flushing || diff(read(), snapshot).length) return
+    apply?.(db)
     snapshot = snapshotOf(db)
     hydrate(db)
   } catch {
@@ -382,7 +462,7 @@ export function startCloud() {
     removeChannel: (c) => void supabase().removeChannel(c),
     me: () => (state.status === 'ready' && !state.outside ? state.userId : null),
     read: () => read(),
-    refresh: () => refreshFromCloud(),
+    refresh: () => refreshChanges(),
   })
   const auth = supabase().auth
   auth.onAuthStateChange((event, session) => {
@@ -666,3 +746,6 @@ export async function saveCloudEmailPrefs(data: Record<string, unknown>): Promis
   const { error } = await supabase().from('notification_prefs').upsert({ user_id: userId, data }, { onConflict: 'user_id' })
   if (error) throw new Error('Could not save your email settings')
 }
+
+/** Picks up teammates' changes now (rows changed since the last load). For live nudges. */
+export const refreshChanges = (): Promise<void> => refreshFromCloud()
