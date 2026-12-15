@@ -11,6 +11,7 @@ let staff = true
 const table = (name: string) => ({
   select: () => ({
     order: () => ({
+      limit: async () => ({ data: [], error: null }),
       range: async () => {
         fetched.push(name)
         if (name === 'profiles') return { data: [{ id: 'u1', email: 'pat@onediversified.com', app_role: 'member', data: { name: 'Pat Lee' } }], error: null }
