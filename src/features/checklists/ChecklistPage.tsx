@@ -256,7 +256,7 @@ export function ChecklistPage() {
     if (sectionDone && section) {
       setCollapsed((m) => ({ ...m, [section.id]: true }))
       const left = ordered.filter((i) => !i.result && i.id !== item.id).length
-      toast.success(`${section.title} complete`, { description: left ? `${left} ${left === 1 ? 'task' : 'tasks'} left in this checklist` : 'Every task is checked' })
+      toast.success(`${section.title} complete`, { description: left ? `${left} ${left === 1 ? 'item' : 'items'} left in this checklist` : 'Every item is checked' })
     }
     if (expandedId === item.id) setExpandedId(null)
     if (advance === 'none') return
@@ -270,7 +270,7 @@ export function ChecklistPage() {
     markSection.mutate(s.id, {
       onSuccess: () => {
         setCollapsed((m) => ({ ...m, [s.id]: true }))
-        toast.success(`${s.title} complete`, { description: `Marked ${open} open ${open === 1 ? 'task' : 'tasks'} done` })
+        toast.success(`${s.title} complete`, { description: `Marked ${open} open ${open === 1 ? 'item' : 'items'} done` })
       },
     })
   }
@@ -391,7 +391,7 @@ export function ChecklistPage() {
           )}
         </div>
         <div className="mt-2 flex items-center gap-3">
-          <div role="radiogroup" aria-label="Show tasks" className="inline-flex rounded-lg border p-0.5">
+          <div role="radiogroup" aria-label="Show items" className="inline-flex rounded-lg border p-0.5">
             {(
               [
                 ['all', 'All', c.items.length],
@@ -444,7 +444,7 @@ export function ChecklistPage() {
         onDragStart={(e) => setDragging(String(e.active.id))}
         onDragCancel={() => setDragging(null)}
         onDragEnd={onDragEnd}
-        accessibility={{ screenReaderInstructions: { draggable: 'To move a task, press space, use the arrow keys, then press space again to drop it.' } }}
+        accessibility={{ screenReaderInstructions: { draggable: 'To move an item, press space, use the arrow keys, then press space again to drop it.' } }}
       >
       {sections.map((s) => {
         if (view !== 'all' && s.items.length === 0) return null
@@ -482,7 +482,7 @@ export function ChecklistPage() {
             {!folded && (
               <div id={`sec-list-${s.id}`} className="border-t">
                 {s.id === OTHER_SECTION.id && s.all.length === 0 && (
-                  <p className="px-4 pt-3 text-sm text-muted-foreground">Tasks added on site go here, like extra rows in the workbook.</p>
+                  <p className="px-4 pt-3 text-sm text-muted-foreground">Items added on site go here, like extra rows in the workbook.</p>
                 )}
                 <SortableContext items={s.items.map((i) => i.id)} strategy={verticalListSortingStrategy} disabled={!canDrag}>
                   <ol className="divide-y">
@@ -547,8 +547,8 @@ function AddTask({ checklistId, sectionId, title }: { checklistId: string; secti
   if (!open)
     return (
       <div className="border-t px-2 py-1">
-        <Button variant="ghost" size="sm" className="text-link" aria-label={`Add a task to ${title}`} onClick={() => setOpen(true)}>
-          <Plus /> Add a task
+        <Button variant="ghost" size="sm" className="text-link" aria-label={`Add an item to ${title}`} onClick={() => setOpen(true)}>
+          <Plus /> Add an item
         </Button>
       </div>
     )
@@ -565,11 +565,11 @@ function AddTask({ checklistId, sectionId, title }: { checklistId: string; secti
     >
       <Input
         autoFocus
-        aria-label={`New task in ${title}`}
+        aria-label={`New item in ${title}`}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        placeholder="Describe the task"
+        placeholder="Describe the item"
         className="h-10 text-base md:text-sm"
       />
       <Button type="submit" variant="secondary" className="h-10" disabled={!text.trim() || add.isPending}>
@@ -603,7 +603,7 @@ function AssigneeSelect({
   return (
     <SearchSelect
       size="sm"
-      aria-label={`Assigned to, task ${number}`}
+      aria-label={`Assigned to, item ${number}`}
       value={current}
       disabled={disabled}
       onChange={(e) => onChange(assignees.find((a) => a.name === e.target.value) ?? null)}
@@ -705,7 +705,7 @@ function LineRow({
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
-            aria-label={`Move task ${number}: ${item.text}`}
+            aria-label={`Move item ${number}: ${item.text}`}
             className="-mr-1 flex h-11 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing sm:h-9"
           >
             <GripVertical className="size-4" aria-hidden />
@@ -717,7 +717,7 @@ function LineRow({
           data-toggle={item.id}
           aria-checked={item.result ? ARIA_CHECKED[item.result] : 'false'}
           aria-readonly={readOnly || undefined}
-          aria-label={`Task ${number}: ${item.text}`}
+          aria-label={`Item ${number}: ${item.text}`}
           title={item.result ? RESULT_LABEL[item.result] : 'Mark done'}
           onClick={() => onResult(item.result ? null : 'pass', false)}
           onKeyDown={(e) => {
@@ -749,7 +749,7 @@ function LineRow({
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={`Details for task ${number}`}
+          aria-label={`Details for item ${number}`}
           onClick={() => onExpand(!expanded)}
           className="min-w-0 flex-1 py-2 text-left outline-none focus-visible:underline"
         >
@@ -800,7 +800,7 @@ function LineRow({
 
       {confirmDelete && (
         <div role="alert" className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-3 py-2 text-sm">
-          <span className="mr-auto min-w-0">Delete task {number} from this checklist?</span>
+          <span className="mr-auto min-w-0">Delete item {number} from this checklist?</span>
           <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
             Keep it
           </Button>
@@ -809,7 +809,7 @@ function LineRow({
             size="sm"
             className="border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(item.id, { onSuccess: () => toast.success('Task deleted') })}
+            onClick={() => remove.mutate(item.id, { onSuccess: () => toast.success('Item deleted') })}
           >
             <Trash2 /> Delete
           </Button>
@@ -820,7 +820,7 @@ function LineRow({
         <div className="space-y-3 pr-3 pb-3 pl-12 sm:pl-12">
           {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label={`Result for task ${number}`} className="inline-flex rounded-lg border bg-background p-0.5 dark:bg-input/30">
+            <div role="group" aria-label={`Result for item ${number}`} className="inline-flex rounded-lg border bg-background p-0.5 dark:bg-input/30">
               {RESULTS.map((r) => {
                 const on = item.result === r.value
                 return (
@@ -850,7 +850,7 @@ function LineRow({
             />
           </div>
           <Textarea
-            aria-label={`Note for task ${number}`}
+            aria-label={`Note for item ${number}`}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={saveNote}
@@ -925,7 +925,7 @@ function LineMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-9 shrink-0 text-muted-foreground sm:size-8" aria-label={`Task ${number} options`}>
+        <Button variant="ghost" size="icon" className="size-9 shrink-0 text-muted-foreground sm:size-8" aria-label={`Item ${number} options`}>
           <MoreVertical />
         </Button>
       </DropdownMenuTrigger>
@@ -974,7 +974,7 @@ function LineMenu({
           onSelect={onDelete}
           title={item.issueId ? 'On the punch list. Close the issue instead.' : undefined}
         >
-          <Trash2 /> {item.issueId ? 'On the punch list' : 'Delete task'}
+          <Trash2 /> {item.issueId ? 'On the punch list' : 'Delete item'}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -990,7 +990,7 @@ function Signoffs({ data }: { data: ChecklistDetail }) {
         <h3 id="signoff-title" className="font-display text-base font-bold">
           Sign off
         </h3>
-        <p className="text-xs text-muted-foreground">Install lead, then DE, then PM. Changing a result, adding a task or deleting one clears the signatures.</p>
+        <p className="text-xs text-muted-foreground">Install lead, then DE, then PM. Changing a result, adding an item or deleting one clears the signatures.</p>
       </div>
       <ol className="grid gap-3 sm:grid-cols-3">
         {SIGNOFF_ROLES.map((role) => {

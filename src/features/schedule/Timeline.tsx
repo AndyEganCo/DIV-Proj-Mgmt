@@ -597,7 +597,7 @@ const Row = memo(function Row({
               className="pointer-events-none absolute top-0 z-30 -translate-y-full rounded-full bg-div-navy px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white shadow-md dark:bg-white dark:text-div-navy"
               style={{ left: Math.max(showPaint.first * dayPx + 1, geo.viewLeft + 24) }}
             >
-              New task, {formatDate(dayISO(showPaint.first), 'MMM d')}
+              New booking, {formatDate(dayISO(showPaint.first), 'MMM d')}
               {showPaint.last > showPaint.first && <> to {formatDate(dayISO(showPaint.last), 'MMM d')}</>}
             </div>
           </>

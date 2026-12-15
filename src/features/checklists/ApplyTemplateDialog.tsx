@@ -54,7 +54,7 @@ export function ApplyTemplateDialog({
         <form onSubmit={submit} className="grid gap-5">
           <DialogHeader>
             <DialogTitle className="font-display">Start a commissioning checklist</DialogTitle>
-            <DialogDescription>Templates follow the DPC commissioning workbook, one per discipline. Most run for the whole site. Tasks are copied, so later template edits do not change this checklist.</DialogDescription>
+            <DialogDescription>Templates follow the DPC commissioning workbook, one per discipline. Most run for the whole site. Items are copied, so later template edits do not change this checklist.</DialogDescription>
           </DialogHeader>
 
           <fieldset className="grid gap-2">
@@ -82,7 +82,7 @@ export function ApplyTemplateDialog({
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-semibold">{t.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">
-                          {lines} tasks
+                          {lines} items
                         </span>
                       </span>
                       <span className="block text-xs text-muted-foreground">{t.description}</span>

@@ -41,7 +41,7 @@ export function AllTasks({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Show tasks" className="inline-flex rounded-lg border p-0.5">
+        <div role="radiogroup" aria-label="Show items" className="inline-flex rounded-lg border p-0.5">
           {(
             [
               ['open', 'Open'],
@@ -67,8 +67,8 @@ export function AllTasks({ projectId }: { projectId: string }) {
         </div>
         <Input
           type="search"
-          aria-label="Search tasks"
-          placeholder="Search tasks or people"
+          aria-label="Search items"
+          placeholder="Search items or people"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="h-9 min-w-0 flex-1 text-base sm:max-w-64 md:text-sm"
@@ -77,7 +77,7 @@ export function AllTasks({ projectId }: { projectId: string }) {
 
       {lists.length === 0 ? (
         <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-          {filter === 'open' && !q ? 'Every task is checked.' : 'No tasks match.'}
+          {filter === 'open' && !q ? 'Every item is checked.' : 'No items match.'}
         </p>
       ) : (
         lists.map(({ s, items }) => <ChecklistTasks key={s.checklist.id} s={s} items={items} users={data.users} canEdit={data.canEdit} />)

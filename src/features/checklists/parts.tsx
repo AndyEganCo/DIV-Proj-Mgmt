@@ -49,7 +49,7 @@ export function ProgressBar({ progress, className }: { progress: ChecklistProgre
 }
 
 export function progressNote(p: ChecklistProgress) {
-  const parts = [`${p.checked} of ${p.total} tasks checked`]
+  const parts = [`${p.checked} of ${p.total} items checked`]
   if (p.failed) parts.push(`${p.failed} ${p.failed === 1 ? 'problem' : 'problems'}`)
   return parts.join(', ')
 }
