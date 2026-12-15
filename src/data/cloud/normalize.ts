@@ -1,4 +1,4 @@
-import type { Issue, IssueComment } from '../types'
+import type { ActionItem, Issue, IssueComment, MeetingMinutes } from '../types'
 
 /**
  * Rows written outside the app (a script, the SQL editor, an older build) can miss fields the
@@ -14,11 +14,12 @@ export function normalizeRow(table: string, data: unknown, row: { created_at?: u
     const c = data as Partial<IssueComment>
     return { ...c, body: c.body ?? '', mentionIds: Array.isArray(c.mentionIds) ? c.mentionIds : [], createdAt: c.createdAt ?? createdAt, parentId: typeof c.parentId === 'string' && c.parentId ? c.parentId : undefined } satisfies Partial<IssueComment>
   }
+  if (table === 'meeting_minutes') return normalizeMinutes(data as Partial<MeetingMinutes>, createdAt, updatedAt)
   return data
 }
 
 /** Tables whose rows are normalized on load, so they are read with their time columns. */
-export const NORMALIZED_TABLES = new Set(['issues', 'issue_comments'])
+export const NORMALIZED_TABLES = new Set(['issues', 'issue_comments', 'meeting_minutes'])
 
 const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback)
 const strOrNull = (v: unknown) => (typeof v === 'string' && v ? v : null)
@@ -52,5 +53,37 @@ export function normalizeIssue(i: Partial<Issue>, createdAt: string, updatedAt: 
     createdById: str(i.createdById),
     updatedAt: str(i.updatedAt, updatedAt),
     updatedById: str(i.updatedById),
+  }
+}
+
+const strList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+export function normalizeMinutes(m: Partial<MeetingMinutes>, createdAt: string, updatedAt: string): MeetingMinutes {
+  const actions: ActionItem[] = (Array.isArray(m.actionItems) ? m.actionItems : [])
+    .filter((a): a is ActionItem => !!a && typeof a === 'object')
+    .map((a, i) => ({
+      id: str(a.id, `ai-${i}`),
+      text: str(a.text),
+      ownerId: strOrNull(a.ownerId),
+      dueDate: strOrNull(a.dueDate),
+      issueId: strOrNull(a.issueId),
+      done: !!a.done,
+    }))
+  return {
+    ...m,
+    id: str(m.id),
+    projectId: str(m.projectId),
+    title: str(m.title, 'Weekly project call'),
+    date: str(m.date, createdAt.slice(0, 10)),
+    attendeeIds: strList(m.attendeeIds),
+    guests: strList(m.guests),
+    notes: str(m.notes),
+    decisions: strList(m.decisions),
+    actionItems: actions,
+    status: m.status === 'published' ? 'published' : 'draft',
+    publishedAt: strOrNull(m.publishedAt),
+    createdById: str(m.createdById),
+    createdAt: str(m.createdAt, createdAt),
+    updatedAt: str(m.updatedAt, updatedAt),
   }
 }

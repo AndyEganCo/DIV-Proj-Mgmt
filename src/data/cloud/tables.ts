@@ -88,6 +88,8 @@ export const CLOUD_TABLES: CloudTable[] = [
     feature: 'checklists',
     rebase: (local, server, sent) => rebaseChecklist(local as Checklist, server as Checklist, sent as Checklist),
   },
+  // Weekly meeting minutes. History about them takes its project from the row on the server.
+  { key: 'minutes', table: 'meeting_minutes', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'meeting' },
   // Issue history takes its project from the issue on the server. Status report history sends
   // its project (the server keeps it on insert when there is no issue); the rest send none.
   {
