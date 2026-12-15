@@ -82,14 +82,21 @@ create policy active_only on public.status_reports as restrictive for all to aut
 
 -- ---------------------------------------------------------------- notices
 -- Publishing tells the project team (not viewers) in the app and the morning digest. No instant
--- email. Other threads add kinds too: whoever lands second keeps every kind in this list.
-alter table public.notifications drop constraint if exists notifications_kind_check;
-alter table public.notifications add constraint notifications_kind_check check (kind in (
-  'created', 'assigned', 'mentioned', 'replied', 'commented', 'status', 'closed',
-  'booked', 'booking_changed', 'booking_removed',
-  'request_approved', 'request_declined', 'move_approved', 'move_declined',
-  'status_report'
-));
+-- email.
+-- Adds 'status_report' to whatever kinds the check allows now, so kinds other migrations added
+-- (RFIs, minutes, feature requests) stay, whichever lands first.
+do $$
+declare
+  kinds text[];
+begin
+  select array_agg(distinct m[1] order by m[1]) into kinds
+  from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') as m
+  where c.conname = 'notifications_kind_check' and c.conrelid = 'public.notifications'::regclass;
+  kinds := coalesce(kinds, array[]::text[]);
+  if not 'status_report' = any (kinds) then kinds := array_append(kinds, 'status_report'); end if;
+  alter table public.notifications drop constraint if exists notifications_kind_check;
+  execute format('alter table public.notifications add constraint notifications_kind_check check (kind = any (%L::text[]))', kinds);
+end $$;
 
 create or replace function private.status_report_notices() returns trigger
 language plpgsql security definer set search_path = '' as $$
