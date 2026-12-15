@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -16,7 +17,7 @@ import {
   type RefObject,
 } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
-import { resizeRange, shiftRange } from '@/data/api'
+import { glowSnapshot, isGlowing, resizeRange, shiftRange, subscribeGlow } from '@/data/api'
 import type { ISODate, Sprint, User } from '@/data/types'
 import { formatDate, isoDate } from '@/lib/dates'
 import { glide } from './glide'
@@ -316,6 +317,8 @@ const Row = memo(function Row({
   ghost?: CrossDrop
 }) {
   const { dayPx } = geo
+  // Bookings someone else just moved glow for a moment
+  useSyncExternalStore(subscribeGlow, glowSnapshot)
   // Everything gets its own lane: bookings, holidays, PTO and No travel never overlap
   const laneItems = useMemo(() => [...row.off.map((t) => ({ id: offLaneId(t), start: t.start, end: t.end })), ...row.items], [row.off, row.items])
   const { lanes, count } = useMemo(() => packLanesInView(laneItems, geo.view, geo.live), [laneItems, geo.view, geo.live])
@@ -699,6 +702,7 @@ const Row = memo(function Row({
                   isDragging && 'z-20 cursor-grabbing shadow-lg ring-2',
                   isDragging && (warning ? 'ring-div-red' : 'ring-div-blue'),
                   isLeaving && 'opacity-30',
+                  isGlowing(item.id) && 'schedule-glow',
                 )}
                 style={{
                   left: left + 1,

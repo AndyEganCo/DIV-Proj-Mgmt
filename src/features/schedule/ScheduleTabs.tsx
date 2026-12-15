@@ -6,6 +6,7 @@ import { canApproveRequests, getCurrentUser, isAdmin } from '@/data/api'
 import { cn } from '@/lib/utils'
 import { usePendingCount } from './capacity/hooks'
 import { UndoButtons } from './UndoButtons'
+import { ScheduleViewers, useLiveSchedule } from './Viewers'
 
 const TABS = [
   { to: '/schedule', label: 'Schedule', end: true },
@@ -70,6 +71,8 @@ export const SCHEDULE_TOP_VAR = '--schedule-top'
  */
 export function ScheduleHeader({ actions, children }: { actions?: ReactNode; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Live on the beta: see who else is here, and others' changes arrive within a second
+  useLiveSchedule()
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -96,6 +99,7 @@ export function ScheduleHeader({ actions, children }: { actions?: ReactNode; chi
         title="Team schedule"
         actions={
           <>
+            <ScheduleViewers className="mr-1" />
             <UndoButtons />
             {actions}
           </>

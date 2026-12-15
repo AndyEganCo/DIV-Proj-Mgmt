@@ -67,3 +67,23 @@ create table if not exists auth.identities (
   identity_data jsonb not null, provider text not null, last_sign_in_at timestamptz,
   created_at timestamptz, updated_at timestamptz
 );
+
+-- Realtime Authorization: Supabase keeps realtime.messages and realtime.topic(); Realtime runs a
+-- policy check as the joining person with realtime.topic set to the channel topic
+create schema if not exists realtime;
+create table if not exists realtime.messages (
+  id uuid default gen_random_uuid() primary key,
+  topic text not null,
+  extension text not null,
+  payload jsonb,
+  event text,
+  private boolean default false,
+  inserted_at timestamp default now(),
+  updated_at timestamp default now()
+);
+alter table realtime.messages enable row level security;
+create or replace function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic', true), '')::text
+$$;
+grant usage on schema realtime to anon, authenticated;
+grant select, insert, update on realtime.messages to anon, authenticated;
