@@ -9,6 +9,7 @@ import { openProjectEmailFile, PROJECTS_INBOX, type ProjectEmailView, type Purch
 import { formatDateTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useProjectEmails, useSetEmailStatus } from './emailHooks'
+import { PoFormDialog } from './PoFormDialog'
 import { TrackingDialog } from './TrackingDialog'
 
 type View = 'new' | 'all'
@@ -19,6 +20,7 @@ export function ProjectEmails({ projectId, projectNumber, pos, canEdit }: { proj
   const [view, setView] = useState<View>('new')
   const [open, setOpen] = useState<ProjectEmailView | null>(null)
   const [adding, setAdding] = useState<TrackingSuggestion | null>(null)
+  const [newPo, setNewPo] = useState<{ number: string; vendor: string } | null>(null)
   const emails = data ?? []
   const shown = view === 'new' ? emails.filter((e) => e.status === 'new') : emails
   const fresh = emails.filter((e) => e.status === 'new').length
@@ -76,22 +78,24 @@ export function ProjectEmails({ projectId, projectNumber, pos, canEdit }: { proj
                   </button>
                   {e.status !== 'new' && <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{e.status === 'done' ? 'Done' : 'Dismissed'}</span>}
                 </div>
-                <Suggestions email={e} canEdit={canEdit} onAdd={setAdding} />
+                <Suggestions email={e} canEdit={canEdit} onAdd={setAdding} onNewPo={setNewPo} />
               </li>
             ))}
           </ul>
         </Card>
       )}
-      {open && <EmailDialog email={open} canEdit={canEdit} onClose={() => setOpen(null)} onAdd={(s) => setAdding(s)} />}
+      {open && <EmailDialog email={open} canEdit={canEdit} onClose={() => setOpen(null)} onAdd={(s) => setAdding(s)} onNewPo={setNewPo} />}
       {adding && (
         <TrackingDialog
           po={adding.poId ? pos.find((p) => p.id === adding.poId) : undefined}
           pos={adding.poId ? undefined : pos.filter((p) => p.status !== 'Canceled')}
+          projectId={projectId}
           initial={{ trackingNumber: adding.number, carrier: adding.carrier }}
           open
           onOpenChange={(o) => !o && setAdding(null)}
         />
       )}
+      {newPo && <PoFormDialog projectId={projectId} initial={newPo} open onOpenChange={(o) => !o && setNewPo(null)} />}
     </section>
   )
 }
@@ -119,10 +123,25 @@ function ForwardHint({ projectNumber }: { projectNumber: string }) {
   )
 }
 
-/** Tracking numbers found in the email, each with one click to put it on a PO. */
-function Suggestions({ email, canEdit, onAdd }: { email: ProjectEmailView; canEdit: boolean; onAdd: (s: TrackingSuggestion) => void }) {
+type NewPo = { number: string; vendor: string }
+
+/**
+ * Tracking numbers found in the email, each with one click to put it on a PO. Most are added by
+ * the receiver already (shown as On PO-x); the rest, and PO numbers the project lacks, get a button.
+ */
+function Suggestions({
+  email,
+  canEdit,
+  onAdd,
+  onNewPo,
+}: {
+  email: ProjectEmailView
+  canEdit: boolean
+  onAdd: (s: TrackingSuggestion) => void
+  onNewPo: (po: NewPo) => void
+}) {
   const po = email.found.poNumbers ?? []
-  if (!email.suggestions.length && !po.length) return null
+  if (!email.suggestions.length && !po.length && !email.newPos.length) return null
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       {email.suggestions.map((s) => (
@@ -130,7 +149,7 @@ function Suggestions({ email, canEdit, onAdd }: { email: ProjectEmailView; canEd
           <span className="text-muted-foreground">{s.carrier}</span>
           <span className="font-mono">{s.number}</span>
           {s.onPo ? (
-            <span className="text-[#00776f] dark:text-div-capri">On {s.onPo}</span>
+            <span className="text-[#00776f] dark:text-div-capri">{s.onPo === 'no PO' ? 'Added, no PO' : `On ${s.onPo}`}</span>
           ) : canEdit ? (
             <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => onAdd(s)}>
               {s.poNumber ? `Add to ${s.poNumber}` : 'Add tracking'}
@@ -138,7 +157,13 @@ function Suggestions({ email, canEdit, onAdd }: { email: ProjectEmailView; canEd
           ) : null}
         </span>
       ))}
-      {po.length > 0 && (
+      {canEdit &&
+        email.newPos.map((n) => (
+          <Button key={n} size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => onNewPo({ number: n, vendor: email.vendor ?? '' })}>
+            Add {n}
+          </Button>
+        ))}
+      {po.length > 0 && email.newPos.length === 0 && (
         <span className="text-muted-foreground">
           PO in email: {po.join(', ')}
           {email.matchedPos.length === 0 && ', not on this project'}
@@ -148,7 +173,19 @@ function Suggestions({ email, canEdit, onAdd }: { email: ProjectEmailView; canEd
   )
 }
 
-function EmailDialog({ email, canEdit, onClose, onAdd }: { email: ProjectEmailView; canEdit: boolean; onClose: () => void; onAdd: (s: TrackingSuggestion) => void }) {
+function EmailDialog({
+  email,
+  canEdit,
+  onClose,
+  onAdd,
+  onNewPo,
+}: {
+  email: ProjectEmailView
+  canEdit: boolean
+  onClose: () => void
+  onAdd: (s: TrackingSuggestion) => void
+  onNewPo: (po: NewPo) => void
+}) {
   const status = useSetEmailStatus()
   const set = (s: ProjectEmailView['status']) =>
     status.mutate(
@@ -190,6 +227,10 @@ function EmailDialog({ email, canEdit, onClose, onAdd }: { email: ProjectEmailVi
           onAdd={(s) => {
             onClose()
             onAdd(s)
+          }}
+          onNewPo={(p) => {
+            onClose()
+            onNewPo(p)
           }}
         />
         {email.attachments.length > 0 && (

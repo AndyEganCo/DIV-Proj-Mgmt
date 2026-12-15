@@ -197,72 +197,110 @@ function shipmentFields(input: TrackingInput) {
   }
 }
 
-/** Add a tracking number to a PO. The same number twice on one PO is refused. */
-export async function addTracking(poId: Id, input: TrackingInput): Promise<Shipment> {
+/** The project a shipment belongs to: its PO's, or its own when it has no PO. */
+function shipmentHome(db: DemoDatabase, s: Shipment): { projectId: Id; po: PurchaseOrder | null } {
+  const po = s.poId ? (db.purchaseOrders.find((p) => p.id === s.poId) ?? null) : null
+  const projectId = po?.projectId ?? s.projectId
+  if (!projectId) throw new Error('Shipment not found')
+  return { projectId, po }
+}
+
+const onWhat = (po: PurchaseOrder | null) => po?.number ?? 'this project'
+
+/** The same tracking number twice on one PO, or twice on a project with no PO, is refused. */
+function checkDuplicate(db: DemoDatabase, n: string, poId: Id | null, projectId: Id, exceptId?: Id) {
+  const dup = db.shipments.find(
+    (s) => s.id !== exceptId && normalizeTracking(s.trackingNumber) === n && (poId ? s.poId === poId : !s.poId && s.projectId === projectId),
+  )
+  if (dup) throw new Error(`${dup.trackingNumber} is already on ${poId ? (db.purchaseOrders.find((p) => p.id === poId)?.number ?? 'that PO') : 'this project'}.`)
+}
+
+/**
+ * Add a tracking number to a PO, or to the project with no PO (poId null, projectId set) once
+ * the person has said they want it without one.
+ */
+export async function addTracking(poId: Id | null, input: TrackingInput, projectId?: Id): Promise<Shipment> {
   await latency()
   return write((db) => {
-    const po = db.purchaseOrders.find((p) => p.id === poId)
-    if (!po) throw new Error('PO not found')
-    const me = requireEditor(db, po.projectId)
+    const po = poId ? db.purchaseOrders.find((p) => p.id === poId) : null
+    if (poId && !po) throw new Error('PO not found')
+    const home = po?.projectId ?? projectId
+    if (!home || !db.projects.some((p) => p.id === home)) throw new Error('Project not found')
+    const me = requireEditor(db, home)
     const errors = validateTracking(input)
     if (errors.length) throw new Error(errors[0])
-    const n = normalizeTracking(input.trackingNumber)
-    if (db.shipments.some((s) => s.poId === poId && normalizeTracking(s.trackingNumber) === n)) throw new Error(`${input.trackingNumber.trim()} is already on ${po.number}.`)
-    const lineIds = input.lineIds.filter((id) => db.poLines.some((l) => l.id === id && l.poId === poId))
+    checkDuplicate(db, normalizeTracking(input.trackingNumber), poId, home)
+    const lineIds = po ? input.lineIds.filter((id) => db.poLines.some((l) => l.id === id && l.poId === po.id)) : []
     const s: Shipment = {
       id: newId('sh'),
-      poId,
+      poId: po?.id ?? null,
+      projectId: home,
       ...shipmentFields({ ...input, lineIds }),
       receivedById: null,
       sourceEmailId: null,
       createdById: me.id,
     }
     db.shipments.push(s)
-    logShipment(db, s, po, me.id, `added tracking ${s.carrier} ${s.trackingNumber}`)
+    logShipment(db, s, { projectId: home }, me.id, `added tracking ${s.carrier} ${s.trackingNumber}${po ? '' : ' with no PO'}`)
     return s
   })
 }
 
-/** Change a shipment's tracking, status or dates. */
-export async function updateShipment(id: Id, input: TrackingInput): Promise<Shipment> {
+/**
+ * Change a shipment's tracking, status or dates. `linkPoId` puts tracking that has no PO on a
+ * PO of the same project. A shipment never leaves its PO.
+ */
+export async function updateShipment(id: Id, input: TrackingInput, linkPoId?: Id | null): Promise<Shipment> {
   await latency()
   return write((db) => {
     const s = db.shipments.find((x) => x.id === id)
     if (!s) throw new Error('Shipment not found')
-    const po = db.purchaseOrders.find((p) => p.id === s.poId)!
-    const me = requireEditor(db, po.projectId)
+    const home = shipmentHome(db, s)
+    const me = requireEditor(db, home.projectId)
+    let po = home.po
+    if (linkPoId && !s.poId) {
+      const target = db.purchaseOrders.find((p) => p.id === linkPoId && p.projectId === home.projectId)
+      if (!target) throw new Error('PO not found on this project')
+      po = target
+    }
     const errors = validateTracking(input)
     if (errors.length) throw new Error(errors[0])
-    const n = normalizeTracking(input.trackingNumber)
-    if (db.shipments.some((x) => x.id !== id && x.poId === s.poId && normalizeTracking(x.trackingNumber) === n)) throw new Error(`${input.trackingNumber.trim()} is already on ${po.number}.`)
+    checkDuplicate(db, normalizeTracking(input.trackingNumber), po?.id ?? null, home.projectId, id)
     const before = { ...s }
-    const fields = shipmentFields({ ...input, lineIds: input.lineIds.filter((x) => db.poLines.some((l) => l.id === x && l.poId === s.poId)) })
+    const fields = shipmentFields({ ...input, lineIds: po ? input.lineIds.filter((x) => db.poLines.some((l) => l.id === x && l.poId === po.id)) : [] })
     // Keep a delivered date someone already set when the status stays arrived
     if (!input.deliveredDate && isArrived(input.status) && before.deliveredDate) fields.deliveredDate = before.deliveredDate
     Object.assign(s, fields)
+    s.projectId = home.projectId
+    if (po && !before.poId) {
+      s.poId = po.id
+      activity(db, 'shipment', s.id, home.projectId, me.id, `linked tracking ${s.carrier} ${s.trackingNumber} to ${po.number}`)
+    }
     if (s.status === 'Received' && before.status !== 'Received') {
       s.receivedById = me.id
       // Everything in the box is here: fill the received counts on its items
-      const ids = s.lineIds.length ? s.lineIds : db.poLines.filter((l) => l.poId === s.poId).map((l) => l.id)
-      db.poLines.filter((l) => ids.includes(l.id)).forEach((l) => (l.receivedQty = l.qty))
+      if (po) {
+        const ids = s.lineIds.length ? s.lineIds : db.poLines.filter((l) => l.poId === po.id).map((l) => l.id)
+        db.poLines.filter((l) => ids.includes(l.id)).forEach((l) => (l.receivedQty = l.qty))
+      }
     }
-    logShipmentChanges(db, before, s, po, me.id)
+    logShipmentChanges(db, before, s, { projectId: home.projectId }, me.id)
     if (before.deliveredDate !== s.deliveredDate)
-      activity(db, 'shipment', s.id, po.projectId, me.id, 'updated', { field: 'deliveredDate', oldValue: before.deliveredDate, newValue: s.deliveredDate })
+      activity(db, 'shipment', s.id, home.projectId, me.id, 'updated', { field: 'deliveredDate', oldValue: before.deliveredDate, newValue: s.deliveredDate })
     return s
   })
 }
 
-/** Take a tracking number off its PO. */
+/** Take a tracking number off its PO or project. */
 export async function deleteShipment(id: Id): Promise<void> {
   await latency()
   write((db) => {
     const s = db.shipments.find((x) => x.id === id)
     if (!s) throw new Error('Shipment not found')
-    const po = db.purchaseOrders.find((p) => p.id === s.poId)!
-    const me = requireEditor(db, po.projectId)
+    const home = shipmentHome(db, s)
+    const me = requireEditor(db, home.projectId)
     db.shipments = db.shipments.filter((x) => x.id !== id)
-    activity(db, 'shipment', s.id, po.projectId, me.id, `removed tracking ${s.carrier} ${s.trackingNumber} from ${po.number}`)
+    activity(db, 'shipment', s.id, home.projectId, me.id, `removed tracking ${s.carrier} ${s.trackingNumber} from ${onWhat(home.po)}`)
   })
 }
 

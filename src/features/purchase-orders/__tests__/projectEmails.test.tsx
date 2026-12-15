@@ -64,4 +64,30 @@ describe('forwarded emails on the Shipping tab', () => {
     await user.click(within(dialog).getByRole('button', { name: /Mark done/ }))
     expect(updates).toContainEqual({ id: 'e1', patch: { status: 'done' } })
   })
+  it('offers a PO written as PO- in the chain, filled with the number and vendor', async () => {
+    resetDemo()
+    await signInAs('u-marcus-bell')
+    rows.splice(0, rows.length, {
+      id: 'e2',
+      project_id: PROJECT,
+      project_ref: 'HOWATLAN-0021142',
+      sender_id: null,
+      from_address: 'marcus@onediversified.com',
+      from_name: 'Marcus Bell',
+      subject: 'FW: SMF cards HOWATLAN-0021142',
+      body_text: 'From: Sam Ortiz <sortiz@northwind.com>\nShipped today.\n\nFrom: Marcus Bell <marcus@onediversified.com>\nPO-000333267',
+      received_at: '2026-12-15T10:00:00Z',
+      found: { tracking: [], poNumbers: ['PO-000333267'] },
+      attachments: [],
+      status: 'new',
+      handled_by: null,
+      handled_at: null,
+    })
+    const user = userEvent.setup()
+    renderWithProviders(<ProjectEmails projectId={PROJECT} projectNumber="HOWATLAN-0021142" pos={[]} canEdit />)
+    await user.click(await screen.findByRole('button', { name: 'Add PO-000333267' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByDisplayValue('PO-000333267')).toBeInTheDocument()
+    expect(within(dialog).getByDisplayValue('Northwind')).toBeInTheDocument()
+  })
 })

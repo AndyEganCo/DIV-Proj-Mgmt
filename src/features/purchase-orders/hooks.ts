@@ -1,8 +1,9 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   addTracking,
   deletePurchaseOrder,
   deleteShipment,
+  listProjectShipmentsWithoutPo,
   savePurchaseOrder,
   setReceivedQty,
   updateShipment,
@@ -16,9 +17,15 @@ export const useSavePurchaseOrder = () =>
 
 export const useDeletePurchaseOrder = () => useMutation({ mutationFn: (id: string) => deletePurchaseOrder(id) })
 
-export const useAddTracking = () => useMutation({ mutationFn: ({ poId, input }: { poId: string; input: TrackingInput }) => addTracking(poId, input) })
+export const useAddTracking = () =>
+  useMutation({ mutationFn: ({ poId, input, projectId }: { poId: string | null; input: TrackingInput; projectId?: string }) => addTracking(poId, input, projectId) })
 
-export const useUpdateShipment = () => useMutation({ mutationFn: ({ id, input }: { id: string; input: TrackingInput }) => updateShipment(id, input) })
+export const useUpdateShipment = () =>
+  useMutation({ mutationFn: ({ id, input, linkPoId }: { id: string; input: TrackingInput; linkPoId?: string | null }) => updateShipment(id, input, linkPoId) })
+
+/** Tracking on the project with no PO */
+export const useShipmentsWithoutPo = (projectId: string) =>
+  useQuery({ queryKey: ['shipmentsWithoutPo', projectId], queryFn: () => listProjectShipmentsWithoutPo(projectId), enabled: !!projectId })
 
 export const useDeleteShipment = () => useMutation({ mutationFn: (id: string) => deleteShipment(id) })
 
