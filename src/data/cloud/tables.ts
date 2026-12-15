@@ -88,7 +88,17 @@ export const CLOUD_TABLES: CloudTable[] = [
     feature: 'checklists',
     rebase: (local, server, sent) => rebaseChecklist(local as Checklist, server as Checklist, sent as Checklist),
   },
-  { key: 'activity', table: 'activity', id: (r) => str(r, 'id'), appendOnly: true },
+  // Issue history takes its project from the issue on the server. Status report history sends
+  // its project (the server keeps it on insert when there is no issue); the rest send none.
+  {
+    key: 'activity',
+    table: 'activity',
+    id: (r) => str(r, 'id'),
+    appendOnly: true,
+    projectId: (r) => ((r as Rec).entity === 'statusReport' ? str(r, 'projectId') || null : null),
+  },
+  // Weekly status reports. The server stamps the author and the publish, and freezes a published report.
+  { key: 'statusReports', table: 'status_reports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   { key: 'imports', table: 'imports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   // Team schedule. The server sets the person, project and requester columns from the record.
   { key: 'teams', table: 'teams', id: (r) => str(r, 'id') },

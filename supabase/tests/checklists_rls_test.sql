@@ -37,8 +37,8 @@ update public.profiles set data = data || '{"deactivated":true}' where id = '000
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.projects (id, data) values
-  ('p-cl', '{"number":"HOWATLAN-0099200","name":"Checklist project"}'),
-  ('p-cl2', '{"number":"HOWATLAN-0099201","name":"Other project"}');
+  ('p-cl', '{"number":"HOWATLAN-0099730","name":"Checklist project"}'),
+  ('p-cl2', '{"number":"HOWATLAN-0099731","name":"Other project"}');
 insert into public.project_members (id, data) values
   ('p-cl:l', '{"projectId":"p-cl","userId":"00000000-0000-0000-0000-0000000006a1","role":"lead"}'),
   ('p-cl:d', '{"projectId":"p-cl","userId":"00000000-0000-0000-0000-0000000006a2","role":"de"}'),
