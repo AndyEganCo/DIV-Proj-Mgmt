@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react'
+import { useSyncExternalStore, type CSSProperties } from 'react'
 import { PlaneOff } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { glowSnapshot, isGlowing, subscribeGlow } from '@/data/api'
 import type { ISODate } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -55,6 +56,9 @@ export function OffBlocks({
   /** Where each block sits: its own lane in the row, from the same packing as the bars */
   laneOf: (t: TimelineOff) => Lane
 }) {
+  // Time off someone else just moved glows for a moment (board ids are <id>:<userId>)
+  useSyncExternalStore(subscribeGlow, glowSnapshot)
+  const glows = (t: TimelineOff) => isGlowing(t.id.split(':')[0])
   const fontSize = Math.max(10, textPx - 2)
   const blocks = off.map((t) => ({ t, lane: laneOf(t), ...spanPx(start, days, t.start, t.end, dayPx) })).filter((b) => b.width > 0)
 
@@ -85,6 +89,7 @@ export function OffBlocks({
                   className={cn(
                     'absolute flex cursor-pointer gap-1 overflow-hidden rounded-md border text-left outline-none focus-visible:ring-2 focus-visible:ring-div-blue',
                     iconOnly ? 'items-center justify-center' : 'items-center px-1',
+                    glows(t) && 'schedule-glow',
                   )}
                   style={{
                     ...box,
@@ -125,6 +130,7 @@ export function OffBlocks({
               'absolute flex items-center overflow-hidden rounded-md border px-1 text-left',
               noTravel ? 'border-muted-foreground/25' : 'border-dashed border-muted-foreground/30',
               t.onOpen && 'cursor-pointer outline-none hover:border-div-blue hover:border-solid focus-visible:ring-2 focus-visible:ring-div-blue',
+              glows(t) && 'schedule-glow',
             )}
             style={{ ...(noTravel ? NO_TRAVEL_BG : OFF_BG), ...box }}
           >

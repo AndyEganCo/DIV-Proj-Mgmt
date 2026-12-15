@@ -9,6 +9,7 @@ import { todayISO } from '@/lib/dates'
 import { NORMALIZED_TABLES, normalizeRow } from './normalize'
 import { CLOUD_TABLES, cloudTableOn, diff, snapshotOf, type CloudRow, type Snapshot } from './tables'
 import { featureOn } from '@/app/features'
+import { announceSaved, configureLive, LIVE_TABLES, type LiveTable } from './live'
 import { CHECKLIST_TEMPLATES } from '../seed/checklists'
 
 /**
@@ -198,6 +199,8 @@ async function flush(): Promise<void> {
           if (error) throw error
         }
         mergeServerRows(returned, sent)
+        // Everyone else with the schedule open reads the bookings or time off again
+        announceSaved(LIVE_TABLES.filter((k) => changes.some((c) => c.table.key === k)) as LiveTable[])
       } catch (e) {
         snapshot = prev
         await recover(e)
@@ -373,6 +376,14 @@ export function startCloud() {
   setInterval(() => {
     if (document.visibilityState === 'visible') void refreshFromCloud()
   }, 120_000)
+  configureLive({
+    // Private: the realtime.messages policies let only active Diversified staff join
+    channel: (topic) => supabase().channel(topic, { config: { private: true, presence: { key: state.userId ?? undefined } } }),
+    removeChannel: (c) => void supabase().removeChannel(c),
+    me: () => (state.status === 'ready' && !state.outside ? state.userId : null),
+    read: () => read(),
+    refresh: () => refreshFromCloud(),
+  })
   const auth = supabase().auth
   auth.onAuthStateChange((event, session) => {
     // Supabase asks for no awaits inside this callback
