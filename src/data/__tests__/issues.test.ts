@@ -7,14 +7,14 @@ describe('tasks api', () => {
     await signInAs('u-wes-harlan')
   })
 
-  it('creates a task with the next number and notifies the assignee and PM', async () => {
+  it('creates a task with the next number, owned by whoever made it, and notifies the assignee', async () => {
     const before = await listIssues({ projectId: 'p-p-1042' })
     const issue = await createIssue({ projectId: 'p-p-1042', title: 'Rack 2 door will not close', assigneeId: 'u-jordan-pike' })
     expect(issue.seq).toBe(Math.max(...before.map((i) => i.seq)) + 1)
     const db = read()
     const notified = db.notifications.filter((n) => n.link.endsWith(issue.id)).map((n) => n.userId)
     expect(notified).toContain('u-jordan-pike')
-    expect(notified).toContain('u-marcus-bell')
+    expect(issue.ownerPmId).toBe('u-wes-harlan')
     expect(notified).not.toContain('u-wes-harlan')
     expect(db.outbox.some((o) => o.event === 'issue.created' && o.channel === 'email')).toBe(true)
   })

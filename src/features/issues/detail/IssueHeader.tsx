@@ -222,7 +222,7 @@ export function IssueHeader({ detail, label, team, users = [] }: { detail: Issue
         </div>
       </div>
 
-      {closed && !canReopen && <p className="mt-3 text-xs text-muted-foreground">Only the owner PM or an admin can reopen this task.</p>}
+      {closed && !canReopen && <p className="mt-3 text-xs text-muted-foreground">Only the task owner or an admin can reopen this task.</p>}
 
       <CloseIssueDialog issueId={issue.id} label={label} status={closing} onOpenChange={(o) => !o && setClosing(null)} />
       <ReopenIssueDialog issueId={issue.id} label={label} open={!!reopening} initialStatus={reopening ?? 'In Progress'} onOpenChange={(o) => !o && setReopening(null)} />

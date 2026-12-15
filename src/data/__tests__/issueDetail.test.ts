@@ -83,9 +83,9 @@ describe('task detail api', () => {
   it('only the owner PM or an admin can cancel or reopen', async () => {
     const issue = await freshIssue()
     await signInAs('u-wes-harlan')
-    await expect(closeIssue(issue.id, 'Cancelled', 'Not needed')).rejects.toThrow('owner PM')
+    await expect(closeIssue(issue.id, 'Cancelled', 'Not needed')).rejects.toThrow('task owner')
     await closeIssue(issue.id, 'Complete', 'Done')
-    await expect(reopenIssue(issue.id)).rejects.toThrow('owner PM')
+    await expect(reopenIssue(issue.id)).rejects.toThrow('task owner')
 
     await signInAs('u-andy-egan')
     const reopened = await reopenIssue(issue.id, 'In Progress', 'Buzz is back')

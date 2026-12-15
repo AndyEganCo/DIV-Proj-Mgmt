@@ -147,7 +147,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
         <div className="grid min-w-0 content-start gap-6">
           {featureOn('portal') && <ClientSignOffCard issue={issue} />}
           <fieldset disabled={viewOnly} className="contents">
-            <IssueFields detail={detail} team={team} />
+            <IssueFields detail={detail} team={team} users={users} />
           </fieldset>
           <fieldset disabled={projectOnly} className="contents">
             <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />

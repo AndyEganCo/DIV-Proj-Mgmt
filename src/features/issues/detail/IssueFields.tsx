@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils'
 import { SupersededRevisionHint } from '@/features/documents/SupersededRevisionHint'
 import { useAction, useLocations, useLookup, useRevisionOptions, type IssueDetailData } from './hooks'
 import { BlurSaveTextarea, FieldLabel } from './parts'
+import { assigneeOptions } from '../assigneeOptions'
+import { issuePeopleChoices } from '../people'
 
 function Row({ label, htmlFor, children, className }: { label: string; htmlFor?: string; children: ReactNode; className?: string }) {
   return (
@@ -75,8 +77,10 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[])
   )
 }
 
-export function IssueFields({ detail, team }: { detail: IssueDetailData; team: User[] }) {
+export function IssueFields({ detail, team, users = [] }: { detail: IssueDetailData; team: User[]; users?: User[] }) {
   const { issue } = detail
+  const ownerChoices = issuePeopleChoices(team, users)
+  const ownerKnown = [...ownerChoices.team, ...ownerChoices.others].some((u) => u.id === issue.ownerPmId)
   const pid = issue.projectId
   const update = useAction(updateIssue)
   const patch = (p: Parameters<typeof updateIssue>[1]) => update.mutate([issue.id, p])
@@ -114,14 +118,10 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
         <Row label="Start" htmlFor="f-start">
           <Input id="f-start" type="date" value={issue.startDate ?? ''} onChange={(e) => patch({ startDate: e.target.value || null })} className="h-8 text-sm" />
         </Row>
-        <Row label="Owner PM" htmlFor="f-owner">
+        <Row label="Owner" htmlFor="f-owner">
           <SearchSelect id="f-owner" size="sm" value={issue.ownerPmId} onChange={(e) => patch({ ownerPmId: e.target.value })} className="w-full">
-            {!team.some((u) => u.id === issue.ownerPmId) && <SearchSelectOption value={issue.ownerPmId}>Former team member</SearchSelectOption>}
-            {team.map((u) => (
-              <SearchSelectOption key={u.id} value={u.id}>
-                {u.name}
-              </SearchSelectOption>
-            ))}
+            {!ownerKnown && <SearchSelectOption value={issue.ownerPmId}>{users.find((u) => u.id === issue.ownerPmId)?.name ?? 'Former team member'}</SearchSelectOption>}
+            {assigneeOptions(ownerChoices.team, ownerChoices.others)}
           </SearchSelect>
         </Row>
         <Row label="Next step" htmlFor="f-next" className="col-span-2">

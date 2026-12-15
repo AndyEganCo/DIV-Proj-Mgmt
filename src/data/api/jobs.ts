@@ -105,7 +105,7 @@ export function runDailyJobsIn(db: DemoDatabase, date: ISODate, trigger: JobRun[
         recipientIds: [...owners, issue.ownerPmId],
         actorId: SYSTEM,
         title: `${label(issue)} is ${plural(days, 'day')} past due`,
-        body: `${issue.title}. It was due ${formatDate(issue.dueDate, 'EEE, MMM d')}.${pm ? ` ${pm} is copied as owner PM.` : ''}`,
+        body: `${issue.title}. It was due ${formatDate(issue.dueDate, 'EEE, MMM d')}.${pm ? ` ${pm} is copied as the task owner.` : ''}`,
         link: link(issue),
         projectId: issue.projectId,
         at,
