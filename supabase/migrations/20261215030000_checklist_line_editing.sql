@@ -9,7 +9,7 @@
 --     from a browser holding an older orderRev keeps the saved order (its ticks still apply), so
 --     someone ticking a stale copy never undoes someone else's reordering.
 --   * Any line may be deleted (data.removedItemIds), template lines too, except a line already on
---     the punch list: close its issue instead.
+--     the punch list: close its issue instead. Deleting a line clears the sign offs.
 --   * A line added on site may go in any existing group or Other.
 --   * New discipline: Installer punch list (the workbook's Punchlist tab).
 
@@ -156,6 +156,8 @@ begin
     tid := old_it ->> 'id';
     if tid = any(seen) then continue; end if;
     if removed ? tid and jsonb_typeof(old_it -> 'issueId') is distinct from 'string' then
+      -- The signatures covered that task, so they no longer match the list
+      results_changed := true;
       continue;
     end if;
     out_items := out_items || jsonb_build_array(old_it);

@@ -77,6 +77,14 @@ select pg_temp.expect_fail($$update public.checklists set data = jsonb_set(data,
 -- Deleting: template lines too, never a line on the punch list
 update public.checklists set data = jsonb_set(data, '{items}', (select jsonb_agg(e.value) from jsonb_array_elements(data -> 'items') e where e.value ->> 'id' <> 'a1')) || '{"removedItemIds":["a1"]}' where id = 'cl-e1';
 select pg_temp.expect(pg_temp.task('cl-e1', 'a1') is null, 'a template line is deleted');
+-- Deleting a line clears the sign offs: set one by hand as the owner would see it, then delete
+reset role;
+set session_replication_role = replica;
+update public.checklists set data = jsonb_set(data, '{signoffs}', '[{"role":"lead","userId":"x","at":"2026-12-15T00:00:00.000Z"}]') where id = 'cl-e1';
+set session_replication_role = origin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000006a2');
+update public.checklists set data = jsonb_set(data, '{items}', (select jsonb_agg(e.value) from jsonb_array_elements(data -> 'items') e where e.value ->> 'id' <> 'n1')) || '{"removedItemIds":["n1"]}' where id = 'cl-e1';
+select pg_temp.expect(jsonb_array_length((select data -> 'signoffs' from public.checklists where id = 'cl-e1')) = 0, 'deleting a line clears the sign offs');
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000006a1');
 insert into public.issues (id, project_id, data) values ('i-ce1', 'p-cl', '{"seq":2,"title":"Plate missing"}');

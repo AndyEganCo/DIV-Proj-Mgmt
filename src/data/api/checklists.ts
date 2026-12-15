@@ -569,6 +569,11 @@ export async function removeChecklistLine(checklistId: Id, itemId: Id): Promise<
     c.removedItemIds = [...(c.removedItemIds ?? []), itemId]
     c.updatedAt = new Date().toISOString()
     audit(db, c, me.id, 'line removed', item.sectionTitle, item.text, null)
+    // The signatures covered the deleted task, so they no longer match the list (the server does the same)
+    if (c.signoffs.length) {
+      audit(db, c, me.id, 'signoffs cleared', 'signoffs', c.signoffs.map((s) => SIGNOFF_LABEL[s.role]).join(', '), null)
+      c.signoffs = []
+    }
   })
 }
 

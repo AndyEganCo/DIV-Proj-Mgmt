@@ -990,7 +990,7 @@ function Signoffs({ data }: { data: ChecklistDetail }) {
         <h3 id="signoff-title" className="font-display text-base font-bold">
           Sign off
         </h3>
-        <p className="text-xs text-muted-foreground">Install lead, then DE, then PM. Changing a result or adding a task clears the signatures.</p>
+        <p className="text-xs text-muted-foreground">Install lead, then DE, then PM. Changing a result, adding a task or deleting one clears the signatures.</p>
       </div>
       <ol className="grid gap-3 sm:grid-cols-3">
         {SIGNOFF_ROLES.map((role) => {
