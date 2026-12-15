@@ -24,6 +24,7 @@ import { useCloseRfi, useFollowUpRfi, useRespondToRfi, useRfi, useRfiForm, useSe
 import { AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, parseRefKey, PartySelect, refKey, RfiStatusBadge } from './parts'
 import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { projectRefOf } from '@/lib/projectRef'
+import { joinParts } from '@/lib/utils'
 
 type Mode = 'answer' | 'response' | 'followUp' | 'close' | 'void'
 
@@ -178,7 +179,7 @@ function Details({ detail, canEdit }: { detail: RfiDetail; canEdit: boolean }) {
           <Field label="To">
             {row.assignedTo?.name}
             <span className="block text-xs text-muted-foreground">
-              {row.assignedTo?.role}, {row.assignedTo?.company}
+              {joinParts([row.assignedTo?.role, row.assignedTo?.company])}
             </span>
           </Field>
           <Field label="From">{detail.author?.name}</Field>

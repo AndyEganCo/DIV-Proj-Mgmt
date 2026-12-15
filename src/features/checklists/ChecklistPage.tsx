@@ -78,7 +78,7 @@ import {
 import type { ChecklistItem, ChecklistResult, ChecklistSignoffRole } from '@/data/types'
 import { featureOn } from '@/app/features'
 import { dpcFolderUrl } from '@/lib/dpcFolders'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
 import { ViewOnlyNote } from '../issues/ViewOnlyNote'
 import { useAddLine, useAssignees, useChecklist, useDeleteChecklist, useLogIssue, useMarkSectionDone, useMoveLine, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
@@ -614,7 +614,7 @@ function AssigneeSelect({
       <SearchSelectGroup label="Project team">
         {team.map((a) => (
           <SearchSelectOption key={a.name} value={a.name}>
-            {a.name}, {a.detail}
+            {joinParts([a.name, a.detail])}
           </SearchSelectOption>
         ))}
       </SearchSelectGroup>

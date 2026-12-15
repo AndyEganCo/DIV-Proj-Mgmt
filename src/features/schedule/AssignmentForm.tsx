@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { overbookedWeeks, overbookingMessage, projectOptionLabel, saysNoTravel, taskTitle, workingDaysIn, type AssignmentInput, type ScheduleBoard } from '@/data/api'
 import { WORK_TYPES, type Id, type WorkType } from '@/data/types'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 
 export type AssignmentDraft = Omit<AssignmentInput, 'title' | 'notes'> & { title: string; notes: string }
 
@@ -76,7 +76,7 @@ export function AssignmentForm({
           <SearchSelect id={f('person')} value={d.userId} onChange={(e) => set('userId', e.target.value)} className="w-full">
             {board.bookable.map((p) => (
               <SearchSelectOption key={p.id} value={p.id}>
-                {p.name}, {p.title}
+                {joinParts([p.name, p.title])}
               </SearchSelectOption>
             ))}
           </SearchSelect>

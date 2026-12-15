@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { getViewScopeSettings, setPersonViewScope, setRoleViewScope, VIEW_ROLE_LABEL, VIEW_SCOPE_LABEL } from '@/data/api'
 import { VIEW_SCOPES, type ViewScope } from '@/data/types'
 import { useAdminAction, useUsers } from './hooks'
+import { joinParts } from '@/lib/utils'
 
 function ScopeSelect({ label, value, onChange }: { label: string; value: ViewScope; onChange: (v: ViewScope) => void }) {
   return (
@@ -143,7 +144,7 @@ export function ViewsTab() {
               <SearchSelectOption value="">Pick a person</SearchSelectOption>
               {candidates.map((u) => (
                 <SearchSelectOption key={u.id} value={u.id}>
-                  {u.name}, {u.title}
+                  {joinParts([u.name, u.title])}
                 </SearchSelectOption>
               ))}
             </SearchSelect>

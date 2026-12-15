@@ -28,7 +28,7 @@ import {
 } from '@/data/api'
 import { WORK_TYPES, type AssignmentStatus, type ProjectRole, type Sprint, type WorkType } from '@/data/types'
 import { formatDate } from '@/lib/dates'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { AssignmentForm, type AssignmentDraft } from './AssignmentForm'
 import { AskToMove } from './AskToMove'
 import { TaskCard } from './TaskCard'
@@ -510,7 +510,7 @@ export function AssignmentSheet({
                     <div className="min-w-0">
                       <div className="font-semibold">{person.name}</div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {person.title} · {board?.teams.find((t) => t.id === person.teamId)?.name ?? person.region}
+                        {joinParts([person.title, board?.teams.find((t) => t.id === person.teamId)?.name ?? person.region], ' · ')}
                       </div>
                     </div>
                   </div>

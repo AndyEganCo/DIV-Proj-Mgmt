@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { loadTone, type FreePerson } from '@/data/api'
 import { WORK_TYPES, type ISODate, type WorkType } from '@/data/types'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { useFreePeople } from './hooks'
 
 export const ALLOCATIONS = [25, 50, 75, 100]
@@ -122,7 +122,7 @@ export function FindFree({ defaultRange }: { defaultRange: { start: ISODate; end
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{p.user.name}</div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {p.user.title} · {p.user.region}
+                    {joinParts([p.user.title, p.user.region], ' · ')}
                   </div>
                 </div>
                 <div className="text-right">

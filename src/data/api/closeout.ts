@@ -22,6 +22,7 @@ import { isPunch } from './punch'
 import { HANDOFF_ITEMS, newHandoff } from './service'
 import { requireCurrentUser } from './session'
 import { projectRefOf } from '@/lib/projectRef'
+import { joinParts } from '@/lib/utils'
 
 /**
  * Project closeout. Takes a job from punch list to final acceptance: the
@@ -177,12 +178,12 @@ export function punchSummary(db: DemoDatabase, projectId: Id): CloseoutPunch {
 /** Contacts at the client company and client accounts on the project */
 function signersFor(db: DemoDatabase, project: Project) {
   const company = db.organizations.find((o) => o.id === project.clientOrgId)?.name
-  const contacts = db.contacts.filter((c) => c.company === company).map((c) => ({ id: c.id, name: c.name, detail: `${c.role}, ${c.company}` }))
+  const contacts = db.contacts.filter((c) => c.company === company).map((c) => ({ id: c.id, name: c.name, detail: joinParts([c.role, c.company]) }))
   const accounts = db.projectMembers
     .filter((m) => m.projectId === project.id && m.role === 'client')
     .map((m) => db.users.find((u) => u.id === m.userId))
     .filter((u): u is User => !!u)
-    .map((u) => ({ id: u.id, name: u.name, detail: `${u.title}, portal account` }))
+    .map((u) => ({ id: u.id, name: u.name, detail: joinParts([u.title, 'portal account']) }))
   return [...accounts, ...contacts]
 }
 

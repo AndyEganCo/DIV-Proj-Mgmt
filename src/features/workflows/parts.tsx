@@ -6,7 +6,7 @@ import { SearchSelect, SearchSelectGroup, SearchSelectOption } from '@/component
 import { MAX_INLINE_ATTACHMENT, type MessageView, type PartyInfo } from '@/data/api'
 import type { PartyRef, RfiImpact, RfiStatus, SubmittalAction, SubmittalStatus, WorkflowMessage } from '@/data/types'
 import { formatDate } from '@/lib/dates'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 
 const pill = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 
@@ -70,7 +70,7 @@ export function BallInCourt({ party, stacked, currentUserId }: { party: PartyInf
       {dot}
       <span className="min-w-0 truncate">
         <span className={cn(you && 'font-semibold')}>{you ? 'You' : party.name}</span>
-        <span className="text-muted-foreground">, {company}</span>
+        {company && <span className="text-muted-foreground">, {company}</span>}
       </span>
     </span>
   )
@@ -92,7 +92,7 @@ export function PartySelect({ id, value, onChange, parties, placeholder = 'Choos
       <SearchSelectGroup label="Outside parties">
         {outside.map((p) => (
           <SearchSelectOption key={refKey(p)} value={refKey(p)}>
-            {p.name}, {p.company}
+            {joinParts([p.name, p.company])}
           </SearchSelectOption>
         ))}
       </SearchSelectGroup>

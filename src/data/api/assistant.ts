@@ -9,6 +9,7 @@ import { createRfi, isRfiOpen } from './rfis'
 import { isArrived, shipmentLateness } from './shipping'
 import { suggestRequestDates } from './requests'
 import { milestoneState } from './statusReports'
+import { joinParts } from '@/lib/utils'
 
 /**
  * The quiet assistant. In the demo every answer is built from project data by
@@ -223,7 +224,7 @@ export function buildAssistantRfiDraft(db: DemoDatabase, issue: Issue): RfiDraft
       'Please confirm how you want us to proceed, and whether this changes cost or schedule on your side.',
     proposal: issue.nextStep.trim() || 'We suggest we proceed as drawn unless you direct otherwise by the due date.',
     assignedTo: contact ? { kind: 'contact', id: contact.id } : null,
-    assignedToName: contact ? `${contact.name}, ${contact.company}` : 'Pick who answers',
+    assignedToName: contact ? joinParts([contact.name, contact.company]) : 'Pick who answers',
   }
 }
 
