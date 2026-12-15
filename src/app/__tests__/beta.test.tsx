@@ -31,7 +31,7 @@ async function renderBeta(path: string) {
 describe('beta feature switches', () => {
   it('starts with only the issue tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
-    expect(on.sort()).toEqual(['admin', 'emailSettings', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'myWork', 'notifications', 'profile', 'projectList', 'schedule'])
+    expect(on.sort()).toEqual(['admin', 'emailSettings', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'myWork', 'notifications', 'profile', 'projectList', 'rfis', 'schedule'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
   })
 
@@ -45,8 +45,8 @@ describe('beta feature switches', () => {
   })
 
   it('shows only switched on project tabs', () => {
-    const { primary, more } = splitProjectTabs('pm', 'rfis', betaOn)
-    expect(primary.map((t) => t.to)).toEqual(['', 'issues'])
+    const { primary, more } = splitProjectTabs('pm', 'submittals', betaOn)
+    expect(primary.map((t) => t.to)).toEqual(['', 'issues', 'rfis'])
     expect(more).toEqual([])
     expect(splitProjectTabs('pm', null, () => true).primary.length + splitProjectTabs('pm', null, () => true).more.length).toBe(PROJECT_TABS.length)
   })
@@ -97,7 +97,7 @@ describe('beta feature switches', () => {
   })
 
   it('sends a switched off project tab to the project page', async () => {
-    const router = await renderBeta('/projects/p-p-1042/rfis')
+    const router = await renderBeta('/projects/p-p-1042/submittals')
     await waitFor(() => expect(router.state.location.pathname).toBe('/projects/p-p-1042'))
     expect(await screen.findByRole('navigation', { name: 'Project sections' })).toBeInTheDocument()
     expect(await screen.findByText('Project details')).toBeInTheDocument()

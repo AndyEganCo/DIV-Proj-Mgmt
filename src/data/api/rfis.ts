@@ -1,6 +1,7 @@
 import { daysPast, shiftISO, todayISO } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
-import type { DemoDatabase, Id, PartyRef, Rfi, RfiImpact, RfiStatus, WorkflowMessage } from '../types'
+import type { Contact, DemoDatabase, Id, PartyRef, Rfi, RfiImpact, RfiStatus, WorkflowMessage } from '../types'
+import { canEditProjectIn } from './projects'
 import { issueNumber } from './issues'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
@@ -441,6 +442,41 @@ export async function updateRfi(id: Id, patch: RfiPatch): Promise<Rfi> {
       audit(db, { entity: 'rfi', entityId: id, projectId: rfi.projectId, actorId: me.id, action: 'updated', field, oldValue: before[field] == null ? null : String(before[field]), newValue: rfi[field] == null ? null : String(rfi[field]) }),
     )
     return { ...rfi }
+  })
+}
+
+// ---------- Outside parties ----------
+
+export interface OutsideContactInput {
+  name: string
+  company: string
+  role?: string
+  email?: string
+}
+
+/**
+ * Adds an architect, engineer, GC or owner rep to the contact list from an RFI, so the RFI
+ * can be sent to them. Anyone who can change the project can do it. A contact with the same
+ * email is reused, not added twice.
+ */
+export async function addOutsideContact(projectId: Id, input: OutsideContactInput): Promise<Contact> {
+  await latency()
+  const me = requireCurrentUser()
+  const name = input.name.trim().replace(/\s+/g, ' ')
+  const company = input.company.trim().replace(/\s+/g, ' ')
+  const role = input.role?.trim() ?? ''
+  const email = input.email?.trim().toLowerCase() ?? ''
+  if (!name) throw new Error('Enter their name.')
+  if (!company) throw new Error('Enter their company.')
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a full email address, or leave it blank.')
+  if (name.length > 120 || company.length > 120 || role.length > 120 || email.length > 254) throw new Error('That is too long.')
+  return write((db) => {
+    if (!canEditProjectIn(db, me, projectId)) throw new Error('Only the project team and leads can change this project.')
+    const same = email ? db.contacts.find((c) => c.email.toLowerCase() === email) : undefined
+    if (same) return { ...same }
+    const contact: Contact = { id: newId('c'), name, company, role, email }
+    db.contacts.push(contact)
+    return { ...contact }
   })
 }
 

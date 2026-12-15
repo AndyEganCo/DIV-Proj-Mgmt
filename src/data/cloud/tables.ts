@@ -69,6 +69,10 @@ export const CLOUD_TABLES: CloudTable[] = [
       return data
     },
   },
+  // RFIs. The server gives out the number (seq) and the author; thread entries take their project,
+  // time and logger from the server and are never changed.
+  { key: 'rfis', table: 'rfis', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
+  { key: 'workflowMessages', table: 'workflow_messages', id: (r) => str(r, 'id'), insertOnly: true },
   { key: 'activity', table: 'activity', id: (r) => str(r, 'id'), appendOnly: true },
   { key: 'imports', table: 'imports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   // Team schedule. The server sets the person, project and requester columns from the record.
