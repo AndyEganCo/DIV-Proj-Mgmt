@@ -64,6 +64,8 @@ alter table public.notifications add constraint notifications_kind_check check (
   'created', 'assigned', 'mentioned', 'replied', 'commented', 'status', 'closed',
   'booked', 'booking_changed', 'booking_removed',
   'request_approved', 'request_declined', 'move_approved', 'move_declined',
+  -- feature requests (applied live by its own thread)
+  'feature_status', 'feature_comment',
   'minutes'
 ));
 
