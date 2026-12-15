@@ -6,6 +6,10 @@ import type { OutsideProject, PortalAccessPerson } from '@/data/api'
 import { callCloudFunction, callCloudRpc } from '@/data/cloud/sync'
 import { render } from '@testing-library/react'
 import { OUTSIDE_ROUTES } from '../outside/OutsideApp'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 vi.mock('@/data/cloud/sync', async (orig) => ({
   ...(await orig<typeof import('@/data/cloud/sync')>()),

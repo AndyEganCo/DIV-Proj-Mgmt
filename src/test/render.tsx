@@ -7,6 +7,10 @@ import { signInAs } from '@/data/api'
 import { resetDemo, write } from '@/data/store'
 import { now, todayISO } from '@/lib/dates'
 
+// Every screen's code loads when this helper is imported, outside any test's time limit, as it
+// did before screens were split into their own downloads
+await screensLoaded()
+
 /**
  * Render the real app at a path, signed in as a demo persona. The daily
  * reminder job, which the app runs on load, is marked done for today unless
@@ -28,7 +32,6 @@ export async function renderApp(path = '/', userId: string | null = 'u-marcus-be
       }),
     )
   if (userId) await signInAs(userId)
-  await screensLoaded()
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(
     <Providers client={makeQueryClient()}>

@@ -8,6 +8,10 @@ import { createIssue, deleteIssues, listEmailAllowed, signInAs } from '@/data/ap
 import { read, resetDemo } from '@/data/store'
 import { setEditionForTests } from '@/lib/edition'
 import { adminTabFrom } from '../beta/BetaAdminPage'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 afterEach(() => setEditionForTests('demo'))
 

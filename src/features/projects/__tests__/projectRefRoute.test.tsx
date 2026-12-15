@@ -4,6 +4,10 @@ import { makeQueryClient, Providers } from '@/app/providers'
 import { buildRoutes } from '@/app/router'
 import { signInAs } from '@/data/api'
 import { resetDemo } from '@/data/store'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 async function renderAt(path: string) {
   resetDemo()
