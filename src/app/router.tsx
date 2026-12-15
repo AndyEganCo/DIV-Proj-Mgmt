@@ -18,9 +18,9 @@ import { RequireAuth } from './RequireAuth'
  * first page load without the code for every other screen. Layouts show a page outline while a
  * screen's code arrives (PageSuspense in AppLayout, ProjectLayout and the other layouts).
  */
-const testPreloads: Promise<unknown>[] = []
-/** Tests only: resolves once every screen's code has loaded, so a render never waits on it. */
-export const screensLoaded = () => Promise.all(testPreloads)
+const screenLoaders: (() => Promise<unknown>)[] = []
+/** Loads every screen's code. Tests call it before rendering routes, so a render never waits on it. */
+export const screensLoaded = () => Promise.all(screenLoaders.map((start) => start()))
 
 function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
   let loaded: ComponentType | null = null
@@ -30,8 +30,7 @@ function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: k
       return { default: loaded }
     })
   const Lazy = lazy(start)
-  // Tests load every screen up front, as the app did before screens were split
-  if (import.meta.env.MODE === 'test') testPreloads.push(start())
+  screenLoaders.push(start)
   // A screen whose code is already here renders at once, with no placeholder in between
   return function Page() {
     const [Screen] = useState<ComponentType>(() => loaded ?? Lazy)
