@@ -1,5 +1,6 @@
 import { featureOn, type FeatureKey } from '@/app/features'
 import type { ProjectFocus } from '@/data/api'
+import { edition, type Edition } from '@/lib/edition'
 
 export interface ProjectTab {
   to: string
@@ -54,9 +55,13 @@ export function splitProjectTabs(
   focus: ProjectFocus,
   activeTo: string | null,
   on: (key: FeatureKey) => boolean = featureOn,
+  ed: Edition = edition(),
 ): { primary: ProjectTab[]; more: ProjectTab[] } {
   // Switched off features have no tab at all
   const tabs = PROJECT_TABS.filter((t) => (Array.isArray(t.feature) ? t.feature.some(on) : on(t.feature)))
+  // Beta (Andy, Dec 15): every tab in one fixed row, no More menu, so nothing moves when you pick one.
+  // The row scrolls sideways when it runs out of room.
+  if (ed === 'beta') return { primary: tabs, more: [] }
   const keys = PRIMARY[focus].filter((k) => tabs.some((t) => t.to === k))
   if (activeTo !== null && !keys.includes(activeTo) && tabs.some((t) => t.to === activeTo)) keys.push(activeTo)
   const primary = keys.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
