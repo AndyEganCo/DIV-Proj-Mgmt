@@ -38,6 +38,8 @@ describe('reading forwarded vendor emails', () => {
     expect(vendorIn(chain)).toBe('Northwind-audio')
     expect(vendorIn('From: Pat <pat@gmail.com>\nFrom: Ana <ana@mail.contoso.co.uk>')).toBe('Contoso')
     expect(vendorIn('From: Pat <pat@onediversified.com>')).toBeNull()
+    expect(vendorIn('From: Pat <pat@onediversified.com>\nTo: Acme Sales <sales@acmelight.com>; Ana <ana@onediversified.com>\nSubject: PO-0012345')).toBe('Acmelight')
+    expect(vendorIn('From: Pat <pat@onediversified.com>\nTo: Sales <s@acmelight.com>\nFrom: Bo <bo@yamaha.com>')).toBe('Yamaha')
   })
 
   it('matches PO numbers without the prefix or leading zeros', () => {

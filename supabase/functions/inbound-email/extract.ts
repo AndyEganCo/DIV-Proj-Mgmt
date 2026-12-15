@@ -67,13 +67,19 @@ const FREE_MAIL = new Set(['gmail', 'outlook', 'hotmail', 'yahoo', 'icloud', 'ao
  * gives Shure). Null when everyone in the chain is Diversified or uses a free mail host.
  */
 export function vendorIn(text: string): string | null {
-  for (const m of text.matchAll(/^\s*From:[^\n]*?<?([A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,}))>?/gim)) {
-    const domain = m[2].toLowerCase()
-    if (domain === OWN_DOMAIN || domain.endsWith(`.${OWN_DOMAIN}`)) continue
-    const parts = domain.split('.')
-    const name = parts.length > 2 && ['co', 'com', 'org', 'net'].includes(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2]
-    if (!name || FREE_MAIL.has(name)) continue
-    return name.length <= 4 ? name.toUpperCase() : name[0].toUpperCase() + name.slice(1)
+  // A vendor's reply has them on From. A PO Diversified sent has them on To, so look there next.
+  for (const field of ['From', 'To']) {
+    const lines = text.matchAll(new RegExp(`^\\s*${field}:([^\\n]*)`, 'gim'))
+    for (const line of lines) {
+      for (const m of line[1].matchAll(/[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g)) {
+        const domain = m[1].toLowerCase()
+        if (domain === OWN_DOMAIN || domain.endsWith(`.${OWN_DOMAIN}`) || domain.endsWith('diversifiedus.com')) continue
+        const parts = domain.split('.')
+        const name = parts.length > 2 && ['co', 'com', 'org', 'net'].includes(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2]
+        if (!name || FREE_MAIL.has(name)) continue
+        return name.length <= 4 ? name.toUpperCase() : name[0].toUpperCase() + name.slice(1)
+      }
+    }
   }
   return null
 }

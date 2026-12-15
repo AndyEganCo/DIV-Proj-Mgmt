@@ -6,6 +6,7 @@ import { canEditProjectIn, listPurchaseOrders, signInAs } from '@/data/api'
 import { read, resetDemo } from '@/data/store'
 import { renderApp } from '@/test/render'
 import { selectOption } from '@/test/selectOption'
+import { makeXlsx } from '@/test/makeXlsx'
 import { ShipmentsTab } from '../ShipmentsTab'
 
 const PROJECT = 'p-p-1042'
@@ -39,6 +40,29 @@ describe('project purchase orders tab', () => {
     const saved = (await listPurchaseOrders(PROJECT)).find((p) => p.number === 'PO-88001')!
     expect(saved.vendor).toBe('Biamp')
     expect(saved.shipments[0].carrier).toBe('UPS')
+  })
+
+  it('uploads the IR, shows a preview, and saves only on Import', async () => {
+    resetDemo()
+    const user = userEvent.setup()
+    await renderApp(`/projects/${PROJECT}/purchase-orders`)
+    await screen.findByRole('heading', { name: 'Purchase orders' })
+    await user.click(await screen.findByRole('button', { name: /Upload IR/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Upload the Items Required' })
+    const xlsx = makeXlsx([
+      ['Project ID', 'Line number', 'Manufacturer part number', 'Item description', 'Quantity', 'Purchase order', 'PO Tracking number', 'Received qty', 'PO vendor name'],
+      ['HOWATLAN-0021142', 1, 'NW-1', 'Amp', 2, 'PO-77001', 'FedEx#880160139960', 0, 'NORTHWIND AUDIO LLC'],
+    ])
+    await user.upload(within(dialog).getByLabelText('D365 Items Required export'), new File([xlsx], 'ir.xlsx'))
+    const check = await screen.findByRole('dialog', { name: 'Check the IR upload' })
+    expect(within(check).getByRole('list', { name: 'POs in the upload' })).toHaveTextContent('PO-77001')
+    expect(within(check).getByRole('list', { name: 'Tracking in the upload' })).toHaveTextContent('FedEx 880160139960')
+    expect((await listPurchaseOrders(PROJECT)).some((p) => p.number === 'PO-77001')).toBe(false)
+    await user.click(within(check).getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const po = (await listPurchaseOrders(PROJECT)).find((p) => p.number === 'PO-77001')!
+    expect(po.vendor).toBe('Northwind Audio')
+    expect(po.shipments[0].trackingNumber).toBe('880160139960')
   })
 
   it('is view only for people who cannot edit the project', async () => {
