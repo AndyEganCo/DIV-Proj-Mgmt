@@ -23,13 +23,13 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     title: 'One page per project',
-    body: 'Stage and key dates come from D365. Issues, punch, checklists, documents and shipping sit in tabs on the same page. Files link to the project SharePoint site.',
+    body: 'Stage and key dates come from D365. Tasks, punch, checklists, documents and shipping sit in tabs on the same page. Files link to the project SharePoint site.',
     userId: 'u-marcus-bell',
     to: '/projects/p-p-1042',
   },
   {
-    title: 'An issue on an old drawing',
-    body: 'This issue was logged against IFC Rev 1. Rev 2 has since been issued, so the issue warns that its drawing is superseded and links to the current set.',
+    title: 'A task on an old drawing',
+    body: 'This task was logged against IFC Rev 1. Rev 2 has since been issued, so the task warns that its drawing is superseded and links to the current set.',
     userId: 'u-marcus-bell',
     to: (s) => beat(s, 'superseded-drawing', '/projects/p-p-1042/documents'),
     highlight: '#f-rev',
@@ -61,7 +61,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     title: 'Every project at a glance',
-    body: 'The leadership view rolls up health from past due issues and late shipments, by region, with engineering load for the sprint.',
+    body: 'The leadership view rolls up health from past due tasks and late shipments, by region, with engineering load for the sprint.',
     userId: 'u-dana-whitfield',
     to: '/dashboard',
   },

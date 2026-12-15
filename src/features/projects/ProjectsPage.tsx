@@ -73,7 +73,7 @@ export function ProjectsPage() {
                   </div>
                   <div className="flex items-center gap-3 text-sm">
                     <span>
-                      <b>{p.openIssues}</b> open issues
+                      <b>{p.openIssues}</b> open tasks
                     </span>
                     {p.pastDueIssues > 0 && (
                       <span className="flex items-center gap-1 font-semibold text-div-red">

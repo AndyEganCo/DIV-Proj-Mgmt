@@ -10,7 +10,7 @@ describe('leadership dashboard', () => {
     expect(screen.getByText(/projects need attention\./)).toBeInTheDocument()
     expect(screen.getAllByText('Active projects').length).toBe(1)
     expect(screen.getByText('Engineering load')).toBeInTheDocument()
-    for (const title of ['Issue aging', 'Opened vs closed', 'Engineering utilization', 'Shipping exceptions'])
+    for (const title of ['Task aging', 'Opened vs closed', 'Engineering utilization', 'Shipping exceptions'])
       expect(screen.getByText(title, { selector: '[data-slot=card-title]' })).toBeInTheDocument()
     const table = screen.getByRole('table')
     expect(within(table).getAllByRole('row')).toHaveLength(read().projects.length + 1)

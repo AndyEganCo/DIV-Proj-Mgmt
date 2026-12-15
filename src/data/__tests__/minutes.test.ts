@@ -27,7 +27,7 @@ describe('meeting minutes', () => {
     expect(m.actionItems.map((a) => a.text)).toContain('Book the programmer for commissioning week and name a backup')
   })
 
-  it('turns an action item into an issue and links it back', async () => {
+  it('turns an action item into a task and links it back', async () => {
     const m = await startMinutes('p-p-1057')
     const item = { ...newActionItem('Relabel the amp rack per As Built'), ownerId: 'u-wes-harlan', dueDate: '2026-12-18' }
     await saveMinutes(m.id, { actionItems: [item] })
@@ -39,7 +39,7 @@ describe('meeting minutes', () => {
       meetingAgenda: true,
     })
     expect(read().minutes.find((x) => x.id === m.id)!.actionItems[0].issueId).toBe(issue.id)
-    await expect(convertActionToIssue(m.id, item.id)).rejects.toThrow('Already an issue')
+    await expect(convertActionToIssue(m.id, item.id)).rejects.toThrow('Already a task')
 
     // Closing the issue closes the action item
     let view = (await listMinutes('p-p-1057')).find((x) => x.id === m.id)!

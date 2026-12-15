@@ -29,7 +29,7 @@ export const SAMPLE_DIGEST: DigestJob = {
       body: '#42 FOH rack power not on a dedicated circuit',
       detail: 'EC says Thursday. I will walk it with them.',
       context: 'HOWATLAN-0020648 The Village Phase 2',
-      link: '/projects/p-1042/issues/i-0042',
+      link: '/projects/p-1042/tasks/i-0042',
     },
     {
       kind: 'mentioned',
@@ -37,7 +37,7 @@ export const SAMPLE_DIGEST: DigestJob = {
       body: '#45 DSP file for the chapel needs the new mic list',
       detail: '@Jordan Pike can you take this before IFC?',
       context: 'HOWATLAN-0020648 The Village Phase 2',
-      link: '/projects/p-1042/issues/i-0045',
+      link: '/projects/p-1042/tasks/i-0045',
     },
     {
       kind: 'booked',
@@ -49,10 +49,10 @@ export const SAMPLE_DIGEST: DigestJob = {
     },
     {
       kind: 'status',
-      title: 'Wes Harlan moved an issue to In Progress',
+      title: 'Wes Harlan moved a task to In Progress',
       body: '#12 Rack 3 patch panel labels',
       context: 'HOWATLAN-0020511 Riverside Community Chapel',
-      link: '/projects/p-0511/issues/i-0012',
+      link: '/projects/p-0511/tasks/i-0012',
     },
   ],
 }

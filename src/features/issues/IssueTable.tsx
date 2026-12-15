@@ -11,7 +11,7 @@ import { displayNumber, type SortKey } from './query'
 import { useTrackerBase } from '../tracker/base'
 import { projectRefOf } from '@/lib/projectRef'
 
-export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${projectRefOf(r.projectId)}/issues/${r.id}`
+export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${projectRefOf(r.projectId)}/tasks/${r.id}`
 
 /** Ticking rows for a bulk action. Only rows `can` allows get a box. */
 export interface RowSelection {
@@ -57,7 +57,7 @@ function DesktopTable({ rows, columns, withProject, sort, dir, onSort, selection
             {selection && (
               <TableHead className="h-10 w-10 px-3">
                 {pickable.length > 0 && (
-                  <Checkbox aria-label="Select all issues you can delete" checked={allState} onCheckedChange={(on) => selection.onChange(pickable, on === true)} />
+                  <Checkbox aria-label="Select all tasks you can delete" checked={allState} onCheckedChange={(on) => selection.onChange(pickable, on === true)} />
                 )}
               </TableHead>
             )}

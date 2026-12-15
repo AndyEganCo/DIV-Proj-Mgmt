@@ -105,7 +105,7 @@ describe('snapshot', () => {
     expect(s.financials.totals.remaining).toBeCloseTo(s.financials.totals.contract - s.financials.totals.invoiced, 2)
   })
 
-  it('lists open client visible issues as action items', () => {
+  it('lists open client visible tasks as action items', () => {
     const db = read()
     const s = buildStatusSnapshot(db, GRACE)!
     const expected = db.issues.filter((i) => i.projectId === GRACE && i.clientVisible && i.status !== 'Complete' && i.status !== 'Cancelled')
@@ -173,7 +173,7 @@ describe('milestones and suggestions', () => {
     await expect(updateMilestone(m.id, { target: shiftISO(m.start, -1) })).rejects.toThrow(/before the start/)
   })
 
-  it('suggests completed items from issues closed this week and risks from blocking items', () => {
+  it('suggests completed items from tasks closed this week and risks from blocking items', () => {
     write((db) => {
       const i = db.issues.find((x) => x.projectId === GRACE && x.status === 'In Progress')!
       i.status = 'Complete'

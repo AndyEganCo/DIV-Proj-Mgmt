@@ -137,7 +137,7 @@ export function ChecklistsTab() {
       ) : (
         <>
           <Card className="grid grid-cols-2 gap-0 divide-border py-0 sm:grid-cols-4 [&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-b-0 [&>*:nth-child(even)]:border-l sm:[&>*:not(:first-child)]:border-l">
-            <Stat label="Complete" value={`${summary.progress.percent}%`} note={`${summary.progress.checked} of ${summary.progress.total} tasks checked`} tone={summary.progress.percent === 100 ? 'capri' : undefined} />
+            <Stat label="Complete" value={`${summary.progress.percent}%`} note={`${summary.progress.checked} of ${summary.progress.total} items checked`} tone={summary.progress.percent === 100 ? 'capri' : undefined} />
             <Stat
               label="Signed off"
               value={`${summary.signedOff} of ${summary.checklists}`}
@@ -150,14 +150,14 @@ export function ChecklistsTab() {
               note={failsNeedingIssue ? `${failsNeedingIssue} not on the punch list yet` : summary.progress.failed ? 'All on the punch list' : 'No problems found'}
               tone={summary.progress.failed ? 'red' : undefined}
             />
-            <Stat label="Open tasks" value={String(summary.progress.open)} note={`Across ${summary.checklists} ${summary.checklists === 1 ? 'checklist' : 'checklists'}`} />
+            <Stat label="Open items" value={String(summary.progress.open)} note={`Across ${summary.checklists} ${summary.checklists === 1 ? 'checklist' : 'checklists'}`} />
           </Card>
 
           <div role="radiogroup" aria-label="View" className="inline-flex rounded-lg border p-0.5">
             {(
               [
                 ['lists', 'By checklist'],
-                ['tasks', 'All tasks'],
+                ['tasks', 'All items'],
               ] as const
             ).map(([v, label]) => (
               <button

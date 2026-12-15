@@ -68,10 +68,10 @@ export function DashboardPage() {
           <KpiRow data={data} />
           <PortfolioTable projects={data.projects} />
           <div className="grid gap-6 xl:grid-cols-2">
-            <ChartCard title="Issue aging" description="Open issues by status, shaded by how long since they were logged.">
+            <ChartCard title="Task aging" description="Open tasks by status, shaded by how long since they were logged.">
               <IssueAgingChart data={data.issueAging} />
             </ChartCard>
-            <ChartCard title="Opened vs closed" description="Issues logged and closed each week, last 12 weeks.">
+            <ChartCard title="Opened vs closed" description="Tasks logged and closed each week, last 12 weeks.">
               <OpenedClosedChart data={data.openedVsClosed} />
             </ChartCard>
             <ChartCard
@@ -102,7 +102,7 @@ function headline(d: PortfolioStats): string {
   const first = attention
     ? `${attention} of ${d.totals.projects} projects${scope} need attention.`
     : `All ${d.totals.projects} projects${scope} are on track.`
-  return `${first} ${d.totals.pastDue} issues past due and ${d.totals.lateShipments} shipments late.`
+  return `${first} ${d.totals.pastDue} tasks past due and ${d.totals.lateShipments} shipments late.`
 }
 
 function RegionFilter({ regions, value, onChange }: { regions: Region[]; value: Region | null; onChange: (r: Region | null) => void }) {
@@ -156,7 +156,7 @@ function KpiRow({ data }: { data: PortfolioStats }) {
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <Kpi label="Active projects" value={t.projects} hint={`${t.watch} to watch`} />
       <Kpi label="At risk" value={t.atRisk} tone={t.atRisk ? 'red' : undefined} hint="Health is red" />
-      <Kpi label="Open issues" value={t.openIssues} hint="Across every project" />
+      <Kpi label="Open tasks" value={t.openIssues} hint="Across every project" />
       <Kpi label="Past due" value={t.pastDue} tone={t.pastDue ? 'red' : undefined} hint="Open and past the due date" />
       <Kpi label="Late shipments" value={t.lateShipments} tone={t.lateShipments ? 'orange' : undefined} hint="Will miss needed by" />
       <Kpi
@@ -218,7 +218,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
     <Card className="rounded-3xl">
       <CardHeader>
         <CardTitle className="font-display">Portfolio</CardTitle>
-        <CardDescription>At risk first. Health comes from past due issues and late shipments.</CardDescription>
+        <CardDescription>At risk first. Health comes from past due tasks and late shipments.</CardDescription>
       </CardHeader>
       <CardContent>
         {projects.length === 0 && <p className="py-4 text-sm text-muted-foreground">No projects in this region.</p>}
@@ -267,7 +267,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
                 <TableHead>Project</TableHead>
                 <TableHead>Stage</TableHead>
                 <TableHead>Health</TableHead>
-                <TableHead className="text-right">Open issues</TableHead>
+                <TableHead className="text-right">Open tasks</TableHead>
                 <TableHead className="text-right">Past due</TableHead>
                 <TableHead className="text-right">Late shipments</TableHead>
                 <TableHead>Next milestone</TableHead>
@@ -292,7 +292,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
                     {p.healthReasons.length > 0 && <div className="mt-1 text-xs text-muted-foreground">{p.healthReasons.join(', ')}</div>}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Link to={`/projects/${projectRefOf(p.id)}/issues`} className="hover:underline">
+                    <Link to={`/projects/${projectRefOf(p.id)}/tasks`} className="hover:underline">
                       <Count n={p.openIssues} />
                     </Link>
                   </TableCell>

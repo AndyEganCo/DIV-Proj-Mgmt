@@ -52,7 +52,7 @@ function DocumentRow({ doc, users }: { doc: DocumentSummary; users: Map<string, 
         {doc.openIssueCount > 0 && (
           <span className="inline-flex items-center gap-1 rounded-full bg-div-orange/15 px-2.5 py-0.5 text-xs font-semibold text-[#a35a00] dark:text-div-orange">
             <CircleAlert className="size-3" />
-            {doc.openIssueCount} open {doc.openIssueCount === 1 ? 'issue' : 'issues'}
+            {doc.openIssueCount} open {doc.openIssueCount === 1 ? 'task' : 'tasks'}
           </span>
         )}
       </div>
@@ -103,7 +103,7 @@ export function DocumentsTab() {
         <Stat label="Drawings" value={drawings?.current?.label ?? 'None'} sub={drawings?.current ? `Issued ${formatDate(drawings.current.issuedAt)}` : undefined} />
         <Stat label="BOM" value={bom?.current?.label ?? 'None'} sub={bom?.current ? `${bom.current.bomLines?.length ?? 0} lines` : undefined} />
         <Stat label="Signed COs" value={formatUsd(sum(signed))} sub={pending.length ? `${formatUsd(sum(pending))} pending in ${pending.length} ${pending.length === 1 ? 'draft' : 'drafts'}` : 'Nothing pending'} />
-        <Stat label="Issues on documents" value={String(openIssues)} sub="Open, found on a revision" />
+        <Stat label="Tasks on documents" value={String(openIssues)} sub="Open, found on a revision" />
       </div>
 
       {DOCUMENT_TYPE_ORDER.map((type) => {

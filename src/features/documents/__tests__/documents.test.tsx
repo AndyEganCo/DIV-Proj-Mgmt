@@ -15,12 +15,12 @@ describe('documents screens', () => {
     expect(screen.getAllByLabelText(/in SharePoint$/).length).toBe(7)
   })
 
-  it('shows the drawing set history, transmittals and linked issues', async () => {
+  it('shows the drawing set history, transmittals and linked tasks', async () => {
     await renderApp('/projects/p-p-1042/documents/d-p-1042-dwg')
     expect(await screen.findByText('Revision history')).toBeInTheDocument()
     expect(screen.getByText('Transmittal log')).toBeInTheDocument()
     expect(screen.getByText('IFC Rev 2 for coordination')).toBeInTheDocument()
-    expect(screen.getByText('Issues found on this document')).toBeInTheDocument()
+    expect(screen.getByText('Tasks found on this document')).toBeInTheDocument()
     expect(screen.queryByText(/^Superseded, see/)).not.toBeInTheDocument()
   })
 

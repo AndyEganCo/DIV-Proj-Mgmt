@@ -19,7 +19,7 @@ function issue(over: Partial<Issue>): Issue {
     id: 'x',
     projectId: 'p-p-1042',
     seq: 900,
-    title: 'Test issue',
+    title: 'Test task',
     description: '',
     activityArea: '',
     system: '',
@@ -63,10 +63,10 @@ describe('portfolio api', () => {
     it('is green with nothing late', () => {
       expect(projectHealth({ pastDue: 0, criticalPastDue: 0, lateShipments: 0 })).toEqual({ health: 'green', reasons: [] })
     })
-    it('stays green with a single past due issue', () => {
+    it('stays green with a single past due task', () => {
       expect(projectHealth({ pastDue: 1, criticalPastDue: 0, lateShipments: 0 })).toEqual({ health: 'green', reasons: ['1 past due'] })
     })
-    it('is orange with 2 past due issues or one late shipment', () => {
+    it('is orange with 2 past due tasks or one late shipment', () => {
       expect(projectHealth({ pastDue: 2, criticalPastDue: 0, lateShipments: 0 }).health).toBe('orange')
       expect(projectHealth({ pastDue: 4, criticalPastDue: 0, lateShipments: 3 }).health).toBe('orange')
       expect(projectHealth({ pastDue: 0, criticalPastDue: 0, lateShipments: 1 })).toEqual({ health: 'orange', reasons: ['1 late shipment'] })
@@ -85,7 +85,7 @@ describe('portfolio api', () => {
     expect(nextMilestone({ installDate: '2026-10-01', substantialCompletion: '2026-12-10' }, TODAY).daysToGo).toBe(-2)
   })
 
-  it('buckets issue age by days since logged', () => {
+  it('buckets task age by days since logged', () => {
     expect([0, 7, 8, 30, 31, 60, 61].map(ageBucket)).toEqual([
       '0 to 7 days',
       '0 to 7 days',
@@ -97,7 +97,7 @@ describe('portfolio api', () => {
     ])
   })
 
-  it('rolls up a project from its issues', () => {
+  it('rolls up a project from its tasks', () => {
     const db = dbWith([
       issue({ id: 'a', status: 'In Progress', dueDate: '2026-12-01', createdAt: '2026-11-01T09:00:00.000Z' }),
       issue({ id: 'b', status: 'Waiting on Info', dueDate: '2026-12-10', priority: 'Critical', createdAt: '2026-12-08T09:00:00.000Z' }),
@@ -125,7 +125,7 @@ describe('portfolio api', () => {
     expect(stats.openedVsClosed.at(-2)).toMatchObject({ weekStart: '2026-11-30', opened: 1, closed: 0 })
   })
 
-  it('ages open issues by status', () => {
+  it('ages open tasks by status', () => {
     const db = dbWith([
       issue({ id: 'a', status: 'In Progress', createdAt: '2026-12-10T09:00:00.000Z' }),
       issue({ id: 'b', status: 'In Progress', createdAt: '2026-09-01T09:00:00.000Z' }),

@@ -78,14 +78,14 @@ function ImportFlow({ projectId, projectCode, onDone }: { projectId: string; pro
       const batch = await save.mutateAsync(preview)
       const n = batch.issueIds.length
       onDone()
-      toast.success(`${n} ${n === 1 ? 'issue' : 'issues'} imported to ${projectCode}`, {
-        description: `From ${batch.fileName}. Imported issues are tagged "imported".`,
+      toast.success(`${n} ${n === 1 ? 'task' : 'tasks'} imported to ${projectCode}`, {
+        description: `From ${batch.fileName}. Imported tasks are tagged "imported".`,
         duration: 10_000,
         action: {
           label: 'Undo',
           onClick: () =>
             undo.mutate(batch.id, {
-              onSuccess: () => toast(`Import undone. ${n} ${n === 1 ? 'issue' : 'issues'} removed.`),
+              onSuccess: () => toast(`Import undone. ${n} ${n === 1 ? 'task' : 'tasks'} removed.`),
               onError: (e) => toast.error('Undo failed', { description: e.message }),
             }),
         },
@@ -142,7 +142,7 @@ function PickStep({
           Import a tracker
         </DialogTitle>
         <DialogDescription>
-          Bring an existing Project Issues Tracker workbook into {projectCode}. You will see every row before anything is saved.
+          Bring an existing Project Tasks Tracker workbook into {projectCode}. You will see every row before anything is saved.
         </DialogDescription>
       </DialogHeader>
 
@@ -225,7 +225,7 @@ function PastImports({ projectId }: { projectId: string }) {
     undo.mutate(b.id, {
       onSuccess: () => {
         setConfirming(null)
-        toast(`Import undone. ${b.issueIds.length} ${b.issueIds.length === 1 ? 'issue' : 'issues'} removed.`)
+        toast(`Import undone. ${b.issueIds.length} ${b.issueIds.length === 1 ? 'task' : 'tasks'} removed.`)
       },
       onError: (e) => toast.error('Undo failed', { description: e.message }),
     })
@@ -241,7 +241,7 @@ function PastImports({ projectId }: { projectId: string }) {
             <div className="min-w-0">
               <div className="truncate font-medium">{b.fileName}</div>
               <div className="text-xs text-muted-foreground">
-                {b.issueIds.length} {b.issueIds.length === 1 ? 'issue' : 'issues'} by {b.importedByName} on {formatDate(b.importedAt.slice(0, 10))}
+                {b.issueIds.length} {b.issueIds.length === 1 ? 'task' : 'tasks'} by {b.importedByName} on {formatDate(b.importedAt.slice(0, 10))}
                 {b.undoneAt && `. Undone by ${b.undoneByName} on ${formatDate(b.undoneAt.slice(0, 10))}`}
               </div>
             </div>
@@ -253,7 +253,7 @@ function PastImports({ projectId }: { projectId: string }) {
                   Keep
                 </Button>
                 <Button size="sm" variant="destructive" onClick={() => runUndo(b)} disabled={undo.isPending}>
-                  Remove {b.issueIds.length} {b.issueIds.length === 1 ? 'issue' : 'issues'}
+                  Remove {b.issueIds.length} {b.issueIds.length === 1 ? 'task' : 'tasks'}
                 </Button>
               </div>
             ) : (
@@ -367,7 +367,7 @@ function PreviewStep({
         </Button>
         <Button onClick={onImport} disabled={saving || ready.length === 0}>
           {saving && <Spinner />}
-          Import {ready.length} {ready.length === 1 ? 'issue' : 'issues'} to {projectCode}
+          Import {ready.length} {ready.length === 1 ? 'task' : 'tasks'} to {projectCode}
         </Button>
       </DialogFooter>
     </>

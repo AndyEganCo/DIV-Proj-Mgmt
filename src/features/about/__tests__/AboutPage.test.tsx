@@ -4,7 +4,7 @@ import { renderApp } from '@/test/render'
 describe('roadmap page', () => {
   it('shows the five phases, the demo story and what needs IT approval', async () => {
     await renderApp('/about')
-    expect(await screen.findByText('Phase 1. Issue tracker')).toBeInTheDocument()
+    expect(await screen.findByText('Phase 1. Task tracker')).toBeInTheDocument()
     expect(screen.getByText('Phase 5. AI help')).toBeInTheDocument()
     expect(screen.getByText('What switches on with IT approval')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'SharePoint' })).toBeInTheDocument()

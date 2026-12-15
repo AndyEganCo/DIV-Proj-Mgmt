@@ -8,7 +8,7 @@ describe('project overview page', () => {
     expect(screen.getByLabelText('Stage tracker')).toBeInTheDocument()
     expect(screen.getByText('Substantial completion')).toBeInTheDocument()
     expect(screen.getByText('Closed this week')).toBeInTheDocument()
-    expect(screen.getByText('Issues by status')).toBeInTheDocument()
+    expect(screen.getByText('Tasks by status')).toBeInTheDocument()
     expect(screen.getByText('Most past due')).toBeInTheDocument()
     expect(screen.getByText('Client contacts')).toBeInTheDocument()
     expect(screen.getByText('Team and key people')).toBeInTheDocument()

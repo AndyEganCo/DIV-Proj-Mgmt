@@ -241,7 +241,7 @@ function FinalAcceptanceCard({ view, onSign }: { view: CloseoutView; onSign: (s:
             .map((i) => (
               <li key={i.id} className="flex items-start gap-2 text-sm">
                 <PriorityBadge priority={i.priority as IssuePriority} />
-                <Link to={`../issues/${i.id}`} relative="path" className="min-w-0 flex-1 hover:underline">
+                <Link to={`../tasks/${i.id}`} relative="path" className="min-w-0 flex-1 hover:underline">
                   <span className="font-mono text-xs text-muted-foreground">{i.number}</span> {i.title}
                 </Link>
               </li>

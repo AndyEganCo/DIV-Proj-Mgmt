@@ -30,7 +30,7 @@ export const ADMIN_TABS = [
   { key: 'views', label: 'Schedule views' },
   { key: 'settings', label: 'Settings' },
   { key: 'email-inbox', label: 'Email inbox' },
-  { key: 'deleted-issues', label: 'Deleted issues' },
+  { key: 'deleted-issues', label: 'Deleted tasks' },
   { key: 'audit', label: 'Audit log' },
 ] as const
 export type AdminTab = (typeof ADMIN_TABS)[number]['key']

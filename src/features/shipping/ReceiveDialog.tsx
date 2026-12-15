@@ -240,7 +240,7 @@ function ProblemRow({
         </div>
       </div>
       {issue ? (
-        <Link to={`/projects/${projectRefOf(projectId)}/issues/${issue.id}`} className="text-sm font-medium text-link hover:underline">
+        <Link to={`/projects/${projectRefOf(projectId)}/tasks/${issue.id}`} className="text-sm font-medium text-link hover:underline">
           {issueNumber(issue.seq)} logged
         </Link>
       ) : (
@@ -262,7 +262,7 @@ function ProblemRow({
             )
           }
         >
-          Log {damage ? 'damage' : 'shortage'} issue
+          Log {damage ? 'damage' : 'shortage'} task
         </Button>
       )}
     </li>

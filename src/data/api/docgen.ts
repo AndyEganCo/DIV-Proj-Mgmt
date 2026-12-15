@@ -705,7 +705,7 @@ export async function listDocgenSources(projectId: Id): Promise<Record<Generated
   const issues = db.issues
     .filter((i) => i.projectId === projectId && !isClosed(i.status))
     .sort((a, b) => b.seq - a.seq)
-    .map((i) => ({ source: { kind: 'issue' as const, id: i.id, label: `${issueNumber(i.seq)} ${i.title}` }, detail: `Issue, ${i.status}` }))
+    .map((i) => ({ source: { kind: 'issue' as const, id: i.id, label: `${issueNumber(i.seq)} ${i.title}` }, detail: `Task, ${i.status}` }))
   const docs = db.documents.filter((d) => d.projectId === projectId)
   const records = db.changeOrders.filter((x) => x.projectId === projectId && x.status !== 'void')
   const linkedDocs = new Set(records.map((x) => x.documentId).filter(Boolean))

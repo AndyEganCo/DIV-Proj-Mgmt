@@ -17,7 +17,7 @@ describe('meeting page', () => {
     expect(screen.getByRole('heading', { name: 'Weekly meeting agenda' })).toBeInTheDocument()
   })
 
-  it('edits a next step inline and saves it to the issue', async () => {
+  it('edits a next step inline and saves it to the task', async () => {
     const user = userEvent.setup()
     await renderApp('/projects/p-p-1042/meeting')
     const edit = (await screen.findAllByRole('button', { name: /Edit next step for/ }))[0]

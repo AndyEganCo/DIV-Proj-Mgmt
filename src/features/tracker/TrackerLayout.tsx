@@ -57,15 +57,15 @@ export function TrackerLayout() {
     <div className="flex min-h-dvh flex-col">
       <header data-print="hide" className="sticky top-0 z-30 border-b border-sidebar-border bg-sidebar text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 md:px-8">
-          <Link to={TRACKER_BASE} className="flex min-w-0 items-center gap-2" aria-label="Diversified Issue Tracker, all issues">
-            <DivLogo product="Issue Tracker" className="max-sm:hidden" />
+          <Link to={TRACKER_BASE} className="flex min-w-0 items-center gap-2" aria-label="Diversified Task Tracker, all tasks">
+            <DivLogo product="Task Tracker" className="max-sm:hidden" />
             <DivMark className="size-7 sm:hidden" />
-            <span className="font-display text-sm font-bold sm:hidden">Issue Tracker</span>
+            <span className="font-display text-sm font-bold sm:hidden">Task Tracker</span>
           </Link>
           <div className="flex-1" />
           <Button onClick={() => setNewIssueOpen(true)} size="sm">
             <Plus />
-            <span className="max-sm:sr-only">New issue</span>
+            <span className="max-sm:sr-only">New task</span>
           </Button>
           <ThemeMenuButton className="text-white hover:bg-white/10 hover:text-white" />
           <DropdownMenu>

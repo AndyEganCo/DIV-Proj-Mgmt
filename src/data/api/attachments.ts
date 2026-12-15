@@ -70,7 +70,7 @@ export async function addAttachment(issueId: Id, input: NewAttachment): Promise<
 
   return write((db) => {
     const issue = db.issues.find((i) => i.id === issueId)
-    if (!issue) throw new AttachmentError('Issue not found')
+    if (!issue) throw new AttachmentError('Task not found')
     const nowIso = new Date().toISOString()
     const attachment: Attachment = {
       id: newId('at'),
@@ -106,7 +106,7 @@ export async function addAttachment(issueId: Id, input: NewAttachment): Promise<
 async function addCloudPhoto(issueId: Id, input: NewAttachment): Promise<Attachment> {
   const me = requireCurrentUser()
   const issue = read().issues.find((i) => i.id === issueId)
-  if (!issue) throw new AttachmentError('Issue not found')
+  if (!issue) throw new AttachmentError('Task not found')
   const blob = dataUrlToBlob(input.url)
   // A new issue must reach the server before a photo can go on it
   await flushNow()

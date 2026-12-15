@@ -100,7 +100,7 @@ export function AssignmentForm({
             ))}
           </SearchSelect>
         </FormRow>
-        <FormRow label="Task name" htmlFor={f('title')}>
+        <FormRow label="Booking name" htmlFor={f('title')}>
           <Input id={f('title')} value={d.title} onChange={(e) => {
               const title = e.target.value
               // Typing "No Travel" makes it a No travel entry

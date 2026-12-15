@@ -38,7 +38,7 @@ export interface SearchResponse {
 }
 
 export const SEARCH_GROUP_LABEL: Record<SearchKind, string> = {
-  issue: 'Issues',
+  issue: 'Tasks',
   project: 'Projects',
   document: 'Documents',
   po: 'Purchase orders',
@@ -140,7 +140,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
       ref,
       title: i.title,
       subtitle: projectById.get(i.projectId)?.name ?? '',
-      link: `/projects/${projectRefOf(i.projectId)}/issues/${i.id}`,
+      link: `/projects/${projectRefOf(i.projectId)}/tasks/${i.id}`,
       score,
       status: i.status,
     })

@@ -91,7 +91,7 @@ describe('notification feed and outbox', () => {
     expect((await listMyNotifications()).every((n) => n.read)).toBe(true)
   })
 
-  it('notifies the assignee when an issue is reassigned', async () => {
+  it('notifies the assignee when a task is reassigned', async () => {
     const issue = await logIssueForJordan('Reassign me')
     await signInAs('u-marcus-bell')
     await updateIssue(issue.id, { assigneeId: 'u-sam-rivera' })

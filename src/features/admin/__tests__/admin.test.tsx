@@ -5,7 +5,7 @@ import { renderApp } from '@/test/render'
 describe('admin page', () => {
   it('keeps non admins out and hides the nav item', async () => {
     await renderApp('/admin', 'u-marcus-bell')
-    expect(await screen.findByText('My open issues')).toBeInTheDocument()
+    expect(await screen.findByText('My open tasks')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /admin/i })).not.toBeInTheDocument()
   })
 

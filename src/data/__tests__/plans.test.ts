@@ -4,7 +4,7 @@ import { read, resetDemo } from '../store'
 
 const TODAY = '2026-12-12'
 
-describe('floor plans and issue pins', () => {
+describe('floor plans and task pins', () => {
   beforeEach(async () => {
     pinToday(new Date(`${TODAY}T12:00:00`))
     resetDemo()
@@ -45,7 +45,7 @@ describe('floor plans and issue pins', () => {
     expect(roomAt(plan, 0.001, 0.001)).toBeNull()
   })
 
-  it('shows issues with a room on the sheet even before anyone places them', async () => {
+  it('shows tasks with a room on the sheet even before anyone places them', async () => {
     const view = await getProjectPlans(project().id)
     expect(view.pins.length).toBeGreaterThan(0)
     expect(view.pins.every((p) => !p.placed && p.room)).toBe(true)
@@ -55,7 +55,7 @@ describe('floor plans and issue pins', () => {
     }
   })
 
-  it('places a pin, clamps it to the sheet and moves the issue to that room', async () => {
+  it('places a pin, clamps it to the sheet and moves the task to that room', async () => {
     const view = await getProjectPlans(project().id)
     const plan = view.plans[view.plans.length - 1]
     const target = plan.rooms[0]
@@ -74,7 +74,7 @@ describe('floor plans and issue pins', () => {
     expect(read().issuePins.some((p) => p.issueId === pin.issueId)).toBe(false)
   })
 
-  it('logs a new issue from a tap on the sheet with its room and pin', async () => {
+  it('logs a new task from a tap on the sheet with its room and pin', async () => {
     const { plans } = await getProjectPlans(project().id)
     const room = plans[0].rooms[1]
     const issue = await createIssueAtPin(project().id, plans[0].id, room.x + 0.01, room.y + 0.01, {

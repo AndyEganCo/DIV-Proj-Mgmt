@@ -21,7 +21,7 @@ export function MobileTabBar({ onNew, onMore }: { onNew: () => void; onMore: () 
           if (tab.key === 'new') {
             return (
               <li key={tab.key} className="flex flex-1 justify-center">
-                <button type="button" onClick={onNew} className={cn(tabClass, 'text-foreground')} aria-label="Log issue">
+                <button type="button" onClick={onNew} className={cn(tabClass, 'text-foreground')} aria-label="Add task">
                   <span className="bg-div-gradient grid size-10 place-items-center rounded-full text-white">
                     <Icon className="size-5" />
                   </span>

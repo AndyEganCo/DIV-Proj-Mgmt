@@ -14,7 +14,7 @@ describe('generate documents', () => {
     expect(within(list).getByText('CO-004')).toBeInTheDocument()
   })
 
-  it('generates an RFI from an issue, edits it and files it', async () => {
+  it('generates an RFI from a task, edits it and files it', async () => {
     const user = userEvent.setup()
     await renderApp('/projects/p-p-1042/generate')
     await user.click(await screen.findByRole('button', { name: /Generate RFI/ }))

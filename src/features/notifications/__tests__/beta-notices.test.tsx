@@ -16,7 +16,7 @@ describe('notices from the server', () => {
         body: '#7 FOH rack power',
         detail: 'On it',
         context: 'HOWATLAN-0020999 Notice test',
-        link: '/projects/p-n/issues/i-n1',
+        link: '/projects/p-n/tasks/i-n1',
         project_id: 'p-n',
         read_at: null,
         created_at: '2026-12-15T12:00:00Z',
@@ -49,9 +49,9 @@ describe('notices from the server', () => {
     expect(screen.getByText('HOWATLAN-0020951 Test project')).toBeInTheDocument()
   })
 
-  it('opening an issue marks its notices read', async () => {
+  it('opening a task marks its notices read', async () => {
     await renderApp('/home', 'u-marcus-bell')
-    const target = (await listMyNotifications()).find((n) => !n.read && /^\/projects\/[^/]+\/issues\/[^/?]+$/.test(n.link))
+    const target = (await listMyNotifications()).find((n) => !n.read && /^\/projects\/[^/]+\/(tasks|issues)\/[^/?]+$/.test(n.link))
     expect(target).toBeTruthy()
     await renderApp(target!.link, 'u-marcus-bell')
     await waitFor(async () => {

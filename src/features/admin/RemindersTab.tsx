@@ -16,13 +16,13 @@ const RULES: { icon: LucideIcon; tone: keyof typeof TONE_CLASS; title: string; d
     icon: AlarmClock,
     tone: 'warn',
     title: 'Due soon',
-    detail: `${DUE_SOON_DAYS} days before an issue is due, the assignee and responsible people get a reminder. If nobody is assigned, the owner PM gets it.`,
+    detail: `${DUE_SOON_DAYS} days before a task is due, the assignee and responsible people get a reminder. If nobody is assigned, the owner PM gets it.`,
   },
   {
     icon: TriangleAlert,
     tone: 'danger',
     title: 'Past due escalation',
-    detail: 'The day an issue slips, the assignee, responsible people and owner PM hear about it. Again at 3 days, then weekly until it closes. On hold issues are skipped.',
+    detail: 'The day a task slips, the assignee, responsible people and owner PM hear about it. Again at 3 days, then weekly until it closes. On hold tasks are skipped.',
   },
   {
     icon: Inbox,

@@ -67,7 +67,7 @@ describe('feature requests', () => {
   })
 
   it('lets only the author or an admin edit, and only admins set status', async () => {
-    const id = await createFeatureRequest({ title: 'Bulk close issues', body: '' })
+    const id = await createFeatureRequest({ title: 'Bulk close tasks', body: '' })
     await signInAs(DE)
     await voteFeatureRequest(id, 1)
     await expect(updateFeatureRequest(id, { title: 'Hijacked', body: '' })).rejects.toThrow()

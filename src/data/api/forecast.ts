@@ -158,7 +158,7 @@ export function forecastProjects(db: DemoDatabase, today: string): ProjectForeca
         const late = Math.min(CAP, Math.max(0, daysPast(p.substantialCompletion, clearBy)))
         if (late > 0) {
           slip = Math.max(slip, late)
-          reasons.push(`${open} open issues at ${round1(perDay * 7)} closed a week clears around ${formatDate(clearBy, 'MMM d')}`)
+          reasons.push(`${open} open tasks at ${round1(perDay * 7)} closed a week clears around ${formatDate(clearBy, 'MMM d')}`)
         }
       }
 

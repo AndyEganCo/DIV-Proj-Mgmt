@@ -39,7 +39,7 @@ export async function markIssueNotificationsRead(issueId: Id) {
   await latency()
   const me = requireCurrentUser()
   if (cloudConfigured()) return markCloudNotificationsRead({ issueId })
-  const suffix = `/issues/${issueId}`
+  const suffix = `/tasks/${issueId}`
   const unread = read().notifications.some((n) => n.userId === me.id && !n.read && n.link.endsWith(suffix))
   if (!unread) return
   write((db) => db.notifications.filter((n) => n.userId === me.id && !n.read && n.link.endsWith(suffix)).forEach((n) => (n.read = true)))

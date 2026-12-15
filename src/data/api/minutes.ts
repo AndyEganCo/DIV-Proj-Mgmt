@@ -119,7 +119,7 @@ export async function convertActionToIssue(minutesId: Id, actionId: Id): Promise
   const m = db.minutes.find((x) => x.id === minutesId)
   const a = m?.actionItems.find((x) => x.id === actionId)
   if (!m || !a) throw new Error('Action item not found')
-  if (a.issueId) throw new Error('Already an issue')
+  if (a.issueId) throw new Error('Already a task')
   if (!a.text.trim()) throw new Error('Write the action item first')
   const issue = await createIssue({
     projectId: m.projectId,

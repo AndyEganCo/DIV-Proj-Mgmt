@@ -202,12 +202,12 @@ export function BoardMenu({
         )}
         {editable && (
           <DropdownMenuItem onSelect={() => onInsert(menu!.userId, menu!.day, a ?? null)}>
-            <SquarePlus /> Insert task here
+            <SquarePlus /> Insert booking here
           </DropdownMenuItem>
         )}
         {editable && !a && (
           <DropdownMenuItem onSelect={() => onNew(menu!.userId, menu!.day)}>
-            <Plus /> New task here
+            <Plus /> New booking here
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
@@ -235,7 +235,7 @@ export function BoardMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => onOpen(a.id)}>
-              <ExternalLink /> Open task
+              <ExternalLink /> Open booking
             </DropdownMenuItem>
           </>
         )}

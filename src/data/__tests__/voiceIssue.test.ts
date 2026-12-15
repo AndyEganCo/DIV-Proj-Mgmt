@@ -15,7 +15,7 @@ const ctx = {
   ],
 }
 
-describe('voice to issue', () => {
+describe('voice to task', () => {
   it('fills the form from the sample transcript', () => {
     const got = parseSpokenIssue(SAMPLE_TRANSCRIPT, ctx)
     expect(got).toMatchObject({

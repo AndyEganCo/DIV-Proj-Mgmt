@@ -511,7 +511,7 @@ const photoUrls = new Map<string, Promise<string>>()
 
 export async function uploadIssuePhoto(path: string, blob: Blob): Promise<void> {
   const { error } = await supabase().storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' })
-  if (error) throw new Error(error.message.includes('row-level security') ? 'You can only add photos to issues on your projects.' : 'The photo was not uploaded. Check your connection, then try again.')
+  if (error) throw new Error(error.message.includes('row-level security') ? 'You can only add photos to tasks on your projects.' : 'The photo was not uploaded. Check your connection, then try again.')
   // The photo just uploaded shows at once, without downloading it again
   photoUrls.set(path, Promise.resolve(URL.createObjectURL(blob)))
 }
@@ -551,11 +551,11 @@ export async function removeIssuePhoto(path: string): Promise<void> {
 export async function removeIssuePhotoFolder(projectId: string, issueId: string): Promise<void> {
   const folder = `${projectId}/${issueId}`
   const { data, error } = await supabase().storage.from(PHOTO_BUCKET).list(folder, { limit: 1000 })
-  if (error) throw new Error('Could not list the issue photos. Check your connection, then try again.')
+  if (error) throw new Error('Could not list the task photos. Check your connection, then try again.')
   const paths = (data ?? []).filter((f) => f.name.endsWith('.jpg')).map((f) => `${folder}/${f.name}`)
   if (!paths.length) return
   const { error: removeError } = await supabase().storage.from(PHOTO_BUCKET).remove(paths)
-  if (removeError) throw new Error('The issue photos were not removed. Check your connection, then try again.')
+  if (removeError) throw new Error('The task photos were not removed. Check your connection, then try again.')
   for (const p of paths) {
     const url = photoUrls.get(p)
     photoUrls.delete(p)

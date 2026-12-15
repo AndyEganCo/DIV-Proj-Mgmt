@@ -194,11 +194,11 @@ function RfiView({ projectId, onSaved }: { projectId: string; onSaved: () => voi
   const issueId = picked ?? candidates[0]?.id ?? null
   const { data: draft } = useQuery({ queryKey: ['assistant', 'rfi', issueId], queryFn: () => draftRfiFromIssue(issueId!), enabled: !!issueId })
   if (isLoading) return <Skeleton className="h-40 rounded-lg" />
-  if (!candidates.length) return <p className="text-sm text-muted-foreground">No open issues to turn into an RFI.</p>
+  if (!candidates.length) return <p className="text-sm text-muted-foreground">No open tasks to turn into an RFI.</p>
   return (
     <div className="grid gap-3 text-sm">
       <div className="grid gap-1.5">
-        <Label htmlFor="rfi-issue">From issue</Label>
+        <Label htmlFor="rfi-issue">From task</Label>
         <SearchSelect id="rfi-issue" value={issueId ?? ''} onChange={(e) => setPicked(e.target.value)}>
           {candidates.map((c) => (
             <SearchSelectOption key={c.id} value={c.id}>
@@ -234,7 +234,7 @@ export function AssistantCard({ projectId }: { projectId: string }) {
     { key: 'summary', label: 'Summarize this project' },
     { key: 'bom', label: 'Check BOM against IR' },
     { key: 'co', label: 'Draft a change order' },
-    { key: 'rfi', label: 'Draft an RFI from an issue' },
+    { key: 'rfi', label: 'Draft an RFI from a task' },
   ]
   return (
     <Card>

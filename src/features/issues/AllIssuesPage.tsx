@@ -26,7 +26,7 @@ function NoProjectsYet() {
       <div>
         <h2 className="font-display text-base font-semibold">No projects yet</h2>
         <p className="text-sm text-muted-foreground">
-          {isAdmin() ? 'Add a project by its D365 Project ID, then log issues or import its Excel tracker.' : 'An admin adds projects. Once you are on one, its issues show here.'}
+          {isAdmin() ? 'Add a project by its D365 Project ID, then log tasks or import its Excel tracker.' : 'An admin adds projects. Once you are on one, its tasks show here.'}
         </p>
       </div>
       <AddProjectButton variant="default" />
@@ -41,11 +41,11 @@ export function AllIssuesPage() {
   return (
     <div>
       <PageHeader
-        title="All issues"
+        title="All tasks"
         description={
           featureOn('issueImport')
-            ? 'Every issue across your projects. Filter by project, then import that project\'s Excel tracker. Filters stay in the link, so you can share a view.'
-            : 'Every issue across your projects. Filters stay in the link, so you can share a view.'
+            ? 'Every task across your projects. Filter by project, then import that project\'s Excel tracker. Filters stay in the link, so you can share a view.'
+            : 'Every task across your projects. Filters stay in the link, so you can share a view.'
         }
         actions={isBeta() && !empty ? <AddProjectButton /> : undefined}
       />

@@ -255,9 +255,9 @@ function MakeRoom({
       </div>
       <p className="text-xs text-muted-foreground">
         {push === 'none'
-          ? 'The new task goes on top. Nothing else moves.'
-          : `${effect.split ? `${effect.split === split ? split.title : 'The task'} splits at the new start. ` : ''}${
-              moves ? `${moves} ${moves === 1 ? 'booking moves' : 'bookings move'} later by the new task's working days.` : 'Nothing later to move.'
+          ? 'The new booking goes on top. Nothing else moves.'
+          : `${effect.split ? `${effect.split === split ? split.title : 'The booking'} splits at the new start. ` : ''}${
+              moves ? `${moves} ${moves === 1 ? 'booking moves' : 'bookings move'} later by the new booking's working days.` : 'Nothing later to move.'
             }`}
       </p>
     </section>
@@ -278,10 +278,10 @@ function SplitOrInsert({ a, onSplit, onInsert }: { a: ScheduledAssignment; onSpl
           <Scissors /> Split here
         </Button>
         <Button size="sm" variant="outline" disabled={!ok} onClick={() => onInsert(day)}>
-          <SquarePlus /> Insert task here
+          <SquarePlus /> Insert booking here
         </Button>
       </div>
-      {!ok && <p className="text-xs text-muted-foreground">Pick a day after the first day of the task.</p>}
+      {!ok && <p className="text-xs text-muted-foreground">Pick a day after the first day of the booking.</p>}
     </section>
   )
 }
@@ -371,7 +371,7 @@ export function AssignmentSheet({
           {state?.kind === 'create' && board && initialDraft && (
             <>
               <SheetHeader className="pt-5">
-                <SheetTitle className="font-display text-xl">{insert ? 'Insert task' : 'New task'}</SheetTitle>
+                <SheetTitle className="font-display text-xl">{insert ? 'Insert booking' : 'New booking'}</SheetTitle>
                 <SheetDescription>
                   {insert
                     ? `Goes in on ${formatDate(initialDraft.start, 'EEE MMM d')} for ${userName(initialDraft.userId)}.`
@@ -381,7 +381,7 @@ export function AssignmentSheet({
               <div className="space-y-4 px-4 pb-6">
                 {clip && (
                   <Button type="button" variant="outline" size="sm" onClick={useCopied}>
-                    <ClipboardPaste /> Use copied task <span className="max-w-40 truncate font-normal text-muted-foreground">{clip.title}</span>
+                    <ClipboardPaste /> Use copied booking <span className="max-w-40 truncate font-normal text-muted-foreground">{clip.title}</span>
                   </Button>
                 )}
                 {insert && <MakeRoom board={board} draft={initialDraft} insert={insert} push={push} onPush={(p) => setPush({ for: insert, push: p })} />}
@@ -409,7 +409,7 @@ export function AssignmentSheet({
               <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{a.project ? a.project.number : 'Internal work'}</div>
               <SheetTitle className="font-display text-xl">
                 <InPlaceText
-                  label="Task name"
+                  label="Booking name"
                   nameFromValue
                   value={a.title}
                   editable={can}

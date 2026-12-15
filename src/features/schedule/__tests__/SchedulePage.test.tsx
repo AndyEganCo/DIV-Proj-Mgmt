@@ -471,7 +471,7 @@ describe('editing on the timeline', () => {
     const before = read().assignments.length
     fireEvent.click(within(row).getByTestId('schedule-track'), { clientX: dayOffset(boardStart(), day) * DAY + 2 })
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('New task')).toBeInTheDocument()
+    expect(within(dialog).getByText('New booking')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Start')).toHaveValue(day)
     expect(within(dialog).getByLabelText('End')).toHaveValue(friday)
     expect(within(dialog).getByLabelText('Person')).toHaveValue(kavya.id)
@@ -494,7 +494,7 @@ describe('editing on the timeline', () => {
     fireEvent.pointerMove(track, { clientX: x(shiftISO(day, 3)), pointerId: 7, pointerType: 'mouse' })
     expect(within(row).getByTestId('schedule-paint')).toBeInTheDocument()
     fireEvent.pointerMove(track, { clientX: x(end), pointerId: 7, pointerType: 'mouse' })
-    expect(within(row).getByRole('status')).toHaveTextContent(`New task, ${formatDate(day, 'MMM d')} to ${formatDate(end, 'MMM d')}`)
+    expect(within(row).getByRole('status')).toHaveTextContent(`New booking, ${formatDate(day, 'MMM d')} to ${formatDate(end, 'MMM d')}`)
     fireEvent.pointerUp(track, { clientX: x(end), pointerId: 7, pointerType: 'mouse' })
     fireEvent.click(track, { clientX: x(end) })
     expect(within(row).queryByTestId('schedule-paint')).not.toBeInTheDocument()
@@ -529,13 +529,13 @@ describe('editing on the timeline', () => {
 
   it('books internal work with no project', async () => {
     const { user } = await openFor('Jordan Pike')
-    await user.click(screen.getByRole('button', { name: /New task/ }))
+    await user.click(screen.getByRole('button', { name: /New booking/ }))
     const dialog = await screen.findByRole('dialog')
     // A centered modal, not the side panel
     expect(dialog).toHaveAttribute('data-slot', 'dialog-content')
     await selectOption(user, within(dialog).getByLabelText('Project'), '')
     await selectOption(user, within(dialog).getByLabelText('Work type'), 'Training')
-    await user.type(within(dialog).getByLabelText('Task name'), 'Q-SYS Level 2 training')
+    await user.type(within(dialog).getByLabelText('Booking name'), 'Q-SYS Level 2 training')
     await user.click(within(dialog).getByRole('button', { name: /^Book/ }))
     await waitFor(() => expect(read().assignments.at(-1)).toMatchObject({ projectId: null, workType: 'Training', title: 'Q-SYS Level 2 training' }))
     expect(await within(await screen.findByRole('dialog')).findByText('Internal work')).toBeInTheDocument()
@@ -544,7 +544,7 @@ describe('editing on the timeline', () => {
   it('warns inline when a task over books the person', async () => {
     const { user } = await openFor('Jordan Pike')
     const busy = read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.allocation === 100 && durationDays(a) >= 5)!
-    await user.click(screen.getByRole('button', { name: /New task/ }))
+    await user.click(screen.getByRole('button', { name: /New booking/ }))
     const dialog = await screen.findByRole('dialog')
     await selectOption(user, within(dialog).getByLabelText('Person'), 'u-jordan-pike')
     fireEvent.change(within(dialog).getByLabelText('Start'), { target: { value: busy.start } })
@@ -577,8 +577,8 @@ describe('editing on the timeline', () => {
     await user.type(within(dialog).getByRole('spinbutton', { name: 'Allocation' }), '50{Enter}')
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.allocation).toBe(50))
 
-    await user.click(within(dialog).getByTitle('Click to change the task name'))
-    const name = within(dialog).getByRole('textbox', { name: 'Task name' })
+    await user.click(within(dialog).getByTitle('Click to change the booking name'))
+    const name = within(dialog).getByRole('textbox', { name: 'Booking name' })
     await user.clear(name)
     await user.type(name, 'Rack build{Enter}')
     await waitFor(() => expect(read().assignments.find((a) => a.id === target.id)?.title).toBe('Rack build'))
@@ -629,7 +629,7 @@ describe('grid view', () => {
   async function openGrid(name: string) {
     const user = userEvent.setup()
     await renderApp('/schedule?view=grid', 'u-dana-whitfield')
-    const table = await screen.findByRole('table', { name: /^Sprint \d+ tasks$/ })
+    const table = await screen.findByRole('table', { name: /^Sprint \d+ bookings$/ })
     await user.type(screen.getByLabelText('Search people'), name)
     return { user, table }
   }
@@ -637,12 +637,12 @@ describe('grid view', () => {
   it('lists the sprint by team like the Smartsheet, with holidays and PTO rows', async () => {
     await renderApp('/schedule?view=grid', 'u-dana-whitfield')
     const s = currentSprint()
-    const table = await screen.findByRole('table', { name: `Sprint ${s.number} tasks` })
+    const table = await screen.findByRole('table', { name: `Sprint ${s.number} bookings` })
     expect(within(table).getByRole('button', { name: 'Green Team' })).toBeInTheDocument()
     const inSprint = read().assignments.filter((a) => a.start <= s.end && s.start <= a.end)
     expect(within(table).getAllByTestId('task-row')).toHaveLength(inSprint.length)
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['% Complete', 'Task name', 'Duration', 'Start', 'Finish', 'Assigned to', 'Project']),
+      expect.arrayContaining(['% Complete', 'Booking name', 'Duration', 'Start', 'Finish', 'Assigned to', 'Project']),
     )
   })
 
@@ -656,7 +656,7 @@ describe('grid view', () => {
     await user.type(pct, '100{Enter}')
     await waitFor(() => expect(read().assignments.find((x) => x.id === a.id)).toMatchObject({ percentComplete: 100, status: 'Complete' }))
 
-    const name = within(table).getByLabelText(`Task name for ${a.title}`)
+    const name = within(table).getByLabelText(`Booking name for ${a.title}`)
     await user.clear(name)
     await user.type(name, 'Harbor Point - CD DI rack elevations{Enter}')
     await waitFor(() => expect(read().assignments.find((x) => x.id === a.id)?.title).toBe('Harbor Point - CD DI rack elevations'))
@@ -716,7 +716,7 @@ describe('people who are not managers', () => {
 
   it('cannot drag their own bookings or add tasks, but can add time off from an open day', async () => {
     const { user, row } = await openAsSam()
-    expect(screen.queryByRole('button', { name: /New task/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /New booking/ })).not.toBeInTheDocument()
     const task = samTask()
     const bar = samBar(row, task)
     fireEvent.pointerDown(bar, { clientX: 200, button: 0, pointerId: 1 })

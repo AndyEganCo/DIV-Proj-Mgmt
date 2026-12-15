@@ -3,7 +3,7 @@ import { read, resetDemo } from '../store'
 
 const P = 'p-p-1042'
 
-describe('deleting issues', () => {
+describe('deleting tasks', () => {
   beforeEach(async () => {
     resetDemo()
     await signInAs('u-wes-harlan')
@@ -23,7 +23,7 @@ describe('deleting issues', () => {
     expect(canDeleteIssue(deleteRightsFor({ id: 'pm', appRole: 'member' }, members), { projectId: 'p2', createdById: 'x' })).toBe(false)
   })
 
-  it('moves an issue to deleted issues with its updates, logs it, and restores it', async () => {
+  it('moves a task to deleted tasks with its updates, logs it, and restores it', async () => {
     const issue = await createIssue({ projectId: P, title: 'Wrong rack listed' })
     await addComment(issue.id, 'Logged on the wrong project')
     expect(await deleteIssues([issue.id])).toBe(1)
@@ -40,20 +40,20 @@ describe('deleting issues', () => {
     expect(await restoreIssues([issue.id])).toBe(1)
     const back = await getIssue(issue.id)
     expect(back?.comments).toHaveLength(1)
-    expect((await getIssueHistory(issue.id)).map((h) => h.summary)).toEqual(expect.arrayContaining(['deleted this issue', 'restored this issue']))
+    expect((await getIssueHistory(issue.id)).map((h) => h.summary)).toEqual(expect.arrayContaining(['deleted this task', 'restored this task']))
     expect(await listDeletedIssues()).toHaveLength(0)
   })
 
-  it('refuses issues the person did not log on a project they do not manage, all or nothing', async () => {
+  it('refuses tasks the person did not log on a project they do not manage, all or nothing', async () => {
     const mine = await createIssue({ projectId: P, title: 'Mine' })
     const theirs = read().issues.find((i) => i.projectId === P && i.createdById !== 'u-wes-harlan')!
     const rights = await getDeleteRights()
     expect(canDeleteIssue(rights, theirs)).toBe(false)
-    await expect(deleteIssues([mine.id, theirs.id])).rejects.toThrow(/issues you logged/)
+    await expect(deleteIssues([mine.id, theirs.id])).rejects.toThrow(/tasks you logged/)
     expect(read().issues.some((i) => i.id === mine.id)).toBe(true)
   })
 
-  it('lets the project PM delete any issue on the project', async () => {
+  it('lets the project PM delete any task on the project', async () => {
     const theirs = await createIssue({ projectId: P, title: 'Logged by Wes' })
     await signInAs('u-marcus-bell')
     expect(read().projectMembers.some((m) => m.projectId === P && m.userId === 'u-marcus-bell' && m.role === 'pm')).toBe(true)

@@ -53,7 +53,7 @@ describe('project closeout', () => {
     expect(ks.finalAcceptance.signedAt).toBeNull()
   })
 
-  it('files the As Built set to 4310 and issues an As Built revision on the drawing set', async () => {
+  it('files the As Built set to 4310 and tasks an As Built revision on the drawing set', async () => {
     await fileCloseoutItem(RIVERSIDE, 'asbuilt')
     const db = read()
     const set = db.documents.find((d) => d.projectId === RIVERSIDE && d.type === 'Drawing Set')!

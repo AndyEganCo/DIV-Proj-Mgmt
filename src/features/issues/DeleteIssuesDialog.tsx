@@ -36,12 +36,12 @@ export function DeleteIssuesDialog({
       onSuccess: (n) => {
         onOpenChange(false)
         onDeleted?.()
-        toast.success(one ? `${issues[0].label} deleted` : `${n} issues deleted`, {
+        toast.success(one ? `${issues[0].label} deleted` : `${n} tasks deleted`, {
           action: {
             label: 'Undo',
             onClick: () =>
               void restoreIssues(ids).then(
-                () => toast.success(one ? `${issues[0].label} restored` : `${ids.length} issues restored`),
+                () => toast.success(one ? `${issues[0].label} restored` : `${ids.length} tasks restored`),
                 (e) => toast.error(message(e)),
               ),
           },
@@ -54,14 +54,14 @@ export function DeleteIssuesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-display">{one ? `Delete ${issues[0]?.label ?? 'issue'}?` : `Delete ${issues.length} issues?`}</DialogTitle>
+          <DialogTitle className="font-display">{one ? `Delete ${issues[0]?.label ?? 'task'}?` : `Delete ${issues.length} tasks?`}</DialogTitle>
           <DialogDescription>
-            {one ? 'It' : 'They'} will leave every list, with {one ? 'its' : 'their'} updates and photos. The person who logged {one ? 'it' : 'an issue'}, a project PM or an
+            {one ? 'It' : 'They'} will leave every list, with {one ? 'its' : 'their'} updates and photos. The person who logged {one ? 'it' : 'a task'}, a project PM or an
             admin can restore {one ? 'it' : 'them'}. The history is kept.
           </DialogDescription>
         </DialogHeader>
         {issues.length > 0 && (
-          <ul aria-label="Issues to delete" className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2 text-sm">
+          <ul aria-label="Tasks to delete" className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2 text-sm">
             {issues.map((i) => (
               <li key={i.id} className="flex gap-2">
                 <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{i.label}</span>
@@ -75,7 +75,7 @@ export function DeleteIssuesDialog({
             Keep
           </Button>
           <Button type="button" variant="destructive" onClick={run} disabled={remove.isPending || issues.length === 0}>
-            {remove.isPending ? 'Deleting' : one ? 'Delete issue' : `Delete ${issues.length} issues`}
+            {remove.isPending ? 'Deleting' : one ? 'Delete task' : `Delete ${issues.length} tasks`}
           </Button>
         </DialogFooter>
       </DialogContent>

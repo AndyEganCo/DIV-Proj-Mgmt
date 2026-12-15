@@ -39,9 +39,9 @@ export function DeletedIssuesTab() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Deleted issues</CardTitle>
+        <CardTitle className="text-base">Deleted tasks</CardTitle>
         <CardDescription>
-          Issues people deleted, newest first. Restore brings one back with its updates and photos. Delete for good also removes its photos. The history of every
+          Tasks people deleted, newest first. Restore brings one back with its updates and photos. Delete for good also removes its photos. The history of every
           delete stays on the project.
         </CardDescription>
       </CardHeader>
@@ -51,9 +51,9 @@ export function DeletedIssuesTab() {
         ) : error ? (
           <p className="text-sm text-muted-foreground">{message(error)}</p>
         ) : !data?.length ? (
-          <p className="text-sm text-muted-foreground">No deleted issues.</p>
+          <p className="text-sm text-muted-foreground">No deleted tasks.</p>
         ) : (
-          <ul aria-label="Deleted issues" className="divide-y rounded-lg border">
+          <ul aria-label="Deleted tasks" className="divide-y rounded-lg border">
             {data.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
                 <div className="min-w-0 flex-1">
@@ -84,7 +84,7 @@ export function DeletedIssuesTab() {
           <DialogHeader>
             <DialogTitle className="font-display">Delete {purging?.label} for good?</DialogTitle>
             <DialogDescription>
-              This removes the issue, its updates and {purging?.photoCount ? `its ${purging.photoCount} ${purging.photoCount === 1 ? 'photo' : 'photos'}` : 'any photos'}. It cannot be
+              This removes the task, its updates and {purging?.photoCount ? `its ${purging.photoCount} ${purging.photoCount === 1 ? 'photo' : 'photos'}` : 'any photos'}. It cannot be
               undone. The project history keeps a line saying it was deleted.
             </DialogDescription>
           </DialogHeader>

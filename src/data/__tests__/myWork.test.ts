@@ -27,7 +27,7 @@ const issue = (id: string, extra: Partial<Issue> = {}): Issue =>
     id,
     projectId: 'p1',
     seq: ++seq,
-    title: `Issue ${id}`,
+    title: `Task ${id}`,
     status: 'Open',
     priority: 'Medium',
     dueDate: null,
@@ -57,7 +57,7 @@ function db(): DemoDatabase {
 }
 
 describe('buildMyWork', () => {
-  it('collects my open issues with why each is mine, past due first', () => {
+  it('collects my open tasks with why each is mine, past due first', () => {
     const d = db()
     d.issues = [
       issue('a', { assigneeId: 'me', dueDate: '2026-12-20' }),
@@ -116,7 +116,7 @@ describe('buildMyWork', () => {
     expect(buildMyWork(d, d.users[2], TODAY).waiting).toEqual({ bookingRequests: 1, moveRequests: 0 })
   })
 
-  it('lists recent changes by others on my issues and projects, never my own or other projects', () => {
+  it('lists recent changes by others on my tasks and projects, never my own or other projects', () => {
     const d = db()
     d.issues = [issue('a', { assigneeId: 'me' }), issue('g', { projectId: 'p2' })]
     const entry = (id: string, entityId: string, actorId: string, at: string, extra = {}) =>

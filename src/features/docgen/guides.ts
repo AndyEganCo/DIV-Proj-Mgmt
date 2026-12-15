@@ -28,7 +28,7 @@ export const DOC_GUIDES: Record<GeneratedDocKind, DocGuide> = {
       'Send the PDF to the client or GC for signature and log it on the cost change tracker.',
     ],
     fileAs: '1000-PROJECT_MANAGE/1600-CHANGE_ORDERS/CO-NN - title/, the xlsx and the PDF. Vendor quotes go in a Vendor Quotes sub folder. Superseded versions keep their date stamp and move to 1690-Archive.',
-    filledFrom: ['Client, attention and address', 'Project name and D365 number', 'PM, account manager and writer', 'Base contract and prior CO values', 'Completion date', 'Lines from the source CO or issue'],
+    filledFrom: ['Client, attention and address', 'Project name and D365 number', 'PM, account manager and writer', 'Base contract and prior CO values', 'Completion date', 'Lines from the source CO or task'],
   },
   rfi: {
     when: 'The documents are unclear, wrong or missing something, and the answer changes what we build or buy.',
@@ -42,7 +42,7 @@ export const DOC_GUIDES: Record<GeneratedDocKind, DocGuide> = {
       'Save the answer in the same folder as "(Response) ...". If it changes cost, start a change order from it.',
     ],
     fileAs: '1000-PROJECT_MANAGE/1400-COMMUNICATIONS/1450-RFI/RFI-NN title/, the docx and the PDF.',
-    filledFrom: ['Project name and D365 number', 'GC and consultant contact', 'Date and needed by', 'Your name', 'The question from the source issue and its location'],
+    filledFrom: ['Project name and D365 number', 'GC and consultant contact', 'Date and needed by', 'Your name', 'The question from the source task and its location'],
   },
   transmittal: {
     when: 'Any submittal or drawing set sent to the GC, consultant or client for review.',

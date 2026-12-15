@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, useLocation, useParams, type RouteObject } from 'react-router'
 import { EquipmentTab } from '@/features/equipment/EquipmentTab'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { FeatureRequestPage } from '@/features/feature-requests/FeatureRequestPage'
@@ -86,6 +86,7 @@ import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/Tracke
 import { AppLayout } from './AppLayout'
 import { RouteError } from './RouteError'
 import { edition as currentEdition, type Edition } from '@/lib/edition'
+import { issuesPathToTasks } from '@/lib/taskPaths'
 import { featureOnIn, homePathIn, type FeatureKey } from './features'
 import { RequireAuth } from './RequireAuth'
 
@@ -93,6 +94,15 @@ import { RequireAuth } from './RequireAuth'
 function ToProject() {
   const { projectId } = useParams()
   return <Navigate to={`/projects/${encodeURIComponent(projectId ?? '')}`} replace />
+}
+
+/**
+ * Sends an old /issues address to the same place under /tasks, keeping the rest of the path,
+ * the query and the hash, so links in emails and notices sent before the rename still work.
+ */
+function IssuesToTasks() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={{ pathname: issuesPathToTasks(pathname), search, hash }} replace />
 }
 
 /**
@@ -108,9 +118,11 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
   const pick = (list: [FeatureKey | null, RouteObject][]): RouteObject[] => list.filter(([key]) => key === null || on(key)).map(([, r]) => r)
 
   const projectChildren = pick([
-    [null, { index: true, element: on('projects') ? <ProjectOverviewPage /> : on('projectList') ? <ProjectInfoPage /> : <Navigate to="issues" replace /> }],
-    ['issues', { path: 'issues', element: <ProjectIssuesPage /> }],
-    ['issues', { path: 'issues/:issueId', element: <IssueDetailPage /> }],
+    [null, { index: true, element: on('projects') ? <ProjectOverviewPage /> : on('projectList') ? <ProjectInfoPage /> : <Navigate to="tasks" replace /> }],
+    ['issues', { path: 'tasks', element: <ProjectIssuesPage /> }],
+    ['issues', { path: 'tasks/:issueId', element: <IssueDetailPage /> }],
+    // Issues were renamed Tasks (Andy, Dec 15). Old links, sent emails and notices included, still land.
+    ['issues', { path: 'issues/*', element: <IssuesToTasks /> }],
     ['punch', { path: 'punch', element: <PunchListPage /> }],
     ['drawings', { path: 'drawings', element: <DrawingsTab /> }],
     ['checklists', { path: 'checklists', element: <ChecklistsTab /> }],
@@ -161,7 +173,8 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     on('projects') ? ['projects', { path: 'projects', element: <ProjectsPage /> }] : ['projectList', { path: 'projects', element: <ProjectListPage /> }],
     [null, { path: 'projects/:projectId', element: <ProjectRefRoute />, children: [{ element: <ProjectLayout />, children: projectChildren }] }],
     ['newProjects', { path: 'new-projects', element: <NewProjectsPage /> }],
-    ['issues', { path: 'issues', element: <AllIssuesPage /> }],
+    ['issues', { path: 'tasks', element: <AllIssuesPage /> }],
+    ['issues', { path: 'issues/*', element: <IssuesToTasks /> }],
     ['schedule', { path: 'schedule', element: <SchedulePage /> }],
     ['schedule', { path: 'schedule/teams', element: <TeamsPage /> }],
     ['schedule', { path: 'schedule/capacity', element: <CapacityPage /> }],
@@ -234,7 +247,10 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
                   <TrackerProjectOutlet />
                 </ProjectRefRoute>
               ),
-              children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
+              children: [
+                { path: 'tasks/:issueId', element: <IssueDetailPage /> },
+                { path: 'issues/*', element: <IssuesToTasks /> },
+              ],
             },
             { path: '*', element: <Navigate to="/tracker" replace /> },
           ],

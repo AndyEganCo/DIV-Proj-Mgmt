@@ -25,7 +25,7 @@ describe('client portal', () => {
   })
 
   it('keeps a client out of internal screens', async () => {
-    await renderApp(`/projects/${P}/issues`, CLIENT)
+    await renderApp(`/projects/${P}/tasks`, CLIENT)
     expect(await screen.findByRole('heading', { name: 'Your projects' })).toBeInTheDocument()
   })
 
@@ -110,13 +110,13 @@ describe('client portal', () => {
 })
 
 describe('asking the client to sign off', () => {
-  it('PM shares an internal issue for sign off from the issue page', async () => {
+  it('PM shares an internal task for sign off from the task page', async () => {
     const user = userEvent.setup()
     const issue = hiddenItem()
-    await renderApp(`/projects/${P}/issues/${issue.id}`, 'u-marcus-bell')
+    await renderApp(`/projects/${P}/tasks/${issue.id}`, 'u-marcus-bell')
     await user.click(await screen.findByRole('button', { name: 'Ask client to sign off' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/This makes the issue client visible/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/This makes the task client visible/)).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(/What are you asking/), 'Grommet is in. Please confirm.')
     await user.click(within(dialog).getByRole('button', { name: 'Send for sign off' }))
     expect(await screen.findByText(/Waiting on Renee Ellison/)).toBeInTheDocument()

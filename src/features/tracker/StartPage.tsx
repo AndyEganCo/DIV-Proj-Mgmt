@@ -7,16 +7,16 @@ const PATHS = [
   {
     to: TRACKER_BASE,
     icon: ListChecks,
-    title: 'Issue tracker',
-    cta: 'Open the issue tracker',
-    body: 'Log, assign and close project issues. Saved views, filters, a board, and Excel import. Nothing else on screen.',
+    title: 'Task tracker',
+    cta: 'Open the task tracker',
+    body: 'Log, assign and close project tasks. Saved views, filters, a board, and Excel import. Nothing else on screen.',
   },
   {
     to: '/home',
     icon: LayoutGrid,
     title: 'Project Hub',
     cta: 'Open the Project Hub',
-    body: 'The full platform: issues, schedule, documents, shipping, closeout and the client portal, with a view for each role.',
+    body: 'The full platform: tasks, schedule, documents, shipping, closeout and the client portal, with a view for each role.',
   },
 ] as const
 

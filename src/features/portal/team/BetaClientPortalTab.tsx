@@ -54,7 +54,7 @@ export function BetaClientPortalTab() {
           <ShieldCheck className="size-4" />
         </span>
         <p className="min-w-0 flex-1 text-muted-foreground">
-          People you invite see only this project. Clients see issues marked Client visible and the updates you share on them. Contractors see the issues
+          People you invite see only this project. Clients see tasks marked Client visible and the updates you share on them. Contractors see the tasks
           assigned to them. Both see the team, and the messages below. Nothing else: no internal notes, other projects, budget or schedule.
         </p>
         {canManage && (
@@ -164,13 +164,13 @@ function SharedItems({ projectId }: { projectId: string }) {
       {isLoading ? (
         <Skeleton className="h-16 rounded-lg" />
       ) : shared.length === 0 ? (
-        <Empty>No issues are shared yet. Turn on Client visible on an issue to share it.</Empty>
+        <Empty>No tasks are shared yet. Turn on Client visible on a task to share it.</Empty>
       ) : (
         <ul className="grid gap-1">
           {shared.map((i) => (
             <li key={i.id}>
               <Link
-                to={`/projects/${encodeURIComponent(projectRefOf(projectId))}/issues/${encodeURIComponent(i.id)}`}
+                to={`/projects/${encodeURIComponent(projectRefOf(projectId))}/tasks/${encodeURIComponent(i.id)}`}
                 className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/60"
               >
                 <span className="font-mono text-xs text-muted-foreground">T-{String(i.seq).padStart(4, '0')}</span>
@@ -264,7 +264,7 @@ function InviteDialog({ projectId, open, onOpenChange }: { projectId: string; op
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              {audience === 'client' ? 'Sees issues marked Client visible and the updates you share.' : 'Sees only the issues assigned to them.'}
+              {audience === 'client' ? 'Sees tasks marked Client visible and the updates you share.' : 'Sees only the tasks assigned to them.'}
             </p>
           </div>
           <div className="grid gap-1.5">

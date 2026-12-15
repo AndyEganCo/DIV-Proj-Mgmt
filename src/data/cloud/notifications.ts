@@ -1,5 +1,6 @@
 import type { Notification, NotificationEvent } from '../types'
 import { supabase } from './sync'
+import { issuesPathToTasks } from '@/lib/taskPaths'
 
 /**
  * A person's notifications on the beta (public.notifications). Server triggers add them; row level
@@ -57,7 +58,8 @@ export function rowToNotification(r: NotificationRow, userId: string): Notificat
     body: r.body,
     detail: r.detail ?? undefined,
     context: r.context ?? undefined,
-    link: r.link,
+    // Notices from before the rename to Tasks link to /issues/
+    link: issuesPathToTasks(r.link),
     projectId: r.project_id,
     read: !!r.read_at,
     createdAt: r.created_at,

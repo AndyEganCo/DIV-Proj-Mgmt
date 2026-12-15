@@ -32,7 +32,7 @@ function AskDialog({
         <DialogHeader>
           <DialogTitle className="font-display">Ask {who} to sign off</DialogTitle>
           <DialogDescription>
-            {issue.clientVisible ? '' : 'This makes the issue client visible. '}
+            {issue.clientVisible ? '' : 'This makes the task client visible. '}
             They get an email and see it at the top of their portal. Internal updates stay internal.
           </DialogDescription>
         </DialogHeader>
@@ -101,7 +101,7 @@ export function ClientSignOffCard({ issue }: { issue: Issue }) {
         {!approval ? (
           <p className="text-muted-foreground">
             {clientNames.join(' and ')} can sign off in the client portal.{' '}
-            {issue.clientVisible ? 'This issue is already visible to them.' : 'Asking makes this issue visible to them.'}
+            {issue.clientVisible ? 'This task is already visible to them.' : 'Asking makes this task visible to them.'}
           </p>
         ) : approval.status === 'requested' ? (
           <div className="rounded-2xl bg-div-orange/10 p-3">

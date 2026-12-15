@@ -136,7 +136,7 @@ export async function splitAssignment(id: Id, day: ISODate): Promise<BookingChan
     if (!a) throw new Error('Assignment not found')
     requireBookingRights(db, me, [a.userId])
     const cut = splitRanges(a, day)
-    if (!cut) throw new Error('Pick a day after the first day of the task')
+    if (!cut) throw new Error('Pick a day after the first day of the booking')
     const before = { ...a }
     const at = new Date().toISOString()
     a.end = cut.first.end
@@ -196,7 +196,7 @@ export async function insertAssignment(input: AssignmentInput, plan: InsertPlan)
       a.end = cut.first.end
       updated.push(a)
       db.assignments.push(rest)
-      audit(db, rest, me.id, 'created', { newValue: `${rest.title}, ${range(rest)}, rest of the split task` }, at)
+      audit(db, rest, me.id, 'created', { newValue: `${rest.title}, ${range(rest)}, rest of the split booking` }, at)
       created.push(rest)
     }
 
@@ -223,7 +223,7 @@ export async function insertAssignment(input: AssignmentInput, plan: InsertPlan)
     const days = `${shift} working ${shift === 1 ? 'day' : 'days'}`
     const later = pushed.length ? `${pushed.length} later ${pushed.length === 1 ? 'booking' : 'bookings'}` : ''
     const tail = split
-      ? ` The rest of the split task${later ? ` and ${later}` : ''} moved ${days} later.`
+      ? ` The rest of the split booking${later ? ` and ${later}` : ''} moved ${days} later.`
       : later
         ? ` ${later.charAt(0).toUpperCase()}${later.slice(1)} moved ${days} later.`
         : ''

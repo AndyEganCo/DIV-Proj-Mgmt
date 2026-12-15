@@ -326,7 +326,7 @@ export function nextEpicTitle(title: string): string {
 export async function copyAssignmentsForward(ids: Id[], days = SPRINT_DAYS): Promise<AssignmentResult[]> {
   await latency()
   const me = requireCurrentUser()
-  if (!ids.length) throw new Error('Pick at least one task to copy')
+  if (!ids.length) throw new Error('Pick at least one booking to copy')
   return write((db) => {
     const made: Assignment[] = []
     for (const id of ids) {
@@ -354,7 +354,7 @@ export async function copyAssignmentsForward(ids: Id[], days = SPRINT_DAYS): Pro
         event: 'assignment.booked',
         recipientIds: [userId],
         actorId: me.id,
-        title: list.length === 1 ? `You are booked on ${list[0].title}` : `${list.length} tasks copied into your next sprint`,
+        title: list.length === 1 ? `You are booked on ${list[0].title}` : `${list.length} bookings copied into your next sprint`,
         body: `${me.name} carried your work forward: ${list.map((a) => `${a.title} (${range(a)})`).join('; ')}.`,
         link: linkTo(list[0]),
         projectId: list[0].projectId,

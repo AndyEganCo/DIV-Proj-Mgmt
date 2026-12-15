@@ -24,7 +24,7 @@ const SORTS: { key: SortKey; label: string; dir: Sort['dir'] }[] = [
   { key: 'client', label: 'Client', dir: 'asc' },
   { key: 'status', label: 'D365 status', dir: 'asc' },
   { key: 'pm', label: 'Project manager', dir: 'asc' },
-  { key: 'openIssues', label: 'Most open issues', dir: 'desc' },
+  { key: 'openIssues', label: 'Most open tasks', dir: 'desc' },
 ]
 
 const PAGE = 100
@@ -274,7 +274,7 @@ function ProjectTable({
             {head('client', 'Client', 'max-md:hidden')}
             {head('status', 'D365 status', 'max-lg:hidden')}
             {head('pm', 'Project manager', 'max-lg:hidden')}
-            {head('openIssues', 'Open issues', 'text-right')}
+            {head('openIssues', 'Open tasks', 'text-right')}
           </TableRow>
         </TableHeader>
         <TableBody>

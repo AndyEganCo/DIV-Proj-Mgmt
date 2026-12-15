@@ -89,7 +89,7 @@ export function OutboxPage() {
         <Skeleton className="h-96 rounded-3xl" />
       ) : messages.length === 0 ? (
         <Card className="rounded-3xl border-dashed">
-          <CardContent className="py-14 text-center text-sm text-muted-foreground">Nothing sent for this filter yet. Log or update an issue and it shows up here.</CardContent>
+          <CardContent className="py-14 text-center text-sm text-muted-foreground">Nothing sent for this filter yet. Log or update a task and it shows up here.</CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

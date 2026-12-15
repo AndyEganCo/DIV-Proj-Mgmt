@@ -18,7 +18,7 @@ function CloseForm({ issueId, label, status, onDone }: { issueId: string; label:
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="font-display">{complete ? 'Close as complete' : 'Cancel this issue'}</DialogTitle>
+        <DialogTitle className="font-display">{complete ? 'Close as complete' : 'Cancel this task'}</DialogTitle>
         <DialogDescription>
           {complete
             ? 'Add a short note on what was done. It is saved as an update and sent to everyone on the inform on complete list.'
@@ -53,7 +53,7 @@ function CloseForm({ issueId, label, status, onDone }: { issueId: string; label:
             Back
           </Button>
           <Button type="submit" disabled={!note.trim() || close.isPending}>
-            {complete ? 'Close as complete' : 'Cancel issue'}
+            {complete ? 'Close as complete' : 'Cancel task'}
           </Button>
         </DialogFooter>
       </form>
@@ -90,7 +90,7 @@ function ReopenForm({ issueId, label, initialStatus, onDone }: { issueId: string
     <>
       <DialogHeader>
         <DialogTitle className="font-display">Reopen {label}</DialogTitle>
-        <DialogDescription>The closed date clears and the issue goes back on everyone's open list.</DialogDescription>
+        <DialogDescription>The closed date clears and the task goes back on everyone's open list.</DialogDescription>
       </DialogHeader>
       <form
         className="grid gap-4 [&_[data-slot=search-select]]:w-full"

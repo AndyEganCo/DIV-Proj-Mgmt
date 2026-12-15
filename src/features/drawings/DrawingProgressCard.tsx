@@ -58,7 +58,7 @@ export function DrawingProgressCard({ projectId }: { projectId: string }) {
             </Link>
             {data.promptProgress.noWithoutIssue > 0 && (
               <p className="text-xs font-semibold text-[#a35a00] dark:text-div-orange">
-                {data.promptProgress.noWithoutIssue} answered no with no issue or RFI
+                {data.promptProgress.noWithoutIssue} answered no with no task or RFI
               </p>
             )}
           </div>

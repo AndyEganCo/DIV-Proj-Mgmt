@@ -36,7 +36,7 @@ export function EmailSettingsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-      <PageHeader title="Email notifications" description={me?.email ? `Issue emails go to ${me.email}.` : 'Choose which issue emails you get.'} />
+      <PageHeader title="Email notifications" description={me?.email ? `Task emails go to ${me.email}.` : 'Choose which task emails you get.'} />
       {prefs.isError ? (
         <Card className="p-4 text-sm text-muted-foreground">Could not load your email settings. Refresh to try again.</Card>
       ) : !p ? (
@@ -45,10 +45,10 @@ export function EmailSettingsPage() {
         <Card className="gap-0 divide-y p-0">
           <label className="flex cursor-pointer items-center gap-4 p-4">
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold">Email me about issues</div>
-              <div className="text-xs text-muted-foreground">Turn this off to stop all issue emails. You still see everything in Project Hub.</div>
+              <div className="text-sm font-semibold">Email me about tasks</div>
+              <div className="text-xs text-muted-foreground">Turn this off to stop all task emails. You still see everything in Project Hub.</div>
             </div>
-            <Switch checked={p.enabled} onCheckedChange={(v) => set({ enabled: v })} aria-label="Email me about issues" />
+            <Switch checked={p.enabled} onCheckedChange={(v) => set({ enabled: v })} aria-label="Email me about tasks" />
           </label>
           {EMAIL_EVENTS.map((e) => (
             <label key={e.key} className={cn('flex cursor-pointer items-center gap-4 p-4 pl-6', !p.enabled && 'cursor-default opacity-50')}>

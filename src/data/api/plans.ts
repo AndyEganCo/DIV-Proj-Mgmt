@@ -185,7 +185,7 @@ export async function placeIssuePin(issueId: Id, id: string, x: number, y: numbe
   await latency()
   const me = requireCurrentUser()
   const issue = read().issues.find((i) => i.id === issueId)
-  if (!issue) throw new Error('Issue not found')
+  if (!issue) throw new Error('Task not found')
   const plan = findPlan(issue.projectId, id)
   const px = clamp01(x)
   const py = clamp01(y)
@@ -228,7 +228,7 @@ export interface PinnedIssueInput {
 /** Tap a spot on the sheet, describe the problem, and the issue is logged with its room and pin. */
 export async function createIssueAtPin(projectId: Id, id: string, x: number, y: number, input: PinnedIssueInput): Promise<Issue> {
   const title = input.title.trim()
-  if (!title) throw new Error('Give the issue a title.')
+  if (!title) throw new Error('Give the task a title.')
   const plan = findPlan(projectId, id)
   const room = roomAt(plan, clamp01(x), clamp01(y))
   const issue = await createIssue({

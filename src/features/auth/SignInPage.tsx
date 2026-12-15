@@ -102,7 +102,7 @@ export function SignInPage() {
         <div className="relative w-full max-w-xl">
         <h1 className="font-display text-3xl leading-tight font-bold tracking-tight md:text-4xl">Every project in one place</h1>
         <p className="mt-3 text-white/70">
-          Issues, people, documents and shipping for every Diversified job. Microsoft sign in comes with IT approval. For this demo, pick who you want to be.
+          Tasks, people, documents and shipping for every Diversified job. Microsoft sign in comes with IT approval. For this demo, pick who you want to be.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <StartTourButton />

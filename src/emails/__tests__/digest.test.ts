@@ -10,7 +10,7 @@ describe('morning digest email', () => {
     expect(e.subject).toBe('Your morning digest: 5 unread notifications')
     expect(e.to).toBe('jordan.pike@onediversified.com')
     expect(e.html).toContain('Marcus Bell replied to your update')
-    expect(e.html).toContain('https://beta.divprojmgmt.com/projects/p-1042/issues/i-0042')
+    expect(e.html).toContain('https://beta.divprojmgmt.com/projects/p-1042/tasks/i-0042')
     expect(e.html).toContain('https://beta.divprojmgmt.com/schedule?assignment=as-1')
     expect(e.html).toContain('And 1 more in Project Hub.')
     expect(e.html).toContain('/settings/email')
@@ -34,7 +34,7 @@ describe('morning digest email', () => {
   })
 
   it('only links into the app', () => {
-    expect(appLink('/projects/p-1/issues/i-2')).toBe('https://beta.divprojmgmt.com/projects/p-1/issues/i-2')
+    expect(appLink('/projects/p-1/tasks/i-2')).toBe('https://beta.divprojmgmt.com/projects/p-1/tasks/i-2')
     expect(appLink('javascript:alert(1)')).toBe(NOTIFICATIONS_URL)
     expect(appLink('//evil.example.com')).toBe(NOTIFICATIONS_URL)
     expect(appLink('https://evil.example.com')).toBe(NOTIFICATIONS_URL)

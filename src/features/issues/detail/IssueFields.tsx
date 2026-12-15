@@ -159,7 +159,7 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
                 <span>
                   Client visible
                   <span className="block text-xs font-normal text-muted-foreground">
-                    {featureOn('portal') ? 'The owner and GC can see this issue' : 'Lists it under action items on the client status report'}
+                    {featureOn('portal') ? 'The owner and GC can see this task' : 'Lists it under action items on the client status report'}
                   </span>
                 </span>
                 <Switch checked={issue.clientVisible} onCheckedChange={(clientVisible) => patch({ clientVisible })} />

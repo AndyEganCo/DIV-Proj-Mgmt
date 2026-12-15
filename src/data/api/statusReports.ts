@@ -180,7 +180,7 @@ function actionItems(db: DemoDatabase, projectId: Id, today: string): StatusRepo
         dueDate: i.dueDate,
         pastDue: !!i.dueDate && daysPast(i.dueDate, today) > 0,
         kind: 'issue' as const,
-        link: `/projects/${projectRefOf(projectId)}/issues/${i.id}`,
+        link: `/projects/${projectRefOf(projectId)}/tasks/${i.id}`,
       }
     })
   // Open RFIs shared with the client, named by who has the ball

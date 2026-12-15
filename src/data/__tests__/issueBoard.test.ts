@@ -17,7 +17,7 @@ describe('planBoardMove', () => {
     expect(planBoardMove(open, 'status', 'Cancelled')).toEqual({ kind: 'needsCloseNote', status: 'Cancelled' })
   })
 
-  it('reopens a closed issue dragged to an open column', () => {
+  it('reopens a closed task dragged to an open column', () => {
     expect(planBoardMove({ ...open, status: 'Complete' }, 'status', 'On Hold')).toEqual({ kind: 'reopen', status: 'On Hold' })
   })
 
@@ -55,7 +55,7 @@ describe('moveIssueOnBoard', () => {
     expect(issue('i-p-1042-6').status).toBe('In Progress')
   })
 
-  it('reopens a cancelled issue for the owner PM', async () => {
+  it('reopens a cancelled task for the owner PM', async () => {
     await moveIssueOnBoard('i-p-1042-7', 'status', 'Not Started')
     expect(issue('i-p-1042-7')).toMatchObject({ status: 'Not Started', closedDate: null })
   })
@@ -73,7 +73,7 @@ describe('moveIssueOnBoard', () => {
     await expect(moveIssueOnBoard('i-p-1042-6', 'assignee', 'u-paul-jensen')).rejects.toThrow('is not on the HOWATLAN-0021142 team')
   })
 
-  it('moves an issue to another system', async () => {
+  it('moves a task to another system', async () => {
     await moveIssueOnBoard('i-p-1042-6', 'system', 'Cameras')
     expect(issue('i-p-1042-6').system).toBe('Cameras')
   })

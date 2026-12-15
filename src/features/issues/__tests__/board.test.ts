@@ -26,7 +26,7 @@ describe('boardColumns', () => {
     expect(cols[2].rows).toEqual([])
   })
 
-  it('groups by system and puts issues with no system last', () => {
+  it('groups by system and puts tasks with no system last', () => {
     const cols = boardColumns(rows, 'system')
     expect(cols.map((c) => c.label)).toEqual(['Audio', 'Video', 'No system'])
   })

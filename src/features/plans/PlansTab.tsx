@@ -155,17 +155,17 @@ function DropPinDialog({
                 y: at.y,
                 input: { title, description, priority, assigneeId: assigneeId || null },
               })
-              toast.success('Issue logged on the plan')
+              toast.success('Task logged on the plan')
               setTitle('')
               setDescription('')
               onCreated(issue.id)
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'The issue was not logged')
+              toast.error(err instanceof Error ? err.message : 'The task was not logged')
             }
           }}
         >
           <DialogHeader>
-            <DialogTitle className="font-display">Log an issue here</DialogTitle>
+            <DialogTitle className="font-display">Add a task here</DialogTitle>
             <DialogDescription>
               {plan.sheet} {plan.title}
               {room ? `, ${room.room}` : ', outside a room'}
@@ -214,7 +214,7 @@ function DropPinDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={create.isPending || !title.trim()}>
-              Log issue
+              Add task
             </Button>
           </DialogFooter>
         </form>
@@ -279,7 +279,7 @@ export function PlansTab() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Issues where they are in the building. Tap a pin to open it, or drop a new one to log what you see.
+          Tasks where they are in the building. Tap a pin to open it, or drop a new one to log what you see.
         </p>
         <Button onClick={() => setMode(mode.kind === 'drop' ? { kind: 'view' } : { kind: 'drop' })}>
           <MapPin /> Drop a pin
@@ -314,7 +314,7 @@ export function PlansTab() {
             </SearchSelectOption>
           ))}
         </SearchSelect>
-        <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Which issues">
+        <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Which tasks">
           {[
             { v: false, label: 'Open' },
             { v: true, label: 'All' },
@@ -397,7 +397,7 @@ export function PlansTab() {
               </dl>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/projects/${projectRefOf(projectId)}/issues/${selected.issueId}`}>Open issue</Link>
+                  <Link to={`/projects/${projectRefOf(projectId)}/tasks/${selected.issueId}`}>Open task</Link>
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setMode({ kind: 'move', issueId: selected.issueId, number: selected.number })}>
                   <Move /> Move pin
@@ -417,7 +417,7 @@ export function PlansTab() {
             <Card className="gap-0 p-0">
               <div className="border-b px-4 py-3 font-display text-sm font-semibold text-div-navy dark:text-white">On this sheet</div>
               {sheetPins.length === 0 ? (
-                <p className="px-4 py-3 text-sm text-muted-foreground">No {showClosed ? '' : 'open '}issues on this sheet.</p>
+                <p className="px-4 py-3 text-sm text-muted-foreground">No {showClosed ? '' : 'open '}tasks on this sheet.</p>
               ) : (
                 <ul className="max-h-80 divide-y overflow-y-auto">
                   {sheetPins.map((p) => (
@@ -442,7 +442,7 @@ export function PlansTab() {
             <Card className="gap-0 p-0">
               <div className="border-b px-4 py-3">
                 <div className="font-display text-sm font-semibold text-div-navy dark:text-white">Not on a plan</div>
-                <div className="text-xs text-muted-foreground">Open issues with no room. Place them so the crew can find them.</div>
+                <div className="text-xs text-muted-foreground">Open tasks with no room. Place them so the crew can find them.</div>
               </div>
               <ul className="max-h-64 divide-y overflow-y-auto">
                 {data.unplaced.map((u) => (

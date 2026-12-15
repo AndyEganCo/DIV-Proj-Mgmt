@@ -239,7 +239,7 @@ export async function bulkUpdatePunch(issueIds: Id[], patch: PunchBulkPatch): Pr
         actorId: me.id,
         title: n === 1 ? `${project.code} ${issueNumber(items[0].seq)} assigned to you` : `${n} punch items on ${project.code} assigned to you`,
         body: n === 1 ? items[0].title : `${me.name} assigned you ${n} punch items. ${sample}${n > 3 ? `, and ${n - 3} more` : ''}.`,
-        link: n === 1 ? `/projects/${projectRefOf(project.id)}/issues/${items[0].id}` : `/projects/${projectRefOf(project.id)}/punch?assignee=${userId}`,
+        link: n === 1 ? `/projects/${projectRefOf(project.id)}/tasks/${items[0].id}` : `/projects/${projectRefOf(project.id)}/punch?assignee=${userId}`,
         projectId: project.id,
       })
       notified.push(...sent)

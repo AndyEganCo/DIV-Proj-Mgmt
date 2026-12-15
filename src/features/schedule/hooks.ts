@@ -215,7 +215,7 @@ export function useBoardEdits() {
     async (input: AssignmentInput) => {
       try {
         const r = await createAsync(input)
-        const step = recordCreate(`new task ${r.assignment.title} for ${firstName(r.assignment.userId)}`, r.assignment)
+        const step = recordCreate(`new booking ${r.assignment.title} for ${firstName(r.assignment.userId)}`, r.assignment)
         announce(`${userName(r.assignment.userId)} booked on ${r.assignment.title}`, r, undoAction(step))
         return r
       } catch (e) {
@@ -276,7 +276,7 @@ export function useBoardEdits() {
         const made = await copyAsync(ids)
         const rows = made.map((r) => r.assignment)
         const step = recordUndo(
-          rows.length === 1 ? `copy of ${rows[0].title} to next sprint` : `copy of ${rows.length} tasks to next sprint`,
+          rows.length === 1 ? `copy of ${rows[0].title} to next sprint` : `copy of ${rows.length} bookings to next sprint`,
           async () => {
             for (const a of rows) await deleteAssignment(a.id)
           },
@@ -285,7 +285,7 @@ export function useBoardEdits() {
           },
         )
         const over = made.filter((r) => r.overbooked.length).length
-        const desc = `${made.length === 1 ? made[0].assignment.title : `${made.length} tasks`}, starting ${formatDate(made[0].assignment.start, 'MMM d')}`
+        const desc = `${made.length === 1 ? made[0].assignment.title : `${made.length} bookings`}, starting ${formatDate(made[0].assignment.start, 'MMM d')}`
         if (over) toast.warning(`Copied to next sprint`, { description: `${desc}. ${over} over books someone.`, action: undoAction(step) })
         else toast.success('Copied to next sprint', { description: desc, action: undoAction(step) })
         return made
@@ -315,7 +315,7 @@ export function useBoardEdits() {
         const change = await splitAssignment(a.id, day)
         const [first] = change.updated
         const [second] = change.created
-        toast.success('Task split', {
+        toast.success('Booking split', {
           description: `${a.title}: ${span(first)} and ${span(second)}`,
           action: undoAction(recordChange(`split of ${a.title}`, change)),
         })
@@ -339,7 +339,7 @@ export function useBoardEdits() {
         const description = [`${userName(task.userId)}, ${span(task)}`, moved ? `${moved} ${moved === 1 ? 'booking' : 'bookings'} pushed later` : '', warning ?? '']
           .filter(Boolean)
           .join('. ')
-        ;(warning ? toast.warning : toast.success)('Task inserted', { description, action: undoAction(recordChange(`insert of ${task.title}`, change)) })
+        ;(warning ? toast.warning : toast.success)('Booking inserted', { description, action: undoAction(recordChange(`insert of ${task.title}`, change)) })
         return change
       } catch (e) {
         errorToast(e)

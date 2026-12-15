@@ -86,14 +86,14 @@ export function ScheduleTable({
 
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full min-w-[980px] border-collapse text-sm" aria-label={`Sprint ${sprint.number} tasks`}>
+      <table className="w-full min-w-[980px] border-collapse text-sm" aria-label={`Sprint ${sprint.number} bookings`}>
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="border-b">
             <th className="w-9 px-2">
               <span className="sr-only">Select</span>
             </th>
             <th className={cn(th, 'w-20 text-right')}>% Complete</th>
-            <th className={th}>Task name</th>
+            <th className={th}>Booking name</th>
             <th className={cn(th, 'w-16')}>Duration</th>
             <th className={cn(th, 'w-32')}>Start</th>
             <th className={cn(th, 'w-32')}>Finish</th>
@@ -148,7 +148,7 @@ export function ScheduleTable({
                 <tr className="border-b bg-muted/50">
                   <td className="px-2">
                     <Checkbox
-                      aria-label={`Select all ${g.title} tasks`}
+                      aria-label={`Select all ${g.title} bookings`}
                       checked={allOn}
                       disabled={!ids.length}
                       onCheckedChange={(v) => {
@@ -180,7 +180,7 @@ export function ScheduleTable({
                   </td>
                   <td colSpan={2} className="px-2 text-right">
                     {canAdd && (
-                      <Button size="sm" variant="ghost" className="h-7" onClick={() => onAdd(g.id)} aria-label={`Add task to ${g.title}`}>
+                      <Button size="sm" variant="ghost" className="h-7" onClick={() => onAdd(g.id)} aria-label={`Add booking to ${g.title}`}>
                         <Plus /> Add
                       </Button>
                     )}
@@ -252,7 +252,7 @@ export function ScheduleTable({
                             />
                             {editable ? (
                               <EditCell
-                                label={`Task name for ${t.title}`}
+                                label={`Booking name for ${t.title}`}
                                 value={t.title}
                                 onCommit={(v) => onPatch(t, { title: v })}
                                 className="flex-1"

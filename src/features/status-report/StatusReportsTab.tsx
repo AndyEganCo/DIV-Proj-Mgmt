@@ -392,7 +392,7 @@ function DraftEditor({ view, sends }: { view: StatusReportView; sends: boolean }
 
           <p className="border-t pt-4 text-xs text-muted-foreground">
             {ownSchedule
-              ? 'The team, client action items and contacts fill in from the project when you publish. Mark an issue Client visible to list it under action items. Switch to Preview to see the whole report.'
+              ? 'The team, client action items and contacts fill in from the project when you publish. Mark a task Client visible to list it under action items. Switch to Preview to see the whole report.'
               : 'The team, project journey, schedule, action items, financial log and contacts fill in from the project when you publish. Switch to Preview to see the whole report.'}
           </p>
         </Card>

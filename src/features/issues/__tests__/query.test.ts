@@ -8,7 +8,7 @@ function row(over: Partial<IssueRow> = {}): IssueRow {
     id: `i${n}`,
     projectId: 'p1',
     seq: n,
-    title: `Issue ${n}`,
+    title: `Task ${n}`,
     description: '',
     activityArea: 'Install',
     system: 'Audio',

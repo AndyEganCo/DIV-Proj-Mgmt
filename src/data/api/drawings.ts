@@ -203,7 +203,7 @@ export async function getProjectDrawings(projectId: Id): Promise<ProjectDrawings
       raised: rfi
         ? { label: `${rfiNumber(rfi.seq)} ${rfi.status.toLowerCase()}`, link: rfiLink(rfi) }
         : issue
-          ? { label: `Issue T-${String(issue.seq).padStart(4, '0')}`, link: `/projects/${projectRefOf(projectId)}/issues/${issue.id}` }
+          ? { label: `Task T-${String(issue.seq).padStart(4, '0')}`, link: `/projects/${projectRefOf(projectId)}/tasks/${issue.id}` }
           : null,
     }
   }
@@ -430,7 +430,7 @@ export async function raiseFromPrompt(itemId: Id, kind: 'issue' | 'rfi'): Promis
   const db0 = read()
   const item = db0.drawingItems.find((i) => i.id === itemId)
   if (!item) throw new Error('Line not found')
-  if (item.answer !== 'no') throw new Error('Only a "no" can become an issue or RFI')
+  if (item.answer !== 'no') throw new Error('Only a "no" can become a task or RFI')
   if (item.issueId || item.rfiId) throw new Error('Already raised')
   const me = requireCurrentUser()
   const project = db0.projects.find((p) => p.id === item.projectId)!
@@ -472,9 +472,9 @@ export async function raiseFromPrompt(itemId: Id, kind: 'issue' | 'rfi'): Promis
   write((db) => {
     const line = findItem(db, itemId)
     line.issueId = issue.id
-    audit(db, line.projectId, line.id, me.id, 'issue raised', `line:${line.text}`, null, label)
+    audit(db, line.projectId, line.id, me.id, 'task raised', `line:${line.text}`, null, label)
   })
-  return { kind, label: `Issue ${label}`, link: `/projects/${projectRefOf(item.projectId)}/issues/${issue.id}` }
+  return { kind, label: `Task ${label}`, link: `/projects/${projectRefOf(item.projectId)}/tasks/${issue.id}` }
 }
 
 // ---------- Admin: company defaults ----------

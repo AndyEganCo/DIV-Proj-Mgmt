@@ -54,7 +54,7 @@ export async function moveIssueOnBoard(issueId: Id, groupBy: BoardGroupBy, toKey
   await latency()
   const db = read()
   const issue = db.issues.find((i) => i.id === issueId)
-  if (!issue) throw new Error('Issue not found')
+  if (!issue) throw new Error('Task not found')
   const plan = planBoardMove(issue, groupBy, toKey)
   if (plan.kind === 'unchanged' || plan.kind === 'needsCloseNote') return plan
   if (plan.kind === 'reopen') return { kind: 'moved', issue: await reopenIssue(issueId, plan.status) }

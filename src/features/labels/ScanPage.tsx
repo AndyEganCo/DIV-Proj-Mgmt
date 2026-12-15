@@ -86,14 +86,14 @@ export function ScanPage() {
           )}
         </p>
 
-        <Section icon={Plus} title="Open issues here" count={data.openIssues.length}>
+        <Section icon={Plus} title="Open tasks here" count={data.openIssues.length}>
           {data.openIssues.length === 0 ? (
             <p className="px-4 py-4 text-sm text-muted-foreground">Nothing open in this room. {data.closedIssues} closed.</p>
           ) : (
             <ul className="divide-y">
               {data.openIssues.map((i) => (
                 <li key={i.id}>
-                  <Link to={`/projects/${projectRefOf(project.id)}/issues/${i.id}`} className="block px-4 py-3 hover:bg-muted/50">
+                  <Link to={`/projects/${projectRefOf(project.id)}/tasks/${i.id}`} className="block px-4 py-3 hover:bg-muted/50">
                     <div className="flex items-start gap-2">
                       <span className="pt-0.5 font-mono text-xs text-muted-foreground">{i.number}</span>
                       <span className="flex-1 text-sm font-medium">{i.title}</span>
@@ -156,7 +156,7 @@ export function ScanPage() {
       <div className="fixed inset-x-0 bottom-0 border-t bg-background/95 p-3">
         <div className="mx-auto max-w-xl">
           <Button className="w-full" size="lg" onClick={() => setLogging(true)}>
-            <Plus /> Log an issue {rack ? `on ${rack.name}` : `in ${location.room}`}
+            <Plus /> Add a task {rack ? `on ${rack.name}` : `in ${location.room}`}
           </Button>
         </div>
       </div>

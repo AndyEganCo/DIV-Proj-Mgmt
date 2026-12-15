@@ -57,7 +57,7 @@ export function ImportProjectsDialog({ open, onOpenChange }: { open: boolean; on
           <DialogTitle className="font-display text-lg">{preview ? 'Check the import' : 'Import projects from D365'}</DialogTitle>
           <DialogDescription>
             {preview
-              ? `${preview.fileName}. Projects are matched on the D365 Project ID. The PM, PC and design engineer (EOR) named in D365 join each team. Nobody is removed and issues are never changed.`
+              ? `${preview.fileName}. Projects are matched on the D365 Project ID. The PM, PC and design engineer (EOR) named in D365 join each team. Nobody is removed and tasks are never changed.`
               : 'In D365 open Projects > All projects, filter to the jobs you want and choose Export to Excel. Upload that file here. You will see every row before anything is saved.'}
           </DialogDescription>
         </DialogHeader>

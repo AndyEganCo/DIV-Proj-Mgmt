@@ -53,7 +53,7 @@ describe('cloud tables', () => {
     expect(diff(db, snap)).toEqual([])
   })
 
-  it('leaves the project of rows under an issue to the server', () => {
+  it('leaves the project of rows under a task to the server', () => {
     const t = CLOUD_TABLES.find((x) => x.key === 'comments')!
     expect(toRow(t, { id: 'c-1', issueId: 'i-1', body: 'hi' })).toEqual({ id: 'c-1', data: { id: 'c-1', issueId: 'i-1', body: 'hi' } })
   })

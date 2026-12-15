@@ -58,9 +58,9 @@ export function buildProjectSummary(db: DemoDatabase, projectId: Id, today = tod
 
   const sentences: string[] = []
   sentences.push(`${p.name} is ${STAGE_WORDS[p.stage] ?? p.stage}, with substantial completion set for ${formatDate(p.substantialCompletion)}.`)
-  if (issues.length === 0) sentences.push('There are no open issues.')
+  if (issues.length === 0) sentences.push('There are no open tasks.')
   else {
-    const parts = [`${plural(issues.length, 'open issue')}`]
+    const parts = [`${plural(issues.length, 'open task')}`]
     if (pastDue.length) parts.push(`${pastDue.length} past due`)
     if (critical.length) parts.push(`${critical.length} critical`)
     sentences.push(`The team is working ${parts.join(', ')}.`)
@@ -75,7 +75,7 @@ export function buildProjectSummary(db: DemoDatabase, projectId: Id, today = tod
   else sentences.push('Gear, risks and RFIs look clear.')
 
   const facts = [
-    `${issues.length} open issues, ${pastDue.length} past due, ${critical.length} critical, ${waiting.length} waiting on info`,
+    `${issues.length} open tasks, ${pastDue.length} past due, ${critical.length} critical, ${waiting.length} waiting on info`,
     `${milestones.length} milestones, ${behind.length} behind`,
     `${lateGear.length} late shipments`,
     `${risks.length} high risks, ${rfis.length} open RFIs`,
@@ -84,7 +84,7 @@ export function buildProjectSummary(db: DemoDatabase, projectId: Id, today = tod
   const oldest = [...pastDue].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0]
   if (oldest) nextSteps.push(`Chase ${issueNumber(oldest.seq)} ${oldest.title}, ${daysPast(oldest.dueDate!, today)} days past due.`)
   if (lateGear.length) nextSteps.push('Call the vendor on the late gear and confirm a new ship date.')
-  if (waiting.length) nextSteps.push(`Get answers on ${plural(waiting.length, 'issue')} waiting on info, or turn them into RFIs.`)
+  if (waiting.length) nextSteps.push(`Get answers on ${plural(waiting.length, 'task')} waiting on info, or turn them into RFIs.`)
   if (risks[0]) nextSteps.push(`Review the mitigation for "${risks[0].title}".`)
   if (!nextSteps.length) nextSteps.push('Send the client their weekly update.')
   return { paragraph: sentences.join(' '), facts, nextSteps: nextSteps.slice(0, 3) }
@@ -231,7 +231,7 @@ export async function draftRfiFromIssue(issueId: Id): Promise<RfiDraft> {
   await latency()
   const db = read()
   const issue = db.issues.find((i) => i.id === issueId)
-  if (!issue) throw new Error('Issue not found')
+  if (!issue) throw new Error('Task not found')
   return buildAssistantRfiDraft(db, issue)
 }
 

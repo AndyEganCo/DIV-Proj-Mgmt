@@ -12,7 +12,7 @@ function issue(over: Partial<Issue>): Issue {
     id: 'x',
     projectId: P,
     seq: 900,
-    title: 'Test issue',
+    title: 'Test task',
     description: '',
     activityArea: '',
     system: '',
@@ -94,7 +94,7 @@ describe('daily jobs', () => {
     expect(read().outbox.some((m) => m.event === 'issue.pastDue' && m.to.includes('marcus.bell@onediversified.example'))).toBe(true)
   })
 
-  it('skips closed, on hold and undated issues', async () => {
+  it('skips closed, on hold and undated tasks', async () => {
     onlyIssues(
       issue({ id: 'done', seq: 5, dueDate: '2026-12-09', status: 'Complete', closedDate: '2026-12-10' }),
       issue({ id: 'hold', seq: 6, dueDate: '2026-12-09', status: 'On Hold' }),
@@ -157,7 +157,7 @@ describe('daily jobs', () => {
     expect(digests[0].link).toBe(`/projects/${P}/meeting`)
     expect(digests[0].to).toContain('marcus.bell@onediversified.example')
     // Same email the meeting view sends: past due first
-    expect(digests[0].digestItems!.map((d) => d.link)).toEqual([`/projects/${P}/issues/b`, `/projects/${P}/issues/a`])
+    expect(digests[0].digestItems!.map((d) => d.link)).toEqual([`/projects/${P}/tasks/b`, `/projects/${P}/tasks/a`])
 
     // Saturday and Sunday are the same week; the next Monday sends a fresh one
     expect((await runDailyJobs('2026-12-13')).summary.meetingDigests).toBe(0)

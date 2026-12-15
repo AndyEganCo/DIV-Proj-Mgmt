@@ -117,7 +117,7 @@ export function IssueBoard({ rows, groupBy, withProject, projectId, state }: Pro
         <div
           data-testid="issue-board"
           className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:snap-none sm:px-0"
-          aria-label={`Issue board by ${GROUP_LABELS[groupBy].toLowerCase()}`}
+          aria-label={`Task board by ${GROUP_LABELS[groupBy].toLowerCase()}`}
           role="region"
         >
           {columns.map((c) => (
@@ -158,7 +158,7 @@ function Column({ column, groupBy, state, children }: { column: BoardColumn; gro
   return (
     <section
       ref={setNodeRef}
-      aria-label={`${column.label}, ${column.rows.length} ${column.rows.length === 1 ? 'issue' : 'issues'}`}
+      aria-label={`${column.label}, ${column.rows.length} ${column.rows.length === 1 ? 'task' : 'tasks'}`}
       data-testid={`board-column-${column.key || 'none'}`}
       className={cn(
         'flex w-[min(82vw,18rem)] shrink-0 snap-start flex-col rounded-3xl border bg-muted/40 p-2 transition-colors',
@@ -184,9 +184,9 @@ function Column({ column, groupBy, state, children }: { column: BoardColumn; gro
           <p className="flex flex-1 items-center justify-center rounded-2xl border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
             {column.closes
               ? state === 'open'
-                ? 'Drop here to close. Closed issues are hidden by the Open filter.'
+                ? 'Drop here to close. Closed tasks are hidden by the Open filter.'
                 : 'Drop here to close.'
-              : 'Drop an issue here'}
+              : 'Drop a task here'}
           </p>
         )}
       </div>

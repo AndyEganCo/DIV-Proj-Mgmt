@@ -12,9 +12,9 @@ describe('project addresses', () => {
   })
 
   it('builds links from an id once the numbers are known, and falls back to the id before', () => {
-    expect(projectPath('p-1', '/issues')).toBe('/projects/p-1/issues')
+    expect(projectPath('p-1', '/tasks')).toBe('/projects/p-1/tasks')
     rememberProjectRefs([{ id: 'p-1', number: 'HOWATLAN-0017325' }])
-    expect(projectPath('p-1', '/issues')).toBe('/projects/HOWATLAN-0017325/issues')
+    expect(projectPath('p-1', '/tasks')).toBe('/projects/HOWATLAN-0017325/tasks')
     expect(projectRefOf(undefined)).toBe('')
   })
 
@@ -33,7 +33,7 @@ describe('project addresses', () => {
 
   it('rewrites stored links and swaps the project segment, keeping the rest', () => {
     rememberProjectRefs([{ id: 'p-1', number: 'HOWATLAN-0017325' }])
-    expect(canonicalProjectPath('/projects/p-1/issues/i-9')).toBe('/projects/HOWATLAN-0017325/issues/i-9')
+    expect(canonicalProjectPath('/projects/p-1/tasks/i-9')).toBe('/projects/HOWATLAN-0017325/tasks/i-9')
     expect(canonicalProjectPath('/portal/projects/p-1?tab=items')).toBe('/portal/projects/HOWATLAN-0017325?tab=items')
     expect(canonicalProjectPath('/projects/p-unknown/client')).toBe('/projects/p-unknown/client')
     expect(canonicalProjectPath('/schedule')).toBe('/schedule')

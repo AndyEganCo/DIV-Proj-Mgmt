@@ -119,7 +119,7 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
             <EmptyMedia variant="icon">
               <SearchX />
             </EmptyMedia>
-            <EmptyTitle>No issues match</EmptyTitle>
+            <EmptyTitle>No tasks match</EmptyTitle>
             <EmptyDescription>
               {query.view === 'all' && !filtered ? 'Nothing logged here yet.' : 'Try another view or clear the filters.'}
             </EmptyDescription>
@@ -127,7 +127,7 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
           {(filtered || query.view !== 'all') && (
             <EmptyContent>
               <Button variant="outline" onClick={() => reset()}>
-                Show all open issues
+                Show all open tasks
               </Button>
             </EmptyContent>
           )}
@@ -136,7 +136,7 @@ export function IssueList({ scope, actions }: { scope: IssueRowScope; actions?: 
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span aria-live="polite" className="mr-auto">
-              {result.length} {result.length === 1 ? 'issue' : 'issues'}
+              {result.length} {result.length === 1 ? 'task' : 'tasks'}
               {pastDue > 0 && (
                 <>
                   , <span className="font-semibold text-div-red">{pastDue} past due</span>
@@ -228,11 +228,11 @@ function ExportButton({ scope, ids }: { scope: IssueRowScope; ids: string[] }) {
   const exporter = useExportIssues(scope)
   const run = () =>
     exporter.mutate(ids, {
-      onSuccess: (data) => toast.success(`Exported ${data.rows.length} ${data.rows.length === 1 ? 'issue' : 'issues'}`, { description: data.fileName }),
+      onSuccess: (data) => toast.success(`Exported ${data.rows.length} ${data.rows.length === 1 ? 'task' : 'tasks'}`, { description: data.fileName }),
       onError: (e) => toast.error('Export failed', { description: e instanceof Error ? e.message : undefined }),
     })
   return (
-    <Button variant="outline" size="sm" onClick={run} disabled={exporter.isPending || ids.length === 0} title="Download these issues as an Excel tracker">
+    <Button variant="outline" size="sm" onClick={run} disabled={exporter.isPending || ids.length === 0} title="Download these tasks as an Excel tracker">
       <Download aria-hidden />
       {exporter.isPending ? 'Exporting' : 'Export to Excel'}
     </Button>

@@ -54,7 +54,7 @@ describe('D365 project import', () => {
     expect(lines[4].reason).toMatch(/customer/)
   })
 
-  it('adds new projects, updates known ones and leaves issues and teams alone when D365 names nobody in the hub', async () => {
+  it('adds new projects, updates known ones and leaves tasks and teams alone when D365 names nobody in the hub', async () => {
     const before = read()
     const known = before.projects[0]
     const members = before.projectMembers.filter((m) => m.projectId === known.id).length

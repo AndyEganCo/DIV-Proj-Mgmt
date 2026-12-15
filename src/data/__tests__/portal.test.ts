@@ -65,7 +65,7 @@ describe('client portal access', () => {
     await expect(getPortalProject(other)).rejects.toThrow('Project not found')
   })
 
-  it('never shows a non client visible issue', async () => {
+  it('never shows a non client visible task', async () => {
     const items = await listPortalItems(P)
     const db = read()
     expect(items.length).toBeGreaterThan(5)
@@ -126,7 +126,7 @@ describe('client sign off', () => {
 
     const db = read()
     const notice = db.notifications.find(
-      (n) => n.userId === 'u-marcus-bell' && n.event === 'client.approved' && n.link === `/projects/${P}/issues/${issue.id}`,
+      (n) => n.userId === 'u-marcus-bell' && n.event === 'client.approved' && n.link === `/projects/${P}/tasks/${issue.id}`,
     )
     expect(notice?.title).toMatch(/^Renee Ellison signed off on HOWATLAN-0021142 T-\d{4}$/)
     expect(db.notifications.some((n) => n.userId === CLIENT && n.event === 'client.approved')).toBe(false)
@@ -195,7 +195,7 @@ describe('shared messages', () => {
     const id = pending()[0].issueId
     await addComment(id, 'Painter invoice is high, check with accounting')
     await addComment(id, 'Touched up two more grilles today.', [], { shareWithClient: true })
-    await expect(addComment(internalItem().id, 'x', [], { shareWithClient: true })).rejects.toThrow('Make the issue client visible')
+    await expect(addComment(internalItem().id, 'x', [], { shareWithClient: true })).rejects.toThrow('Make the task client visible')
     await signInAs(CLIENT)
     const bodies = (await getPortalItem(id)).comments.map((c) => c.body)
     expect(bodies).toContain('Touched up two more grilles today.')

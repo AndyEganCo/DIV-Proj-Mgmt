@@ -73,7 +73,7 @@ export const SIGNOFF_LABEL: Record<ChecklistSignoffRole, string> = {
   pm: 'Project manager',
 }
 
-export type ChecklistStatus = 'Not started' | 'In progress' | 'Needs issues' | 'Ready for sign off' | 'Signing' | 'Signed off'
+export type ChecklistStatus = 'Not started' | 'In progress' | 'Needs tasks' | 'Ready for sign off' | 'Signing' | 'Signed off'
 
 /** How results read on screen. The Div workbook has one Complete column; Problem and N/A are what the field adds to it. */
 export const RESULT_LABEL: Record<ChecklistResult, string> = { pass: 'Done', fail: 'Problem', na: 'N/A' }
@@ -95,7 +95,7 @@ export function checklistStatus(c: ChecklistState): ChecklistStatus {
   if (c.signoffs.length) return 'Signing'
   if (p.checked === 0) return 'Not started'
   if (p.open > 0) return 'In progress'
-  if (p.failsWithoutIssue > 0) return 'Needs issues'
+  if (p.failsWithoutIssue > 0) return 'Needs tasks'
   return 'Ready for sign off'
 }
 
@@ -113,9 +113,9 @@ export function canSignOff(
 ): { ok: true } | { ok: false; reason: string } {
   const p = checklistProgress(checklist.items)
   if (checklist.signoffs.some((s) => s.role === role)) return { ok: false, reason: 'Already signed' }
-  if (p.open > 0) return { ok: false, reason: `${p.open} ${p.open === 1 ? 'task is' : 'tasks are'} still open` }
+  if (p.open > 0) return { ok: false, reason: `${p.open} ${p.open === 1 ? 'item is' : 'items are'} still open` }
   if (p.failsWithoutIssue > 0)
-    return { ok: false, reason: `Log an issue for ${p.failsWithoutIssue === 1 ? 'the problem' : `all ${p.failsWithoutIssue} problems`} first` }
+    return { ok: false, reason: `Add a task for ${p.failsWithoutIssue === 1 ? 'the problem' : `all ${p.failsWithoutIssue} problems`} first` }
   const earlier = SIGNOFF_ROLES.slice(0, SIGNOFF_ROLES.indexOf(role)).find((r) => !checklist.signoffs.some((s) => s.role === r))
   if (earlier) return { ok: false, reason: `Waiting on the ${SIGNOFF_LABEL[earlier].toLowerCase()}` }
   if (user.appRole === 'admin') return { ok: true }
@@ -437,8 +437,8 @@ export async function logIssueFromChecklistLine(checklistId: Id, itemId: Id): Pr
   if (!c) throw new Error('Checklist not found')
   const item = c.items.find((i) => i.id === itemId)
   if (!item) throw new Error('Line not found')
-  if (item.result !== 'fail') throw new Error('Only a task marked Problem can become an issue')
-  if (item.issueId) throw new Error('An issue is already logged for this task')
+  if (item.result !== 'fail') throw new Error('Only an item marked Problem can become a task')
+  if (item.issueId) throw new Error('A task is already logged for this item')
   const tpl = db0.checklistTemplates.find((t) => t.id === c.templateId)
   const location = db0.locations.find((l) => l.id === c.locationId)
   const members = db0.projectMembers.filter((m) => m.projectId === c.projectId)
@@ -464,7 +464,7 @@ export async function logIssueFromChecklistLine(checklistId: Id, itemId: Id): Pr
     locationId: c.locationId,
     priority: 'High',
     assigneeId: owner,
-    nextStep: 'Fix and retest, then mark the checklist task done',
+    nextStep: 'Fix and retest, then mark the checklist item done',
     meetingAgenda: true,
     // Tagged punch so it lands on the punch list, like the workbook's Punch List tab
     tags: ['checklist', PUNCH_TAG],
@@ -479,7 +479,7 @@ export async function logIssueFromChecklistLine(checklistId: Id, itemId: Id): Pr
     cl.updatedAt = issue.createdAt
     if (line.photo)
       db.attachments.push({ id: newId('at'), issueId: issue.id, name: line.photo.name, kind: 'photo', url: line.photo.url, uploadedById: me.id, uploadedAt: issue.createdAt })
-    audit(db, cl, me.id, 'issue logged', `line:${line.text}`, null, issueNumber(issue.seq))
+    audit(db, cl, me.id, 'task logged', `line:${line.text}`, null, issueNumber(issue.seq))
   })
   return issue
 }
@@ -517,7 +517,7 @@ export async function addChecklistLine(checklistId: Id, text: string, sectionId:
   await latency()
   const me = requireCurrentUser()
   const clean = text.trim()
-  if (!clean) throw new Error('Type the task first')
+  if (!clean) throw new Error('Type the item first')
   return write((db) => {
     const c = db.checklists.find((x) => x.id === checklistId)
     if (!c) throw new Error('Checklist not found')
@@ -562,8 +562,8 @@ export async function removeChecklistLine(checklistId: Id, itemId: Id): Promise<
   write((db) => {
     const c = db.checklists.find((x) => x.id === checklistId)
     const item = c?.items.find((i) => i.id === itemId)
-    if (!c || !item) throw new Error('Task not found')
-    if (item.issueId) throw new Error('This task is on the punch list. Close the issue instead.')
+    if (!c || !item) throw new Error('Item not found')
+    if (item.issueId) throw new Error('This item is on the punch list. Close the task instead.')
     c.items = c.items.filter((i) => i.id !== itemId)
     // Tells the server this removal is on purpose, not a copy that never had the task
     c.removedItemIds = [...(c.removedItemIds ?? []), itemId]
@@ -589,7 +589,7 @@ export interface ChecklistLineMove {
  */
 export function moveLineIn(items: ChecklistItem[], itemId: Id, to: ChecklistLineMove): ChecklistItem[] {
   const item = items.find((i) => i.id === itemId)
-  if (!item) throw new Error('Task not found')
+  if (!item) throw new Error('Item not found')
   const title = to.sectionId === OTHER_SECTION.id ? OTHER_SECTION.title : items.find((i) => i.sectionId === to.sectionId)?.sectionTitle
   if (!title) throw new Error('That group is not on this checklist')
   const moved: ChecklistItem = { ...item, sectionId: to.sectionId, sectionTitle: title }
@@ -616,7 +616,7 @@ export async function moveChecklistLine(checklistId: Id, itemId: Id, to: Checkli
     const c = db.checklists.find((x) => x.id === checklistId)
     if (!c) throw new Error('Checklist not found')
     const before = c.items.find((i) => i.id === itemId)
-    if (!before) throw new Error('Task not found')
+    if (!before) throw new Error('Item not found')
     c.items = moveLineIn(c.items, itemId, to)
     const after = c.items.find((i) => i.id === itemId)!
     c.updatedAt = new Date().toISOString()
@@ -691,7 +691,7 @@ export async function deleteChecklist(checklistId: Id): Promise<void> {
     const c = db.checklists.find((x) => x.id === checklistId)
     if (!c) throw new Error('Checklist not found')
     if (!canDeleteChecklist(me, c, canEditProjectIn(db, me, c.projectId)))
-      throw new Error('Only whoever started this checklist can delete it, and only before any task has a result. An admin can delete any checklist.')
+      throw new Error('Only whoever started this checklist can delete it, and only before any item has a result. An admin can delete any checklist.')
     db.checklists = db.checklists.filter((x) => x.id !== checklistId)
     audit(db, c, me.id, 'deleted', 'checklist', c.name, null)
   })

@@ -22,9 +22,9 @@ export function SettingsTab() {
           <dl className="grid gap-3 text-sm sm:grid-cols-[12rem_1fr]">
             <dt className="font-medium">Sign in</dt>
             <dd className="text-muted-foreground">A sign in link by email, only for people whose sign in is on (Users tab). Nobody is emailed when you add them.</dd>
-            <dt className="font-medium">Issue emails</dt>
+            <dt className="font-medium">Task emails</dt>
             <dd className="text-muted-foreground">
-              Sent to people on the project team when an issue is created, assigned to them, mentions them, changes status or closes. Never to the person who
+              Sent to people on the project team when a task is created, assigned to them, mentions them, changes status or closes. Never to the person who
               made the change, and never to someone whose sign in is off. People turn kinds off for themselves.
             </dd>
             <dt className="font-medium">Outside contacts</dt>

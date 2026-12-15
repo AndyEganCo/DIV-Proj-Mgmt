@@ -29,7 +29,7 @@ describe('forwarded email and receiving screens', () => {
     expect(await screen.findByText('BOL 55120 pickup confirmed, Harbor Point lighting')).toBeInTheDocument()
   })
 
-  it('checks in a delivery with a shortage and logs the issue in one tap', async () => {
+  it('checks in a delivery with a shortage and logs the task in one tap', async () => {
     const user = userEvent.setup()
     await renderApp('/shipping', 'u-wes-harlan')
     const card = (await screen.findByText(/On site, ready/)).closest('[data-slot=card]') as HTMLElement
@@ -40,7 +40,7 @@ describe('forwarded email and receiving screens', () => {
     expect(within(dialog).getByText('1 short')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Save receipt' }))
     expect(await within(dialog).findByText(/checked in$/)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Log shortage issue' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Log shortage task' }))
     await waitFor(() => expect(within(dialog).getByText(/^T-\d{4} logged$/)).toBeInTheDocument())
   })
 

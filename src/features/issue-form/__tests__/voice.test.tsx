@@ -8,11 +8,11 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
-describe('voice to issue', () => {
+describe('voice to task', () => {
   it('plays the sample where there is no speech api and fills the form', async () => {
     const user = userEvent.setup()
-    await renderApp('/projects/p-p-1042/issues', 'u-marcus-bell')
-    await user.click(await screen.findByRole('button', { name: /new issue/i }))
+    await renderApp('/projects/p-p-1042/tasks', 'u-marcus-bell')
+    await user.click(await screen.findByRole('button', { name: /new task/i }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: /speak it/i }))
     expect(within(dialog).getByText(/Playing a sample/)).toBeInTheDocument()

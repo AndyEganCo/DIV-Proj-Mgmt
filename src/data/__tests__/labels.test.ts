@@ -14,7 +14,7 @@ describe('QR labels', () => {
     expect(targets[1]).toMatchObject({ kind: 'rack', name: 'AR-1' })
   })
 
-  it('a room scan shows its open issues, checklists and gear', () => {
+  it('a room scan shows its open tasks, checklists and gear', () => {
     const db = read()
     const withIssue = db.issues.find((i) => i.projectId === 'p-p-1042' && i.locationId && i.status === 'In Progress')!
     const view = buildScanView(db, 'room', withIssue.locationId!)!

@@ -12,12 +12,12 @@ describe('QR labels', () => {
     expect(within(sheet).getAllByText('AR-1').length).toBe(1)
   })
 
-  it('the scan page shows the room and offers to log an issue there', async () => {
+  it('the scan page shows the room and offers to log a task there', async () => {
     await renderApp('/projects/p-p-1042')
     const room = read().locations.find((l) => l.projectId === 'p-p-1042')!
     await renderApp(`/scan/room/${room.id}`)
     expect(await screen.findByRole('heading', { name: room.room })).toBeInTheDocument()
     expect(screen.getByText('Gear for this room')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: `Log an issue in ${room.room}` })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Add a task in ${room.room}` })).toBeInTheDocument()
   })
 })

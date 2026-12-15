@@ -8,7 +8,7 @@ export const NAV = [
   { to: '/forecast', feature: 'forecast', label: 'Forecast', icon: TrendingUp, leadershipOnly: true },
   { to: '/projects', feature: ['projects', 'projectList'], label: 'Projects', icon: FolderKanban },
   { to: '/new-projects', feature: 'newProjects', label: 'New projects', icon: Handshake },
-  { to: '/issues', feature: 'issues', label: 'Issues', icon: ListChecks },
+  { to: '/tasks', feature: 'issues', label: 'Tasks', icon: ListChecks },
   { to: '/schedule', feature: 'schedule', label: 'Team schedule', icon: CalendarRange },
   { to: '/timesheets', feature: 'timesheets', label: 'Timesheets', icon: Clock },
   { to: '/expenses', feature: 'expenses', label: 'Expenses', icon: Receipt },
@@ -32,7 +32,7 @@ export const navItems = () => NAV.filter((item) => anyOn(item.feature))
  */
 export const MOBILE_TABS = [
   { key: 'home', feature: 'myWork', to: '/home', label: 'My work', icon: Home, end: true },
-  { key: 'issues', feature: 'issues', to: '/issues', label: 'Issues', icon: ListChecks },
+  { key: 'issues', feature: 'issues', to: '/tasks', label: 'Tasks', icon: ListChecks },
   { key: 'new', label: 'New', icon: Plus },
   { key: 'schedule', feature: 'schedule', to: '/schedule', label: 'Schedule', icon: CalendarRange },
   { key: 'more', label: 'More', icon: Menu },

@@ -617,15 +617,15 @@ function EmailSwitch({ person }: { person: User }) {
     mutationFn: (next: boolean) => setEmailAllowed(person.id, next),
     onSuccess: (_r, next) => {
       void client.invalidateQueries({ queryKey: EMAIL_KEY })
-      toast.success(next ? `${person.name} gets issue emails` : `${person.name} gets no issue emails`)
+      toast.success(next ? `${person.name} gets task emails` : `${person.name} gets no task emails`)
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong'),
   })
   return (
     <section aria-label="Emails" className="flex items-center justify-between gap-3 rounded-lg border p-3">
       <div>
-        <Label htmlFor="person-emails">Gets issue emails</Label>
-        <p className="text-xs text-muted-foreground">Off means no issue emails at all, whatever their own settings say.</p>
+        <Label htmlFor="person-emails">Gets task emails</Label>
+        <p className="text-xs text-muted-foreground">Off means no task emails at all, whatever their own settings say.</p>
       </div>
       <Switch id="person-emails" checked={on} disabled={!data || change.isPending} onCheckedChange={(next) => change.mutate(next)} />
     </section>
@@ -654,7 +654,7 @@ function LeaveSection({ person, onDone }: { person: User; onDone: () => void }) 
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-sm font-medium">Left the company</div>
-          <p className="text-xs text-muted-foreground">Ends sign in, emails and admin at once. Keeps their issues, bookings and history.</p>
+          <p className="text-xs text-muted-foreground">Ends sign in, emails and admin at once. Keeps their tasks, bookings and history.</p>
         </div>
         <Button size="sm" variant="outline" disabled={confirming} onClick={() => setConfirming(true)}>
           Deactivate

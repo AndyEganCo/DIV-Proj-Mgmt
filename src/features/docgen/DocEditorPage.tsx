@@ -51,7 +51,7 @@ function Editor({ view }: { view: View }) {
       : doc.source?.kind === 'submittal'
         ? `/projects/${projectRefOf(doc.projectId)}/submittals/${doc.source.id}`
         : doc.source?.kind === 'issue'
-          ? `/projects/${projectRefOf(doc.projectId)}/issues/${doc.source.id}`
+          ? `/projects/${projectRefOf(doc.projectId)}/tasks/${doc.source.id}`
           : null
 
   const save = async () => {

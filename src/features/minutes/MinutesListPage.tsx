@@ -33,7 +33,7 @@ export function MinutesListPage() {
         <div>
           <h2 className="font-display text-xl font-bold text-div-navy dark:text-white">Meeting minutes</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Notes, decisions and action items from each call. Action items turn into issues in one click.
+            Notes, decisions and action items from each call. Action items turn into tasks in one click.
           </p>
         </div>
         {canEdit && (
@@ -71,7 +71,7 @@ export function MinutesListPage() {
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {m.attendees.length + m.guests.length} attended, {m.decisions.length} {m.decisions.length === 1 ? 'decision' : 'decisions'},{' '}
-                      {m.actionItems.length} action items ({m.openActions} open, {m.actionItems.filter((a) => a.issueId).length} on the issue list)
+                      {m.actionItems.length} action items ({m.openActions} open, {m.actionItems.filter((a) => a.issueId).length} on the task list)
                     </div>
                   </div>
                   <ChevronRight className="size-4 text-muted-foreground" aria-hidden />

@@ -98,10 +98,10 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
   return (
     <div className="grid gap-6">
       <Link
-        to={inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${projectRefOf(issue.projectId)}/issues`}
+        to={inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${projectRefOf(issue.projectId)}/tasks`}
         className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline"
       >
-        <ArrowLeft className="size-4" /> All issues on this project
+        <ArrowLeft className="size-4" /> All tasks on this project
       </Link>
 
       {viewOnly && <ViewOnlyNote />}
@@ -167,7 +167,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
   )
 }
 
-/** /projects/:projectId/issues/:issueId */
+/** /projects/:projectId/tasks/:issueId */
 export function IssueDetailPage() {
   const { issueId } = useParams()
   const projectId = useProjectId()
@@ -188,10 +188,10 @@ export function IssueDetailPage() {
     return (
       <Card className="rounded-3xl border-dashed">
         <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-          <h2 className="font-display text-lg font-bold">Issue not found</h2>
+          <h2 className="font-display text-lg font-bold">Task not found</h2>
           <p className="max-w-sm text-sm text-muted-foreground">It may have been moved to another project, or the link is wrong.</p>
           <Button variant="outline" asChild>
-            <Link to={base ? `${base}?project=${projectId}` : `/projects/${projectRefOf(projectId)}/issues`}>Back to issues</Link>
+            <Link to={base ? `${base}?project=${projectId}` : `/projects/${projectRefOf(projectId)}/tasks`}>Back to tasks</Link>
           </Button>
         </CardContent>
       </Card>

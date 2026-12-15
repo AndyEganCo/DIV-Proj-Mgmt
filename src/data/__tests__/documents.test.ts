@@ -56,7 +56,7 @@ describe('documents api', () => {
     expect(cos.filter((c) => c.d365).every((c) => c.d365!.d365Number.endsWith(c.number))).toBe(true)
   })
 
-  it('returns revisions newest first with transmittals and linked issues', async () => {
+  it('returns revisions newest first with transmittals and linked tasks', async () => {
     const doc = (await listDocuments('p-p-1042')).find((d) => d.type === 'Drawing Set')!
     const detail = (await getDocument(doc.id))!
     expect(detail.revisions.map((r) => r.label)).toEqual(['IFC Rev 2', 'IFC Rev 1', 'DI'])
@@ -79,7 +79,7 @@ describe('documents api', () => {
     await expect(compareBom('d-p-1042-bom-a', 'd-p-1042-dwg-2')).rejects.toThrow()
   })
 
-  it('resolves a revision reference for issue links', async () => {
+  it('resolves a revision reference for task links', async () => {
     const ref = (await getRevisionRef('d-p-1042-dwg-1'))!
     expect(ref).toMatchObject({ revisionLabel: 'IFC Rev 1', revisionStatus: 'superseded', documentId: 'd-p-1042-dwg' })
     expect(ref.link).toBe('/projects/p-p-1042/documents/d-p-1042-dwg?rev=d-p-1042-dwg-1')
