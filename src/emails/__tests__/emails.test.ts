@@ -56,6 +56,8 @@ describe('Supabase auth templates', () => {
     expect(byFile['email-change.html']).toContain('{{ .NewEmail }}')
     expect(byFile['reauthentication.html']).toContain('{{ .Token }}')
     expect(byFile['reauthentication.html']).not.toContain('token_hash')
+    expect(byFile['reset-password.html']).toContain('/auth/confirm?token_hash={{ .TokenHash }}&amp;type=recovery"')
+    expect(byFile['reset-password.html']).toContain('{{ .Token }}')
   })
 })
 

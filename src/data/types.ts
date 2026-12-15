@@ -315,6 +315,8 @@ export type NotificationEvent =
   | 'portal.invited'
   | 'portal.inviteAccepted'
   | 'portal.inviteRequested'
+  | 'feature.status'
+  | 'feature.commented'
   | 'portal.message'
   | 'portal.serviceRequested'
   | 'project.converted'
@@ -935,6 +937,14 @@ export type KeyRole = 'leadership' | 'techOps' | 'accountExec' | 'pm' | 'coordin
 export type MilestoneState = 'Complete' | 'In progress' | 'Behind' | 'Not started'
 export type PaymentStatus = 'Paid' | 'Invoiced' | 'Partly paid' | 'Not invoiced'
 
+/** A key date row the PM types on the report */
+export interface ReportMilestone {
+  name: string
+  start: ISODate
+  target: ISODate
+  percentComplete: number
+}
+
 /** The generated sections of a status report, frozen when it is published. */
 export interface StatusReportSnapshot {
   asOf: ISODate
@@ -975,6 +985,16 @@ export interface StatusReport {
   narrative: StatusNarrative
   /** Set on publish. A draft always shows live project data. */
   snapshot: StatusReportSnapshot | null
+  /**
+   * Client phase (0 to 4) the PM picked for the journey strip. Missing: from the project stage.
+   * The beta has no D365 stage yet, so the PM sets it here.
+   */
+  phaseIndex?: number
+  /**
+   * Key dates the PM keeps on the report itself, for a project with no project schedule (the
+   * beta). Each new report carries them over. Missing or empty: the project schedule.
+   */
+  schedule?: ReportMilestone[]
   createdById: Id
   createdAt: ISODateTime
   updatedAt: ISODateTime
@@ -1678,6 +1698,10 @@ export interface DemoDatabase {
   /** Deleted issues, with what hung off them, until restored or deleted for good (demo store; the beta keeps them in Supabase) */
   deletedIssues: DeletedIssue[]
   notifications: Notification[]
+  /** Feature requests board (demo store; the beta keeps them in Supabase, outside the store sync) */
+  featureRequests: FeatureRequest[]
+  featureVotes: FeatureVote[]
+  featureComments: FeatureComment[]
   outbox: OutboxMessage[]
   notificationPrefs: NotificationPref[]
   sprints: Sprint[]
@@ -2231,4 +2255,40 @@ export interface PortalResource {
   /** When it was shared. null means it comes at training. */
   sharedAt: ISODate | null
   description: string
+}
+
+// ---------------------------------------------------------------- feature requests
+export type FeatureRequestStatus = 'open' | 'planned' | 'in_progress' | 'done' | 'declined'
+
+/** An idea for Project Hub that staff vote up or down. Score is ups minus downs. */
+export interface FeatureRequest {
+  id: Id
+  authorId: Id | null
+  title: string
+  body: string
+  status: FeatureRequestStatus
+  statusNote: string | null
+  statusBy: Id | null
+  statusAt: string | null
+  ups: number
+  downs: number
+  score: number
+  commentCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** One person's vote on a request: 1 up, -1 down. One per person per request. */
+export interface FeatureVote {
+  requestId: Id
+  userId: Id
+  value: 1 | -1
+}
+
+export interface FeatureComment {
+  id: Id
+  requestId: Id
+  authorId: Id | null
+  body: string
+  createdAt: string
 }

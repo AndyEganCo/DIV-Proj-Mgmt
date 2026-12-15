@@ -40,6 +40,8 @@ export const FEATURES = {
   search: { label: 'Global search', beta: false },
   emailSettings: { label: 'Email notification settings', beta: true },
   profile: { label: 'Profile page', beta: true },
+  // Staff only (RLS: private.is_staff); one vote per person; admins set status
+  featureRequests: { label: 'Feature requests board', beta: true },
   calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
   portal: { label: 'Client portal', beta: false },
   tour: { label: 'Guided demo tour', beta: false },
@@ -60,7 +62,8 @@ export const FEATURES = {
   equipment: { label: 'Equipment (D365 IR)', beta: false, microsoft: true },
   changeOrders: { label: 'Change orders', beta: false },
   budget: { label: 'Budget', beta: false, microsoft: true },
-  statusReports: { label: 'Status report', beta: false },
+  // Weekly report on real data (public.status_reports). Financials stay off until D365 is reached.
+  statusReports: { label: 'Status report', beta: true },
   risks: { label: 'Risks', beta: false },
   labels: { label: 'QR labels', beta: false },
   closeout: { label: 'Closeout', beta: false },

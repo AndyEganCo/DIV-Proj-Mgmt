@@ -11,12 +11,21 @@ import {
   clearCloudError,
   cloudConfigured,
   confirmEmailLink,
+  changeMyPassword,
+  cloudSignOut,
   getCloudState,
+  isSettingPassword,
+  markSettingPassword,
+  PASSWORD_MIN,
+  passwordProblem,
   readConfirmLink,
+  sendPasswordSetupLink,
   sendSignInLink,
   signInWithPassword,
   startCloud,
   subscribeCloud,
+  subscribeSettingPassword,
+  verifyPasswordSetupCode,
   verifySignInCode,
   type ConfirmType,
 } from '@/data/api'
@@ -41,10 +50,13 @@ function Gate({ children }: { children: ReactNode }) {
     }
   }, [state.status, state.error])
   const [confirmLink] = useState(() => readConfirmLink(window.location.href))
-  if (state.status === 'ready') return <>{children}</>
+  const settingPassword = useSyncExternalStore(subscribeSettingPassword, isSettingPassword)
+  if (state.status === 'ready' && !settingPassword) return <>{children}</>
   return (
     <Shell>
-      {state.status === 'signed-out' && confirmLink ? (
+      {settingPassword && state.status !== 'signed-out' ? (
+        <SetNewPassword email={state.email ?? ''} />
+      ) : state.status === 'signed-out' && confirmLink ? (
         <ConfirmLink {...confirmLink} />
       ) : state.status === 'signed-out' ? (
         <SignInForm />
@@ -88,12 +100,14 @@ export function SignInForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
+  const [resetting, setResetting] = useState(false)
   const signIn = useMutation({ mutationFn: () => signInWithPassword(email, password) })
   const send = useMutation({
     mutationFn: () => sendSignInLink(email),
     onSuccess: () => setSentTo(email.trim().toLowerCase()),
   })
   if (sentTo) return <CheckEmail email={sentTo} onBack={() => setSentTo(null)} />
+  if (resetting) return <ResetPasswordForm initialEmail={email} onBack={() => setResetting(false)} />
   const error = signIn.error ?? send.error
   return (
     <form
@@ -106,7 +120,7 @@ export function SignInForm() {
     >
       <div>
         <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Use your work email and the password your admin gave you. Ask your admin if you need access.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Use your work email and your Project Hub password. Ask your admin if you need access.</p>
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-email`} className="text-sm font-medium">
@@ -125,9 +139,14 @@ export function SignInForm() {
         />
       </div>
       <div className="grid gap-1.5">
-        <label htmlFor={`${id}-password`} className="text-sm font-medium">
-          Password
-        </label>
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor={`${id}-password`} className="text-sm font-medium">
+            Password
+          </label>
+          <button type="button" className="text-sm text-div-blue-deep hover:underline dark:text-div-blue" onClick={() => setResetting(true)}>
+            Set or reset password
+          </button>
+        </div>
         <PasswordInput
           id={`${id}-password`}
           autoComplete="current-password"
@@ -167,8 +186,9 @@ const outlineOnDark = 'w-fit'
 
 const CONFIRM_COPY: Record<ConfirmType, { title: string; body: string; action: string }> = {
   email: { title: 'Sign in to Project Hub', body: 'Press the button to finish signing in on this device.', action: 'Sign in' },
-  invite: { title: 'Accept your invite', body: 'Press the button to accept your invite and sign in. There is no password to set.', action: 'Accept invite' },
+  invite: { title: 'Accept your invite', body: 'Press the button to accept your invite and sign in. You can set a password after.', action: 'Accept invite' },
   email_change: { title: 'Confirm your new email', body: 'Press the button to confirm your new sign in email address.', action: 'Confirm email' },
+  recovery: { title: 'Set your password', body: 'Press the button to continue. You choose your new password on the next screen.', action: 'Continue' },
 }
 
 /**
@@ -208,16 +228,18 @@ export function ConfirmLink({ tokenHash, type }: { tokenHash: string; type: Conf
 }
 
 /** After the email is sent: open the link, or type the code (handy when the email is on a phone). */
-export function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
+export function CheckEmail({ email, onBack, kind = 'sign-in' }: { email: string; onBack: () => void; kind?: 'sign-in' | 'password' }) {
   const id = useId()
   const [code, setCode] = useState('')
-  const verify = useMutation({ mutationFn: () => verifySignInCode(email, code) })
+  const verify = useMutation({ mutationFn: () => (kind === 'password' ? verifyPasswordSetupCode(email, code) : verifySignInCode(email, code)) })
   return (
     <div className="grid gap-4">
       <div>
         <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Check your email</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          If {email} has access, a sign in email is on its way. Press the button in it, or enter its code here. Both work once and expire within the hour.
+          {kind === 'password'
+            ? `If ${email} has access, an email to set your password is on its way. Press the button in it, or enter its code here. Both work once and expire within the hour.`
+            : `If ${email} has access, a sign in email is on its way. Press the button in it, or enter its code here. Both work once and expire within the hour.`}
         </p>
       </div>
       <form
@@ -249,7 +271,7 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" className="w-fit" disabled={verify.isPending || verify.isSuccess || !code.trim()}>
-            Sign in with code
+            {kind === 'password' ? 'Continue with code' : 'Sign in with code'}
           </Button>
           <Button type="button" variant="outline" className={outlineOnDark} onClick={onBack}>
             Use another address
@@ -257,5 +279,124 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
         </div>
       </form>
     </div>
+  )
+}
+
+/** Asks for the email to send a set password link to. The same for a first password and a forgotten one. */
+export function ResetPasswordForm({ initialEmail = '', onBack }: { initialEmail?: string; onBack: () => void }) {
+  const id = useId()
+  const [email, setEmail] = useState(initialEmail)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const send = useMutation({
+    mutationFn: () => sendPasswordSetupLink(email),
+    onSuccess: () => setSentTo(email.trim().toLowerCase()),
+  })
+  if (sentTo) return <CheckEmail kind="password" email={sentTo} onBack={() => setSentTo(null)} />
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        send.mutate()
+      }}
+    >
+      <div>
+        <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Set or reset your password</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          First time here, or forgot your password? Enter your work email. If it has access, we email you a link and code to set a new password.
+        </p>
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-email`} className="text-sm font-medium">
+          Email
+        </label>
+        <Input
+          id={`${id}-email`}
+          type="email"
+          autoComplete="username"
+          inputMode="email"
+          required
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@onediversified.com"
+        />
+      </div>
+      {send.error && (
+        <p role="alert" className="text-sm text-div-red">
+          {send.error.message}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="w-fit" disabled={send.isPending || !email.trim()}>
+          {send.isPending && <Spinner />}
+          Email me a link
+        </Button>
+        <Button type="button" variant="outline" className={outlineOnDark} onClick={onBack}>
+          Back to sign in
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** After a set password link or code: the person is signed in and picks a password before the app opens. */
+export function SetNewPassword({ email }: { email: string }) {
+  const id = useId()
+  const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const save = useMutation({
+    mutationFn: () => changeMyPassword(password),
+    onSuccess: () => {
+      toast.success('Password set. Use it next time you sign in.')
+      markSettingPassword(false)
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : 'Could not save the password'),
+  })
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const problem = password !== again ? 'The two passwords do not match.' : passwordProblem(password, email)
+        setError(problem)
+        if (!problem) save.mutate()
+      }}
+    >
+      <div>
+        <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Choose a password</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {email ? `For ${email}. ` : ''}At least {PASSWORD_MIN} characters, with lowercase and uppercase letters, a number and a symbol.
+        </p>
+      </div>
+      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-new`} className="text-sm font-medium">
+          New password
+        </label>
+        <PasswordInput id={`${id}-new`} autoComplete="new-password" maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-again`} className="text-sm font-medium">
+          Type it again
+        </label>
+        <PasswordInput id={`${id}-again`} autoComplete="new-password" maxLength={72} value={again} onChange={(e) => setAgain(e.target.value)} required />
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-div-red">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="w-fit" disabled={save.isPending || save.isSuccess}>
+          {save.isPending && <Spinner />}
+          Save password
+        </Button>
+        <Button type="button" variant="outline" className={outlineOnDark} disabled={save.isPending} onClick={() => void cloudSignOut()}>
+          Cancel and sign out
+        </Button>
+      </div>
+    </form>
   )
 }

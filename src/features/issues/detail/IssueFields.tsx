@@ -154,11 +154,13 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
                 <Switch checked={issue.meetingAgenda} onCheckedChange={(meetingAgenda) => patch({ meetingAgenda })} />
               </label>
             )}
-            {featureOn('portal') && (
+            {(featureOn('portal') || featureOn('statusReports')) && (
               <label className="flex items-center justify-between gap-3 text-sm font-medium">
                 <span>
                   Client visible
-                  <span className="block text-xs font-normal text-muted-foreground">The owner and GC can see this issue</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {featureOn('portal') ? 'The owner and GC can see this issue' : 'Lists it under action items on the client status report'}
+                  </span>
                 </span>
                 <Switch checked={issue.clientVisible} onCheckedChange={(clientVisible) => patch({ clientVisible })} />
               </label>
