@@ -575,7 +575,7 @@ describe('editing on the timeline', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('edits and removes a task from the side sheet', async () => {
+  it('edits and removes a task from the open task', async () => {
     const { user, row } = await openFor('Jordan Pike')
     const target = pastTask()
     await user.click(barFor(row, target))

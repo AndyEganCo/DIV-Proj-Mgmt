@@ -288,11 +288,11 @@ export function DocumentPreviewPanel({ file, isLoading, title = 'Preview', class
   )
 }
 
-/** Wide drawer with the viewer, opened from a thumbnail or the Expand button. */
+/** Wide centered modal with the viewer, opened from a thumbnail or the Expand button. */
 export function DocumentPreviewSheet({ file, open, onOpenChange, title, description }: { file: PreviewFile | null | undefined; open: boolean; onOpenChange: (open: boolean) => void; title?: string; description?: string }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-3xl lg:max-w-5xl">
+      <SheetContent className="w-full gap-0 overflow-hidden sm:h-[90dvh] sm:max-w-3xl lg:max-w-5xl">
         <SheetHeader className="border-b pr-12">
           <SheetTitle className="truncate font-display">{title ?? file?.name ?? 'Preview'}</SheetTitle>
           <SheetDescription className="truncate">{description ?? file?.path ?? 'SharePoint file'}</SheetDescription>
