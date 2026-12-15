@@ -1,7 +1,7 @@
 import { featureOn } from '@/app/features'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,11 +10,23 @@ import { Label } from '@/components/ui/label'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { addProjectMember, PROJECT_ROLES, removeProjectMember, setProjectMemberRole, suggestProjectRole, syncTeamFromD365, type ProjectSummary } from '@/data/api'
-import type { ProjectRole } from '@/data/types'
+import type { ProjectRole, User } from '@/data/types'
 import { useAdminAction, useAllProjects, useTeam, useUsers } from './hooks'
 import { SyncNote } from './SyncNote'
 
 const roleOrder = (r: ProjectRole) => PROJECT_ROLES.findIndex((x) => x.role === r)
+
+/**
+ * On the beta, clients and contractors come in only through Invite on the project's Client portal
+ * tab (portal_members). A team role of Client gives an outside person nothing, so the team picker
+ * offers Diversified people and staff roles only. The demo keeps its old team roles.
+ */
+const outsideByInvite = () => featureOn('outsidePortal') && !featureOn('portal')
+const OUTSIDE_ROLES: ProjectRole[] = ['client', 'contractor']
+const isStaffUser = (u: User) => u.appRole === 'admin' || /@onediversified\.com$/i.test(u.email ?? '')
+/** Roles to offer, keeping the one a person already has so the picker still shows it */
+const roleChoices = (current?: ProjectRole) =>
+  outsideByInvite() ? PROJECT_ROLES.filter((r) => !OUTSIDE_ROLES.includes(r.role) || r.role === current) : PROJECT_ROLES
 
 export function ProjectsTab() {
   const { data: projects = [], isLoading } = useAllProjects()
@@ -51,7 +63,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
   const remove = useAdminAction(removeProjectMember, () => 'Removed from the team')
 
   const sorted = [...team].sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.user.name.localeCompare(b.user.name))
-  const available = users.filter((u) => !u.deactivated && !team.some((m) => m.userId === u.id))
+  const available = users.filter((u) => !u.deactivated && !team.some((m) => m.userId === u.id) && (!outsideByInvite() || isStaffUser(u)))
 
   return (
     <Card className="gap-4 overflow-hidden rounded-3xl pt-0">
@@ -95,7 +107,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
                     onChange={(e) => setMemberRole.mutate([project.id, m.userId, e.target.value as ProjectRole])}
                     className="w-36"
                   >
-                    {PROJECT_ROLES.map((r) => (
+                    {roleChoices(m.role).map((r) => (
                       <SearchSelectOption key={r.role} value={r.role}>
                         {r.label}
                       </SearchSelectOption>
@@ -145,7 +157,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
           <div className="grid gap-1.5">
             <Label htmlFor="add-role">Role</Label>
             <SearchSelect id="add-role" value={role} onChange={(e) => setRole(e.target.value as ProjectRole)} className="w-full sm:w-36">
-              {PROJECT_ROLES.map((r) => (
+              {roleChoices().map((r) => (
                 <SearchSelectOption key={r.role} value={r.role}>
                   {r.label}
                 </SearchSelectOption>
@@ -156,6 +168,15 @@ function TeamCard({ project }: { project: ProjectSummary }) {
             <UserPlus /> Add to team
           </Button>
         </form>
+        {outsideByInvite() && (
+          <p className="text-xs text-muted-foreground">
+            Clients and contractors are not added here. Invite them from the project's{' '}
+            <Link to={`/projects/${project.id}/client`} className="font-medium text-div-blue-deep underline-offset-2 hover:underline dark:text-div-blue">
+              Client portal tab
+            </Link>
+            , so they see only what you share.
+          </p>
+        )}
       </CardContent>
     </Card>
   )

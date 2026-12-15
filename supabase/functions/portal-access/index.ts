@@ -5,10 +5,11 @@
 // leads). The function asks the database with the caller's own token (public.portal_can_manage),
 // so row level security rules decide, not this code. The service role key stays on the server.
 //
-// While the beta is in testing (Andy, Dec 14: no email from beta to anyone but approved test
-// addresses), invites go only to addresses listed in the secret OUTSIDE_EMAIL_ALLOWLIST (comma
-// separated). With no list, nobody can be invited. The invite email has no sign in link or code:
-// the person opens the hub and asks for a one time code for their own address.
+// A staff member pressing Invite is the approval (Andy, Dec 15: no list to keep per client). The
+// invite email goes only to the address that staff member typed, never to anyone else, and each
+// staff member may invite at most INVITES_PER_DAY new people a day and resend an invite at most
+// once every RESEND_GAP_MINUTES. The invite email has no sign in link or code: the person opens
+// the hub and asks for a one time code for their own address.
 //
 // Deployed with verify_jwt off: the gateway check would block the browser's CORS preflight, and
 // the function verifies the token itself with the Auth server before doing anything.
@@ -37,13 +38,8 @@ function isStaffEmail(email: string): boolean {
   const domain = (email.split('@').pop() ?? '').toLowerCase()
   return domain === 'onediversified.com' || domain.endsWith('.onediversified.com')
 }
-const allowlist = () =>
-  new Set(
-    (Deno.env.get('OUTSIDE_EMAIL_ALLOWLIST') ?? '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean),
-  )
+const INVITES_PER_DAY = 25
+const RESEND_GAP_MINUTES = 10
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
@@ -92,7 +88,7 @@ Deno.serve(async (req) => {
 
   async function sendInvite(email: string, audience: 'client' | 'contractor', note: string): Promise<boolean> {
     const key = Deno.env.get('RESEND_API_KEY')
-    if (!key || !allowlist().has(email)) return false
+    if (!key) return false
     const e = portalInviteEmail({
       inviter,
       projectLabel,
@@ -137,11 +133,18 @@ Deno.serve(async (req) => {
     if (!AUDIENCES.has(audience)) return reply(400, { error: 'Pick client or contractor' })
     if (!name) return reply(400, { error: 'Enter their name' })
     if (!company) return reply(400, { error: 'Enter their company' })
-    if (!allowlist().has(email)) {
-      return reply(403, {
-        error: 'While the beta is in testing, invites go only to approved test addresses. Ask Andy to approve this one.',
+    // At most INVITES_PER_DAY new people a day per staff member, so a stolen session cannot mail
+    // a long list of addresses
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { count: recent } = await admin
+      .from('portal_members')
+      .select('id', { count: 'exact', head: true })
+      .eq('created_by', callerId)
+      .gte('created_at', since)
+    if ((recent ?? 0) >= INVITES_PER_DAY)
+      return reply(429, {
+        error: `You have invited ${INVITES_PER_DAY} people today. Try again tomorrow, or ask an admin.`,
       })
-    }
 
     let userId: string
     const { data: existing } = await admin.from('profiles').select('id, app_role, data').eq('email', email).maybeSingle()
@@ -208,9 +211,11 @@ Deno.serve(async (req) => {
     if (!had) return reply(404, { error: 'This person has no access to the project' })
     const { data: person } = await admin.from('profiles').select('email').eq('id', userId).single()
     const email = String(person?.email ?? '')
-    if (!allowlist().has(email))
-      return reply(403, {
-        error: 'While the beta is in testing, invites go only to approved test addresses. Ask Andy to approve this one.',
+    if (!email) return reply(404, { error: 'This person has no email address' })
+    const last = Date.parse(String(had.data?.lastEmailAt ?? ''))
+    if (Number.isFinite(last) && Date.now() - last < RESEND_GAP_MINUTES * 60 * 1000)
+      return reply(429, {
+        error: `The invite went out a few minutes ago. You can send it again after ${RESEND_GAP_MINUTES} minutes.`,
       })
     const emailed = await sendInvite(email, had.audience, '')
     if (!emailed)
