@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient, Providers } from '@/app/providers'
-import { routes } from '@/app/router'
+import { routes, screensLoaded } from '@/app/router'
 import { signInAs } from '@/data/api'
 import { resetDemo, write } from '@/data/store'
 import { now, todayISO } from '@/lib/dates'
@@ -28,6 +28,7 @@ export async function renderApp(path = '/', userId: string | null = 'u-marcus-be
       }),
     )
   if (userId) await signInAs(userId)
+  await screensLoaded()
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(
     <Providers client={makeQueryClient()}>

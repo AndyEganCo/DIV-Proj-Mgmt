@@ -7,8 +7,6 @@ import { renderApp } from '@/test/render'
 import { DAY_PX } from '../layout'
 import { patchLabel } from '../hooks'
 import { clearUndoHistory, recordUndo, redoLast, undoLast, undoStep, UNDO_LIMIT } from '../undoHistory'
-// The page loads on first open in the app: load it up front so the test does not wait on it
-import '../SchedulePage'
 
 const TIMELINE = 'Team schedule timeline'
 
@@ -89,7 +87,7 @@ describe('undo and redo at the top of the team schedule', () => {
 
   it('undoes and redoes a moved bar, by button and by keyboard', { timeout: 20000 }, async () => {
     await renderApp('/schedule', 'u-dana-whitfield')
-    await screen.findByRole('region', { name: TIMELINE }, { timeout: 5000 })
+    await screen.findByRole('region', { name: TIMELINE })
     expect(screen.getByRole('button', { name: 'Nothing to undo' })).toBeDisabled()
 
     const task = { ...read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.end < todayISO())! }
@@ -121,7 +119,7 @@ describe('undo and redo at the top of the team schedule', () => {
 
   it('leaves Ctrl Z alone while typing in a field', async () => {
     await renderApp('/schedule', 'u-dana-whitfield')
-    await screen.findByRole('region', { name: TIMELINE }, { timeout: 5000 })
+    await screen.findByRole('region', { name: TIMELINE })
     let undone = false
     recordUndo(
       'test',
