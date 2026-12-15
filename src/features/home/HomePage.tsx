@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
+import { PageOutline } from '@/components/PageOutline'
 import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { featureOn } from '@/app/features'
@@ -36,7 +37,13 @@ const matches = (i: MyIssue, s: Segment) => (s === 'pastDue' ? (i.pastDueDays ??
  */
 export function HomePage() {
   const { data: work, isLoading } = useMyWork()
-  if (isLoading || !work) return <PageHeader title="My work" />
+  if (isLoading || !work)
+    return (
+      <div>
+        <PageHeader title="My work" />
+        <PageOutline header={false} />
+      </div>
+    )
   return <MyWorkView work={work} />
 }
 

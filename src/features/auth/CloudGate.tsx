@@ -6,7 +6,9 @@ import { BetaBadge } from '@/components/BetaBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/PasswordInput'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { PageOutline } from '@/components/PageOutline'
 import {
   clearCloudError,
   cloudConfigured,
@@ -32,9 +34,10 @@ import {
 import { OutsideApp } from '@/features/portal/outside/OutsideApp'
 
 /**
- * On the beta with Supabase, nothing of the app renders until the person has signed in with an
- * email link and their projects have loaded. Everywhere else (demo, tests, local beta) it is a
- * plain pass through.
+ * On the beta with Supabase, the app renders as soon as the signed in person is known; each page
+ * then fills in behind its own placeholders while the projects load. Before that (a fraction of a
+ * second) the page outline shows, never a full page loading message. Everywhere else (demo,
+ * tests, local beta) it is a plain pass through.
  */
 export function CloudGate({ children }: { children: ReactNode }) {
   if (!cloudConfigured()) return <>{children}</>
@@ -55,6 +58,7 @@ function Gate({ children }: { children: ReactNode }) {
   // People outside Diversified get only the portal, never the staff app
   if (state.status === 'ready' && state.outside && !settingPassword) return <OutsideApp />
   if (state.status === 'ready' && !settingPassword) return <>{children}</>
+  if ((state.status === 'starting' || state.status === 'loading') && !settingPassword) return <AppOutline />
   return (
     <Shell>
       {settingPassword && state.status !== 'signed-out' ? (
@@ -75,10 +79,29 @@ function Gate({ children }: { children: ReactNode }) {
         </div>
       ) : (
         <div className="flex items-center gap-3 text-muted-foreground" role="status">
-          <Spinner /> Loading your projects
+          <Skeleton className="h-4 w-40" />
         </div>
       )}
     </Shell>
+  )
+}
+
+/** The top bar and a page outline, shown for the moment before the signed in person is known. */
+export function AppOutline() {
+  return (
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="bg-sidebar flex h-14 shrink-0 items-center gap-2 px-4 text-white md:px-6">
+        <DivLogo product="Project Hub" className="max-sm:hidden" />
+        <span className="flex items-center gap-2 sm:hidden">
+          <DivMark className="size-7" />
+          <span className="font-display text-sm font-bold whitespace-nowrap">Project Hub</span>
+        </span>
+        <BetaBadge />
+      </header>
+      <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 md:px-8 md:py-8">
+        <PageOutline />
+      </main>
+    </div>
   )
 }
 
