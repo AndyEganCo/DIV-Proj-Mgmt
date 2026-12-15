@@ -88,16 +88,21 @@ export const CLOUD_TABLES: CloudTable[] = [
     feature: 'checklists',
     rebase: (local, server, sent) => rebaseChecklist(local as Checklist, server as Checklist, sent as Checklist),
   },
+  // Purchase orders, their items and shipments. Items and shipments take their PO and project on the server.
+  { key: 'purchaseOrders', table: 'purchase_orders', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'purchaseOrders' },
+  { key: 'poLines', table: 'po_lines', id: (r) => str(r, 'id'), feature: 'purchaseOrders' },
+  { key: 'shipments', table: 'shipments', id: (r) => str(r, 'id'), feature: 'purchaseOrders' },
   // Weekly meeting minutes. History about them takes its project from the row on the server.
   { key: 'minutes', table: 'meeting_minutes', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'meeting' },
-  // Issue history takes its project from the issue on the server. Status report history sends
-  // its project (the server keeps it on insert when there is no issue); the rest send none.
+  // Issue history takes its project from the issue on the server. Status report, PO and shipment
+  // history send their project (the server keeps it on insert when there is no issue, and takes
+  // the PO's or shipment's own project when that row still exists); the rest send none.
   {
     key: 'activity',
     table: 'activity',
     id: (r) => str(r, 'id'),
     appendOnly: true,
-    projectId: (r) => ((r as Rec).entity === 'statusReport' ? str(r, 'projectId') || null : null),
+    projectId: (r) => (['statusReport', 'purchaseOrder', 'shipment'].includes(str(r, 'entity')) ? str(r, 'projectId') || null : null),
   },
   // Weekly status reports. The server stamps the author and the publish, and freezes a published report.
   { key: 'statusReports', table: 'status_reports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },

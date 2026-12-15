@@ -25,7 +25,8 @@ export const PROJECT_TABS: ProjectTab[] = [
   { to: 'documents', feature: 'documents', label: 'Documents' },
   { to: 'generate', feature: 'generate', label: 'Generate' },
   { to: 'equipment', feature: 'equipment', label: 'Equipment' },
-  { to: 'shipping', feature: 'shipping', label: 'Shipping' },
+  { to: 'purchase-orders', feature: 'purchaseOrders', label: 'Purchase orders' },
+  { to: 'shipping', feature: ['shipping', 'purchaseOrders'], label: 'Shipping' },
   { to: 'change-orders', feature: 'changeOrders', label: 'Change orders' },
   { to: 'budget', feature: 'budget', label: 'Budget' },
   { to: 'status', feature: 'statusReports', label: 'Status report' },
@@ -58,12 +59,13 @@ export function splitProjectTabs(
   // Switched off features have no tab at all
   const tabs = PROJECT_TABS.filter((t) => (Array.isArray(t.feature) ? t.feature.some(on) : on(t.feature)))
   const keys = PRIMARY[focus].filter((k) => tabs.some((t) => t.to === k))
+  const pick = (ks: string[]) => ks.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
+  // A More menu holding up to four tabs only hides them (the beta, with few tabs on): show them
+  // inline, in a fixed order so tabs do not move as people switch between them
+  const rest = tabs.filter((t) => !keys.includes(t.to))
+  if (rest.length <= 4) return { primary: [...pick(keys), ...rest], more: [] }
   if (activeTo !== null && !keys.includes(activeTo) && tabs.some((t) => t.to === activeTo)) keys.push(activeTo)
-  const primary = keys.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
-  const more = tabs.filter((t) => !keys.includes(t.to))
-  // A More menu holding one or two tabs only hides them (the beta, with few tabs on): show them inline
-  if (more.length <= 2) return { primary: [...primary, ...more], more: [] }
-  return { primary, more }
+  return { primary: pick(keys), more: tabs.filter((t) => !keys.includes(t.to)) }
 }
 
 /** The tab a project path belongs to, for example /projects/p-1/rfis/r-2 gives 'rfis'. */
