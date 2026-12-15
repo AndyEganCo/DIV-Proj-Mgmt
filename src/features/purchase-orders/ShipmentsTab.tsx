@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -28,7 +29,7 @@ interface Row {
 
 /** /projects/:projectId/shipping on real data: every tracking number on the project's POs. */
 export function ShipmentsTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
   const { data: canEdit = false } = useCanEditProject(projectId)
   const [view, setView] = useState<View>('open')

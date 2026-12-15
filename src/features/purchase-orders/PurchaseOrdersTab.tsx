@@ -1,6 +1,7 @@
 import { Pencil, Plus, Search, Trash2, Truck } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -21,7 +22,7 @@ import { TrackingDialog } from './TrackingDialog'
 
 /** /projects/:projectId/purchase-orders: the project's POs, their items and tracking. */
 export function PurchaseOrdersTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
   const { data: canEdit = false } = useCanEditProject(projectId)
   const [params, setParams] = useSearchParams()
