@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PERSON_ROLE_LABEL, type ActivityItem, type KeyDate, type ProjectOverview } from '@/data/api'
 import type { IssueStatus } from '@/data/types'
 import { formatDate, now } from '@/lib/dates'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { AssistantCard } from '../assistant/AssistantCard'
 import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { DrawingProgressCard } from '../drawings/DrawingProgressCard'
@@ -405,7 +405,7 @@ function People({ data }: { data: ProjectOverview }) {
                     {c.portal && <span className="ml-1.5 rounded-md bg-div-plum/10 px-1.5 py-0.5 text-[11px] font-semibold text-div-plum">Portal</span>}
                   </div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {c.role}, {c.company}
+                    {joinParts([c.role, c.company])}
                   </div>
                 </div>
                 <ContactLinks name={c.name} email={c.email} phone={c.phone ?? undefined} />

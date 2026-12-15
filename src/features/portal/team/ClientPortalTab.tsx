@@ -21,7 +21,7 @@ import {
   type AccessInvite,
 } from '@/data/api'
 import type { PortalAudience } from '@/data/types'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { PersonChip } from '../components'
 import { MessageThread } from '../hub/MessagesTab'
 import { Section, shortDate, Tag } from '../hub/parts'
@@ -175,7 +175,7 @@ export function ClientPortalTab() {
                     <Tag tone={p.audience === 'client' ? 'info' : 'muted'}>{p.audience === 'client' ? 'Client' : 'Contractor'}</Tag>
                   </div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {p.title}, {p.email}
+                    {joinParts([p.title, p.email])}
                   </div>
                 </div>
                 {a.canManage && (
@@ -198,7 +198,7 @@ export function ClientPortalTab() {
                   <span className="text-xs text-muted-foreground">{i.audience === 'client' ? 'Client' : 'Contractor'}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {i.email}, {i.company}
+                  {joinParts([i.email, i.company])}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   {i.status === 'requested'
@@ -248,7 +248,7 @@ export function ClientPortalTab() {
                 {past.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-2 text-xs">
                     <Tag tone={STATUS[i.status].tone}>{STATUS[i.status].label}</Tag>
-                    {i.name}, {i.email}
+                    {joinParts([i.name, i.email])}
                     <span className="text-muted-foreground">{shortDate(i.acceptedAt ?? i.invitedAt)}</span>
                   </li>
                 ))}

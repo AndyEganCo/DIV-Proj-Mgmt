@@ -18,7 +18,7 @@ import type { CloseoutSignTarget, CloseoutStep, CloseoutView } from '@/data/api'
 import type { CloseoutPackageStatus, IssuePriority } from '@/data/types'
 import { useProjectTeam } from '@/features/risks/hooks'
 import { formatDate, todayISO } from '@/lib/dates'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import {
   useAddTraining,
   useCloseOut,
@@ -107,7 +107,7 @@ function SignDialog({ view, sign, onClose }: { view: CloseoutView; sign: SignMod
                 <SearchSelect id="co-signer" value={fromId || view.signers[0]?.id || ''} onChange={(e) => setFromId(e.target.value)}>
                   {view.signers.map((s) => (
                     <SearchSelectOption key={s.id} value={s.id}>
-                      {s.name}, {s.detail}
+                      {joinParts([s.name, s.detail])}
                     </SearchSelectOption>
                   ))}
                 </SearchSelect>

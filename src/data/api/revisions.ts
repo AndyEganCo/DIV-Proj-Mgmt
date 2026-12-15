@@ -4,6 +4,7 @@ import { diffBomLines, type BomDiff } from './documents'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
 import { projectRefOf } from '@/lib/projectRef'
+import { joinParts } from '@/lib/utils'
 
 // ---------- Labels ----------
 
@@ -189,7 +190,7 @@ function projectRecipients(db: DemoDatabase, projectId: Id): RevisionRecipient[]
   // Owner side contacts and the GC on the job get email transmittals
   const outside: RevisionRecipient[] = db.contacts
     .filter((c) => c.company === client?.name || c.company === 'BrightBuild Construction')
-    .map((c) => ({ id: c.id, kind: 'contact' as const, name: c.name, detail: `${c.role}, ${c.company}`, defaultSelected: false }))
+    .map((c) => ({ id: c.id, kind: 'contact' as const, name: c.name, detail: joinParts([c.role, c.company]), defaultSelected: false }))
   return [...team, ...outside]
 }
 

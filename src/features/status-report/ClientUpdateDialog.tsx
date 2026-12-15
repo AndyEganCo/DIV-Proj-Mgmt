@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { getClientUpdateDraft, sendClientUpdate, type ClientUpdateDraft } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { joinParts } from '@/lib/utils'
 
 /** Button plus dialog: the weekly client email, built from the latest published report */
 export function ClientUpdateButton({ projectId }: { projectId: string }) {
@@ -82,7 +83,7 @@ function Composer({ draft, onDone }: { draft: ClientUpdateDraft; onDone: () => v
                 <Checkbox checked={to.includes(c.id)} onCheckedChange={(v) => setTo(v ? [...to, c.id] : to.filter((x) => x !== c.id))} />
                 <span className="font-medium">{c.name}</span>
                 <span className="truncate text-muted-foreground">
-                  {c.role}, {c.email}
+                  {joinParts([c.role, c.email])}
                 </span>
               </label>
             ))}

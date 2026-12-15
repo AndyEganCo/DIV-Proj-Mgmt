@@ -9,6 +9,7 @@ import { addIssuePerson, PERSON_ROLE_LABELS, removeIssuePerson } from '@/data/ap
 import type { Contact, IssuePersonRole, User } from '@/data/types'
 import { useAction, type IssueDetailData } from './hooks'
 import { PersonAvatar } from './parts'
+import { joinParts } from '@/lib/utils'
 
 const ROLES: { role: IssuePersonRole; hint: string }[] = [
   { role: 'responsible', hint: 'Doing the work' },
@@ -144,7 +145,7 @@ export function IssuePeople({ detail, team, users, contacts }: { detail: IssueDe
                 <ul className="grid gap-2">
                   {here.map((p) => {
                     const person = find(p.personId)
-                    const sub = person && ('company' in person ? `${person.role}, ${person.company}` : person.title)
+                    const sub = person && ('company' in person ? joinParts([person.role, person.company]) : person.title)
                     return (
                       <li key={p.personId} className="group flex items-center gap-2.5">
                         <PersonAvatar person={person} />

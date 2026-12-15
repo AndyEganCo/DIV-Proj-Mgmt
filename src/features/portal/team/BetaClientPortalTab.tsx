@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { portalAccessStatus, portalInviteProblem, type PortalAccessPerson } from '@/data/api'
 import type { PortalAudience } from '@/data/types'
 import { formatDate } from '@/lib/dates'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { useIssueRows } from '@/features/issues/hooks'
 import { PersonChip } from '../components'
 import { MessageThreadView } from '../hub/MessagesTab'
@@ -106,7 +106,7 @@ function AccessRow({ projectId, person, canManage }: { projectId: string; person
           <Tag tone={status.tone}>{status.label}</Tag>
         </div>
         <div className="truncate text-xs text-muted-foreground">
-          {person.company} · {person.email}
+          {joinParts([person.company, person.email], ' · ')}
         </div>
         <div className="text-xs text-muted-foreground">
           Invited by {person.invitedBy} {formatDate(person.invitedAt.slice(0, 10), 'MMM d')}

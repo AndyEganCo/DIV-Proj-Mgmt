@@ -17,6 +17,7 @@ import { useAddSubmittalNote, useReturnSubmittal, useSubmitSubmittal, useSubmitt
 import { ActionBadge, AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, OrderRiskBadge, parseRefKey, PartySelect, refKey, SubmittalStatusBadge } from './parts'
 import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { projectRefOf } from '@/lib/projectRef'
+import { joinParts } from '@/lib/utils'
 
 type Mode = 'submit' | 'review' | 'note'
 
@@ -108,7 +109,7 @@ function Details({ detail }: { detail: SubmittalDetail }) {
           <Field label="Reviewer">
             {row.reviewer?.name}
             <span className="block text-xs text-muted-foreground">
-              {row.reviewer?.role}, {row.reviewer?.company}
+              {joinParts([row.reviewer?.role, row.reviewer?.company])}
             </span>
           </Field>
           <Field label="Prepared by">{detail.preparedBy?.name}</Field>

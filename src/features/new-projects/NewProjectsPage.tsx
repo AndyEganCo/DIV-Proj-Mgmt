@@ -23,7 +23,7 @@ import {
 } from '@/data/api'
 import { HANDOFF_ROLES, type HandoffRole, type Region } from '@/data/types'
 import { formatDate } from '@/lib/dates'
-import { cn } from '@/lib/utils'
+import { cn, joinParts } from '@/lib/utils'
 import { useConversions, useHandoffCandidates, useHandoffEdits, useMarkSeen } from './hooks'
 import { projectRefOf } from '@/lib/projectRef'
 
@@ -358,7 +358,7 @@ function TeamRow({ row, role, edits }: { row: ConversionRow; role: HandoffRole; 
           <SearchSelectOption value="">{open ? `Assign ${label}` : `Add ${label}`}</SearchSelectOption>
           {candidates.map((u) => (
             <SearchSelectOption key={u.id} value={u.id}>
-              {u.name}, {u.region}
+              {joinParts([u.name, u.region])}
             </SearchSelectOption>
           ))}
         </SearchSelect>

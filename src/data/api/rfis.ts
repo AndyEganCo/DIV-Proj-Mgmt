@@ -21,6 +21,7 @@ import {
   type PartyInfo,
 } from './workflow'
 import { projectRefOf } from '@/lib/projectRef'
+import { joinParts } from '@/lib/utils'
 
 /**
  * RFIs: Div asks the architect, engineer, GC or owner a question, the ball
@@ -535,7 +536,7 @@ export function buildRfiLog(db: DemoDatabase, projectId: Id, today = todayISO())
         'RFI #': row.number,
         Title: rfi.subject,
         'Question summary': rfi.question,
-        'Submitted To': row.assignedTo ? `${row.assignedTo.name}, ${row.assignedTo.company}` : '',
+        'Submitted To': row.assignedTo ? joinParts([row.assignedTo.name, row.assignedTo.company]) : '',
         'Submitted By': row.authorName ? `${row.authorName}, Diversified` : '',
         'Date Submitted': rfi.sentAt?.slice(0, 10) ?? null,
         'Response Needed By': rfi.dueDate,
