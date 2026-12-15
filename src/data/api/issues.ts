@@ -83,7 +83,8 @@ export async function createIssue(input: NewIssue): Promise<Issue> {
       startDate: nowIso.slice(0, 10),
       dueDate: null,
       nextStep: '',
-      ownerPmId: project.pmId,
+      // The person who makes the task owns it (Andy, Dec 15). Change it on the task page.
+      ownerPmId: me.id,
       assigneeId: null,
       meetingAgenda: false,
       clientVisible: false,

@@ -90,7 +90,7 @@ describe('daily jobs', () => {
     const run = await runDailyJobs(TODAY)
     expect(run.summary.pastDue).toBe(1)
     expect(noticesFor('u-jordan-pike', 'issue.pastDue')[0].title).toBe('HOWATLAN-0021142 T-0004 is 3 days past due')
-    expect(noticesFor('u-marcus-bell', 'issue.pastDue')[0].body).toContain('Marcus Bell is copied as owner PM')
+    expect(noticesFor('u-marcus-bell', 'issue.pastDue')[0].body).toContain('Marcus Bell is copied as the task owner')
     expect(read().outbox.some((m) => m.event === 'issue.pastDue' && m.to.includes('marcus.bell@onediversified.example'))).toBe(true)
   })
 

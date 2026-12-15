@@ -1,4 +1,4 @@
-import { addAttachment, AttachmentError, canRemoveAttachment, createIssue, DEMO_STORAGE_BUDGET, listAttachments, MAX_DATA_URL_LENGTH, removeAttachment, signInAs } from '../api'
+import { addAttachment, AttachmentError, canRemoveAttachment, createIssue, DEMO_STORAGE_BUDGET, listAttachments, MAX_DATA_URL_LENGTH, removeAttachment, signInAs, updateIssue } from '../api'
 import { read, resetDemo } from '../store'
 
 const tinyJpeg = 'data:image/jpeg;base64,' + 'A'.repeat(4000)
@@ -55,7 +55,8 @@ describe('attachments api', () => {
     }
   })
 
-  it('lets the uploader, the PM and admins remove a photo, nobody else', async () => {
+  it('lets the uploader, the task owner and admins remove a photo, nobody else', async () => {
+    await updateIssue(issueId, { ownerPmId: 'u-marcus-bell' })
     const photo = await addAttachment(issueId, { name: 'Rack.jpg', url: tinyJpeg })
     expect(canRemoveAttachment('u-wes-harlan', photo)).toBe(true)
     expect(canRemoveAttachment('u-marcus-bell', photo)).toBe(true)

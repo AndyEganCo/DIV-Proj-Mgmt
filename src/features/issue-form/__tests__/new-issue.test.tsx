@@ -34,7 +34,7 @@ describe('task form schema', () => {
 })
 
 describe('new task dialog', () => {
-  it('logs a task with a photo from inside a project and notifies the assignee and PM', async () => {
+  it('logs a task with a photo from inside a project and notifies the assignee', async () => {
     const user = userEvent.setup()
     await renderApp('/projects/p-p-1042/tasks', 'u-wes-harlan')
     await user.click(await screen.findByRole('button', { name: /new task/i }))
@@ -61,10 +61,10 @@ describe('new task dialog', () => {
 
     const db = read()
     const issue = db.issues.find((i) => i.title === 'Rack 2 rear door will not latch')!
-    expect(issue).toMatchObject({ projectId: 'p-p-1042', priority: 'High', assigneeId })
+    expect(issue).toMatchObject({ projectId: 'p-p-1042', priority: 'High', assigneeId, ownerPmId: 'u-wes-harlan' })
     expect(db.attachments.filter((a) => a.issueId === issue.id)).toHaveLength(1)
     const notified = db.notifications.filter((n) => n.link.endsWith(issue.id)).map((n) => n.userId)
-    expect(notified).toEqual(expect.arrayContaining([assigneeId, issue.ownerPmId]))
+    expect(notified).toContain(assigneeId)
     expect(db.outbox.some((o) => o.link.endsWith(issue.id) && o.event === 'issue.created')).toBe(true)
   })
 

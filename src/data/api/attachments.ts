@@ -142,7 +142,7 @@ async function addCloudPhoto(issueId: Id, input: NewAttachment): Promise<Attachm
   })
 }
 
-/** Uploader, owner PM or an admin may remove a photo. */
+/** Uploader, task owner or an admin may remove a photo. */
 export function canRemoveAttachment(userId: Id, attachment: Attachment): boolean {
   const db = read()
   if (attachment.uploadedById === userId) return true

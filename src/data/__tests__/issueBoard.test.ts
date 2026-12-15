@@ -62,7 +62,7 @@ describe('moveIssueOnBoard', () => {
 
   it('does not let someone who is not the owner PM reopen from the board', async () => {
     await signInAs('u-wes-harlan')
-    await expect(moveIssueOnBoard('i-p-1042-7', 'status', 'Not Started')).rejects.toThrow('Only the owner PM or an admin can reopen')
+    await expect(moveIssueOnBoard('i-p-1042-7', 'status', 'Not Started')).rejects.toThrow('Only the task owner or an admin can reopen')
   })
 
   it('reassigns within the project team, and refuses people who are not on it', async () => {

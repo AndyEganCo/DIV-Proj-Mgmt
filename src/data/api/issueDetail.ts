@@ -50,7 +50,7 @@ export async function closeIssue(issueId: Id, status: Extract<IssueStatus, 'Comp
   if (!issue) throw new Error('Task not found')
   if (isClosed(issue.status)) throw new Error('Task is already closed')
   if (!canCloseIssue(me, issue, status, db.issuePeople)) {
-    throw new Error(status === 'Cancelled' ? 'Only the owner PM or an admin can cancel a task' : 'You are not working this task')
+    throw new Error(status === 'Cancelled' ? 'Only the task owner or an admin can cancel a task' : 'You are not working this task')
   }
   const text = note.trim()
   if (!text) throw new Error('Add a short note to close the task')
@@ -66,7 +66,7 @@ export async function reopenIssue(issueId: Id, status: IssueStatus = 'In Progres
   if (!issue) throw new Error('Task not found')
   if (!isClosed(issue.status)) throw new Error('Task is not closed')
   if (isClosed(status)) throw new Error('Pick an open status')
-  if (!canReopenIssue(me, issue)) throw new Error('Only the owner PM or an admin can reopen a task')
+  if (!canReopenIssue(me, issue)) throw new Error('Only the task owner or an admin can reopen a task')
   const text = note.trim()
   if (text) write((d) => addSystemComment(d, d.issues.find((i) => i.id === issueId)!, me.id, `Reopened: ${text}`))
   return updateIssue(issueId, { status })
@@ -175,7 +175,7 @@ export const FIELD_LABELS: Record<string, string> = {
   dueDate: 'Due date',
   startDate: 'Start date',
   assigneeId: 'Assignee',
-  ownerPmId: 'Owner PM',
+  ownerPmId: 'Owner',
   title: 'Title',
   description: 'Description',
   nextStep: 'Next step',
