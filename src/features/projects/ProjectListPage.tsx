@@ -10,7 +10,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { isAdmin, type ProjectSummary } from '@/data/api'
 import { cn } from '@/lib/utils'
-import { useStoredState } from '@/features/schedule/useStoredState'
 import { AddProjectButton } from './AddProjectDialog'
 import { useProjects } from './hooks'
 import { ImportProjectsButton } from './ImportProjectsDialog'
@@ -85,7 +84,8 @@ const SCOPES: { key: Scope; label: string }[] = [
 export function ProjectListPage() {
   const { data: all, isLoading } = useProjects()
   const { data: mine, isLoading: mineLoading } = useProjects(true)
-  const [scope, setScope] = useStoredState<Scope>('div.projects.scope', 'mine')
+  // Always opens on My projects (Andy): All is a choice for this visit only
+  const [scope, setScope] = useState<Scope>('mine')
   const projects = scope === 'mine' ? mine : all
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
