@@ -1,5 +1,8 @@
-import { BellOff, CheckCheck } from 'lucide-react'
+import { BellOff, CheckCheck, Mail } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { featureOn } from '@/app/features'
+import { isBeta } from '@/lib/edition'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -21,12 +24,21 @@ export function NotificationsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Your notifications"
-        highlight="notifications"
+        title="Notifications"
         description={unread ? `${unread} unread across your projects.` : 'You are all caught up.'}
         actions={
           <>
-            <NotificationSettingsDialog />
+            {isBeta() ? (
+              featureOn('emailSettings') && (
+                <Button asChild variant="ghost">
+                  <Link to="/settings/email">
+                    <Mail /> Email settings
+                  </Link>
+                </Button>
+              )
+            ) : (
+              <NotificationSettingsDialog />
+            )}
             <Button variant="outline" disabled={!unread || markAll.isPending} onClick={() => markAll.mutate()}>
               <CheckCheck /> Mark all read
             </Button>
@@ -57,7 +69,9 @@ export function NotificationsPage() {
             </span>
             <div className="font-display font-bold">{show === 'unread' ? 'No unread notifications' : 'No notifications yet'}</div>
             <p className="max-w-sm text-sm text-muted-foreground">
-              When someone logs, assigns, updates or closes an issue you are on, it shows up here and in your email and Teams.
+              {isBeta()
+                ? 'When someone assigns you, mentions you, replies to your update, changes an issue you are on or books you, it shows up here.'
+                : 'When someone logs, assigns, updates or closes an issue you are on, it shows up here and in your email and Teams.'}
             </p>
           </CardContent>
         </Card>

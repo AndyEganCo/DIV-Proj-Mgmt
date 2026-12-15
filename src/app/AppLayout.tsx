@@ -85,7 +85,8 @@ export function AppLayout() {
   const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
-  useDailyJobsOnLoad(featureOn('notifications'))
+  // The demo's stand in for the 7 AM job. On the beta the server sends the digest
+  useDailyJobsOnLoad(featureOn('notifications') && !isBeta())
   const canInstall = useCanInstall()
   // ?new=issue opens the new issue form: the tab bar's New button and the home screen shortcut use it
   const [params, setParams] = useSearchParams()

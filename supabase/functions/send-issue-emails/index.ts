@@ -9,7 +9,12 @@
 // Secrets (Supabase > Edge Functions > Secrets): RESEND_API_KEY, a Resend key with sending
 // access to the mail.divprojmgmt.com domain only. EMAIL_FROM is optional.
 // The emails/ folder is a copy of src/emails, written by npm run emails:build.
-import { createClient } from 'npm:@supabase/supabase-js@2'
+//
+// Digest mode: once an hour pg_cron (private.digest_hourly) wakes this function with
+// {"digest": true} when someone's morning digest is due. digest_claim hands out each due person's
+// unread notifications, and checks the same allowlist and settings as every issue email.
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { renderDigest, type DigestJob } from './emails/digest.ts'
 import { renderEmailJob, type EmailJob } from './emails/jobs.ts'
 
 const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojmgmt.com>'
@@ -32,6 +37,9 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  const body = await req.json().catch(() => ({}))
+  if (body && body.digest === true) return sendDigests(db, token, resendKey)
+
   const { data: jobs, error } = await db.rpc('email_jobs_claim', { worker_token: token, max_jobs: 20 })
   if (error) return json(error.code === '42501' ? 401 : 500, { error: error.code === '42501' ? 'Not allowed' : 'Could not read the queue' })
 
@@ -66,3 +74,38 @@ Deno.serve(async (req) => {
   }
   return json(200, { sent: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length })
 })
+
+async function sendDigests(db: SupabaseClient, token: string, resendKey: string): Promise<Response> {
+  const { data: digests, error } = await db.rpc('digest_claim', { worker_token: token, max_digests: 20 })
+  if (error) return json(error.code === '42501' ? 401 : 500, { error: error.code === '42501' ? 'Not allowed' : 'Could not read the digests' })
+
+  const results: { id: number; ok: boolean; providerId?: string; error?: string }[] = []
+  for (const [n, digest] of ((digests ?? []) as DigestJob[]).entries()) {
+    if (n > 0) await sleep(GAP_MS)
+    const email = renderDigest(digest)
+    if (!email) {
+      results.push({ id: digest.id, ok: false, error: 'could not build the email' })
+      continue
+    }
+    try {
+      const res = await fetch(RESEND_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': `digest-${digest.id}`,
+        },
+        body: JSON.stringify({ from: FROM, to: [email.to], subject: email.subject, html: email.html, text: email.text, tags: [{ name: 'kind', value: 'digest' }] }),
+      })
+      const body = await res.json().catch(() => ({}))
+      results.push(res.ok ? { id: digest.id, ok: true, providerId: String(body.id ?? '') } : { id: digest.id, ok: false, error: `Resend ${res.status}` })
+    } catch (e) {
+      results.push({ id: digest.id, ok: false, error: `network: ${String(e).slice(0, 300)}` })
+    }
+  }
+  if (results.length) {
+    const { error: doneError } = await db.rpc('digest_done', { worker_token: token, results })
+    if (doneError) return json(500, { error: 'Sent, but could not record it' })
+  }
+  return json(200, { digests: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length })
+}

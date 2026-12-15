@@ -65,7 +65,7 @@ describe('issue email jobs', () => {
   })
 
   it('the Edge Function has the same email code (run npm run emails:build)', () => {
-    for (const f of ['layout.ts', 'notifications.ts', 'jobs.ts']) {
+    for (const f of ['layout.ts', 'notifications.ts', 'jobs.ts', 'digest.ts']) {
       const src = new TextDecoder().decode(readFileSync(path.resolve(process.cwd(), 'src/emails', f)))
       const copy = new TextDecoder().decode(readFileSync(path.resolve(process.cwd(), 'supabase/functions/send-issue-emails/emails', f)))
       expect(copy, f).toBe(src)

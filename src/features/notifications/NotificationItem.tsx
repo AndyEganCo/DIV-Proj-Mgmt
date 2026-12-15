@@ -30,10 +30,13 @@ export function NotificationItem({ n, compact, onOpen }: { n: Notification; comp
       <span className="min-w-0 flex-1">
         <span className={cn('block text-sm leading-snug', n.read ? 'font-medium text-foreground/80' : 'font-semibold')}>{n.title}</span>
         <span className={cn('mt-0.5 block text-sm text-muted-foreground', compact && 'line-clamp-1')}>{n.body}</span>
-        <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-          <span>{meta.label}</span>
+        {n.detail && <span className={cn('mt-0.5 block text-sm text-foreground/70', compact ? 'line-clamp-1' : 'line-clamp-3')}>{n.detail}</span>}
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          {n.context ? <span className="truncate">{n.context}</span> : <span>{meta.label}</span>}
           <span aria-hidden>·</span>
-          <time dateTime={n.createdAt}>{timeAgo(n.createdAt)}</time>
+          <time dateTime={n.createdAt} className="shrink-0">
+            {timeAgo(n.createdAt)}
+          </time>
         </span>
       </span>
       {!n.read && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-div-blue" aria-label="Unread" />}

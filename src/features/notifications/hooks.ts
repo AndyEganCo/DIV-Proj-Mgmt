@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
+import type { Notification } from '@/data/types'
 import {
   describeJobRun,
   jobRunTotal,
@@ -10,7 +11,9 @@ import {
   getMyNotificationPrefs,
   listMyNotifications,
   listOutbox,
+  cloudConfigured,
   markAllNotificationsRead,
+  markIssueNotificationsRead,
   markNotificationRead,
   sendDailyDigest,
   updateMyNotificationPrefs,
@@ -18,10 +21,46 @@ import {
   type OutboxFilter,
 } from '@/data/api'
 
-/** Shares its key with the side nav badge so both stay in step. */
-export const useMyNotifications = () => useQuery({ queryKey: ['notifications', 'mine'], queryFn: listMyNotifications })
-export const useMarkRead = () => useMutation({ mutationFn: markNotificationRead })
-export const useMarkAllRead = () => useMutation({ mutationFn: markAllNotificationsRead })
+const MINE = ['notifications', 'mine']
+
+/**
+ * Shares its key with the nav badge so both stay in step. On the beta, notices come from the
+ * server as teammates work, so the bell checks again every minute and when the tab comes back.
+ */
+export const useMyNotifications = () =>
+  useQuery({ queryKey: MINE, queryFn: listMyNotifications, refetchInterval: cloudConfigured() ? 60_000 : false, refetchOnWindowFocus: true })
+
+/**
+ * Marks read. The demo store refreshes every query on its own; on the beta the change is in
+ * Supabase, so the list is updated here (at once, then from the server).
+ */
+function useMarking<T>(fn: (arg: T) => Promise<unknown>, apply: (list: Notification[], arg: T) => Notification[]) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onMutate: (arg: T) => {
+      const before = qc.getQueryData<Notification[]>(MINE)
+      if (before) qc.setQueryData(MINE, apply(before, arg))
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: MINE }),
+  })
+}
+const readWhere = (list: Notification[], hit: (n: Notification) => boolean) => list.map((n) => (hit(n) && !n.read ? { ...n, read: true } : n))
+
+export const useMarkRead = () => useMarking((id: string) => markNotificationRead(id), (list, id) => readWhere(list, (n) => n.id === id))
+export const useMarkAllRead = () => useMarking(() => markAllNotificationsRead(), (list) => readWhere(list, () => true))
+
+/** Marks an issue's notices read when someone opens it. */
+export function useReadIssueNotices(issueId: string | undefined, enabled: boolean) {
+  const mark = useMarking(
+    (id: string) => markIssueNotificationsRead(id),
+    (list, id) => readWhere(list, (n) => n.link.endsWith(`/issues/${id}`)),
+  )
+  const { mutate } = mark
+  useEffect(() => {
+    if (enabled && issueId) mutate(issueId)
+  }, [enabled, issueId, mutate])
+}
 
 export const useMyNotificationPrefs = () => useQuery({ queryKey: ['notificationPrefs', 'mine'], queryFn: getMyNotificationPrefs })
 export const useUpdateNotificationPrefs = () =>

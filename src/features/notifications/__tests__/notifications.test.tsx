@@ -13,7 +13,7 @@ describe('notifications screens', () => {
 
   it('groups notifications by day and filters unread', async () => {
     await renderApp('/notifications', 'u-marcus-bell')
-    expect(await screen.findByRole('heading', { name: 'Your notifications' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
     expect((await screen.findAllByRole('region')).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('tab', { name: /Unread/ }))
     fireEvent.click(screen.getAllByRole('button', { name: /Mark all read/ })[0])
