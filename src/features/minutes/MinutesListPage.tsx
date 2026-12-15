@@ -7,6 +7,8 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useMinutesList, useStartMinutes } from './hooks'
 import { MeetingViewSwitch } from './MeetingViewSwitch'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 
 /** /projects/:projectId/meeting/minutes: every call's minutes, newest first */
 export function MinutesListPage() {
@@ -15,6 +17,7 @@ export function MinutesListPage() {
   const start = useStartMinutes()
   const navigate = useNavigate()
   const draft = data?.find((m) => m.status === 'draft')
+  const { data: canEdit = true } = useCanEditProject(projectId)
 
   async function begin() {
     if (draft) return navigate(draft.id)
@@ -32,14 +35,17 @@ export function MinutesListPage() {
             Notes, decisions and action items from each call. Action items turn into issues in one click.
           </p>
         </div>
-        <Button onClick={begin} disabled={start.isPending}>
-          <Plus /> {draft ? 'Continue draft' : "Start today's minutes"}
-        </Button>
+        {canEdit && (
+          <Button onClick={begin} disabled={start.isPending}>
+            <Plus /> {draft ? 'Continue draft' : "Start today's minutes"}
+          </Button>
+        )}
       </div>
+      {!canEdit && <ViewOnlyNote />}
       {isLoading || !data ? (
         <Skeleton className="h-40 rounded-xl" />
       ) : data.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">No minutes yet. Start them at the top of the next call.</Card>
+        <Card className="p-8 text-center text-sm text-muted-foreground">{canEdit ? 'No minutes yet. Start them at the top of the next call.' : 'No minutes yet.'}</Card>
       ) : (
         <Card className="gap-0 py-0">
           <ul className="divide-y">

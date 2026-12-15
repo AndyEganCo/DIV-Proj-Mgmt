@@ -69,6 +69,8 @@ export const CLOUD_TABLES: CloudTable[] = [
       return data
     },
   },
+  // Weekly meeting minutes. History about them takes its project from the row on the server.
+  { key: 'minutes', table: 'meeting_minutes', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   { key: 'activity', table: 'activity', id: (r) => str(r, 'id'), appendOnly: true },
   { key: 'imports', table: 'imports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   // Team schedule. The server sets the person, project and requester columns from the record.
