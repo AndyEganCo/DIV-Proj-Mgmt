@@ -33,14 +33,20 @@ function blank(s?: ShipmentView): TrackingInput {
   }
 }
 
+/** Picker value for tracking that goes on the project with no PO */
+const NO_PO = '__no_po'
+
 /**
  * Add a tracking number to a PO, or change one. The carrier fills in from the number's format
- * until the person picks one themselves. With `pos` (and no `po`) the person picks the PO first.
+ * until the person picks one themselves. With `pos` (and no `po`) the person picks the PO first,
+ * or No PO; leaving it empty asks them to confirm they want it without one. A shipment with no PO
+ * can be linked to one of `pos` later.
  */
 export function TrackingDialog({
   po,
   pos,
   shipment,
+  projectId,
   initial,
   open,
   onOpenChange,
@@ -48,6 +54,8 @@ export function TrackingDialog({
   po?: PurchaseOrderView
   pos?: PurchaseOrderView[]
   shipment?: ShipmentView
+  /** The project, for tracking added with no PO */
+  projectId?: string
   /** Values to start a new tracking number with, such as one found in a forwarded email */
   initial?: Partial<TrackingInput>
   open: boolean
@@ -57,6 +65,7 @@ export function TrackingDialog({
   const [poId, setPoId] = useState(po?.id ?? '')
   const [carrierPicked, setCarrierPicked] = useState(!!shipment || !!initial?.carrier)
   const [error, setError] = useState('')
+  const [askNoPo, setAskNoPo] = useState(false)
   const add = useAddTracking()
   const update = useUpdateShipment()
   const remove = useDeleteShipment()
@@ -70,6 +79,7 @@ export function TrackingDialog({
       setPoId(po?.id ?? '')
       setCarrierPicked(!!shipment || !!initial?.carrier)
       setError('')
+      setAskNoPo(false)
     }
     onOpenChange(next)
   }
@@ -79,17 +89,33 @@ export function TrackingDialog({
     setDraft((d) => ({ ...d, trackingNumber: v, carrier: carrierPicked ? d.carrier : (g?.carrier ?? '') }))
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!target) return setError('Pick the PO this tracking number is for.')
+  async function save(noPo = false) {
+    setError('')
     try {
-      if (shipment) await update.mutateAsync({ id: shipment.id, input: draft })
-      else await add.mutateAsync({ poId: target.id, input: draft })
-      toast.success(shipment ? 'Tracking saved' : `Tracking added to ${target.number}`)
+      if (shipment) {
+        await update.mutateAsync({ id: shipment.id, input: draft, linkPoId: !shipment.poId && target ? target.id : undefined })
+        toast.success(!shipment.poId && target ? `Tracking linked to ${target.number}` : 'Tracking saved')
+      } else if (target) {
+        await add.mutateAsync({ poId: target.id, input: draft })
+        toast.success(`Tracking added to ${target.number}`)
+      } else if (noPo && projectId) {
+        await add.mutateAsync({ poId: null, input: draft, projectId })
+        toast.success('Tracking added with no PO')
+      } else return setError('Pick the PO this tracking number is for.')
       onOpenChange(false)
     } catch (err) {
+      setAskNoPo(false)
       setError((err as Error).message)
     }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (shipment || target) return save()
+    if (poId === NO_PO) return save(true)
+    // Nothing picked: make sure they mean it before it goes on with no PO
+    if (projectId) setAskNoPo(true)
+    else setError('Pick the PO this tracking number is for.')
   }
 
   async function drop() {
@@ -112,19 +138,41 @@ export function TrackingDialog({
         <DialogHeader>
           <DialogTitle className="font-display">{shipment ? `${shipment.carrier} ${shipment.trackingNumber}` : 'Add tracking'}</DialogTitle>
           <DialogDescription>
-            {target ? `${target.number}, ${target.vendor}` : 'Paste the tracking number from the vendor email. The carrier fills in from the number.'}
+            {target
+              ? `${target.number}, ${target.vendor}`
+              : shipment
+                ? 'No PO yet. Pick one to link this tracking to it.'
+                : 'Paste the tracking number from the vendor email. The carrier fills in from the number.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4" noValidate>
-          {!po && pos && (
+          {!po && pos && (!shipment || !shipment.poId) && (
             <div className="grid gap-1.5">
               <Label htmlFor="tr-po">PO</Label>
-              <SearchSelect id="tr-po" className="w-full" value={poId} placeholder="Pick a PO" onValueChange={setPoId}>
-                {pos.map((p) => (
-                  <SearchSelectOption key={p.id} value={p.id}>
-                    {`${p.number}, ${p.vendor}`}
-                  </SearchSelectOption>
-                ))}
+              <SearchSelect
+                id="tr-po"
+                className="w-full"
+                value={poId}
+                placeholder={shipment ? 'No PO, pick one to link' : 'Pick a PO'}
+                onValueChange={(v) => {
+                  setPoId(v)
+                  setAskNoPo(false)
+                }}
+              >
+                {[
+                  ...pos.map((p) => (
+                    <SearchSelectOption key={p.id} value={p.id}>
+                      {`${p.number}, ${p.vendor}`}
+                    </SearchSelectOption>
+                  )),
+                  ...(!shipment && projectId
+                    ? [
+                        <SearchSelectOption key={NO_PO} value={NO_PO}>
+                          No PO
+                        </SearchSelectOption>,
+                      ]
+                    : []),
+                ]}
               </SearchSelect>
             </div>
           )}
@@ -208,6 +256,21 @@ export function TrackingDialog({
           </div>
           {draft.status === 'Received' && shipment?.status !== 'Received' && (
             <p className="text-xs text-muted-foreground">Received marks every item in this shipment as here in full.</p>
+          )}
+          {askNoPo && (
+            <div role="alertdialog" aria-labelledby="tr-nopo" className="grid gap-2 rounded-lg border border-div-orange/40 bg-div-orange/5 p-3">
+              <p id="tr-nopo" className="text-sm">
+                Add this tracking with no PO? You can link it to a PO later.
+              </p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={() => setAskNoPo(false)}>
+                  Pick a PO
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => save(true)} disabled={add.isPending}>
+                  Add with no PO
+                </Button>
+              </div>
+            </div>
           )}
           {error && (
             <p role="alert" className="text-sm text-div-red">

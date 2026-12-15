@@ -1,4 +1,4 @@
-import { bareAddress, htmlToText, poNumbersIn, projectNumberIn, safeFileName, samePoNumber, trackingNumbersIn } from '../../../supabase/functions/inbound-email/extract.ts'
+import { bareAddress, htmlToText, poNumbersIn, projectNumberIn, safeFileName, samePoNumber, surePoNumbers, trackingNumbersIn, vendorIn } from '../../../supabase/functions/inbound-email/extract.ts'
 import { addTracking, savePurchaseOrder, signInAs, viewEmail, type ProjectEmail } from '../api'
 import { resetDemo } from '../store'
 
@@ -26,6 +26,18 @@ describe('reading forwarded vendor emails', () => {
   it('finds PO numbers written several ways', () => {
     expect(poNumbersIn('Re: PO# 0012345 and P.O. Number: PO-0099887, purchase order 4501')).toEqual(['0012345', 'PO-0099887', '4501'])
     expect(poNumbersIn('Please post this photo')).toEqual([])
+    expect(poNumbersIn('Subject: Re: SMF cards\n\nPO-000333267\n\nThank you')).toEqual(['PO-000333267'])
+  })
+
+  it('adds by itself only PO numbers written as PO-0012345', () => {
+    expect(surePoNumbers('PO-000333267, PO# 0012345, purchase order 4501, PO-12')).toEqual(['PO-000333267'])
+  })
+
+  it('reads the vendor from the first outside sender in the chain', () => {
+    const chain = 'From: Pat Lee <pat.lee@onediversified.com>\nSent: today\n\nFrom: Sam Ortiz <sortiz@northwind-audio.com>\nDate: Thursday\nFrom: Kim <kim@shure.com>'
+    expect(vendorIn(chain)).toBe('Northwind-audio')
+    expect(vendorIn('From: Pat <pat@gmail.com>\nFrom: Ana <ana@mail.contoso.co.uk>')).toBe('Contoso')
+    expect(vendorIn('From: Pat <pat@onediversified.com>')).toBeNull()
   })
 
   it('matches PO numbers without the prefix or leading zeros', () => {

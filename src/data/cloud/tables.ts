@@ -91,7 +91,8 @@ export const CLOUD_TABLES: CloudTable[] = [
   // Purchase orders, their items and shipments. Items and shipments take their PO and project on the server.
   { key: 'purchaseOrders', table: 'purchase_orders', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'purchaseOrders' },
   { key: 'poLines', table: 'po_lines', id: (r) => str(r, 'id'), feature: 'purchaseOrders' },
-  { key: 'shipments', table: 'shipments', id: (r) => str(r, 'id'), feature: 'purchaseOrders' },
+  // Shipments on a PO take the PO's project on the server; tracking with no PO sends its own
+  { key: 'shipments', table: 'shipments', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') || null, feature: 'purchaseOrders' },
   // Weekly meeting minutes. History about them takes its project from the row on the server.
   { key: 'minutes', table: 'meeting_minutes', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'meeting' },
   // RFIs. The server gives out the number (seq) and the author; thread entries take their project,

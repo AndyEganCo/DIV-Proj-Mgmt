@@ -187,7 +187,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
   const poById = new Map(db.purchaseOrders.map((po) => [po.id, po]))
   for (const s of db.shipments) {
     if (!s.trackingNumber) continue
-    const po = poById.get(s.poId)
+    const po = (s.poId ? poById.get(s.poId) : undefined)
     // Tracking numbers are long digit strings: only match on the number itself, from 4 characters
     if (q.compact.length < 4) continue
     const score = scoreMatch(q, [s.trackingNumber], [])

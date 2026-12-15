@@ -434,7 +434,7 @@ export function listSharePointFolders(db: DemoDatabase, project: Project): Share
 function shippingSlot(db: DemoDatabase, project: Project, today: string): ShippingSlot {
   const pos = db.purchaseOrders.filter((p) => p.projectId === project.id)
   const poIds = new Set(pos.map((p) => p.id))
-  const shipments = db.shipments.filter((s) => poIds.has(s.poId))
+  const shipments = db.shipments.filter((s) => (s.poId ? poIds.has(s.poId) : s.projectId === project.id))
   const pending = shipments.filter((s) => s.status !== 'Delivered' && s.status !== 'Received')
   const etas = pending.map((s) => s.eta).filter((d): d is string => !!d && d >= today).sort()
   return {

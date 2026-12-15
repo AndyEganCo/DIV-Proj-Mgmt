@@ -101,4 +101,25 @@ delete from public.project_emails where id = '10000000-0000-0000-0000-0000000000
 reset role;
 select pg_temp.expect((select count(*) from public.project_emails where id = '10000000-0000-0000-0000-000000000002') = 0, 'admin deletes an email');
 
+-- ---------- emails add the PO and tracking they name (shipments_without_po migration)
+select pg_temp.as_service();
+insert into public.project_emails (id, provider_id, project_id, project_ref, sender_id, from_address, subject, found) values
+  ('10000000-0000-0000-0000-000000000003', 're-3', 'p-em', 'HOWATLAN-0098700', '00000000-0000-0000-0000-000000000ee1', 'em.pm@onediversified.com', 'FW: SMF cards', '{"tracking":[{"number":"1Z9370170101469031","carrier":"UPS"},{"number":"880160139960","carrier":"FedEx"}],"poNumbers":["PO-000333267","4501"]}'),
+  ('10000000-0000-0000-0000-000000000004', 're-4', 'p-em', 'HOWATLAN-0098700', '00000000-0000-0000-0000-000000000ee2', 'em.staff@onediversified.com', 'FW: from staff off the team', '{"tracking":[{"number":"1Z9370170101469099","carrier":"UPS"}],"poNumbers":["PO-000444444"]}');
+select public.email_auto_file('10000000-0000-0000-0000-000000000003', array['PO-000333267', '4501', 'PO-12'], 'Yamaha');
+select pg_temp.expect((select count(*) from public.purchase_orders where project_id = 'p-em' and number = 'PO-000333267' and data ->> 'vendor' = 'Yamaha' and data ->> 'createdById' = '00000000-0000-0000-0000-000000000ee1') = 1, 'email adds its PO- number as a PO, made by the sender');
+select pg_temp.expect((select count(*) from public.purchase_orders where project_id = 'p-em') = 1, 'numbers not written as PO- are not added');
+select pg_temp.expect((select count(*) from public.shipments s join public.purchase_orders p on p.id = s.po_id where p.number = 'PO-000333267' and s.data ->> 'sourceEmailId' = '10000000-0000-0000-0000-000000000003') = 2, 'email adds its tracking to that PO');
+select public.email_auto_file('10000000-0000-0000-0000-000000000003', array['PO-000333267'], 'Yamaha');
+select pg_temp.expect((select count(*) from public.shipments where project_id = 'p-em') = 2 and (select count(*) from public.purchase_orders where project_id = 'p-em') = 1, 'running it again adds nothing twice');
+select public.email_auto_file('10000000-0000-0000-0000-000000000004', array['PO-000444444'], null);
+select pg_temp.expect((select count(*) from public.purchase_orders where number = 'PO-000444444') = 0 and (select count(*) from public.shipments where tracking = '1Z9370170101469099') = 0, 'nothing added for a sender who cannot change the project');
+update public.project_emails set found = '{"tracking":[{"number":"9400111899223197428490","carrier":"USPS"}]}' where id = '10000000-0000-0000-0000-000000000004';
+update public.project_emails set sender_id = '00000000-0000-0000-0000-000000000ee1' where id = '10000000-0000-0000-0000-000000000004';
+select public.email_auto_file('10000000-0000-0000-0000-000000000004', '{}', null);
+select pg_temp.expect((select po_id is null and project_id = 'p-em' from public.shipments where tracking = '9400111899223197428490'), 'tracking with no PO in the email goes on the project with no PO');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000ee1');
+select pg_temp.expect_fail($$select public.email_auto_file('10000000-0000-0000-0000-000000000003', '{}', null)$$, 'browsers cannot call email_auto_file');
+reset role;
+
 \echo 'project email RLS tests passed'

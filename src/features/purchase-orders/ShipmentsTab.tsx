@@ -15,7 +15,7 @@ import { featureOn } from '@/app/features'
 import { useProject } from '@/features/projects/hooks'
 import { TrackingLink } from './components'
 import { ProjectEmails } from './ProjectEmails'
-import { usePurchaseOrders } from './hooks'
+import { usePurchaseOrders, useShipmentsWithoutPo } from './hooks'
 import { TrackingDialog } from './TrackingDialog'
 
 type View = 'open' | 'arrived' | 'all'
@@ -27,13 +27,15 @@ const VIEWS: { key: View; label: string }[] = [
 
 interface Row {
   shipment: ShipmentView
-  po: PurchaseOrderView
+  /** Null for tracking on the project with no PO */
+  po: PurchaseOrderView | null
 }
 
-/** /projects/:projectId/shipping on real data: every tracking number on the project's POs. */
+/** /projects/:projectId/shipping on real data: every tracking number on the project, on a PO or not. */
 export function ShipmentsTab() {
   const projectId = useProjectId() ?? ''
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
+  const { data: loose } = useShipmentsWithoutPo(projectId)
   const { data: canEdit = false } = useCanEditProject(projectId)
   const { data: project } = useProject(projectId)
   const [view, setView] = useState<View>('open')
@@ -42,14 +44,13 @@ export function ShipmentsTab() {
 
   const rows = useMemo<Row[]>(
     () =>
-      (pos ?? [])
-        .flatMap((po) => po.shipments.map((shipment) => ({ shipment, po })))
+      [...(pos ?? []).flatMap((po) => po.shipments.map((shipment) => ({ shipment, po }))), ...(loose ?? []).map((shipment) => ({ shipment, po: null }))]
         .sort(
           (a, b) =>
             Number(b.shipment.lateness.late) - Number(a.shipment.lateness.late) ||
             (a.shipment.deliveredDate ?? a.shipment.eta ?? '9999').localeCompare(b.shipment.deliveredDate ?? b.shipment.eta ?? '9999'),
         ),
-    [pos],
+    [pos, loose],
   )
 
   if (isLoading || !pos) return <Skeleton className="h-64 rounded-xl" />
@@ -64,9 +65,9 @@ export function ShipmentsTab() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold text-div-navy dark:text-white">Shipping</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Every tracking number on this project's POs. Open one on the carrier's site to see where it is.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Every tracking number on this project. Open one on the carrier's site to see where it is.</p>
         </div>
-        {canEdit && pos.length > 0 && (
+        {canEdit && (
           <Button onClick={() => setAdding(true)}>
             <Plus /> Add tracking
           </Button>
@@ -74,13 +75,13 @@ export function ShipmentsTab() {
       </div>
       {!canEdit && <ViewOnlyNote />}
 
-      {pos.length === 0 ? (
+      {pos.length === 0 && rows.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          No POs yet. Add POs on the{' '}
+          No tracking yet. Add tracking here as things ship, or add POs on the{' '}
           <Link to="../purchase-orders" relative="path" className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
             Purchase orders
           </Link>{' '}
-          tab, then add tracking here as they ship.
+          tab first.
         </Card>
       ) : (
         <>
@@ -115,13 +116,22 @@ export function ShipmentsTab() {
                     <ShipmentStatusBadge status={s.status} className="w-24 justify-center" />
                     <TrackingLink shipment={s} className="w-44 max-w-full" />
                     <div className="min-w-0 flex-1">
-                      <Link to={`../purchase-orders?po=${encodeURIComponent(po.id)}`} relative="path" className="text-sm font-semibold text-div-navy hover:underline dark:text-white">
-                        {po.number}
-                      </Link>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {po.vendor}
-                        {s.lineIds.length > 0 ? `, ${s.lineIds.length} of ${po.lines.length} items` : po.lines.length ? `, ${po.lines.length} items` : ''}
-                      </div>
+                      {po ? (
+                        <>
+                          <Link to={`../purchase-orders?po=${encodeURIComponent(po.id)}`} relative="path" className="text-sm font-semibold text-div-navy hover:underline dark:text-white">
+                            {po.number}
+                          </Link>
+                          <div className="truncate text-xs text-muted-foreground">
+                            {po.vendor}
+                            {s.lineIds.length > 0 ? `, ${s.lineIds.length} of ${po.lines.length} items` : po.lines.length ? `, ${po.lines.length} items` : ''}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-sm font-semibold text-muted-foreground">No PO</div>
+                          {s.note && <div className="truncate text-xs text-muted-foreground">{s.note}</div>}
+                        </>
+                      )}
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className={cn('text-xs tabular-nums', s.lateness.late ? 'font-semibold text-div-red' : 'text-muted-foreground')}>
@@ -144,8 +154,16 @@ export function ShipmentsTab() {
 
       {featureOn('emailIntake') && <ProjectEmails projectId={projectId} projectNumber={project?.code ?? 'the project number'} pos={pos} canEdit={canEdit} />}
 
-      {adding && <TrackingDialog pos={pos.filter((p) => p.status !== 'Canceled')} open={adding} onOpenChange={setAdding} />}
-      {editing && <TrackingDialog po={editing.po} shipment={editing.shipment} open onOpenChange={(o) => !o && setEditing(null)} />}
+      {adding && <TrackingDialog pos={pos.filter((p) => p.status !== 'Canceled')} projectId={projectId} open={adding} onOpenChange={setAdding} />}
+      {editing && (
+        <TrackingDialog
+          po={editing.po ?? undefined}
+          pos={editing.po ? undefined : pos.filter((p) => p.status !== 'Canceled')}
+          shipment={editing.shipment}
+          open
+          onOpenChange={(o) => !o && setEditing(null)}
+        />
+      )}
     </div>
   )
 }
