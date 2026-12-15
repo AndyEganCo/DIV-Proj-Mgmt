@@ -16,8 +16,9 @@ const ROLE: Partial<Record<ProjectRole, string>> = {
   programmer: 'Programmer',
   lead: 'Onsite lead',
   installer: 'Installer',
+  contractor: 'Contractor',
 }
-const ORDER: ProjectRole[] = ['pm', 'pc', 'de', 'programmer', 'lead', 'installer']
+const ORDER: ProjectRole[] = ['pm', 'pc', 'de', 'programmer', 'lead', 'installer', 'contractor']
 
 /**
  * What opens from a bar on Project teams: the project at a glance, the person's dates on it,
