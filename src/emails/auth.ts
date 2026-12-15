@@ -143,4 +143,31 @@ function reauthentication(): AuthTemplate {
   }
 }
 
-export const AUTH_TEMPLATES: AuthTemplate[] = [magicLink(), invite(), emailChange(), resetPassword(), reauthentication()]
+/**
+ * Self sign up is off, so Supabase should never send this. It is branded anyway, so a stray one
+ * still looks like ours and carries a code, never Supabase's default text.
+ */
+function confirmSignup(): AuthTemplate {
+  const url = confirmUrl('email')
+  return {
+    file: 'confirm-signup.html',
+    supabaseName: 'Confirm sign up',
+    subject: 'Confirm your Project Hub email',
+    html: emailLayout({
+      title: 'Confirm your email address',
+      preheader: 'Confirm this address to finish signing in to Project Hub.',
+      body: [
+        heading('Confirm your email address'),
+        paragraph(raw('Confirm <strong>{{ .Email }}</strong> to finish signing in to Diversified Project Hub. The link works once and expires within the hour.')),
+        button('Confirm email address', url),
+        paragraph('Or enter this code on the sign in page:', { muted: true, small: true }),
+        codeBox(raw('{{ .Token }}')),
+        linkFallback(url),
+        paragraph('If you did not ask for this, you can ignore this email. Nobody can get in without this link or code.', { muted: true, small: true }),
+      ].join('\n'),
+      reason: 'You got this email because someone asked to use this address with Diversified Project Hub.',
+    }),
+  }
+}
+
+export const AUTH_TEMPLATES: AuthTemplate[] = [magicLink(), invite(), emailChange(), resetPassword(), reauthentication(), confirmSignup()]
