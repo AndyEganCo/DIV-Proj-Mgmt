@@ -96,7 +96,7 @@ export async function fetchCarrierTracking(shipmentId: Id): Promise<TrackingEven
   const db = read()
   const s = db.shipments.find((x) => x.id === shipmentId)
   if (!s || !s.shipDate) return []
-  const project = projectForPo(db, s.poId)
+  const project = s.poId ? projectForPo(db, s.poId) : db.projects.find((p) => p.id === s.projectId)
   const city = project?.siteAddress.split(',').slice(-2).join(',').trim() || 'Job site'
   const [hubA, hubB] = HUBS[s.carrier] ?? ['Origin hub', 'Regional hub']
   const today = todayISO()
@@ -182,6 +182,22 @@ export async function listPurchaseOrders(projectId?: Id): Promise<PurchaseOrderV
     .sort((a, b) => Number(b.lateness.late) - Number(a.lateness.late) || a.neededBy.localeCompare(b.neededBy))
 }
 
+/** Tracking added to a project with no PO (beta), newest first. */
+export async function listProjectShipmentsWithoutPo(projectId: Id): Promise<ShipmentView[]> {
+  await latency()
+  const db = read()
+  const today = todayISO()
+  return db.shipments
+    .filter((s) => !s.poId && s.projectId === projectId)
+    .map((s) => ({
+      ...s,
+      // No PO means no needed by date: only a Delayed status makes it late
+      lateness: shipmentLateness(s, s.eta ?? today, today),
+      trackingUrl: s.trackingNumber ? carrierTrackingUrl(s.carrier, s.trackingNumber) : null,
+    }))
+    .sort((a, b) => (b.shipDate ?? '').localeCompare(a.shipDate ?? ''))
+}
+
 export interface ShipmentListItem extends ShipmentView {
   po: PurchaseOrder
   projectCode: string
@@ -200,6 +216,7 @@ export async function listShipments(filter: ShipmentFilter = {}): Promise<Shipme
   const db = read()
   const today = todayISO()
   return db.shipments
+    .filter((s) => s.poId)
     .map((s) => {
       const po = db.purchaseOrders.find((p) => p.id === s.poId)!
       const project = db.projects.find((p) => p.id === po.projectId)
@@ -403,12 +420,12 @@ export function applyEmailToPo(db: DemoDatabase, actorId: Id, email: InboundEmai
   return s
 }
 
-export function logShipment(db: DemoDatabase, s: Shipment, po: PurchaseOrder, actorId: Id, action: string, at = new Date().toISOString()) {
+export function logShipment(db: DemoDatabase, s: Shipment, po: Pick<PurchaseOrder, 'projectId'>, actorId: Id, action: string, at = new Date().toISOString()) {
   db.activity.push({ id: newId('a'), entity: 'shipment', entityId: s.id, projectId: po.projectId, actorId, action, at })
 }
 
 /** Audit rows for each tracked shipment field that changed. */
-export function logShipmentChanges(db: DemoDatabase, before: Shipment, after: Shipment, po: PurchaseOrder, actorId: Id, at = new Date().toISOString()) {
+export function logShipmentChanges(db: DemoDatabase, before: Shipment, after: Shipment, po: Pick<PurchaseOrder, 'projectId'>, actorId: Id, at = new Date().toISOString()) {
   SHIPMENT_FIELDS.filter((f) => before[f] !== after[f]).forEach((field) =>
     db.activity.push({
       id: newId('a'),

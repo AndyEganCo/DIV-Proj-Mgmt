@@ -17,10 +17,10 @@ type LineDraft = Omit<PoLineInput, 'qty'> & { key: string; qty: string }
 let keySeq = 0
 const blankLine = (): LineDraft => ({ key: `n${++keySeq}`, partNumber: '', description: '', qty: '1', room: '' })
 
-function draftFrom(po?: PurchaseOrderView) {
+function draftFrom(po?: PurchaseOrderView, initial?: { number?: string; vendor?: string }) {
   return {
-    number: po?.number ?? '',
-    vendor: po?.vendor ?? '',
+    number: po?.number ?? initial?.number ?? '',
+    vendor: po?.vendor ?? initial?.vendor ?? '',
     status: (po?.status ?? 'Open order') as ItemPoLineStatus,
     orderedAt: po?.orderedAt ?? todayISO(),
     neededBy: po?.neededBy ?? '',
@@ -35,17 +35,20 @@ function draftFrom(po?: PurchaseOrderView) {
 export function PoFormDialog({
   projectId,
   po,
+  initial,
   open,
   onOpenChange,
   onSaved,
 }: {
   projectId: string
   po?: PurchaseOrderView
+  /** Values to start a new PO with, such as the number and vendor found in a forwarded email */
+  initial?: { number?: string; vendor?: string }
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved?: (id: string) => void
 }) {
-  const [draft, setDraft] = useState(() => draftFrom(po))
+  const [draft, setDraft] = useState(() => draftFrom(po, initial))
   const [error, setError] = useState('')
   const save = useSavePurchaseOrder()
   const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -53,7 +56,7 @@ export function PoFormDialog({
 
   function reset(next: boolean) {
     if (next) {
-      setDraft(draftFrom(po))
+      setDraft(draftFrom(po, initial))
       setError('')
     }
     onOpenChange(next)

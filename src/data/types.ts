@@ -717,7 +717,10 @@ export interface PoLine {
 export type ShipmentStatus = 'Ordered' | 'Shipped' | 'In Transit' | 'Delayed' | 'Delivered' | 'Received'
 export interface Shipment {
   id: Id
-  poId: Id
+  /** Null for tracking added with no PO (beta): it then belongs to projectId until linked */
+  poId: Id | null
+  /** Set on tracking added on the beta. Shipments on a PO take the PO's project. */
+  projectId?: Id
   carrier: string
   trackingNumber: string
   shipDate: ISODate | null

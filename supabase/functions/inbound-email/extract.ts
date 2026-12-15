@@ -45,10 +45,37 @@ const PO_NUMBER = /\b(?:P\.?O\.?|purchase\s+order)\s*(?:number|no\.?|num|#)?\s*[
 export function poNumbersIn(text: string): string[] {
   const out = new Set<string>()
   for (const m of text.matchAll(PO_NUMBER)) {
-    const n = m[1].replace(/-+$/, '').toUpperCase()
+    let n = m[1].replace(/-+$/, '').toUpperCase()
+    // "PO-000333267" as written: keep the PO- the keyword took
+    if (!n.startsWith('PO') && /^PO-$/i.test(m[0].slice(0, m[0].length - m[1].length).replace(/\s/g, ''))) n = `PO-${n}`
     if (n.length >= 3 && n.length <= 30) out.add(n)
   }
   return [...out].slice(0, 20)
+}
+
+/** PO numbers written as PO-0012345: the ones the receiver adds to the project by itself. */
+export function surePoNumbers(text: string): string[] {
+  return poNumbersIn(text).filter((n) => /^PO-\d{4,}$/.test(n))
+}
+
+const OWN_DOMAIN = 'onediversified.com'
+// Big mail hosts say nothing about the company
+const FREE_MAIL = new Set(['gmail', 'outlook', 'hotmail', 'yahoo', 'icloud', 'aol', 'live', 'msn', 'comcast', 'att'])
+
+/**
+ * The vendor, from the first outside address in the forwarded chain ("From: Pat <pat@shure.com>"
+ * gives Shure). Null when everyone in the chain is Diversified or uses a free mail host.
+ */
+export function vendorIn(text: string): string | null {
+  for (const m of text.matchAll(/^\s*From:[^\n]*?<?([A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,}))>?/gim)) {
+    const domain = m[2].toLowerCase()
+    if (domain === OWN_DOMAIN || domain.endsWith(`.${OWN_DOMAIN}`)) continue
+    const parts = domain.split('.')
+    const name = parts.length > 2 && ['co', 'com', 'org', 'net'].includes(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2]
+    if (!name || FREE_MAIL.has(name)) continue
+    return name.length <= 4 ? name.toUpperCase() : name[0].toUpperCase() + name.slice(1)
+  }
+  return null
 }
 
 /** Does a PO number found in an email name this PO? Ignores a PO- prefix and leading zeros. */

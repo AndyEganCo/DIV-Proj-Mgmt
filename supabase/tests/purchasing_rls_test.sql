@@ -79,12 +79,28 @@ reset role;
 select pg_temp.expect((select data ->> 'status' from public.shipments where id = 'sh-1') = 'Delivered', 'team member updates a shipment');
 select pg_temp.expect((select project_id from public.activity where id = 'a-sh-1') = 'p-po', 'shipment history takes the shipment project');
 
+-- ---------- tracking with no PO (shipments_without_po)
+select pg_temp.as_user('00000000-0000-0000-0000-0000000009c2');
+insert into public.shipments (id, project_id, data) values ('sh-np', 'p-po', '{"projectId":"p-po","carrier":"FedEx","trackingNumber":"880160139960","status":"Shipped","lineIds":[]}');
+select pg_temp.expect((select po_id is null and project_id = 'p-po' from public.shipments where id = 'sh-np'), 'team member adds tracking with no PO');
+select pg_temp.expect_fail($$insert into public.shipments (id, data) values ('sh-np2', '{"carrier":"FedEx","trackingNumber":"880160139961","status":"Shipped","lineIds":[]}')$$, 'tracking with no PO and no project');
+select pg_temp.expect_fail($$insert into public.shipments (id, project_id, data) values ('sh-np3', 'p-po2', '{"carrier":"FedEx","trackingNumber":"880160139962","status":"Shipped","lineIds":[]}')$$, 'tracking with no PO on a project the person cannot edit');
+select pg_temp.expect_fail($$update public.shipments set project_id = 'p-po2' where id = 'sh-np'$$, 'move a no PO shipment to another project');
+update public.shipments set data = data || '{"poId":"po-1"}' where id = 'sh-np';
+select pg_temp.expect((select po_id = 'po-1' and project_id = 'p-po' from public.shipments where id = 'sh-np'), 'link a no PO shipment to a PO on its project');
+select pg_temp.expect_fail($$update public.shipments set data = data - 'poId' where id = 'sh-np'$$, 'take a shipment off its PO');
+delete from public.shipments where id = 'sh-np';
+reset role;
+
 -- ---------- a shipment or item cannot move to a PO on another project
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.purchase_orders (id, project_id, data) values ('po-x', 'p-po2', '{"number":"PO-4501","vendor":"Other"}'); -- the same number on another project is fine
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000009c1');
 select pg_temp.expect_fail($$update public.shipments set data = data || '{"poId":"po-x"}' where id = 'sh-1'$$, 'move a shipment to another PO');
+insert into public.shipments (id, project_id, data) values ('sh-np4', 'p-po', '{"carrier":"UPS","trackingNumber":"1Z5","status":"Shipped","lineIds":[]}');
+select pg_temp.expect_fail($$update public.shipments set data = data || '{"poId":"po-x"}' where id = 'sh-np4'$$, 'link a no PO shipment to a PO on another project');
+delete from public.shipments where id = 'sh-np4';
 select pg_temp.expect_fail($$update public.po_lines set data = data || '{"poId":"po-x"}' where id = 'pl-1'$$, 'move an item to another PO');
 select pg_temp.expect_fail($$update public.purchase_orders set project_id = 'p-po2' where id = 'po-1'$$, 'move a PO to another project');
 reset role;

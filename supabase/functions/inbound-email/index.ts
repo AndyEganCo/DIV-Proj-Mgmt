@@ -22,7 +22,7 @@
 //   RESEND_INBOUND_API_KEY  a Resend API key that can read received emails
 //   INBOUND_ADDRESS         optional, default projects@divprojmgmt.com
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { bareAddress, htmlToText, poNumbersIn, projectNumberIn, safeFileName, trackingNumbersIn } from './extract.ts'
+import { bareAddress, htmlToText, poNumbersIn, projectNumberIn, safeFileName, surePoNumbers, trackingNumbersIn, vendorIn } from './extract.ts'
 
 const API = 'https://api.resend.com'
 const MAX_BODY = 1_000_000
@@ -184,6 +184,8 @@ Deno.serve(async (req) => {
     for (const a of (list.data ?? []).slice(0, MAX_ATTACHMENTS)) {
       if (a.size > MAX_ATTACHMENT_BYTES) continue
       if (a.content_disposition === 'inline' && (a.content_type ?? '').startsWith('image/') && a.size < 50_000) continue
+      // The same signature logo turns up once per message in a forwarded chain: keep one
+      if ((a.content_type ?? '').startsWith('image/') && saved.some((x) => x.size === a.size && x.type === a.content_type)) continue
       const res = await fetch(a.download_url)
       if (!res.ok) continue
       const bytes = new Uint8Array(await res.arrayBuffer())
@@ -203,5 +205,18 @@ Deno.serve(async (req) => {
   }
   if (saved.length) await db.from('project_emails').update({ attachments: saved }).eq('id', row.id)
 
-  return json(200, { filed: projectId ? 'project' : 'admin inbox', attachments: saved.length })
+  // Add the PO (written as PO-0012345) and the tracking numbers to the project, as the person who
+  // forwarded it, when they can change the project. The database function checks that.
+  let auto: unknown = null
+  if (projectId) {
+    const { data: added, error: autoError } = await db.rpc('email_auto_file', {
+      p_email: row.id,
+      p_po_numbers: surePoNumbers(`${subject}\n${text}`),
+      p_vendor: vendorIn(text),
+    })
+    if (autoError) console.error(autoError.message)
+    auto = added
+  }
+
+  return json(200, { filed: projectId ? 'project' : 'admin inbox', attachments: saved.length, auto })
 })
