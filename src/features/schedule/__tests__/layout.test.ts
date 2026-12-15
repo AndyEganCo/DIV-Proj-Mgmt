@@ -69,6 +69,24 @@ describe('zoom helpers', () => {
     // Neither on screen: the middle of the view
     expect(zoomAnchorDay({ ...base, scrollLeft: 1000, today: '2026-12-14' })).toBe(110)
   })
+
+  it('lines presets and picks up on the left with a short lead-in', async () => {
+    const { leadDays, leftAlignedScroll, zoomLeftDay } = await import('../layout')
+    // Wide screen: two days, phone: one, a 7 day Day view on a laptop: one
+    expect(leadDays(30, 1200)).toBe(2)
+    expect(leadDays(320 / 18, 320)).toBe(1)
+    expect(leadDays(1200 / 7, 1200)).toBe(1)
+    expect(leadDays(30)).toBe(2)
+    expect(leftAlignedScroll(10, 30, 1200)).toBe(240)
+    expect(leftAlignedScroll(1, 30, 1200)).toBe(0)
+    const base = { boardStart: '2026-12-07', dayPx: 10, scrollLeft: 0, viewWidth: 200 }
+    // Picked sprint on screen: its start
+    expect(zoomLeftDay({ ...base, selection: { start: '2026-12-07', end: '2026-12-18' }, today: '2026-12-14' })).toBe(0)
+    // Nothing picked: today
+    expect(zoomLeftDay({ ...base, today: '2026-12-14' })).toBe(7)
+    // Neither on screen: the day already near the left edge
+    expect(zoomLeftDay({ ...base, scrollLeft: 1000, today: '2026-12-14' })).toBe(101)
+  })
 })
 
 describe('sprint header cells', () => {
