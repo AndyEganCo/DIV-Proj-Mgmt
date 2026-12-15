@@ -201,5 +201,5 @@ delete from public.checklists where id = 'cl-1';
 select pg_temp.expect((select count(*) from public.checklists where id = 'cl-1') = 0, 'an admin deletes any checklist');
 reset role;
 
-select pg_temp.expect((select pg_get_constraintdef(oid) from pg_constraint where conname = 'notifications_kind_check') like '%move_declined%', 'notice kinds from before are kept');
+select pg_temp.expect((select pg_get_constraintdef(oid) from pg_constraint where conname = 'notifications_kind_check') like '%move_declined%' and (select pg_get_constraintdef(oid) from pg_constraint where conname = 'notifications_kind_check') like '%checklist_signed%', 'notice kinds from before are kept');
 \echo 'checklist tests passed'

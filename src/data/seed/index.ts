@@ -30,6 +30,7 @@ import { seedChecklists } from './checklists'
 import { seedDrawings } from './drawings'
 import { seedConversions } from './conversions'
 import { seedNotifications } from './notifications'
+import { seedFeatureRequests } from './featureRequests'
 import { seedPortal } from './portal'
 import { seedPunch } from './punch'
 import { seedDemoStory } from './story'
@@ -53,7 +54,7 @@ import { DEFAULT_VIEW_SCOPES } from '../api/viewScope'
 import { seedTimesheets } from './timesheets'
 import { seedBudgets } from './budgets'
 
-export const DB_VERSION = 34
+export const DB_VERSION = 35
 
 // Brand blues and two quiet neutrals. Status colors (red, orange, capri, plum) stay out of decoration.
 const AVATAR_COLORS = ['#141A55', '#0762C8', '#0046D0', '#3F7C99', '#5B4BD6', '#1F3A8A', '#4A5578']
@@ -117,6 +118,9 @@ export function emptyDatabase(): DemoDatabase {
   attachments: [],
   deletedIssues: [],
   notifications: [],
+  featureRequests: [],
+  featureVotes: [],
+  featureComments: [],
   outbox: [],
   notificationPrefs: [],
   sprints: [],
@@ -852,6 +856,9 @@ export function buildSeed(): DemoDatabase {
 
   // ---------- Closeout: package, training, final acceptance (fixed values, after service and lessons) ----------
   seedCloseout(db, today)
+
+  // ---------- Feature requests board (fixed values) ----------
+  seedFeatureRequests(db, today)
 
   // Last: people see only the D365 number. Keep the P- key internal.
   return showD365Numbers(db)

@@ -38,6 +38,8 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   move_declined: 'request.declined',
   checklist_problem: 'checklist.failed',
   checklist_signed: 'checklist.signedOff',
+  feature_status: 'feature.status',
+  feature_comment: 'feature.commented',
 }
 
 export function rowToNotification(r: NotificationRow, userId: string): Notification {

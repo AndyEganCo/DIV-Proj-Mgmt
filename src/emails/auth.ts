@@ -18,7 +18,7 @@ export interface AuthTemplate {
   html: string
 }
 
-const confirmUrl = (type: 'email' | 'invite' | 'email_change') => `${APP_ORIGIN}/auth/confirm?token_hash={{ .TokenHash }}&type=${type}`
+const confirmUrl = (type: 'email' | 'invite' | 'email_change' | 'recovery') => `${APP_ORIGIN}/auth/confirm?token_hash={{ .TokenHash }}&type=${type}`
 
 function magicLink(): AuthTemplate {
   const url = confirmUrl('email')
@@ -59,7 +59,7 @@ function invite(): AuthTemplate {
             'An admin added <strong>{{ .Email }}</strong> to Diversified Project Hub, where project teams track issues, owners and due dates in one place.',
           ),
         ),
-        paragraph('Accept the invite to sign in. There is no password to set: each time you sign in, we email you a link.'),
+        paragraph('Accept the invite to sign in. You can then set a password, or keep signing in with an emailed link.'),
         button('Accept invite', url),
         linkFallback(url),
         paragraph(
@@ -95,6 +95,32 @@ function emailChange(): AuthTemplate {
   }
 }
 
+function resetPassword(): AuthTemplate {
+  const url = confirmUrl('recovery')
+  return {
+    file: 'reset-password.html',
+    supabaseName: 'Reset password',
+    subject: 'Set your Project Hub password',
+    html: emailLayout({
+      title: 'Set your Project Hub password',
+      preheader: 'Your link and code to set a new password. They work once and expire within the hour.',
+      body: [
+        heading('Set your password'),
+        paragraph(raw('Use the button below to choose a new password for <strong>{{ .Email }}</strong>. The link works once and expires within the hour.')),
+        button('Set password', url),
+        paragraph('Or enter this code on the Set or reset password page:', { muted: true, small: true }),
+        codeBox(raw('{{ .Token }}')),
+        linkFallback(url),
+        paragraph('If you did not ask for this, you can ignore this email. Your password stays the same, and nobody can change it without this link or code.', {
+          muted: true,
+          small: true,
+        }),
+      ].join('\n'),
+      reason: 'You got this email because someone asked to set or reset the Diversified Project Hub password for this address.',
+    }),
+  }
+}
+
 function reauthentication(): AuthTemplate {
   return {
     file: 'reauthentication.html',
@@ -117,4 +143,4 @@ function reauthentication(): AuthTemplate {
   }
 }
 
-export const AUTH_TEMPLATES: AuthTemplate[] = [magicLink(), invite(), emailChange(), reauthentication()]
+export const AUTH_TEMPLATES: AuthTemplate[] = [magicLink(), invite(), emailChange(), resetPassword(), reauthentication()]
