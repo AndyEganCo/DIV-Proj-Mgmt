@@ -296,7 +296,7 @@ describe('zoom', () => {
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuetext', 'Month view')
     screen.getByRole('slider', { name: /Zoom the timeline/ }).focus()
     await user.keyboard('{ArrowRight}')
-    expect(Number(screen.getByRole('slider', { name: /Zoom the timeline/ }).getAttribute('aria-valuenow'))).toBe(3)
+    expect(Number(screen.getByRole('slider', { name: /Zoom the timeline/ }).getAttribute('aria-valuenow'))).toBe(19)
   })
 })
 
