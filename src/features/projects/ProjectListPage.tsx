@@ -8,7 +8,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { isAdmin, type ProjectSummary } from '@/data/api'
+import { divisionForProject, getCurrentUserId, isAdmin, type Division, type ProjectSummary } from '@/data/api'
+import { useDivisions, useUsers } from '@/features/admin/hooks'
 import { cn } from '@/lib/utils'
 import { AddProjectButton } from './AddProjectDialog'
 import { useProjects } from './hooks'
@@ -69,6 +70,12 @@ export function filterProjects(list: ProjectSummary[], q: string, status: string
   })
 }
 
+/** Projects in one division ('' for every division), by the business unit in the D365 Project ID */
+export function filterByDivision(list: ProjectSummary[], divisions: Pick<Division, 'id' | 'units'>[], divisionId: string): ProjectSummary[] {
+  if (!divisionId) return list
+  return list.filter((p) => divisionForProject(divisions, p.number)?.id === divisionId)
+}
+
 type Scope = 'mine' | 'all'
 const SCOPES: { key: Scope; label: string }[] = [
   { key: 'mine', label: 'My projects' },
@@ -90,11 +97,20 @@ export function ProjectListPage() {
   const projects = scope === 'mine' ? mine : all
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
+  // All projects opens on your own division (Andy); every division is one pick away
+  const { data: divisions = [] } = useDivisions()
+  const { data: users } = useUsers()
+  const myDivision = users?.find((u) => u.id === getCurrentUserId())?.divisionId ?? ''
+  const [pickedDivision, setPickedDivision] = useState<string | null>(null)
+  const division = pickedDivision ?? (divisions.some((d) => d.id === myDivision) ? myDivision : '')
   const [sort, setSort] = useState<Sort>({ key: 'number', dir: 'asc' })
   const [limit, setLimit] = useState(PAGE)
   const admin = isAdmin()
   const statuses = useMemo(() => [...new Set((all ?? []).map((p) => p.d365?.status).filter((s): s is string => !!s))].sort(), [all])
-  const matched = useMemo(() => sortProjects(filterProjects(projects ?? [], q, status), sort), [projects, q, status, sort])
+  const matched = useMemo(
+    () => sortProjects(filterProjects(scope === 'all' ? filterByDivision(projects ?? [], divisions, division) : (projects ?? []), q, status), sort),
+    [projects, q, status, sort, scope, divisions, division],
+  )
   // Searching My projects also finds the rest, so nothing is out of reach
   const others = useMemo(() => {
     if (scope !== 'mine' || !q.trim()) return []
@@ -182,6 +198,24 @@ export function ProjectListPage() {
               className="sm:max-w-sm"
             />
             <div className="grid grid-cols-2 gap-2 sm:flex">
+              {scope === 'all' && divisions.length > 0 && (
+                <SearchSelect
+                  aria-label="Division"
+                  value={division}
+                  onValueChange={(v) => {
+                    setPickedDivision(v)
+                    setLimit(PAGE)
+                  }}
+                  className="w-full sm:w-48"
+                >
+                  <SearchSelectOption value="">All divisions</SearchSelectOption>
+                  {divisions.map((d) => (
+                    <SearchSelectOption key={d.id} value={d.id}>
+                      {d.name}
+                    </SearchSelectOption>
+                  ))}
+                </SearchSelect>
+              )}
               <SearchSelect
                 aria-label="D365 status"
                 value={status}

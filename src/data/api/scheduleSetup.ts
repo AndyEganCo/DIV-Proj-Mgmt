@@ -131,6 +131,7 @@ export interface SchedulePersonPatch {
   title?: string
   teamId?: Id | null
   departmentId?: Id | null
+  divisionId?: Id | null
   holidaySet?: User['holidaySet']
   region?: Region
   location?: string
@@ -156,6 +157,10 @@ export async function updateSchedulePerson(id: Id, patch: SchedulePersonPatch): 
       if (patch.departmentId && !db.lookups.some((l) => l.id === patch.departmentId && l.list === 'department' && !l.hidden)) throw new Error('Department not found')
       u.departmentId = patch.departmentId || null
     }
+    if (patch.divisionId !== undefined) {
+      if (patch.divisionId && !db.lookups.some((l) => l.id === patch.divisionId && l.list === 'division' && !l.hidden)) throw new Error('Division not found')
+      u.divisionId = patch.divisionId || null
+    }
     if (patch.holidaySet) u.holidaySet = patch.holidaySet
     if (patch.region) u.region = patch.region
     if (patch.location !== undefined) {
@@ -174,6 +179,7 @@ export interface NewPersonInput {
   teamId: Id | null
   /** Saved right after the account is made */
   departmentId?: Id | null
+  divisionId?: Id | null
   holidaySet: User['holidaySet']
   region: Region
 }
@@ -193,7 +199,7 @@ export async function addSchedulePerson(input: NewPersonInput): Promise<User> {
   requireAdmin()
   const problem = validateNewPerson(input, read().users)
   if (problem) throw new Error(problem)
-  const { departmentId, ...rest } = input
+  const { departmentId, divisionId, ...rest } = input
   const clean = { ...rest, name: input.name.trim(), email: input.email.trim().toLowerCase(), title: input.title.trim() }
   let id: Id = newId('u')
   if (cloudConfigured()) {
@@ -218,7 +224,7 @@ export async function addSchedulePerson(input: NewPersonInput): Promise<User> {
     db.users.push(user)
     return { ...user }
   })
-  return departmentId ? updateSchedulePerson(made.id, { departmentId }) : made
+  return departmentId || divisionId ? updateSchedulePerson(made.id, { departmentId, divisionId }) : made
 }
 
 /** Lets a person sign in (they ask for a link on the sign in page), or stops them signing in. */

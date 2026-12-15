@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDepartments, useUsers } from '@/features/admin/hooks'
+import { useDepartments, useDivisions, useUsers } from '@/features/admin/hooks'
+import { DivisionsCard } from './divisions'
 import { ProjectsTab } from '@/features/admin/ProjectsTab'
 import { ViewsTab } from '@/features/admin/ViewsTab'
 import { ImportPeopleDialog } from '@/features/schedule/setup/ImportPeopleDialog'
@@ -22,6 +23,7 @@ import { SettingsTab } from './SettingsTab'
 
 export const ADMIN_TABS = [
   { key: 'users', label: 'Users' },
+  { key: 'divisions', label: 'Divisions' },
   { key: 'departments', label: 'Departments' },
   { key: 'teams', label: 'Schedule teams' },
   { key: 'project-teams', label: 'Project teams' },
@@ -76,6 +78,7 @@ export function BetaAdminPage() {
         ))}
       </nav>
       {tab === 'users' && <UsersTab />}
+      {tab === 'divisions' && <DivisionsTab />}
       {tab === 'departments' && <DepartmentsTab />}
       {tab === 'teams' && <TeamsTab />}
       {tab === 'project-teams' && <ProjectsTab />}
@@ -129,6 +132,12 @@ function TeamsTab() {
       {editing && <TeamDialog team={editing === 'new' ? null : editing} people={setup.people} onClose={() => setEditing(null)} />}
     </>
   )
+}
+
+function DivisionsTab() {
+  const { data: divisions } = useDivisions()
+  if (!divisions) return <Skeleton className="h-64 rounded-xl" />
+  return <DivisionsCard divisions={divisions} />
 }
 
 function DepartmentsTab() {

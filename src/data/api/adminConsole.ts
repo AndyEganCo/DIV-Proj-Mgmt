@@ -212,6 +212,8 @@ const FIELD_LABEL: Record<string, string> = {
   title: 'Title',
   teamId: 'Schedule team',
   departmentId: 'Department',
+  divisionId: 'Division',
+  units: 'D365 business units',
   region: 'Region',
   holidaySet: 'Holidays',
   phone: 'Phone',
@@ -241,6 +243,8 @@ function show(field: string, v: unknown, names: Names): string {
   if (field === 'signInOff') return v ? 'off' : 'on'
   if (field === 'teamId') return names.teams.find((t) => t.id === v)?.name ?? 'a removed team'
   if (field === 'departmentId') return names.lookups?.find((l) => l.id === v)?.value ?? 'a removed department'
+  if (field === 'divisionId') return names.lookups?.find((l) => l.id === v)?.value ?? 'a removed division'
+  if (field === 'units' && Array.isArray(v)) return v.length ? v.join(', ') : 'none'
   if (field === 'leadId' || field === 'pmId' || field === 'userId') return names.users.find((u) => u.id === v)?.name ?? 'someone'
   if (field === 'holidaySet') return v === 'IN' ? 'India' : String(v)
   if (field === 'photoPath') return 'a photo'
@@ -278,7 +282,7 @@ function subjectOf(table: string, row: Rec, names: Names): string {
     case 'view_scopes':
       return d.userId ? `${userName(d.userId) ?? 'Someone'}'s view` : `${String(d.role ?? 'Role')} default view`
     case 'lookups':
-      return d.list === 'department' ? `${String(d.value ?? '')} department` : `${String(d.value ?? '')} in ${String(d.list ?? 'a list')}`
+      return d.list === 'department' ? `${String(d.value ?? '')} department` : d.list === 'division' ? `${String(d.value ?? '')} division` : `${String(d.value ?? '')} in ${String(d.list ?? 'a list')}`
     default:
       return String(row.id ?? '')
   }

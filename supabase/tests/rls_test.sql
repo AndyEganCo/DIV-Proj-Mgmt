@@ -93,6 +93,10 @@ select pg_temp.expect_fail($$insert into public.lookups (id, data) values ('lk-d
 select pg_temp.expect((select count(*) from public.lookups where data ->> 'list' = 'department') = 6, 'member reads the departments');
 update public.lookups set data = data || '{"value":"Hacked"}' where id = 'lk-department-0';
 select pg_temp.expect((select data ->> 'value' from public.lookups where id = 'lk-department-0') = 'Engineers', 'member cannot rename a department');
+select pg_temp.expect_fail($$insert into public.lookups (id, data) values ('lk-vx', '{"list":"division","value":"x"}')$$, 'member adds a division');
+select pg_temp.expect((select count(*) from public.lookups where data ->> 'list' = 'division') = 3, 'member reads the divisions');
+update public.lookups set data = data || '{"units":["HOW","SLE"]}' where id = 'lk-division-1';
+select pg_temp.expect((select data -> 'units' from public.lookups where id = 'lk-division-1') = '["SLE"]'::jsonb, 'member cannot change a division');
 reset role;
 
 -- Contacts: the creator may remove one (undoing an import), nobody else but an admin

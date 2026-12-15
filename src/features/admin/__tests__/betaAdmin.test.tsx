@@ -80,6 +80,26 @@ describe('beta admin area', () => {
     expect(read().users.find((u) => u.id === 'u-marcus-bell')?.teamId ?? null).toBeNull()
   })
 
+  it('adds a division with its D365 business units and puts someone in it', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=divisions')
+    await user.click(await screen.findByRole('button', { name: 'Add division' }))
+    await user.type(await screen.findByLabelText('Name'), 'Sports')
+    await user.type(screen.getByLabelText('D365 business units'), 'SLE')
+    await user.click(screen.getByRole('button', { name: 'Save division' }))
+    expect(await screen.findByRole('cell', { name: 'Sports' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'SLE' })).toBeInTheDocument()
+    const division = read().lookups.find((l) => l.list === 'division')!
+
+    await user.click(screen.getByRole('button', { name: 'Users' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit Marcus Bell' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByLabelText('Region')).not.toBeInTheDocument()
+    await selectOption(user, within(dialog).getByLabelText('Division'), division.id)
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(read().users.find((u) => u.id === 'u-marcus-bell')?.divisionId).toBe(division.id))
+  })
+
   it('turns task emails on for one person, off by default', async () => {
     const user = userEvent.setup()
     await renderBetaAdmin('/admin?tab=users')

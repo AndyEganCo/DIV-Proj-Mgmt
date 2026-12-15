@@ -24,7 +24,7 @@ export interface LookupAdminRow extends LookupValue {
 
 function inScope(db: DemoDatabase, v: LookupValue) {
   const list = v.list
-  if (list === 'department') return []
+  if (list === 'department' || list === 'division') return []
   return db.issues.filter((i) => (v.projectId === null || i.projectId === v.projectId) && i[list] === v.value)
 }
 
@@ -88,7 +88,7 @@ export async function renameLookupValue(id: Id, newValue: string): Promise<{ val
     const affected = inScope(db, row)
     const at = new Date().toISOString()
     affected.forEach((issue) => {
-      if (row.list !== 'department') issue[row.list] = value
+      if (row.list !== 'department' && row.list !== 'division') issue[row.list] = value
       db.activity.push({
         id: newId('a'),
         entity: 'issue',

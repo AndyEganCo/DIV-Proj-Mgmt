@@ -44,7 +44,7 @@ import {
   type TeamInput,
 } from '@/data/api'
 import type { Region, Team, User } from '@/data/types'
-import { useAdminAction } from '@/features/admin/hooks'
+import { useAdminAction, useDivisions } from '@/features/admin/hooks'
 import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { cn } from '@/lib/utils'
 
@@ -137,10 +137,15 @@ const FILTERS: { key: PeopleFilter; label: string }[] = [
 export const ALL_DEPARTMENTS = ''
 export const NO_DEPARTMENT = 'none'
 
-export function filterPeople(people: User[], q: string, filter: PeopleFilter, departmentId: string = ALL_DEPARTMENTS): User[] {
+/** divisionId: '' for everyone, NO_DIVISION for people with none */
+export const ALL_DIVISIONS = ''
+export const NO_DIVISION = 'none'
+
+export function filterPeople(people: User[], q: string, filter: PeopleFilter, departmentId: string = ALL_DEPARTMENTS, divisionId: string = ALL_DIVISIONS): User[] {
   const s = q.trim().toLowerCase()
   return people.filter((u) => {
     if (departmentId === NO_DEPARTMENT ? !!u.departmentId : departmentId && u.departmentId !== departmentId) return false
+    if (divisionId === NO_DIVISION ? !!u.divisionId : divisionId && u.divisionId !== divisionId) return false
     // People who left show only under Deactivated
     if ((filter === 'deactivated') !== !!u.deactivated) return false
     if (filter === 'admins' && !isAdmin(u)) return false
@@ -164,14 +169,17 @@ export function PeopleCard({
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<PeopleFilter>('all')
   const [dept, setDept] = useState<string>(ALL_DEPARTMENTS)
+  const [division, setDivision] = useState<string>(ALL_DIVISIONS)
+  const { data: divisions = [] } = useDivisions()
   const deptName = (id: string | null | undefined) => departments.find((d) => d.id === id)?.name
+  const divisionNameOf = (id: string | null | undefined) => divisions.find((d) => d.id === id)?.name
   const me = getCurrentUserId()
   const setTeam = useAdminAction(updateSchedulePerson, (u) => `${u.name} is on ${teams.find((t) => t.id === u.teamId)?.name ?? 'no schedule team'}`)
   const signIn = useAdminAction(setScheduleSignIn, (u) =>
     u.signInOff ? `${u.name} can no longer sign in` : `${u.name} can sign in now. They enter their email on the sign in page to get a link.`,
   )
   // Not memoized: the store updates people in place, so the array can keep its identity
-  const shown = filterPeople(people, q, filter, dept)
+  const shown = filterPeople(people, q, filter, dept, division)
   const active = people.filter((u) => !u.deactivated)
   const admins = active.filter((u) => isAdmin(u)).length
   return (
@@ -216,6 +224,17 @@ export function PeopleCard({
             ))}
             <SearchSelectOption value={NO_DEPARTMENT}>No department</SearchSelectOption>
           </SearchSelect>
+          {divisions.length > 0 && (
+            <SearchSelect aria-label="Division" size="sm" value={division} onChange={(e) => setDivision(e.target.value)} className="w-48">
+              <SearchSelectOption value={ALL_DIVISIONS}>All divisions</SearchSelectOption>
+              {divisions.map((d) => (
+                <SearchSelectOption key={d.id} value={d.id}>
+                  {d.name}
+                </SearchSelectOption>
+              ))}
+              <SearchSelectOption value={NO_DIVISION}>No division</SearchSelectOption>
+            </SearchSelect>
+          )}
         </div>
         <Table>
           <TableHeader>
@@ -260,6 +279,7 @@ export function PeopleCard({
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   {deptName(u.departmentId) ?? <span className="text-muted-foreground">None</span>}
+                  {divisionNameOf(u.divisionId) && <div className="text-xs text-muted-foreground">{divisionNameOf(u.divisionId)}</div>}
                 </TableCell>
                 <TableCell>
                   <SearchSelect
@@ -385,8 +405,10 @@ export function PersonDialog({
   departments: Department[]
   onClose: () => void
 }) {
+  const { data: divisions = [] } = useDivisions()
   const [form, setForm] = useState<NewPersonInput>({
     departmentId: person?.departmentId ?? null,
+    divisionId: person?.divisionId ?? null,
     name: person?.name ?? '',
     email: person?.email ?? '',
     title: person?.title ?? '',
@@ -420,6 +442,7 @@ export function PersonDialog({
                 title: form.title,
                 teamId: form.teamId,
                 departmentId: form.departmentId ?? null,
+                divisionId: form.divisionId ?? null,
                 holidaySet: form.holidaySet,
                 region: form.region,
                 location,
@@ -459,6 +482,22 @@ export function PersonDialog({
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-division">Division</Label>
+              <SearchSelect
+                id="person-division"
+                value={form.divisionId ?? ''}
+                onChange={(e) => setForm({ ...form, divisionId: e.target.value || null })}
+                className="w-full"
+              >
+                <SearchSelectOption value="">No division</SearchSelectOption>
+                {divisions.map((d) => (
+                  <SearchSelectOption key={d.id} value={d.id}>
+                    {d.name}
+                  </SearchSelectOption>
+                ))}
+              </SearchSelect>
+            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="person-department">Department</Label>
               <SearchSelect
@@ -500,6 +539,8 @@ export function PersonDialog({
                 <SearchSelectOption value="IN">India</SearchSelectOption>
               </SearchSelect>
             </div>
+            {/* Divisions replace the demo's fixed regions once an admin adds one */}
+            {divisions.length === 0 && (
             <div className="grid gap-1.5">
               <Label htmlFor="person-region">Region</Label>
               <SearchSelect id="person-region" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value as Region })} className="w-full">
@@ -510,6 +551,7 @@ export function PersonDialog({
                 ))}
               </SearchSelect>
             </div>
+            )}
           </div>
         </form>
         {person && !person.deactivated && person.id !== getCurrentUserId() && person.email && <AccessSection person={person} />}
