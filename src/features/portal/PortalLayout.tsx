@@ -1,9 +1,8 @@
-import { LogOut, Moon, RotateCcw, Sun } from 'lucide-react'
+import { LogOut, RotateCcw } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { DivLogo } from '@/components/DivMark'
 import { UserAvatar } from '@/components/UserAvatar'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,14 +12,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { getCurrentUser, portalAudience, resetDemo, signOut } from '@/data/api'
-import { useTheme } from '@/lib/theme'
+import { ThemeMenuButton } from '@/components/ThemeMenu'
 import { DemoTour } from '@/features/tour/DemoTour'
 
 /** Lighter chrome for clients: no side nav, no internal tools, one column. */
 export function PortalLayout() {
   const user = getCurrentUser()!
   const navigate = useNavigate()
-  const { resolved, setTheme } = useTheme()
 
   return (
     <div className="flex min-h-dvh flex-col bg-muted/30">
@@ -30,9 +28,7 @@ export function PortalLayout() {
             <DivLogo product={portalAudience(user) === 'contractor' ? 'Contractor portal' : 'Client portal'} />
           </Link>
           <div className="flex-1" />
-          <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label="Toggle dark mode" onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}>
-            {resolved === 'dark' ? <Sun /> : <Moon />}
-          </Button>
+          <ThemeMenuButton className="text-white hover:bg-white/10 hover:text-white" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-white/10" aria-label="Account">
