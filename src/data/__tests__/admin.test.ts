@@ -139,7 +139,7 @@ describe('admin people and teams', () => {
   })
 
   it('suggests a role from D365 and the title', () => {
-    expect(suggestProjectRole({ name: 'Riley Sutter', title: '' }, { d365: { programManager: 'riley  sutter' } as never })).toBe('pm')
+    expect(suggestProjectRole({ name: 'Riley Sutter', title: '' }, { d365: { projectManager: 'riley  sutter' } as never })).toBe('pm')
     expect(suggestProjectRole({ name: 'A', title: 'Senior Project Manager' })).toBe('pm')
     expect(suggestProjectRole({ name: 'A', title: 'Design Engineer' })).toBe('de')
     expect(suggestProjectRole({ name: 'A', title: 'Install Lead' })).toBe('lead')

@@ -4,12 +4,12 @@ import { readXlsx } from '@/lib/xlsx'
 import { makeXlsx } from '@/test/makeXlsx'
 
 const HEADER = [
-  'Project ID', 'Project name', 'Legal entity', 'Project contract ID', 'Customer name', 'Project type', 'Project Status', 'Project stage',
+  'Project ID', 'Project name', 'Project manager', 'Legal entity', 'Project contract ID', 'Customer name', 'Project type', 'Project Status', 'Project stage',
   'Integration source', 'CP/PW_Certified Payroll', 'Sales engineer', 'Actual start date', 'Actual end date', 'Contract value',
   'Service project value', 'Contract vehicle', 'Project coordinator', 'Program manager', 'WBS status', 'Created with project 2.0',
 ]
 const row = (id: string, name: string, client: string, extra: Partial<Record<string, string | number>> = {}) =>
-  HEADER.map((h) => extra[h] ?? ({ 'Project ID': id, 'Project name': name, 'Customer name': client, 'Project Status': 'Integration', 'Project stage': 'In process', 'Contract value': 1234567.89, 'Program manager': 'Riley Sutter', 'Project coordinator': 'Casey Lund' } as Record<string, string | number>)[h] ?? null)
+  HEADER.map((h) => extra[h] ?? ({ 'Project ID': id, 'Project name': name, 'Customer name': client, 'Project Status': 'Integration', 'Project stage': 'In process', 'Contract value': 1234567.89, 'Project manager': 'Riley Sutter', 'Program manager': 'Dana Whitfield', 'Project coordinator': 'Casey Lund' } as Record<string, string | number>)[h] ?? null)
 
 const toBuffer = (u8: Uint8Array) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer
 
@@ -24,7 +24,7 @@ describe('D365 project import', () => {
     const { rows } = readD365ProjectsExport(wb.sheets)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ row: 2, number: 'HOWATLAN-0030001', name: 'Lakeside Worship AVL', customerName: 'Lakeside Church' })
-    expect(rows[0].info).toMatchObject({ status: 'Integration', stage: 'In process', programManager: 'Riley Sutter', coordinator: 'Casey Lund', actualStart: '2025-12-09', actualEnd: null })
+    expect(rows[0].info).toMatchObject({ status: 'Integration', stage: 'In process', projectManager: 'Riley Sutter', programManager: 'Dana Whitfield', coordinator: 'Casey Lund', actualStart: '2025-12-09', actualEnd: null })
     expect(JSON.stringify(rows[0])).not.toContain('1234567')
   })
 
@@ -64,7 +64,7 @@ describe('D365 project import', () => {
     expect(await importProjects(preview)).toEqual({ added: 1, updated: 1, teamChanges: 0 })
     const db = read()
     const added = db.projects.find((p) => p.number === 'HOWATLAN-0030004')!
-    expect(added).toMatchObject({ name: 'Harbor Arena', d365: { status: 'Integration', programManager: 'Riley Sutter' } })
+    expect(added).toMatchObject({ name: 'Harbor Arena', d365: { status: 'Integration', projectManager: 'Riley Sutter' } })
     expect(db.organizations.find((o) => o.id === added.clientOrgId)?.name).toBe('Harbor Sports')
     const updated = db.projects.find((p) => p.id === known.id)!
     expect(updated.name).toBe('Renamed in D365')
@@ -76,14 +76,25 @@ describe('D365 project import', () => {
     expect((await listProjects()).some((p) => p.number === 'HOWATLAN-0030004')).toBe(true)
   })
 
-  it('puts the D365 program manager on the team as PM when they have an account', async () => {
+  it('puts the D365 project manager on the team as PM, never the program manager', async () => {
     const pmUser = read().users.find((u) => u.id === 'u-marcus-bell')!
-    const file = makeXlsx([HEADER, row('HOWATLAN-0030006', 'Chapel Refresh', 'Chapel Co', { 'Program manager': pmUser.name.toUpperCase() })])
+    const file = makeXlsx([HEADER, row('HOWATLAN-0030006', 'Chapel Refresh', 'Chapel Co', { 'Project manager': pmUser.name.toUpperCase(), 'Program manager': 'Tom Okafor' })])
     await importProjects(await previewProjectImport('p.xlsx', toBuffer(file)))
     const db = read()
     const p = db.projects.find((x) => x.number === 'HOWATLAN-0030006')!
     expect(p.pmId).toBe(pmUser.id)
     expect(db.projectMembers).toContainEqual({ projectId: p.id, userId: pmUser.id, role: 'pm', source: 'd365' })
+    expect(db.projectMembers.some((m) => m.projectId === p.id && m.userId === 'u-tom-okafor')).toBe(false)
+    expect(p.d365).toMatchObject({ projectManager: pmUser.name.toUpperCase(), programManager: 'Tom Okafor' })
+  })
+
+  it('reads columns by name, in any order', async () => {
+    const shuffled = [...HEADER].reverse()
+    const values = row('HOWATLAN-0030007', 'Reorder Test', 'Order Co')
+    const file = makeXlsx([shuffled, [...values].reverse()])
+    const { rows } = readD365ProjectsExport(readXlsx(file).sheets)
+    expect(rows[0]).toMatchObject({ number: 'HOWATLAN-0030007', name: 'Reorder Test', customerName: 'Order Co' })
+    expect(rows[0].info).toMatchObject({ projectManager: 'Riley Sutter', programManager: 'Dana Whitfield', coordinator: 'Casey Lund' })
   })
 
   it('adds the PM, PC and EOR from D365 names, matching full and short names', async () => {
@@ -92,8 +103,8 @@ describe('D365 project import', () => {
     const r = (id: string, extra: Record<string, string>) => [...row(id, 'Team test ' + id, 'Team Co', extra), extra['Design engineer'] ?? null]
     const file = makeXlsx([
       header,
-      r('HOWATLAN-0030010', { 'Program manager': 'Marcus James Bell', 'Project coordinator': 'Erin Castillo', 'Design engineer': 'Samuel Rivera' }),
-      r('HOWATLAN-0030011', { 'Program manager': 'Sandesh N', 'Project coordinator': 'Nobody Here', 'Design engineer': '' }),
+      r('HOWATLAN-0030010', { 'Project manager': 'Marcus James Bell', 'Project coordinator': 'Erin Castillo', 'Design engineer': 'Samuel Rivera' }),
+      r('HOWATLAN-0030011', { 'Project manager': 'Sandesh N', 'Project coordinator': 'Nobody Here', 'Design engineer': '' }),
     ])
     const preview = await previewProjectImport('p.xlsx', toBuffer(file))
     expect(preview.lines[0].team?.map((t) => [t.slot, t.userId])).toEqual([
@@ -125,7 +136,7 @@ describe('D365 project import', () => {
     const header = [...HEADER, 'Design engineer']
     // First run: the hub already has the right name and client, so only the team changes
     await importProjects(await previewProjectImport('p.xlsx', toBuffer(makeXlsx([HEADER, row(known.number, known.name, client.name)]))))
-    const file = (de: string) => makeXlsx([header, [...row(known.number, known.name, client.name, { 'Program manager': 'Tom Okafor', 'Project coordinator': 'Priya Raman' }), de]])
+    const file = (de: string) => makeXlsx([header, [...row(known.number, known.name, client.name, { 'Project manager': 'Tom Okafor', 'Project coordinator': 'Priya Raman' }), de]])
     const preview = await previewProjectImport('p.xlsx', toBuffer(file('Hannah Cho')))
     expect(preview.lines[0].team?.map((t) => t.userId)).toEqual(expect.arrayContaining(['u-tom-okafor', 'u-priya-raman', 'u-hannah-cho']))
     await importProjects(preview)

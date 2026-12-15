@@ -143,6 +143,8 @@ export interface ProjectD365Info {
   salesEngineer: string | null
   coordinator: string | null
   programManager: string | null
+  /** D365 Project manager, put on the team as PM. Only when the export has that column. */
+  projectManager?: string | null
   /** D365 Design engineer, read as the engineer of record. Only when the export has that column. */
   designEngineer?: string | null
   actualStart: ISODate | null
