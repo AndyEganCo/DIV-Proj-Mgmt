@@ -20,7 +20,7 @@ import { resetDemo, write } from '../store'
 describe('roadmap', () => {
   it('has the five phases in order', () => {
     expect(ROADMAP.map((p) => p.number)).toEqual([1, 2, 3, 4, 5])
-    expect(ROADMAP.map((p) => p.name)).toEqual(['Issue tracker', 'People and field', 'Project hub', 'Full lifecycle', 'AI help'])
+    expect(ROADMAP.map((p) => p.name)).toEqual(['Task tracker', 'People and field', 'Project hub', 'Full lifecycle', 'AI help'])
   })
 
   it('counts items by status', () => {
@@ -62,7 +62,7 @@ describe('demo story', () => {
     expect(story[0].detail).toMatch(/Grace Fellowship/)
     expect(story[1].detail).toMatch(/Jordan Pike is booked at \d+% in sprint \d+/)
     expect(story[2].detail).toMatch(/IFC Rev 1, which has been replaced/)
-    expect(story[2].to).toMatch(new RegExp(`^/projects/${STORY_PROJECT_ID}/issues/`))
+    expect(story[2].to).toMatch(new RegExp(`^/projects/${STORY_PROJECT_ID}/tasks/`))
   })
 
   it('finds the next sprint after today', () => {
@@ -84,13 +84,13 @@ describe('demo story', () => {
     })
   })
 
-  it('drops the drawing moment once the issue is closed', () => {
+  it('drops the drawing moment once the task is closed', () => {
     const db = buildSeed()
     findIssuesOnSupersededDrawings(db).forEach(({ issue }) => (issue.status = 'Complete'))
     expect(buildDemoStory(db)[2].active).toBe(false)
   })
 
-  it('ignores issues on the current drawing revision', () => {
+  it('ignores tasks on the current drawing revision', () => {
     const db = buildSeed()
     findIssuesOnSupersededDrawings(db).forEach(({ issue }) => (issue.documentRevisionId = 'd-p-1042-dwg-2'))
     expect(findIssuesOnSupersededDrawings(db)).toHaveLength(0)

@@ -14,7 +14,7 @@ export interface ProjectTab {
 /** Every project tab, in the order they appear under More. Routes are stable: notifications link to them. */
 export const PROJECT_TABS: ProjectTab[] = [
   { to: '', feature: ['projects', 'projectList'], label: 'Overview', end: true },
-  { to: 'issues', feature: 'issues', label: 'Issues' },
+  { to: 'tasks', feature: 'issues', label: 'Tasks' },
   { to: 'punch', feature: 'punch', label: 'Punch list' },
   { to: 'checklists', feature: 'checklists', label: 'Checklists' },
   { to: 'logs', feature: 'siteLogs', label: 'Daily logs' },
@@ -42,11 +42,11 @@ export const PROJECT_TABS: ProjectTab[] = [
 
 /** The tabs each kind of person reaches for most. Everything else stays one tap away under More. */
 const PRIMARY: Record<ProjectFocus, string[]> = {
-  pm: ['', 'issues', 'schedule', 'meeting', 'rfis', 'change-orders', 'budget', 'status', 'closeout'],
-  engineering: ['', 'issues', 'drawings', 'rfis', 'submittals', 'equipment', 'documents', 'checklists'],
-  field: ['', 'issues', 'punch', 'checklists', 'logs', 'plans', 'drawings', 'shipping'],
-  leadership: ['', 'issues', 'schedule', 'budget', 'status', 'risks', 'change-orders'],
-  general: ['', 'issues', 'schedule', 'documents', 'drawings', 'checklists'],
+  pm: ['', 'tasks', 'schedule', 'meeting', 'rfis', 'change-orders', 'budget', 'status', 'closeout'],
+  engineering: ['', 'tasks', 'drawings', 'rfis', 'submittals', 'equipment', 'documents', 'checklists'],
+  field: ['', 'tasks', 'punch', 'checklists', 'logs', 'plans', 'drawings', 'shipping'],
+  leadership: ['', 'tasks', 'schedule', 'budget', 'status', 'risks', 'change-orders'],
+  general: ['', 'tasks', 'schedule', 'documents', 'drawings', 'checklists'],
 }
 
 /**

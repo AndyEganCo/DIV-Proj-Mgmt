@@ -19,15 +19,15 @@ async function renderAt(path: string) {
 
 describe('project addresses use the D365 number', () => {
   it('opens a project by its number', async () => {
-    const router = await renderAt('/projects/HOWATLAN-0021142/issues')
+    const router = await renderAt('/projects/HOWATLAN-0021142/tasks')
     const tabs = await screen.findByRole('navigation', { name: 'Project sections' })
-    expect(router.state.location.pathname).toBe('/projects/HOWATLAN-0021142/issues')
-    expect(within(tabs).getByRole('link', { name: 'Issues' })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/issues')
+    expect(router.state.location.pathname).toBe('/projects/HOWATLAN-0021142/tasks')
+    expect(within(tabs).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/tasks')
   })
 
   it('sends an old id link on to the number, keeping the tab, query and hash', async () => {
-    const router = await renderAt('/projects/p-p-1042/issues/i-p-1042-2?from=email#updates')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/HOWATLAN-0021142/issues/i-p-1042-2'))
+    const router = await renderAt('/projects/p-p-1042/tasks/i-p-1042-2?from=email#updates')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/HOWATLAN-0021142/tasks/i-p-1042-2'))
     expect(router.state.location.search).toBe('?from=email')
     expect(router.state.location.hash).toBe('#updates')
   })

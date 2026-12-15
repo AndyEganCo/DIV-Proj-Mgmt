@@ -70,8 +70,8 @@ export function NotificationsPage() {
             <div className="font-display font-bold">{show === 'unread' ? 'No unread notifications' : 'No notifications yet'}</div>
             <p className="max-w-sm text-sm text-muted-foreground">
               {isBeta()
-                ? 'When someone assigns you, mentions you, replies to your update, changes an issue you are on or books you, it shows up here.'
-                : 'When someone logs, assigns, updates or closes an issue you are on, it shows up here and in your email and Teams.'}
+                ? 'When someone assigns you, mentions you, replies to your update, changes a task you are on or books you, it shows up here.'
+                : 'When someone logs, assigns, updates or closes a task you are on, it shows up here and in your email and Teams.'}
             </p>
           </CardContent>
         </Card>

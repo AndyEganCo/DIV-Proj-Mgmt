@@ -169,7 +169,7 @@ describe('schedule api', () => {
     })
     expect(read().notifications.filter((n) => n.userId === src.userId)).toHaveLength(before + 1)
     expect(read().activity.some((e) => e.entityId === made.assignment.id && e.newValue?.includes('copied forward'))).toBe(true)
-    await expect(copyAssignmentsForward([])).rejects.toThrow('Pick at least one task')
+    await expect(copyAssignmentsForward([])).rejects.toThrow('Pick at least one booking')
   })
 })
 

@@ -241,7 +241,7 @@ export function ClientActionItemsCard({ projectId }: { projectId: string }) {
         <ul className="-my-2 divide-y">
           {items.slice(0, 6).map((a) => (
             <li key={a.issueId}>
-              <Link to={a.link ?? `/projects/${projectRefOf(projectId)}/issues/${a.issueId}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-2 hover:bg-muted/60">
+              <Link to={a.link ?? `/projects/${projectRefOf(projectId)}/tasks/${a.issueId}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-2 hover:bg-muted/60">
                 <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{a.number}</span>
                 <span className="min-w-0 flex-1 basis-40 truncate text-sm">{a.title}</span>
                 <span className="text-xs text-muted-foreground">{a.assignedTo}</span>

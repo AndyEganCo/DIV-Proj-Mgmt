@@ -18,7 +18,7 @@ export const CATEGORY_ICON: Record<ChecklistCategory, LucideIcon> = {
 const STATUS_CLASS: Record<ChecklistStatus, string> = {
   'Not started': 'bg-muted text-muted-foreground',
   'In progress': 'bg-div-blue/15 text-div-blue-deep dark:text-div-blue',
-  'Needs issues': 'bg-div-red/15 text-div-red',
+  'Needs tasks': 'bg-div-red/15 text-div-red',
   'Ready for sign off': 'bg-div-orange/15 text-[#a35a00] dark:text-div-orange',
   Signing: 'bg-div-orange/15 text-[#a35a00] dark:text-div-orange',
   'Signed off': 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',

@@ -45,7 +45,7 @@ function MyWorkView({ work }: { work: MyWork }) {
   const { counts } = work
   const summary =
     counts.open === 0
-      ? 'No open issues on your list.'
+      ? 'No open tasks on your list.'
       : `${counts.assigned} assigned to you, ${counts.pastDue} past due, ${counts.dueSoon} due in the next 7 days.`
 
   const showSprint = schedule && (work.onSchedule || work.sprintBookings.length > 0)
@@ -116,14 +116,14 @@ function IssuesCard({ work, className }: { work: MyWork; className?: string }) {
     <Card className={cn('gap-0 py-0', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <div className="flex items-baseline gap-3">
-          <h2 className="font-display text-base font-semibold">My open issues</h2>
+          <h2 className="font-display text-base font-semibold">My open tasks</h2>
           {featureOn('issues') && (
-            <Link to="/issues" className="text-sm text-div-blue-deep hover:underline dark:text-div-blue">
-              All issues
+            <Link to="/tasks" className="text-sm text-div-blue-deep hover:underline dark:text-div-blue">
+              All tasks
             </Link>
           )}
         </div>
-        <div role="tablist" aria-label="Which issues" className="-mx-1 flex w-full gap-0.5 overflow-x-auto rounded-lg border p-0.5 sm:mx-0 sm:w-fit">
+        <div role="tablist" aria-label="Which tasks" className="-mx-1 flex w-full gap-0.5 overflow-x-auto rounded-lg border p-0.5 sm:mx-0 sm:w-fit">
           {segments.map((s) => {
             const n = work.issues.filter((i) => matches(i, s.key)).length
             return (
@@ -152,7 +152,7 @@ function IssuesCard({ work, className }: { work: MyWork; className?: string }) {
           {rows.slice(0, ISSUE_LIMIT).map((i) => (
             <li key={i.id}>
               <Link
-                to={`/projects/${projectRefOf(i.projectId)}/issues/${i.id}`}
+                to={`/projects/${projectRefOf(i.projectId)}/tasks/${i.id}`}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-muted/50"
               >
                 <span className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
@@ -177,8 +177,8 @@ function IssuesCard({ work, className }: { work: MyWork; className?: string }) {
       )}
       {rows.length > ISSUE_LIMIT && featureOn('issues') && (
         <div className="border-t px-4 py-2.5 text-sm">
-          <Link to="/issues" className="text-div-blue-deep hover:underline dark:text-div-blue">
-            {rows.length - ISSUE_LIMIT} more in All issues
+          <Link to="/tasks" className="text-div-blue-deep hover:underline dark:text-div-blue">
+            {rows.length - ISSUE_LIMIT} more in All tasks
           </Link>
         </div>
       )}
@@ -391,12 +391,12 @@ function ActivityCard({ work, className }: { work: MyWork; className?: string })
       </CardHeader>
       <CardContent>
         {work.activity.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No changes by others on your issues or projects in the last 2 weeks.</p>
+          <p className="text-sm text-muted-foreground">No changes by others on your tasks or projects in the last 2 weeks.</p>
         ) : (
           <ul className="divide-y">
             {work.activity.map((a) => (
               <li key={a.id}>
-                <Link to={`/projects/${projectRefOf(a.projectId)}/issues/${a.issueId}`} className="-mx-2 block rounded-lg px-2 py-2 hover:bg-muted">
+                <Link to={`/projects/${projectRefOf(a.projectId)}/tasks/${a.issueId}`} className="-mx-2 block rounded-lg px-2 py-2 hover:bg-muted">
                   <div className="text-sm">
                     <span className="font-semibold">{a.actorName}</span> {a.summary}
                   </div>

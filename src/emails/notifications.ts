@@ -35,7 +35,7 @@ export interface RenderedEmail {
 export const EMAIL_SETTINGS_URL = `${APP_ORIGIN}/settings/email`
 
 export const issueUrl = (i: Pick<IssueEmailData, 'projectId' | 'issueId'>) =>
-  `${APP_ORIGIN}/projects/${encodeURIComponent(i.projectId)}/issues/${encodeURIComponent(i.issueId)}`
+  `${APP_ORIGIN}/projects/${encodeURIComponent(i.projectId)}/tasks/${encodeURIComponent(i.issueId)}`
 
 // Status colors from the app, used only to mark status (red blocking, orange waiting, capri done, plum on hold).
 const STATUS_TONE: Record<string, [fg: string, bg: string]> = {
@@ -109,7 +109,7 @@ function render(input: {
       issueTitle(input.issue),
       input.block ?? '',
       issueDetails(input.issue, input.extra),
-      button('Open issue', url),
+      button('Open task', url),
       linkFallback(url),
     ]
       .filter(Boolean)
@@ -126,7 +126,7 @@ function render(input: {
     ...input.text,
     ...textDetails(input.issue),
     '',
-    `Open issue: ${url}`,
+    `Open task: ${url}`,
     '',
     input.reason,
     `Choose which emails you get: ${EMAIL_SETTINGS_URL}`,
@@ -138,13 +138,13 @@ function render(input: {
 export function issueCreatedEmail(p: { issue: IssueEmailData; actor: string }): RenderedEmail {
   const { issue, actor } = p
   return render({
-    subject: `New issue: ${issue.title}`,
-    preheader: `${actor} logged a new issue on ${issue.projectLabel}.`,
+    subject: `New task: ${issue.title}`,
+    preheader: `${actor} added a new task on ${issue.projectLabel}.`,
     issue,
-    headline: `${actor} logged a new issue`,
-    intro: 'You own this issue as the project PM.',
+    headline: `${actor} added a new task`,
+    intro: 'You own this task as the project PM.',
     extra: [['Status', badge(issue.status)]],
-    reason: 'You got this email because a new issue names you as its owner.',
+    reason: 'You got this email because a new task names you as its owner.',
     text: [`Status: ${issue.status}`],
   })
 }
@@ -153,11 +153,11 @@ export function issueAssignedEmail(p: { issue: IssueEmailData; actor: string }):
   const { issue, actor } = p
   return render({
     subject: `Assigned to you: ${issue.title}`,
-    preheader: `${actor} assigned you an issue on ${issue.projectLabel}.`,
+    preheader: `${actor} assigned you a task on ${issue.projectLabel}.`,
     issue,
-    headline: `${actor} assigned you an issue`,
+    headline: `${actor} assigned you a task`,
     extra: [['Status', badge(issue.status)]],
-    reason: 'You got this email because an issue was assigned to you.',
+    reason: 'You got this email because a task was assigned to you.',
     text: [`Status: ${issue.status}`],
   })
 }
@@ -187,7 +187,7 @@ export function issueStatusChangedEmail(p: { issue: IssueEmailData; actor: strin
     intro: `${actor} changed the status from ${from} to ${issue.status}.`,
     block: note ? quote(note, actor) : '',
     extra: [['Status', raw(`${esc(from)} &nbsp;to&nbsp; ${(badge(issue.status) as { __html: string }).__html}`)]],
-    reason: 'You got this email because you own, are assigned to, or watch this issue.',
+    reason: 'You got this email because you own, are assigned to, or watch this task.',
     text: [`Status: ${from} to ${issue.status}`, note ? `Note from ${actor}: ${note}` : null].filter(Boolean) as string[],
   })
 }
@@ -200,14 +200,14 @@ export function issueClosedEmail(p: { issue: IssueEmailData; actor: string; note
     subject: `${cancelled ? 'Cancelled' : 'Closed'}: ${issue.title}`,
     preheader: `${actor} ${verb} it${closedOn ? ` on ${closedOn}` : ''}.`,
     issue,
-    headline: `This issue was ${verb}`,
-    intro: cancelled ? `${actor} cancelled this issue. No more work is planned on it.` : `${actor} marked this issue complete.`,
+    headline: `This task was ${verb}`,
+    intro: cancelled ? `${actor} cancelled this task. No more work is planned on it.` : `${actor} marked this task complete.`,
     block: note ? quote(note, actor) : '',
     extra: [
       ['Status', badge(issue.status)],
       ['Closed', closedOn ?? ''],
     ],
-    reason: 'You got this email because you own, are assigned to, or asked to hear when this issue closes.',
+    reason: 'You got this email because you own, are assigned to, or asked to hear when this task closes.',
     text: [`Status: ${issue.status}`, closedOn ? `Closed: ${closedOn}` : null, note ? `Note from ${actor}: ${note}` : null].filter(Boolean) as string[],
   })
 }

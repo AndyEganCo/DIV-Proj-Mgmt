@@ -54,7 +54,7 @@ export const useMarkAllRead = () => useMarking(() => markAllNotificationsRead(),
 export function useReadIssueNotices(issueId: string | undefined, enabled: boolean) {
   const mark = useMarking(
     (id: string) => markIssueNotificationsRead(id),
-    (list, id) => readWhere(list, (n) => n.link.endsWith(`/issues/${id}`)),
+    (list, id) => readWhere(list, (n) => n.link.endsWith(`/tasks/${id}`)),
   )
   const { mutate } = mark
   useEffect(() => {

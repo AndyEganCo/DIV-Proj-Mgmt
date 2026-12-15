@@ -37,7 +37,7 @@ export function ListsTab() {
         <p className="max-w-xl flex-1 text-sm text-muted-foreground">
           {project
             ? `Values added here show only on ${project.name}, after the company wide values.`
-            : 'Company wide values show on every project. Hidden values stay on existing issues but are not offered for new ones.'}
+            : 'Company wide values show on every project. Hidden values stay on existing tasks but are not offered for new ones.'}
         </p>
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -95,7 +95,7 @@ function ValueRow({ row, first, last }: { row: LookupAdminRow; first: boolean; l
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(row.value)
   const rename = useAdminAction(renameLookupValue, (r) =>
-    r.issuesUpdated ? `Renamed. ${r.issuesUpdated} ${r.issuesUpdated === 1 ? 'issue' : 'issues'} updated.` : 'Renamed',
+    r.issuesUpdated ? `Renamed. ${r.issuesUpdated} ${r.issuesUpdated === 1 ? 'task' : 'tasks'} updated.` : 'Renamed',
   )
   const move = useAdminAction(moveLookupValue)
   const hide = useAdminAction(setLookupHidden, () => (row.hidden ? `${row.value} is back in pickers` : `${row.value} hidden`))
@@ -133,7 +133,7 @@ function ValueRow({ row, first, last }: { row: LookupAdminRow; first: boolean; l
       <div className={cn('min-w-0 flex-1', row.hidden && 'text-muted-foreground')}>
         <div className={cn('text-sm leading-snug font-medium break-words', row.hidden && 'line-through decoration-muted-foreground/50')}>{row.value}</div>
         <div className="text-xs text-muted-foreground">
-          {row.usage} {row.usage === 1 ? 'issue' : 'issues'}
+          {row.usage} {row.usage === 1 ? 'task' : 'tasks'}
         </div>
       </div>
       {row.hidden && <Badge variant="outline">Hidden</Badge>}

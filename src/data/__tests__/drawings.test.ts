@@ -126,13 +126,13 @@ describe('project drawings', () => {
     expect(d.promptProgress.noWithoutIssue).toBe(1)
   })
 
-  it('turns a no into an issue for the DE', async () => {
+  it('turns a no into a task for the DE', async () => {
     const line = read().drawingItems.find((i) => i.projectId === P1063 && i.answer === 'no')!
     const r = await raiseFromPrompt(line.id, 'issue')
     const issue = read().issues.find((i) => i.id === read().drawingItems.find((x) => x.id === line.id)!.issueId)!
     expect(issue.tags).toEqual(['drawings'])
     expect(issue.documentRevisionId).toBe('d-p-1063-dwg-2')
-    expect(r.label).toMatch(/^Issue T-\d{4}$/)
+    expect(r.label).toMatch(/^Task T-\d{4}$/)
   })
 
   it('only raises from a no', async () => {

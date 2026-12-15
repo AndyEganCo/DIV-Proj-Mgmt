@@ -11,14 +11,14 @@ import { edition, type Edition } from '@/lib/edition'
  */
 export const FEATURES = {
   // Hub screens
-  issues: { label: 'Issues', beta: true },
+  issues: { label: 'Tasks', beta: true },
   issueImport: { label: 'Excel tracker import', beta: true },
   // Reads only what the person already loaded, which row level security decides
-  issueExport: { label: 'Excel export of issue lists', beta: true },
+  issueExport: { label: 'Excel export of task lists', beta: true },
   // Photos live in the private Supabase Storage bucket issue-photos, readable by project members only
-  issuePhotos: { label: 'Issue photos', beta: true },
+  issuePhotos: { label: 'Task photos', beta: true },
   // Chrome sends speech to Google to transcribe it: off until that is cleared for real project data
-  voiceIssue: { label: 'Speak an issue', beta: false },
+  voiceIssue: { label: 'Speak a task', beta: false },
   myWork: { label: 'My work', beta: true },
   dashboard: { label: 'Dashboard', beta: false },
   forecast: { label: 'Forecast', beta: false, microsoft: true },
@@ -101,7 +101,7 @@ export const featureOn = (key: FeatureKey) => featureOnIn(edition(), key)
 
 /** Where the app opens, and where unknown or switched off paths land. */
 export function homePathIn(edition: Edition): string {
-  return featureOnIn(edition, 'myWork') ? '/home' : '/issues'
+  return featureOnIn(edition, 'myWork') ? '/home' : '/tasks'
 }
 
 export const homePath = () => homePathIn(edition())

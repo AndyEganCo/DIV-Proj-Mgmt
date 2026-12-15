@@ -104,7 +104,7 @@ function toItem(db: DemoDatabase, issue: Issue, today: ISODate): MeetingItem {
     assigneeId: issue.assigneeId,
     assigneeName: issue.assigneeId ? (db.users.find((u) => u.id === issue.assigneeId)?.name ?? '') : '',
     onAgenda: issue.meetingAgenda,
-    link: `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`,
+    link: `/projects/${projectRefOf(issue.projectId)}/tasks/${issue.id}`,
   }
 }
 
@@ -249,7 +249,7 @@ export async function getTrackerExport(projectId: Id, scope: 'agenda' | 'all' = 
     scope === 'agenda'
       ? agenda.groups.flatMap((g) => g.items.map((i) => byId.get(i.id)!))
       : db.issues.filter((i) => i.projectId === projectId).sort((a, b) => a.seq - b.seq)
-  const kind = scope === 'agenda' ? 'Meeting agenda' : 'Issue tracker'
+  const kind = scope === 'agenda' ? 'Meeting agenda' : 'Task tracker'
   return {
     fileName: `${agenda.project.code} ${kind} ${today}.xlsx`,
     sheetName: 'Tracker',

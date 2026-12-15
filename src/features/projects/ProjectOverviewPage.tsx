@@ -188,7 +188,7 @@ function KeyDateTile({ d }: { d: KeyDate }) {
 export function Stats({ data, base }: { data: ProjectOverview; base: string }) {
   const { stats } = data
   const tiles: { label: string; value: number; note: string; tone?: 'red' | 'capri' }[] = [
-    { label: 'Open issues', value: stats.open, note: `${stats.total} logged in total` },
+    { label: 'Open tasks', value: stats.open, note: `${stats.total} logged in total` },
     { label: 'Past due', value: stats.pastDue, note: stats.pastDue ? 'Need a new date or an owner' : 'Nothing past due', tone: stats.pastDue ? 'red' : undefined },
     { label: 'Critical', value: stats.critical, note: stats.critical ? 'Open at critical priority' : 'No open critical items', tone: stats.critical ? 'red' : undefined },
     { label: 'Closed this week', value: stats.closedThisWeek, note: 'Last 7 days', tone: stats.closedThisWeek ? 'capri' : undefined },
@@ -196,7 +196,7 @@ export function Stats({ data, base }: { data: ProjectOverview; base: string }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       {tiles.map((t) => (
-        <Link key={t.label} to={`${base}/issues`} className="group rounded-xl focus-visible:outline-2">
+        <Link key={t.label} to={`${base}/tasks`} className="group rounded-xl focus-visible:outline-2">
           <Card className="h-full gap-1 px-4 py-4 transition-colors group-hover:border-div-blue sm:px-5">
             <div className="text-xs font-medium text-muted-foreground">{t.label}</div>
             <div
@@ -242,9 +242,9 @@ export function IssuesByStatus({ data, base }: { data: ProjectOverview; base: st
   const total = data.stats.total
   const counts = data.statusCounts.filter((s) => s.count > 0)
   return (
-    <SectionCard title="Issues by status" action={<ViewLink to={`${base}/issues`}>All issues</ViewLink>}>
+    <SectionCard title="Tasks by status" action={<ViewLink to={`${base}/tasks`}>All tasks</ViewLink>}>
       {total === 0 ? (
-        <p className="text-sm text-muted-foreground">No issues logged yet.</p>
+        <p className="text-sm text-muted-foreground">No tasks logged yet.</p>
       ) : (
         <>
           <div className="flex h-4 overflow-hidden rounded-full bg-muted" role="img" aria-label={counts.map((s) => `${s.status} ${s.count}`).join(', ')}>
@@ -272,17 +272,17 @@ export function PastDueList({ data, base }: { data: ProjectOverview; base: strin
   return (
     <SectionCard
       title="Most past due"
-      action={data.stats.pastDue > items.length ? <ViewLink to={`${base}/issues`}>{data.stats.pastDue} past due</ViewLink> : undefined}
+      action={data.stats.pastDue > items.length ? <ViewLink to={`${base}/tasks`}>{data.stats.pastDue} past due</ViewLink> : undefined}
     >
       {items.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Check className="size-4 text-div-capri" aria-hidden /> Every open issue is on schedule.
+          <Check className="size-4 text-div-capri" aria-hidden /> Every open task is on schedule.
         </p>
       ) : (
         <ul className="-my-2 divide-y">
           {items.map((i) => (
             <li key={i.id}>
-              <Link to={`${base}/issues/${i.id}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 hover:bg-muted/60">
+              <Link to={`${base}/tasks/${i.id}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 hover:bg-muted/60">
                 <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{i.number}</span>
                 <span className="min-w-0 flex-1 basis-40 truncate text-sm font-medium">{i.title}</span>
                 <span className="flex items-center gap-2">
@@ -328,7 +328,7 @@ export function RecentActivity({ items, base }: { items: ActivityItem[]; base: s
                     <span className="font-semibold">{a.actor?.name ?? 'Someone'}</span> {a.summary}
                   </div>
                   {a.issueId && (
-                    <Link to={`${base}/issues/${a.issueId}`} className="block truncate text-sm text-muted-foreground hover:text-link hover:underline">
+                    <Link to={`${base}/tasks/${a.issueId}`} className="block truncate text-sm text-muted-foreground hover:text-link hover:underline">
                       {a.issueTitle}
                     </Link>
                   )}

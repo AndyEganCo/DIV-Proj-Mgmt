@@ -54,7 +54,7 @@ describe('managing a project team from the project', () => {
     await expect(addProjectMember(P, outsider!.id, 'pm')).rejects.toThrow(/project team and leads/)
   })
 
-  it('lets an assignee off the team work that issue only', async () => {
+  it('lets an assignee off the team work that task only', async () => {
     const [person] = offTeam().filter((u) => !/director|vp|vice|lead/i.test(u.title))
     const [mine, other] = read().issues.filter((i) => i.projectId === P)
     write((db) => {

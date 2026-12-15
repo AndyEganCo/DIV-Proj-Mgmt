@@ -10,7 +10,7 @@ function issue(over: Partial<Issue>): Issue {
     id: 'x',
     projectId: 'p-p-1042',
     seq: 900,
-    title: 'Test issue',
+    title: 'Test task',
     description: '',
     activityArea: '',
     system: '',
@@ -84,7 +84,7 @@ describe('project overview api', () => {
     expect(o.statusCounts.reduce((n, s) => n + s.count, 0)).toBe(6)
   })
 
-  it('lists the five most past due open issues, worst first', () => {
+  it('lists the five most past due open tasks, worst first', () => {
     const db = dbWith(Array.from({ length: 7 }, (_, n) => issue({ id: `i${n}`, seq: n + 1, dueDate: shiftISO(TODAY, -(n + 1)) })))
     const o = buildOverview(db, db.projects.find((p) => p.id === 'p-p-1042')!, TODAY)
     expect(o.topPastDue.map((i) => i.daysPastDue)).toEqual([7, 6, 5, 4, 3])

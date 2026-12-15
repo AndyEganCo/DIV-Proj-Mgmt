@@ -168,7 +168,7 @@ export async function getRfi(id: Id): Promise<RfiDetail | null> {
       rev && doc
         ? { id: rev.id, label: rev.label, documentId: doc.id, documentNumber: doc.number, documentTitle: doc.title, link: `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}?rev=${rev.id}`, current: rev.status === 'current' }
         : null,
-    issue: issue ? { id: issue.id, number: `${project.code} ${issueNumber(issue.seq)}`, title: issue.title, link: `/projects/${projectRefOf(project.id)}/issues/${issue.id}` } : null,
+    issue: issue ? { id: issue.id, number: `${project.code} ${issueNumber(issue.seq)}`, title: issue.title, link: `/projects/${projectRefOf(project.id)}/tasks/${issue.id}` } : null,
   }
 }
 

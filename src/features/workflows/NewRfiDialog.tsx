@@ -152,7 +152,7 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
             </div>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="rfi-issue">From issue</Label>
+              <Label htmlFor="rfi-issue">From task</Label>
               <SearchSelect id="rfi-issue" className={selectClass} value={issueId} onChange={(e) => setIssueId(e.target.value)}>
                 <SearchSelectOption value="">None</SearchSelectOption>
                 {options?.issues.map((i) => (

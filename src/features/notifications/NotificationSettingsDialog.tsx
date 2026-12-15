@@ -39,7 +39,7 @@ export function NotificationSettingsDialog() {
       <DialogContent className="rounded-3xl sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display">My notification settings</DialogTitle>
-          <DialogDescription>Choose how you hear about issues, bookings, revisions and shipments. Daily digests go out at 7 AM.</DialogDescription>
+          <DialogDescription>Choose how you hear about tasks, bookings, revisions and shipments. Daily digests go out at 7 AM.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {CHANNELS.map(({ channel, label, hint, icon: Icon, options }) => (

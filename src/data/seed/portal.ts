@@ -296,7 +296,7 @@ export function seedPortal(db: DemoDatabase) {
       actorId: CLIENT_USER_ID,
       title: `Renee Ellison ${a.status === 'approved' ? 'signed off on' : 'sent back'} P-1042 T-${String(seq).padStart(4, '0')}`,
       body: `${row.title}. "${a.decision}"`,
-      link: `/projects/${projectRefOf(project.id)}/issues/${id}`,
+      link: `/projects/${projectRefOf(project.id)}/tasks/${id}`,
       projectId: project.id,
       at: decidedAt,
     })

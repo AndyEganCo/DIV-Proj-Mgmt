@@ -47,13 +47,13 @@ export async function closeIssue(issueId: Id, status: Extract<IssueStatus, 'Comp
   const me = requireCurrentUser()
   const db = read()
   const issue = db.issues.find((i) => i.id === issueId)
-  if (!issue) throw new Error('Issue not found')
-  if (isClosed(issue.status)) throw new Error('Issue is already closed')
+  if (!issue) throw new Error('Task not found')
+  if (isClosed(issue.status)) throw new Error('Task is already closed')
   if (!canCloseIssue(me, issue, status, db.issuePeople)) {
-    throw new Error(status === 'Cancelled' ? 'Only the owner PM or an admin can cancel an issue' : 'You are not working this issue')
+    throw new Error(status === 'Cancelled' ? 'Only the owner PM or an admin can cancel a task' : 'You are not working this task')
   }
   const text = note.trim()
-  if (!text) throw new Error('Add a short note to close the issue')
+  if (!text) throw new Error('Add a short note to close the task')
   write((d) => addSystemComment(d, d.issues.find((i) => i.id === issueId)!, me.id, `${status === 'Complete' ? 'Closed as complete' : 'Cancelled'}: ${text}`))
   return updateIssue(issueId, { status }, { note: text })
 }
@@ -63,10 +63,10 @@ export async function reopenIssue(issueId: Id, status: IssueStatus = 'In Progres
   await latency()
   const me = requireCurrentUser()
   const issue = read().issues.find((i) => i.id === issueId)
-  if (!issue) throw new Error('Issue not found')
-  if (!isClosed(issue.status)) throw new Error('Issue is not closed')
+  if (!issue) throw new Error('Task not found')
+  if (!isClosed(issue.status)) throw new Error('Task is not closed')
   if (isClosed(status)) throw new Error('Pick an open status')
-  if (!canReopenIssue(me, issue)) throw new Error('Only the owner PM or an admin can reopen an issue')
+  if (!canReopenIssue(me, issue)) throw new Error('Only the owner PM or an admin can reopen a task')
   const text = note.trim()
   if (text) write((d) => addSystemComment(d, d.issues.find((i) => i.id === issueId)!, me.id, `Reopened: ${text}`))
   return updateIssue(issueId, { status })
@@ -100,7 +100,7 @@ export async function addIssuePerson(issueId: Id, personId: Id, role: IssuePerso
   const me = requireCurrentUser()
   write((db) => {
     const issue = db.issues.find((i) => i.id === issueId)
-    if (!issue) throw new Error('Issue not found')
+    if (!issue) throw new Error('Task not found')
     if (db.issuePeople.some((p) => p.issueId === issueId && p.personId === personId && p.role === role)) return
     const personKind = db.users.some((u) => u.id === personId) ? 'user' : 'contact'
     if (personKind === 'contact' && !db.contacts.some((c) => c.id === personId)) throw new Error('Person not found')
@@ -113,7 +113,7 @@ export async function addIssuePerson(issueId: Id, personId: Id, role: IssuePerso
         actorId: me.id,
         title: `${me.name} added you to ${issueLabel(db, issue)} as ${PERSON_ROLE_LABELS[role].toLowerCase()}`,
         body: issue.title,
-        link: `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`,
+        link: `/projects/${projectRefOf(issue.projectId)}/tasks/${issue.id}`,
         projectId: issue.projectId,
       })
     }
@@ -125,7 +125,7 @@ export async function removeIssuePerson(issueId: Id, personId: Id, role: IssuePe
   const me = requireCurrentUser()
   write((db) => {
     const issue = db.issues.find((i) => i.id === issueId)
-    if (!issue) throw new Error('Issue not found')
+    if (!issue) throw new Error('Task not found')
     const before = db.issuePeople.length
     db.issuePeople = db.issuePeople.filter((p) => !(p.issueId === issueId && p.personId === personId && p.role === role))
     if (db.issuePeople.length !== before) audit(db, issue, me.id, role, personId, null)
@@ -241,9 +241,9 @@ function describe(db: DemoDatabase, a: ActivityEntry): HistoryEntry {
   const oldText = readableValue(db, a.field, a.oldValue)
   const newText = readableValue(db, a.field, a.newValue)
   let summary: string
-  if (a.action === 'created') summary = 'logged this issue'
-  else if (a.action === 'deleted') summary = 'deleted this issue'
-  else if (a.action === 'restored') summary = 'restored this issue'
+  if (a.action === 'created') summary = 'logged this task'
+  else if (a.action === 'deleted') summary = 'deleted this task'
+  else if (a.action === 'restored') summary = 'restored this task'
   else if (a.action === 'people') summary = newText ? `added ${newText} as ${fieldLabel?.toLowerCase()}` : `removed ${oldText} from ${fieldLabel?.toLowerCase()}`
   else if (a.field === 'description') summary = 'edited the description'
   else if (a.field) summary = `changed ${fieldLabel}${oldText ? ` from ${oldText}` : ''} to ${newText ?? 'blank'}`

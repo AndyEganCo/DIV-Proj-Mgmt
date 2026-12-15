@@ -120,7 +120,7 @@ function RevisionForm({ doc, ctx, onDone }: { doc: DocumentSummary; ctx: Revisio
               superseded ? `${superseded.label} is now superseded.` : null,
               people ? `Sent to ${people} ${people === 1 ? 'person' : 'people'}.` : 'Not sent to anyone.',
               issuesOnSupersededRev
-                ? `${issuesOnSupersededRev} open ${issuesOnSupersededRev === 1 ? 'issue needs' : 'issues need'} a check against ${revision.label}.`
+                ? `${issuesOnSupersededRev} open ${issuesOnSupersededRev === 1 ? 'task needs' : 'tasks need'} a check against ${revision.label}.`
                 : null,
             ]
               .filter(Boolean)
@@ -297,7 +297,7 @@ function RevisionForm({ doc, ctx, onDone }: { doc: DocumentSummary; ctx: Revisio
           <div className="flex gap-2.5 rounded-2xl bg-div-orange/10 px-3 py-2.5 text-sm text-[#a35a00] dark:text-div-orange">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              {ctx.openIssuesOnCurrent} open {ctx.openIssuesOnCurrent === 1 ? 'issue was' : 'issues were'} found on {current.label}. They will show as
+              {ctx.openIssuesOnCurrent} open {ctx.openIssuesOnCurrent === 1 ? 'task was' : 'tasks were'} found on {current.label}. They will show as
               found on a superseded rev so the team checks them against {label || 'the new revision'}.
             </span>
           </div>

@@ -51,12 +51,12 @@ function invite(): AuthTemplate {
     subject: 'You have access to Diversified Project Hub',
     html: emailLayout({
       title: 'You have access to Project Hub',
-      preheader: 'Accept your invite to see your projects and the issues assigned to you.',
+      preheader: 'Accept your invite to see your projects and the tasks assigned to you.',
       body: [
         heading('You have access to Project Hub'),
         paragraph(
           raw(
-            'An admin added <strong>{{ .Email }}</strong> to Diversified Project Hub, where project teams track issues, owners and due dates in one place.',
+            'An admin added <strong>{{ .Email }}</strong> to Diversified Project Hub, where project teams track tasks, owners and due dates in one place.',
           ),
         ),
         paragraph('Accept the invite to sign in. You can then set a password, or keep signing in with an emailed link.'),

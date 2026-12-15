@@ -5,9 +5,9 @@ import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
 import { canonicalProjectPath } from '@/lib/projectRef'
 
-const PATH = '/projects/p-p-1042/issues/i-p-1042-2'
+const PATH = '/projects/p-p-1042/tasks/i-p-1042-2'
 
-describe('issue detail page', () => {
+describe('task detail page', () => {
   it('is view only for staff off the project team', async () => {
     const db = read()
     const issue = db.issues.find((i) => i.projectId === 'p-p-1042')!
@@ -16,7 +16,7 @@ describe('issue detail page', () => {
         u.orgId === 'org-div' && !u.deactivated && u.appRole !== 'admin' && !u.teamId && !/director|vice president|\bvp\b/i.test(u.title) &&
         !db.teams.some((t) => t.leadId === u.id) && !db.projectMembers.some((m) => m.projectId === 'p-p-1042' && m.userId === u.id),
     )!
-    await renderApp(`/projects/p-p-1042/issues/${issue.id}`, outsider.id)
+    await renderApp(`/projects/p-p-1042/tasks/${issue.id}`, outsider.id)
     expect(await screen.findByRole('note')).toHaveTextContent('View only')
     expect(screen.getByLabelText('Status')).toBeDisabled()
     expect(screen.getByLabelText('Write an update')).toBeDisabled()
@@ -28,7 +28,7 @@ describe('issue detail page', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
-  it('shows the issue with its fields, people and updates', async () => {
+  it('shows the task with its fields, people and updates', async () => {
     await renderApp(PATH)
     const detail = (await getIssue('i-p-1042-2'))!
     expect(await screen.findByRole('button', { name: detail.issue.title })).toBeInTheDocument()
@@ -39,7 +39,7 @@ describe('issue detail page', () => {
     expect(screen.getByLabelText('Write an update')).toBeInTheDocument()
   })
 
-  it('assigns the issue to someone off the team, found by search, without adding them to the team', async () => {
+  it('assigns the task to someone off the team, found by search, without adding them to the team', async () => {
     const user = userEvent.setup()
     await renderApp(PATH)
     const db = read()
@@ -136,8 +136,8 @@ describe('issue detail page', () => {
     await waitFor(() => expect(tab).toHaveTextContent(/Marcus Bell changed Status from .+ to Complete/))
   })
 
-  it('shows a friendly message for an issue that does not exist', async () => {
-    await renderApp('/projects/p-p-1042/issues/nope')
-    expect(await screen.findByText('Issue not found')).toBeInTheDocument()
+  it('shows a friendly message for a task that does not exist', async () => {
+    await renderApp('/projects/p-p-1042/tasks/nope')
+    expect(await screen.findByText('Task not found')).toBeInTheDocument()
   })
 })

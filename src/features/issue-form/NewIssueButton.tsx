@@ -21,7 +21,7 @@ export function NewIssueButton({ projectId, compact = false, className }: { proj
     <>
       <Button onClick={() => setOpen(true)} className={className}>
         <Plus />
-        <span className={cn(compact && 'max-sm:sr-only')}>New issue</span>
+        <span className={cn(compact && 'max-sm:sr-only')}>New task</span>
       </Button>
       <NewIssueDialog open={open} onOpenChange={setOpen} projectId={inProject} />
     </>

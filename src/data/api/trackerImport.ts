@@ -634,7 +634,7 @@ export async function undoImport(batchId: Id): Promise<ImportBatch> {
     db.comments = db.comments.filter((c) => !ids.has(c.issueId))
     db.attachments = db.attachments.filter((a) => !ids.has(a.issueId))
     db.activity = db.activity.filter((a) => !(a.entity === 'issue' && ids.has(a.entityId)))
-    const links = [...ids].map((id) => `/issues/${id}`)
+    const links = [...ids].map((id) => `/tasks/${id}`)
     db.notifications = db.notifications.filter((n) => !links.some((l) => n.link.endsWith(l)))
 
     batch.undoneAt = now().toISOString()

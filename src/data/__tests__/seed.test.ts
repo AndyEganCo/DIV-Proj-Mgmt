@@ -33,14 +33,14 @@ describe('demo seed', () => {
     db.documents.forEach((d) => expect(db.revisions.some((r) => r.id === d.currentRevisionId)).toBe(true))
   })
 
-  it('sets closed date only on closed issues', () => {
+  it('sets closed date only on closed tasks', () => {
     db.issues.forEach((i) => {
       const closed = i.status === 'Complete' || i.status === 'Cancelled'
       expect(Boolean(i.closedDate)).toBe(closed)
     })
   })
 
-  it('numbers issues per project without gaps', () => {
+  it('numbers tasks per project without gaps', () => {
     db.projects.forEach((p) => {
       const seqs = db.issues.filter((i) => i.projectId === p.id).map((i) => i.seq).sort((a, b) => a - b)
       expect(seqs).toEqual(seqs.map((_, idx) => idx + 1))

@@ -59,7 +59,7 @@ function InlineTitle({ value, onSave }: { value: string; onSave: (v: string) => 
       >
         <Input
           autoFocus
-          aria-label="Issue title"
+          aria-label="Task title"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
@@ -98,7 +98,7 @@ export function IssueHeader({ detail, label, team, users = [] }: { detail: Issue
   const { data: rights } = useDeleteRights()
   const canDelete = !!rights && canDeleteIssue(rights, issue)
   const navigate = useNavigate()
-  const listPath = inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${projectRefOf(issue.projectId)}/issues`
+  const listPath = inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${projectRefOf(issue.projectId)}/tasks`
 
   const closed = isClosed(issue.status)
   const canComplete = canCloseIssue(me, issue, 'Complete', people)
@@ -122,7 +122,7 @@ export function IssueHeader({ detail, label, team, users = [] }: { detail: Issue
   const current = !issue.assigneeId || known ? null : (users.find((u) => u.id === issue.assigneeId) ?? ({ id: issue.assigneeId, name: 'Former team member' } as User))
 
   return (
-    <section aria-label="Issue summary" className="rounded-3xl border bg-card p-5 shadow-sm md:p-6 [&_[data-slot=search-select]]:w-full">
+    <section aria-label="Task summary" className="rounded-3xl border bg-card p-5 shadow-sm md:p-6 [&_[data-slot=search-select]]:w-full">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-xs font-semibold text-muted-foreground">{label}</span>
         {pastDue > 0 && <PastDueBadge days={pastDue} />}
@@ -222,7 +222,7 @@ export function IssueHeader({ detail, label, team, users = [] }: { detail: Issue
         </div>
       </div>
 
-      {closed && !canReopen && <p className="mt-3 text-xs text-muted-foreground">Only the owner PM or an admin can reopen this issue.</p>}
+      {closed && !canReopen && <p className="mt-3 text-xs text-muted-foreground">Only the owner PM or an admin can reopen this task.</p>}
 
       <CloseIssueDialog issueId={issue.id} label={label} status={closing} onOpenChange={(o) => !o && setClosing(null)} />
       <ReopenIssueDialog issueId={issue.id} label={label} open={!!reopening} initialStatus={reopening ?? 'In Progress'} onOpenChange={(o) => !o && setReopening(null)} />

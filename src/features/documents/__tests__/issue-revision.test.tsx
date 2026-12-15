@@ -55,9 +55,9 @@ describe('issue a new revision', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Row 1: Qty for X-1 must be a whole number above 0')
   })
 
-  it('shows a found on superseded rev hint on the issue page', async () => {
+  it('shows a found on superseded rev hint on the task page', async () => {
     const issue = read().issues.find((i) => i.projectId === 'p-p-1042')!
-    await renderApp(`/projects/p-p-1042/issues/${issue.id}`)
+    await renderApp(`/projects/p-p-1042/tasks/${issue.id}`)
     await updateIssue(issue.id, { documentRevisionId: 'd-p-1042-dwg-1' })
     expect(await screen.findByText(/Found on superseded rev\. HOWATLAN-0021142-AV IFC Rev 2 is current/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'check it there' })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/documents/d-p-1042-dwg')

@@ -42,7 +42,7 @@ describe('email and Teams outbox', () => {
     const list = await screen.findByRole('list', { name: 'Sent messages' })
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(5)
     await selectOptionSync(screen.getByRole('combobox', { name: 'Event' }), 'issue.closed')
-    await waitFor(() => expect(screen.getAllByText('Issue closed').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('Task closed').length).toBeGreaterThan(0))
   })
 
   it('previews the weekly meeting digest with its agenda items', async () => {

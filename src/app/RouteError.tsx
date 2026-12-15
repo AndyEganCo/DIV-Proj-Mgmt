@@ -16,13 +16,13 @@ export function RouteError() {
           <CircleAlert className="size-5" />
         </span>
         <h1 className="font-display text-lg font-semibold">This page could not open</h1>
-        <p className="text-sm text-muted-foreground">Something in its data was not what we expected. Try again, or go back to the issue list.</p>
+        <p className="text-sm text-muted-foreground">Something in its data was not what we expected. Try again, or go back to the task list.</p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => window.location.reload()}>
             Try again
           </Button>
           <Button asChild>
-            <Link to={homePath()}>Go to issues</Link>
+            <Link to={homePath()}>Go to tasks</Link>
           </Button>
         </div>
       </CardContent>

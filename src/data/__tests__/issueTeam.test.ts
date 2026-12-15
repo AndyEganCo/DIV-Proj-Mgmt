@@ -7,7 +7,7 @@ const onTeam = (userId: string) => read().projectMembers.some((m) => m.projectId
 /** Active Diversified staff who are not admins and not on the project */
 const outsiders = () => read().users.filter((u) => u.orgId === 'org-div' && !u.deactivated && u.appRole !== 'admin' && !onTeam(u.id))
 
-describe('assigning an issue to anyone in the company', () => {
+describe('assigning a task to anyone in the company', () => {
   beforeEach(async () => {
     resetDemo()
     await signInAs('u-wes-harlan')
@@ -29,7 +29,7 @@ describe('assigning an issue to anyone in the company', () => {
     expect(others.map((u) => u.name)).toEqual([...others.map((u) => u.name)].sort((a, b) => a.localeCompare(b)))
   })
 
-  it('never puts the assignee, issue people or mentioned staff on the project team (Andy, Dec 15)', async () => {
+  it('never puts the assignee, task people or mentioned staff on the project team (Andy, Dec 15)', async () => {
     const [assignee, watcher, mentioned] = outsiders()
     const issue = read().issues.find((i) => i.projectId === P)!
     await updateIssue(issue.id, { assigneeId: assignee.id })

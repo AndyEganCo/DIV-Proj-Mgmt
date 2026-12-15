@@ -39,7 +39,7 @@ export async function getDeleteRights(): Promise<DeleteRights> {
   return deleteRightsFor(requireCurrentUser(), read().projectMembers)
 }
 
-const NOT_ALLOWED = 'You can delete issues you logged, or any issue on a project where you are the PM.'
+const NOT_ALLOWED = 'You can delete tasks you logged, or any task on a project where you are the PM.'
 
 /** Moves issues to Deleted issues. All or nothing. Returns how many were deleted. */
 export async function deleteIssues(ids: Id[]): Promise<number> {
@@ -89,7 +89,7 @@ export async function restoreIssues(ids: Id[]): Promise<number> {
   return write((db) => {
     const rights = deleteRightsFor(me, db.projectMembers)
     const back = db.deletedIssues.filter((d) => ids.includes(d.issue.id))
-    if (back.some((d) => !canDeleteIssue(rights, d.issue))) throw new Error('You can restore issues you logged, or any issue on a project where you are the PM.')
+    if (back.some((d) => !canDeleteIssue(rights, d.issue))) throw new Error('You can restore tasks you logged, or any task on a project where you are the PM.')
     const nowIso = new Date().toISOString()
     for (const d of back) {
       db.issues.push(d.issue)
@@ -147,10 +147,10 @@ export async function listDeletedIssues(): Promise<DeletedIssueRow[]> {
 export async function purgeIssue(id: Id): Promise<void> {
   await latency()
   const me = requireCurrentUser()
-  if (me.appRole !== 'admin') throw new Error('Only an admin can delete an issue for good.')
+  if (me.appRole !== 'admin') throw new Error('Only an admin can delete a task for good.')
   if (cloudConfigured()) {
     const projectId = (await listDeletedIssues()).find((d) => d.id === id)?.projectId
-    if (!projectId) throw new Error('Issue not found')
+    if (!projectId) throw new Error('Task not found')
     // Storage files cannot be removed from SQL: the photos go first, then the database refuses the purge if any remain
     await removeIssuePhotoFolder(projectId, id)
     await callCloudRpc('purge_issue', { issue_id: id })
@@ -159,7 +159,7 @@ export async function purgeIssue(id: Id): Promise<void> {
   }
   write((db) => {
     const d = db.deletedIssues.find((x) => x.issue.id === id)
-    if (!d) throw new Error('Delete the issue first')
+    if (!d) throw new Error('Delete the task first')
     db.activity.push({ id: newId('a'), entity: 'issue', entityId: id, projectId: d.issue.projectId, actorId: me.id, action: 'purged', at: new Date().toISOString() })
     db.deletedIssues = db.deletedIssues.filter((x) => x !== d)
   })

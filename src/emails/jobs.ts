@@ -46,7 +46,7 @@ export function formatEmailDate(iso: string | null | undefined): string | null {
 
 export function issueKey(seq: number | string | null | undefined): string {
   const n = Number(seq)
-  return Number.isFinite(n) && n > 0 ? `#${Math.trunc(n)}` : 'Issue'
+  return Number.isFinite(n) && n > 0 ? `#${Math.trunc(n)}` : 'Task'
 }
 
 const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/
@@ -60,7 +60,7 @@ export function renderEmailJob(job: EmailJob): (RenderedEmail & { to: string }) 
     projectLabel: i.projectLabel || 'Project Hub',
     issueId: i.issueId,
     key: issueKey(i.seq),
-    title: (i.title ?? '').trim() || 'Untitled issue',
+    title: (i.title ?? '').trim() || 'Untitled task',
     status: i.status || 'Not Started',
     priority: i.priority || 'Medium',
     due: formatEmailDate(i.dueDate),

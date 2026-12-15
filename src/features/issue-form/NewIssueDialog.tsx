@@ -105,7 +105,7 @@ function NewIssueForm(props: { projectId?: string; initial?: Partial<IssueFormVa
   if (!projects)
     return (
       <div className="grid gap-4 p-6" aria-busy>
-        <DialogTitle className="sr-only">New issue</DialogTitle>
+        <DialogTitle className="sr-only">New task</DialogTitle>
         <DialogDescription className="sr-only">Loading the form</DialogDescription>
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-10" />
@@ -155,18 +155,18 @@ function LoadedForm({
     try {
       const { issue, failed } = await create.mutateAsync({ issue: toNewIssue(values), photos })
       const project = allProjects.find((p) => p.id === issue.projectId)
-      const link = `${trackerBase}/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`
+      const link = `${trackerBase}/projects/${projectRefOf(issue.projectId)}/tasks/${issue.id}`
       onDone()
       toast.success(`${project?.code ?? ''} ${issueNumber(issue.seq)} logged`.trim(), {
         description: issue.title,
-        action: { label: 'Open issue', onClick: () => navigate(link) },
+        action: { label: 'Open task', onClick: () => navigate(link) },
       })
       if (failed.length)
         toast.error(`${failed.length === 1 ? 'One photo was' : `${failed.length} photos were`} not saved`, {
           description: 'Demo photo storage is full. Reset the demo data to free space.',
         })
     } catch (e) {
-      toast.error('The issue was not saved', { description: e instanceof Error ? e.message : undefined })
+      toast.error('The task was not saved', { description: e instanceof Error ? e.message : undefined })
     }
   })
 
@@ -212,7 +212,7 @@ function LoadedForm({
       <DialogHeader className="border-b px-5 py-4 text-left sm:px-6">
         <div className="flex items-start justify-between gap-3">
           <div className="grid gap-1.5">
-            <DialogTitle className="font-display text-lg">New issue</DialogTitle>
+            <DialogTitle className="font-display text-lg">New task</DialogTitle>
             <DialogDescription>{featureOn('issuePhotos') ? 'Title is all you need. Add a photo and the rest if you have it.' : 'Title is all you need. Add the rest if you have it.'}</DialogDescription>
           </div>
           {!voice && featureOn('voiceIssue') && (
@@ -386,7 +386,7 @@ function LoadedForm({
           Cancel
         </Button>
         <Button type="submit" form="new-issue-form" className="flex-1 sm:flex-none" disabled={create.isPending}>
-          {create.isPending ? 'Saving' : photos.length ? `Log issue with ${photos.length === 1 ? 'photo' : `${photos.length} photos`}` : 'Log issue'}
+          {create.isPending ? 'Saving' : photos.length ? `Add task with ${photos.length === 1 ? 'photo' : `${photos.length} photos`}` : 'Add task'}
         </Button>
       </DialogFooter>
     </>

@@ -10,24 +10,24 @@ globalThis.ResizeObserver ??= class {
 }
 
 describe('mobile app shell', () => {
-  it('shows the bottom tab bar with My work, Issues, New, Schedule and More', async () => {
+  it('shows the bottom tab bar with My work, Tasks, New, Schedule and More', async () => {
     await renderApp('/home')
     const tabs = await screen.findByRole('navigation', { name: 'Tabs' })
     expect(within(tabs).getByRole('link', { name: /My work/ })).toHaveAttribute('href', '/home')
-    expect(within(tabs).getByRole('link', { name: /Issues/ })).toHaveAttribute('href', '/issues')
+    expect(within(tabs).getByRole('link', { name: /Tasks/ })).toHaveAttribute('href', '/tasks')
     expect(within(tabs).getByRole('link', { name: /Schedule/ })).toHaveAttribute('href', '/schedule')
-    expect(within(tabs).getByRole('button', { name: 'Log issue' })).toBeInTheDocument()
+    expect(within(tabs).getByRole('button', { name: 'Add task' })).toBeInTheDocument()
     expect(within(tabs).getByRole('button', { name: /More/ })).toBeInTheDocument()
   })
 
-  it('opens the new issue form from the New tab', async () => {
+  it('opens the new task form from the New tab', async () => {
     await renderApp('/home')
     const tabs = await screen.findByRole('navigation', { name: 'Tabs' })
-    await userEvent.click(within(tabs).getByRole('button', { name: 'Log issue' }))
+    await userEvent.click(within(tabs).getByRole('button', { name: 'Add task' }))
     expect(await within(await screen.findByRole('dialog')).findByText(/Title is all you need/)).toBeInTheDocument()
   })
 
-  it('opens the new issue form from the home screen shortcut link', async () => {
+  it('opens the new task form from the home screen shortcut link', async () => {
     await renderApp('/home?new=issue')
     expect(await within(await screen.findByRole('dialog')).findByText(/Title is all you need/)).toBeInTheDocument()
   })
@@ -51,7 +51,7 @@ describe('mobile app shell', () => {
 
   it('does not suggest dark mode to a PM', async () => {
     await renderApp('/home')
-    await screen.findByText('My open issues')
+    await screen.findByText('My open tasks')
     expect(screen.queryByText('Try dark mode in the field')).not.toBeInTheDocument()
   })
 })

@@ -240,7 +240,7 @@ function PunchRow({ item, checked, onCheck, team }: { item: PunchItem; checked: 
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <Link to={`/projects/${projectRefOf(item.projectId)}/issues/${item.id}`} className="line-clamp-2 text-sm font-medium hover:text-link hover:underline">
+        <Link to={`/projects/${projectRefOf(item.projectId)}/tasks/${item.id}`} className="line-clamp-2 text-sm font-medium hover:text-link hover:underline">
           {item.title}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

@@ -9,12 +9,12 @@ import { getCurrentUserId } from './session'
  * or sends an email. The demo keeps it on the user record.
  */
 export const EMAIL_EVENTS = [
-  { key: 'assigned', label: 'Assigned to me', hint: 'Right away, when someone assigns an issue to you.' },
-  { key: 'mentioned', label: 'Mentioned in an update', hint: 'Right away, when someone @mentions you on an issue.' },
+  { key: 'assigned', label: 'Assigned to me', hint: 'Right away, when someone assigns a task to you.' },
+  { key: 'mentioned', label: 'Mentioned in an update', hint: 'Right away, when someone @mentions you on a task.' },
   {
     key: 'digest',
     label: 'Morning digest',
-    hint: 'About 7 AM your time, one email with the notifications you have not read yet: new issues, status changes, replies, bookings. None unread, no email.',
+    hint: 'About 7 AM your time, one email with the notifications you have not read yet: new tasks, status changes, replies, bookings. None unread, no email.',
   },
 ] as const
 

@@ -29,7 +29,7 @@ async function renderBeta(path: string) {
 }
 
 describe('beta feature switches', () => {
-  it('starts with only the issue tracker on, and every feature on in the demo', () => {
+  it('starts with only the task tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
     expect(on.sort()).toEqual(['admin', 'checklists', 'emailIntake', 'emailSettings', 'featureRequests', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'meeting', 'myWork', 'notifications', 'outsidePortal', 'profile', 'projectList', 'purchaseOrders', 'rfis', 'schedule', 'statusReports'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
@@ -46,7 +46,7 @@ describe('beta feature switches', () => {
 
   it('shows only switched on project tabs', () => {
     const { primary, more } = splitProjectTabs('pm', 'submittals', betaOn, 'beta')
-    expect(primary.map((t) => t.to)).toEqual(['', 'issues', 'checklists', 'meeting', 'rfis', 'purchase-orders', 'shipping', 'status', 'client'])
+    expect(primary.map((t) => t.to)).toEqual(['', 'tasks', 'checklists', 'meeting', 'rfis', 'purchase-orders', 'shipping', 'status', 'client'])
     expect(more).toEqual([])
     expect(splitProjectTabs('pm', null, () => true).primary.length + splitProjectTabs('pm', null, () => true).more.length).toBe(PROJECT_TABS.length)
   })
@@ -61,11 +61,11 @@ describe('beta feature switches', () => {
   )
 
   it('opens my work from the logo, with only switched on cards', async () => {
-    await renderBeta('/issues')
-    await screen.findByRole('heading', { name: 'All issues' })
+    await renderBeta('/tasks')
+    await screen.findByRole('heading', { name: 'All tasks' })
     await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: /Project Hub beta, home/ }))
     expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My open issues' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'My open tasks' })).toBeInTheDocument()
     expect(screen.queryByText("Today's daily logs")).toBeNull()
   })
 
@@ -105,35 +105,50 @@ describe('beta feature switches', () => {
   })
 })
 
+describe('issues renamed tasks', () => {
+  it('sends old issue links, from emails and notices sent before the rename, to tasks', async () => {
+    const list = await renderBeta('/issues?project=p-p-1042')
+    await waitFor(() => expect(list.state.location.pathname).toBe('/tasks'))
+    expect(list.state.location.search).toBe('?project=p-p-1042')
+  })
+
+  it('sends an old project issues tab link to the project tasks tab', async () => {
+    const project = await renderBeta('/projects/p-p-1042/issues')
+    await waitFor(() => expect(project.state.location.pathname).toBe('/projects/HOWATLAN-0021142/tasks'), { timeout: 4000 })
+    const tabs = await screen.findByRole('navigation', { name: 'Project sections' })
+    expect(within(tabs).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/tasks')
+  })
+})
+
 describe('beta top bar', () => {
   it('shows Project Hub with a BETA tag and only switched on screens, with no side nav or phone tab bar', async () => {
-    await renderBeta('/issues')
-    await screen.findByRole('heading', { name: 'All issues' })
+    await renderBeta('/tasks')
+    await screen.findByRole('heading', { name: 'All tasks' })
     const banner = screen.getByRole('banner')
     expect(within(banner).getByRole('link', { name: /Project Hub beta, home/ })).toBeInTheDocument()
     expect(within(banner).getAllByText('BETA').length).toBeGreaterThan(0)
     const nav = within(banner).getByRole('navigation', { name: 'Main' })
     const links = within(nav).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(expect.arrayContaining(['Issues', 'Admin']))
+    expect(links).toEqual(expect.arrayContaining(['Tasks', 'Admin']))
     expect(links).not.toContain('Dashboard')
-    expect(within(nav).getByRole('link', { name: 'Issues' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull()
     expect(screen.queryByText(/Demo build/)).toBeNull()
-    expect(within(banner).queryByRole('button', { name: /New issue/ })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: /New task/ })).toBeNull()
   })
 
-  it('puts New issue on the project issue list instead of the top bar', async () => {
-    await renderBeta('/projects/p-p-1042/issues')
-    expect(await screen.findByRole('button', { name: /New issue/ })).toBeInTheDocument()
-    expect(within(screen.getByRole('banner')).queryByRole('button', { name: /New issue/ })).toBeNull()
+  it('puts New task on the project task list instead of the top bar', async () => {
+    await renderBeta('/projects/p-p-1042/tasks')
+    expect(await screen.findByRole('button', { name: /New task/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: /New task/ })).toBeNull()
   })
 
   it('opens the same links from the hamburger menu', async () => {
-    await renderBeta('/issues')
-    await screen.findByRole('heading', { name: 'All issues' })
+    await renderBeta('/tasks')
+    await screen.findByRole('heading', { name: 'All tasks' })
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     const menu = await screen.findByRole('dialog')
-    expect(within(menu).getByRole('link', { name: 'Issues' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Tasks' })).toBeInTheDocument()
     expect(within(menu).getByRole('link', { name: 'Admin' })).toBeInTheDocument()
     expect(within(menu).queryByRole('link', { name: 'Dashboard' })).toBeNull()
   })

@@ -28,7 +28,7 @@ export function AuditTab() {
         <CardTitle className="text-base">Audit log</CardTitle>
         <CardDescription>
           Changes to people, roles, sign in, teams, projects, project teams, holidays, views and lists, newest first. The database writes this log and
-          nobody can change it. Issue history lives on each issue.
+          nobody can change it. Task history lives on each task.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

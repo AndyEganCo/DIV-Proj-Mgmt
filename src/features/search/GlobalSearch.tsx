@@ -42,7 +42,7 @@ export function GlobalSearch({ className }: { className?: string }) {
         )}
       >
         <Search className="size-4 shrink-0" />
-        <span className="hidden flex-1 truncate text-left text-sm sm:inline">Search projects, issues, POs</span>
+        <span className="hidden flex-1 truncate text-left text-sm sm:inline">Search projects, tasks, POs</span>
         <Kbd className="hidden rounded-full px-2 sm:inline-flex">{shortcutLabel()}</Kbd>
       </button>
       <CommandPalette open={open} onOpenChange={setOpen} />

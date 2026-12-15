@@ -686,7 +686,7 @@ function LineRow({
     if (note.trim() !== item.note) await update.mutateAsync({ itemId: item.id, patch: { note: note.trim() } })
     const created = await logIssue.mutateAsync(item.id)
     toast.success(`Added to the punch list: ${created.title}`, {
-      action: { label: 'Open', onClick: () => navigate(`/projects/${projectRefOf(c.projectId)}/issues/${created.id}`) },
+      action: { label: 'Open', onClick: () => navigate(`/projects/${projectRefOf(c.projectId)}/tasks/${created.id}`) },
     })
   }
 
@@ -763,7 +763,7 @@ function LineRow({
           {item.result === 'fail' &&
             (issue ? (
               <Link
-                to={`/projects/${projectRefOf(c.projectId)}/issues/${issue.id}`}
+                to={`/projects/${projectRefOf(c.projectId)}/tasks/${issue.id}`}
                 aria-label={`${issue.number} ${issue.title}`}
                 className="inline-flex items-center gap-1 rounded-md bg-div-red/10 px-1.5 py-0.5 text-[11px] font-semibold text-div-red hover:bg-div-red/15"
               >
@@ -886,7 +886,7 @@ function LineRow({
           </div>
           {issue && (
             <Link
-              to={`/projects/${projectRefOf(c.projectId)}/issues/${issue.id}`}
+              to={`/projects/${projectRefOf(c.projectId)}/tasks/${issue.id}`}
               className="flex items-center gap-2 rounded-lg border border-div-red/30 bg-div-red/5 px-3 py-2 text-sm hover:bg-div-red/10"
             >
               <span className="font-mono text-xs font-semibold text-muted-foreground">{issue.number}</span>
@@ -972,7 +972,7 @@ function LineMenu({
           variant="destructive"
           disabled={!!item.issueId}
           onSelect={onDelete}
-          title={item.issueId ? 'On the punch list. Close the issue instead.' : undefined}
+          title={item.issueId ? 'On the punch list. Close the task instead.' : undefined}
         >
           <Trash2 /> {item.issueId ? 'On the punch list' : 'Delete item'}
         </DropdownMenuItem>

@@ -39,7 +39,7 @@ export function NotificationBell() {
           )}
         </div>
         <div className="max-h-[min(28rem,70dvh)] space-y-0.5 overflow-y-auto p-1.5">
-          {latest.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">Nothing yet. Updates on your issues land here.</p>}
+          {latest.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">Nothing yet. Updates on your tasks land here.</p>}
           {latest.map((n) => (
             <NotificationItem key={n.id} n={n} compact onOpen={() => setOpen(false)} />
           ))}

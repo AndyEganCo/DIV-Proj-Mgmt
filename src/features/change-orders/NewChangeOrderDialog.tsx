@@ -112,9 +112,9 @@ export function NewChangeOrderDialog({
           </div>
           {kind === 'issue' ? (
             <div className="grid gap-1.5">
-              <Label htmlFor="co-issue">Issue</Label>
+              <Label htmlFor="co-issue">Task</Label>
               <SearchSelect id="co-issue" className="w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
-                <SearchSelectOption value="">Pick an issue</SearchSelectOption>
+                <SearchSelectOption value="">Pick a task</SearchSelectOption>
                 {issues.map((i) => (
                   <SearchSelectOption key={i.id} value={i.id}>
                     {issueNumber(i.seq)} {i.title}

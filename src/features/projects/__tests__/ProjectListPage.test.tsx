@@ -117,7 +117,7 @@ describe('projects list sort and search', () => {
   it('sorts the table from a column header', async () => {
     const user = userEvent.setup()
     await renderList('u-andy-egan')
-    const header = await screen.findByRole('button', { name: /Open issues/ })
+    const header = await screen.findByRole('button', { name: /Open tasks/ })
     await user.click(header)
     expect(header.closest('th')).toHaveAttribute('aria-sort', 'descending')
     await user.click(header)

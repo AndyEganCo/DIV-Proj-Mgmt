@@ -42,7 +42,7 @@ describe('meeting api', () => {
   })
   afterEach(() => pinToday(null))
 
-  it('includes open flagged or past due issues only', () => {
+  it('includes open flagged or past due tasks only', () => {
     pinToday(new Date(2026, 11, 12))
     expect(isMeetingItem({ status: 'In Progress', dueDate: null, meetingAgenda: true })).toBe(true)
     expect(isMeetingItem({ status: 'In Progress', dueDate: '2026-12-01', meetingAgenda: false })).toBe(true)
@@ -85,7 +85,7 @@ describe('meeting api', () => {
     expect(await getMeetingAgenda('nope')).toBeNull()
   })
 
-  it('drops an issue once it is closed or unflagged and no longer late', async () => {
+  it('drops a task once it is closed or unflagged and no longer late', async () => {
     const issue = read().issues.find((i) => i.projectId === PROJECT && i.status !== 'Complete' && i.status !== 'Cancelled')!
     await updateIssue(issue.id, { meetingAgenda: true, dueDate: null })
     const has = async () => (await getMeetingAgenda(PROJECT))!.groups.some((g) => g.items.some((i) => i.id === issue.id))

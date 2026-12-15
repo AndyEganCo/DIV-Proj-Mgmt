@@ -48,7 +48,7 @@ describe('drawings tab', () => {
     await renderApp('/projects/p-p-1063')
     expect(await screen.findByText('Drawings', { selector: '[data-slot=card-title]' })).toBeInTheDocument()
     expect(await screen.findByTestId('drawing-phase')).toHaveTextContent('CAD review')
-    expect(screen.getByText('2 answered no with no issue or RFI')).toBeInTheDocument()
+    expect(screen.getByText('2 answered no with no task or RFI')).toBeInTheDocument()
   })
 })
 

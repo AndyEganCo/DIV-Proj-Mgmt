@@ -56,10 +56,10 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
 insert into public.issues (id, project_id, data) values ('i-n1', 'p-n', '{"seq":7,"title":"FOH rack power","status":"Not Started","priority":"High","ownerPmId":"00000000-0000-0000-0000-0000000000b2","assigneeId":"00000000-0000-0000-0000-0000000000b3"}');
 reset role;
 select pg_temp.expect(pg_temp.notes($$issue_id = 'i-n1'$$) = 'assigned:3', 'assignee hears about it; the PM who logged it does not');
-select pg_temp.expect((select title from public.notifications where issue_id = 'i-n1') = 'Pat PM assigned you an issue', 'title names who did it');
+select pg_temp.expect((select title from public.notifications where issue_id = 'i-n1') = 'Pat PM assigned you a task', 'title names who did it');
 select pg_temp.expect((select body from public.notifications where issue_id = 'i-n1') = '#7 FOH rack power', 'body names the issue');
 select pg_temp.expect((select context from public.notifications where issue_id = 'i-n1') = 'HOWATLAN-0020951 Notice test', 'context names the project');
-select pg_temp.expect((select link from public.notifications where issue_id = 'i-n1') = '/projects/p-n/issues/i-n1', 'link opens the issue');
+select pg_temp.expect((select link from public.notifications where issue_id = 'i-n1') = '/projects/p-n/tasks/i-n1', 'link opens the task');
 
 -- Imported issues notify nobody
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
@@ -99,7 +99,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000b3');
 update public.issues set data = data || '{"status":"Complete"}' where id = 'i-n1';
 reset role;
 select pg_temp.expect(pg_temp.notes($$issue_id = 'i-n1' and kind = 'closed'$$) = 'closed:2', 'closing reaches the owner, not the closer');
-select pg_temp.expect((select title from public.notifications where issue_id = 'i-n1' and kind = 'closed') = 'Dee DE closed an issue', 'closed title');
+select pg_temp.expect((select title from public.notifications where issue_id = 'i-n1' and kind = 'closed') = 'Dee DE closed a task', 'closed title');
 
 -- ---------- reading and marking
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b3');

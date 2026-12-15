@@ -12,9 +12,9 @@ describe('Assistant card', () => {
     expect(within(dialog).getByText('Next steps')).toBeInTheDocument()
   })
 
-  it('drafts an RFI from an issue and saves it', async () => {
+  it('drafts an RFI from a task and saves it', async () => {
     await renderApp('/projects/p-p-1042')
-    await userEvent.click(await screen.findByRole('button', { name: 'Draft an RFI from an issue' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Draft an RFI from a task' }))
     const dialog = await screen.findByRole('dialog')
     const save = await within(dialog).findByRole('button', { name: 'Save as RFI draft' })
     const before = read().rfis.length

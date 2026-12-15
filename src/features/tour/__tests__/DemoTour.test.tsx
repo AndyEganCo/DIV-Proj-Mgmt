@@ -25,7 +25,7 @@ describe('guided tour', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Account' })).toHaveTextContent(name))
       await waitFor(() => expect(within(screen.getByRole('region', { name: 'Guided tour' })).getByText(`Signed in as ${name}`)).toBeInTheDocument())
     }
-    expect(await screen.findByText('Phase 1. Issue tracker')).toBeInTheDocument()
+    expect(await screen.findByText('Phase 1. Task tracker')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Finish' }))
     expect(screen.queryByRole('region', { name: 'Guided tour' })).not.toBeInTheDocument()

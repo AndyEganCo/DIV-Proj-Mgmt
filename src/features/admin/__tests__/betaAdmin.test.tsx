@@ -80,12 +80,12 @@ describe('beta admin area', () => {
     expect(read().users.find((u) => u.id === 'u-marcus-bell')?.teamId ?? null).toBeNull()
   })
 
-  it('turns issue emails on for one person, off by default', async () => {
+  it('turns task emails on for one person, off by default', async () => {
     const user = userEvent.setup()
     await renderBetaAdmin('/admin?tab=users')
     await user.click(await screen.findByRole('button', { name: 'Edit Jordan Pike' }))
     const dialog = await screen.findByRole('dialog')
-    const emails = await within(dialog).findByRole('switch', { name: 'Gets issue emails' })
+    const emails = await within(dialog).findByRole('switch', { name: 'Gets task emails' })
     await waitFor(() => expect(emails).toBeEnabled())
     expect(emails).not.toBeChecked()
     await user.click(emails)
@@ -151,7 +151,7 @@ describe('beta admin area', () => {
     expect(router.state.location.search).toBe('?tab=users')
   })
 
-  it('lists deleted issues and restores one', async () => {
+  it('lists deleted tasks and restores one', async () => {
     resetDemo()
     await signInAs('u-wes-harlan')
     const issue = await createIssue({ projectId: 'p-p-1042', title: 'Logged on the wrong project' })
@@ -164,11 +164,11 @@ describe('beta admin area', () => {
         <RouterProvider router={router} />
       </Providers>,
     )
-    const list = await screen.findByRole('list', { name: 'Deleted issues' })
+    const list = await screen.findByRole('list', { name: 'Deleted tasks' })
     expect(within(list).getByText('Logged on the wrong project')).toBeInTheDocument()
     expect(within(list).getByText(/Deleted by Wes Harlan/)).toBeInTheDocument()
     await userEvent.setup().click(within(list).getByRole('button', { name: /Restore/ }))
     await waitFor(() => expect(read().issues.some((i) => i.id === issue.id)).toBe(true))
-    expect(await screen.findByText('No deleted issues.')).toBeInTheDocument()
+    expect(await screen.findByText('No deleted tasks.')).toBeInTheDocument()
   })
 })

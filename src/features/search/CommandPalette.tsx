@@ -136,8 +136,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const actions: Action[] = [
     {
       id: 'new-issue',
-      label: 'New issue',
-      hint: 'Log an issue on any project',
+      label: 'New task',
+      hint: 'Add a task on any project',
       icon: Plus,
       keywords: 'create add log report',
       run: () => {
@@ -234,7 +234,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent showCloseButton={false} className="top-4 translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 sm:top-[12%] sm:max-w-xl">
           <DialogTitle className="sr-only">Search</DialogTitle>
-          <DialogDescription className="sr-only">Find any project, issue, document, PO or person</DialogDescription>
+          <DialogDescription className="sr-only">Find any project, task, document, PO or person</DialogDescription>
           {/* Results come ranked from the api, so cmdk's own filter is off */}
           <Command shouldFilter={false} loop value={selected} onValueChange={setSelected} className={PALETTE_CLASS}>
             <div className="flex items-center">
@@ -256,7 +256,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     if (e.key === 'Backspace' && !query && page !== 'root') setPage('root')
                   }}
                   placeholder={
-                    page === 'punch-project' ? 'Which project are you walking?' : 'Search issues, projects, documents, POs, tracking, people'
+                    page === 'punch-project' ? 'Which project are you walking?' : 'Search tasks, projects, documents, POs, tracking, people'
                   }
                 />
               </div>
@@ -290,7 +290,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   {!searching && (
                     <CommandEmpty>
                       <Search className="mx-auto mb-2 size-5 text-muted-foreground" />
-                      No matches for "{query.trim()}". Try an issue number like T-0012, a PO number or a name.
+                      No matches for "{query.trim()}". Try a task number like T-0012, a PO number or a name.
                     </CommandEmpty>
                   )}
                   {actionsFirst ? [actionsBlock, resultsBlock, navBlock] : [resultsBlock, actionsBlock, navBlock]}

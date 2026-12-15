@@ -46,7 +46,7 @@ export async function getIssueListExport(issueIds: Id[], scope: IssueExportScope
   })
   const label = one && !multi ? one.code : 'All projects'
   return {
-    fileName: `${safeFileName(`${label} Issues ${today}`) || `Issues ${today}`}.xlsx`,
+    fileName: `${safeFileName(`${label} Tasks ${today}`) || `Tasks ${today}`}.xlsx`,
     sheetName: 'Tracker',
     headers: multi ? [...TRACKER_HEADERS, ...PROJECT_HEADERS] : TRACKER_HEADERS,
     rows,

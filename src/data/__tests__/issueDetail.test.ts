@@ -52,7 +52,7 @@ describe('canCloseIssue', () => {
   })
 })
 
-describe('issue detail api', () => {
+describe('task detail api', () => {
   beforeEach(() => resetDemo())
 
   it('completing sets the closed date, saves the note and notifies inform on complete', async () => {
@@ -99,7 +99,7 @@ describe('issue detail api', () => {
     await addComment(issue.id, '@Jordan Pike can you check the DSP gain?', ['u-jordan-pike'])
     const n = read().notifications.find((x) => x.userId === 'u-jordan-pike' && x.event === 'issue.mentioned')
     expect(n?.title).toMatch(/^Marcus Bell mentioned you on HOWATLAN-0021142 T-\d{4}$/)
-    expect(n?.link).toBe(`/projects/${PROJECT}/issues/${issue.id}`)
+    expect(n?.link).toBe(`/projects/${PROJECT}/tasks/${issue.id}`)
   })
 
   it('adds and removes people with an audit trail and tells the person added', async () => {
@@ -141,6 +141,6 @@ describe('issue detail api', () => {
     expect(by('meetingAgenda')).toMatchObject({ oldText: 'No', newText: 'Yes' })
     expect(by('locationId').newText).toBe(`${loc.building}, ${loc.room}`)
     expect(by('tags').newText).toBe('blocking commissioning')
-    expect(history.at(-1)!.summary).toBe('logged this issue')
+    expect(history.at(-1)!.summary).toBe('logged this task')
   })
 })

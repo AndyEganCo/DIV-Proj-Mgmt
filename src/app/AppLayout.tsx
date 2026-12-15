@@ -145,7 +145,7 @@ export function AppLayout() {
           )}
           {featureOn('demoTools') && (
             <DropdownMenuItem onClick={() => navigate('/tracker')}>
-              <ListChecks /> Open the issue tracker
+              <ListChecks /> Open the task tracker
             </DropdownMenuItem>
           )}
           {featureOn('calendarSync') && (

@@ -232,7 +232,7 @@ function ContactDialog({ contact, onClose }: { contact: Contact | null; onClose:
       <DialogContent className="rounded-3xl">
         <DialogHeader>
           <DialogTitle>{contact ? `Edit ${contact.name}` : 'Add outside contact'}</DialogTitle>
-          <DialogDescription>Contacts can be added to issues as responsible, consulted or informed.</DialogDescription>
+          <DialogDescription>Contacts can be added to tasks as responsible, consulted or informed.</DialogDescription>
         </DialogHeader>
         <form
           id="contact-form"

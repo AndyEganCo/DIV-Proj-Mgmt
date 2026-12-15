@@ -23,7 +23,7 @@ describe('email notification settings', () => {
   it('the main switch turns every email off', async () => {
     const user = userEvent.setup()
     await renderApp('/settings/email')
-    await user.click(await screen.findByRole('switch', { name: 'Email me about issues' }))
+    await user.click(await screen.findByRole('switch', { name: 'Email me about tasks' }))
     await waitFor(async () => expect((await getMyEmailPrefs()).enabled).toBe(false))
     expect(screen.getByRole('switch', { name: 'Mentioned in an update' })).toBeDisabled()
   })

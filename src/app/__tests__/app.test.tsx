@@ -10,7 +10,7 @@ describe('app shell', () => {
 
   it('shows my work for a signed in PM', async () => {
     await renderApp('/home')
-    expect(await screen.findByText('My open issues')).toBeInTheDocument()
+    expect(await screen.findByText('My open tasks')).toBeInTheDocument()
   })
 
   it('lists projects', async () => {

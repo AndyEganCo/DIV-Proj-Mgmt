@@ -93,7 +93,7 @@ export function IssueAgingChart({ data }: { data: AgingRow[] }) {
   return (
     <div className="space-y-3">
       <Legend items={AGE_BUCKETS.map((b, i) => ({ label: b, color: AGE_COLORS[i] }))} />
-      <div style={{ height: CHART_HEIGHT }} role="img" aria-label="Open issues by status, stacked by age since logged">
+      <div style={{ height: CHART_HEIGHT }} role="img" aria-label="Open tasks by status, stacked by age since logged">
         <ResponsiveContainer>
           <BarChart data={rows} margin={{ top: 20, right: 8, left: -16, bottom: 0 }} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -143,7 +143,7 @@ export function OpenedClosedChart({ data }: { data: WeekFlow[] }) {
           { label: 'Closed', color: 'var(--chart-closed)', line: true },
         ]}
       />
-      <div style={{ height: CHART_HEIGHT }} role="img" aria-label={`Issues opened and closed per week. This week ${last?.opened ?? 0} opened and ${last?.closed ?? 0} closed.`}>
+      <div style={{ height: CHART_HEIGHT }} role="img" aria-label={`Tasks opened and closed per week. This week ${last?.opened ?? 0} opened and ${last?.closed ?? 0} closed.`}>
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />

@@ -142,7 +142,7 @@ function ScopeCard({ co }: { co: ChangeOrderDetail }) {
           <dt className="text-xs text-muted-foreground">Requested from</dt>
           <dd>
             {co.sourceIssue ? (
-              <Link to={`/projects/${projectRefOf(co.projectId)}/issues/${co.sourceIssue.id}`} className="text-link hover:underline" title={co.sourceIssue.title}>
+              <Link to={`/projects/${projectRefOf(co.projectId)}/tasks/${co.sourceIssue.id}`} className="text-link hover:underline" title={co.sourceIssue.title}>
                 {co.sourceIssue.number}
               </Link>
             ) : co.sourceRfi ? (

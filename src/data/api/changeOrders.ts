@@ -46,7 +46,7 @@ export const CHANGE_ORDER_STATUS_LABEL: Record<ChangeOrderStatus, string> = {
 export const CHANGE_ORDER_REASONS: ChangeOrderReason[] = ['Owner request', 'Unforeseen condition', 'Design change', 'Code or AHJ', 'Owner furnished equipment']
 
 export const CHANGE_ORDER_SOURCE_LABEL: Record<ChangeOrderSource['kind'], string> = {
-  issue: 'Issue',
+  issue: 'Task',
   rfi: 'RFI',
   field: 'Field request',
   client: 'Client request',

@@ -21,8 +21,8 @@ export function TrackerHomePage() {
   return (
     <div>
       <PageHeader
-        title="Issues"
-        description="Every issue across your projects. Filter by project, then import that project's Excel tracker. Filters stay in the link, so you can share a view."
+        title="Tasks"
+        description="Every task across your projects. Filter by project, then import that project's Excel tracker. Filters stay in the link, so you can share a view."
       />
       <IssueList scope={{}} actions={<ImportForFilteredProject />} />
     </div>

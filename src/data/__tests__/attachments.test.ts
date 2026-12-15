@@ -11,7 +11,7 @@ describe('attachments api', () => {
     issueId = (await createIssue({ projectId: 'p-p-1042', title: 'Wall plate cracked in Room 101' })).id
   })
 
-  it('stores a photo on the issue and logs it in history', async () => {
+  it('stores a photo on the task and logs it in history', async () => {
     const photo = await addAttachment(issueId, { name: 'Wall plate.jpg', url: tinyJpeg })
     expect(photo).toMatchObject({ issueId, kind: 'photo', uploadedById: 'u-wes-harlan', name: 'Wall plate.jpg' })
     expect(await listAttachments(issueId)).toHaveLength(1)
@@ -81,7 +81,7 @@ describe('beta photo helpers', () => {
     expect(() => dataUrlToBlob('https://example.com/x.jpg')).toThrow()
   })
 
-  it('stores a photo under its project and issue', async () => {
+  it('stores a photo under its project and task', async () => {
     const { photoPath } = await import('@/data/api/attachments')
     expect(photoPath('p-1', 'i-2', 'at-3')).toBe('p-1/i-2/at-3.jpg')
   })

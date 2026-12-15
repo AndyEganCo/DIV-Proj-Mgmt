@@ -208,7 +208,7 @@ describe('receiving in the field', () => {
     expect(read().activity.some((a) => a.action === 'received' && a.newValue === String(nvx.qty - 2))).toBe(true)
   })
 
-  it('logs a shortage as an issue in one tap, with the packing slip attached, only once', async () => {
+  it('logs a shortage as a task in one tap, with the packing slip attached, only once', async () => {
     const sheet = (await getReceivingSheet('sh-4601'))!
     const [nvx] = sheet.lines
     const res = await receiveShipment('sh-4601', {

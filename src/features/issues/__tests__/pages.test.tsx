@@ -2,11 +2,11 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 
-describe('issue list screens', () => {
+describe('task list screens', () => {
   beforeEach(() => localStorage.clear())
 
-  it('shows the project Issues tab with saved views and the table', async () => {
-    await renderApp('/projects/p-p-1042/issues')
+  it('shows the project Tasks tab with saved views and the table', async () => {
+    await renderApp('/projects/p-p-1042/tasks')
     const table = await screen.findByTestId('issue-table')
     expect(within(table).getByRole('button', { name: /Number/ })).toBeInTheDocument()
     expect(within(table).getAllByText(/^T-\d{4}$/).length).toBeGreaterThan(0)
@@ -14,9 +14,9 @@ describe('issue list screens', () => {
     expect(screen.getByRole('button', { name: /Blocking commissioning/ })).toBeInTheDocument()
   })
 
-  it('shows all issues with project codes and filters by saved view', async () => {
+  it('shows all tasks with project codes and filters by saved view', async () => {
     const user = userEvent.setup()
-    await renderApp('/issues')
+    await renderApp('/tasks')
     const table = await screen.findByTestId('issue-table')
     expect(within(table).getAllByText(/^HOWATLAN-\d{7} T-\d{4}$/).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: /Overdue/ }))
@@ -27,11 +27,11 @@ describe('issue list screens', () => {
   })
 
   it('reads filters from the link', async () => {
-    await renderApp('/issues?q=zzzz-not-a-real-issue')
-    expect(await screen.findByText('No issues match')).toBeInTheDocument()
+    await renderApp('/tasks?q=zzzz-not-a-real-issue')
+    expect(await screen.findByText('No tasks match')).toBeInTheDocument()
   })
 
-  it('exports the issues on screen to Excel', async () => {
+  it('exports the tasks on screen to Excel', async () => {
     const user = userEvent.setup()
     const created: Blob[] = []
     const origCreate = URL.createObjectURL
@@ -43,10 +43,10 @@ describe('issue list screens', () => {
     URL.revokeObjectURL = () => {}
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     try {
-      await renderApp('/projects/p-p-1042/issues')
+      await renderApp('/projects/p-p-1042/tasks')
       await screen.findByTestId('issue-table')
       await user.click(screen.getByRole('button', { name: 'Export to Excel' }))
-      expect(await screen.findByText(/^Exported \d+ issues?$/)).toBeInTheDocument()
+      expect(await screen.findByText(/^Exported \d+ tasks?$/)).toBeInTheDocument()
       expect(created).toHaveLength(1)
       expect(click).toHaveBeenCalled()
     } finally {

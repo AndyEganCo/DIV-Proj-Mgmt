@@ -45,13 +45,13 @@ import type { NotificationEvent } from '@/data/types'
 type Tone = 'info' | 'warn' | 'danger' | 'done'
 
 export const EVENT_META: Record<NotificationEvent, { label: string; icon: LucideIcon; tone: Tone }> = {
-  'issue.created': { label: 'Issue created', icon: CirclePlus, tone: 'info' },
-  'issue.assigned': { label: 'Issue assigned', icon: UserCheck, tone: 'info' },
-  'issue.changed': { label: 'Issue updated', icon: PenLine, tone: 'info' },
+  'issue.created': { label: 'Task created', icon: CirclePlus, tone: 'info' },
+  'issue.assigned': { label: 'Task assigned', icon: UserCheck, tone: 'info' },
+  'issue.changed': { label: 'Task updated', icon: PenLine, tone: 'info' },
   'issue.commented': { label: 'New update', icon: MessageSquare, tone: 'info' },
   'issue.mentioned': { label: 'Mention', icon: AtSign, tone: 'info' },
   'issue.replied': { label: 'Reply', icon: MessageSquareReply, tone: 'info' },
-  'issue.closed': { label: 'Issue closed', icon: CircleCheck, tone: 'done' },
+  'issue.closed': { label: 'Task closed', icon: CircleCheck, tone: 'done' },
   'issue.dueSoon': { label: 'Due soon', icon: AlarmClock, tone: 'warn' },
   'issue.pastDue': { label: 'Past due', icon: TriangleAlert, tone: 'danger' },
   'assignment.booked': { label: 'Booked', icon: CalendarCheck, tone: 'info' },

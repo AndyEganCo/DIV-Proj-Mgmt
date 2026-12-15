@@ -30,7 +30,7 @@ export function normalizeIssue(i: Partial<Issue>, createdAt: string, updatedAt: 
     id: str(i.id),
     projectId: str(i.projectId),
     seq: typeof i.seq === 'number' ? i.seq : 0,
-    title: str(i.title, 'Untitled issue'),
+    title: str(i.title, 'Untitled task'),
     description: str(i.description),
     activityArea: str(i.activityArea),
     system: str(i.system),

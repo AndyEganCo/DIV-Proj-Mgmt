@@ -21,7 +21,7 @@ describe('email layout', () => {
   })
 
   it('gives Outlook a VML button with the same link', () => {
-    const b = button('Open issue', 'https://beta.divprojmgmt.com/x')
+    const b = button('Open task', 'https://beta.divprojmgmt.com/x')
     expect(b).toContain('<v:roundrect')
     expect(b.match(/href="https:\/\/beta\.divprojmgmt\.com\/x"/g)).toHaveLength(2)
   })
@@ -61,17 +61,17 @@ describe('Supabase auth templates', () => {
   })
 })
 
-describe('issue notification emails', () => {
+describe('task notification emails', () => {
   const hostile = { ...SAMPLE_ISSUE, title: '<img src=x onerror=alert(1)> Rack', projectId: 'p 1/2' }
 
-  it('escapes titles and comments, and links to the issue', () => {
+  it('escapes titles and comments, and links to the task', () => {
     const e = issueMentionedEmail({ issue: hostile, actor: 'Dana <b>W</b>', comment: '<a href="javascript:x">hi</a>\nline two' })
     expect(e.html).not.toContain('<img src=x')
     expect(e.html).not.toContain('<b>W</b>')
     expect(e.html).not.toContain('href="javascript')
     expect(e.html).toContain('line two')
     expect(e.html).toContain(issueUrl(hostile))
-    expect(issueUrl(hostile)).toBe('https://beta.divprojmgmt.com/projects/p%201%2F2/issues/i-0042')
+    expect(issueUrl(hostile)).toBe('https://beta.divprojmgmt.com/projects/p%201%2F2/tasks/i-0042')
     for (const u of urls(e.html)) expect(u.startsWith(APP_ORIGIN)).toBe(true)
   })
 
@@ -87,7 +87,7 @@ describe('issue notification emails', () => {
     const e = issueStatusChangedEmail({ issue: SAMPLE_ISSUE, actor: 'Wes Harlan', from: 'In Progress', note: 'Waiting on the EC.' })
     expect(e.text).toContain('Status: In Progress to Waiting on Info')
     expect(e.text).toContain('Note from Wes Harlan: Waiting on the EC.')
-    expect(e.text).toContain(`Open issue: ${issueUrl(SAMPLE_ISSUE)}`)
+    expect(e.text).toContain(`Open task: ${issueUrl(SAMPLE_ISSUE)}`)
     expect(e.text).not.toMatch(/<[a-z]/i)
   })
 

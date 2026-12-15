@@ -9,6 +9,6 @@ describe('Meeting minutes', () => {
     const rows = await screen.findAllByText('Weekly project call')
     await userEvent.click(rows[0])
     expect(await screen.findByText('Action items')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Make it an issue/ }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: /Make it a task/ }).length).toBeGreaterThan(0)
   })
 })

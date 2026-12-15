@@ -89,7 +89,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
     try {
       await persist()
       const issue = await convert.mutateAsync({ minutesId: minutes.id, actionId })
-      toast.success(`Added to the issue list as T-${String(issue.seq).padStart(4, '0')}`)
+      toast.success(`Added to the task list as T-${String(issue.seq).padStart(4, '0')}`)
     } catch (e) {
       toast.error((e as Error).message)
     }
@@ -246,7 +246,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
                       />
                       {issue ? (
                         <Link
-                          to={`/projects/${projectRefOf(minutes.projectId)}/issues/${issue.id}`}
+                          to={`/projects/${projectRefOf(minutes.projectId)}/tasks/${issue.id}`}
                           className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-div-blue-deep hover:underline dark:text-div-blue"
                         >
                           {issue.number} <StatusBadge status={issue.status} />
@@ -259,7 +259,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
                           onClick={() => onConvert(a.id)}
                           disabled={!a.text.trim() || convert.isPending}
                         >
-                          <ListPlus /> Make it an issue
+                          <ListPlus /> Make it a task
                         </Button>
                       )}
                     </div>

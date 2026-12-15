@@ -1,13 +1,13 @@
 import { addComment, createIssue, listIssues, signInAs, updateIssue } from '../api'
 import { read, resetDemo } from '../store'
 
-describe('issues api', () => {
+describe('tasks api', () => {
   beforeEach(async () => {
     resetDemo()
     await signInAs('u-wes-harlan')
   })
 
-  it('creates an issue with the next number and notifies the assignee and PM', async () => {
+  it('creates a task with the next number and notifies the assignee and PM', async () => {
     const before = await listIssues({ projectId: 'p-p-1042' })
     const issue = await createIssue({ projectId: 'p-p-1042', title: 'Rack 2 door will not close', assigneeId: 'u-jordan-pike' })
     expect(issue.seq).toBe(Math.max(...before.map((i) => i.seq)) + 1)

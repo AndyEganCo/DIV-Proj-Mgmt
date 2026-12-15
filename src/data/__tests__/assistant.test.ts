@@ -28,7 +28,7 @@ describe('assistant', () => {
   it('summarizes a project from its data', () => {
     const s = buildProjectSummary(read(), project().id, TODAY)
     expect(s.paragraph).toContain('Grace Fellowship Worship Center')
-    expect(s.paragraph).toMatch(/open issue/)
+    expect(s.paragraph).toMatch(/open task/)
     expect(s.paragraph).not.toMatch(/[–—!]/)
     expect(s.facts).toHaveLength(4)
     expect(s.nextSteps.length).toBeGreaterThan(0)
@@ -55,7 +55,7 @@ describe('assistant', () => {
     expect(co.text).toContain(co.title)
   })
 
-  it('drafts an RFI from an issue and saves it as a draft', async () => {
+  it('drafts an RFI from a task and saves it as a draft', async () => {
     const [first] = rfiCandidates(read(), project().id)
     const issue = read().issues.find((i) => i.id === first.id)!
     const draft = buildAssistantRfiDraft(read(), issue)

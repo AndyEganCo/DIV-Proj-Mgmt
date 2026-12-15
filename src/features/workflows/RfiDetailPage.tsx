@@ -194,7 +194,7 @@ function Details({ detail, canEdit }: { detail: RfiDetail; canEdit: boolean }) {
             )}
           </Field>
           {detail.issue && (
-            <Field label="From issue">
+            <Field label="From task">
               <Link to={detail.issue.link} className="text-link hover:underline">
                 {detail.issue.number}
               </Link>

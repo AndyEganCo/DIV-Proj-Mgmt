@@ -120,7 +120,7 @@ describe('issue a new revision', () => {
     expect(teams.to).not.toContain(contact.name)
   })
 
-  it('counts open issues left on the superseded revision and hints at the current one', async () => {
+  it('counts open tasks left on the superseded revision and hints at the current one', async () => {
     const db = read()
     const onRev2 = db.issues.filter((i) => i.documentRevisionId === `${DWG}-2` && i.status !== 'Complete' && i.status !== 'Cancelled')
     expect(await getSupersededRevisionHint(`${DWG}-2`)).toBeNull()
@@ -133,7 +133,7 @@ describe('issue a new revision', () => {
     })
   })
 
-  it('previews and issues a BOM revision with its lines', async () => {
+  it('previews and tasks a BOM revision with its lines', async () => {
     const ctx = await getRevisionDraftContext(BOM)
     const lines = [...ctx.currentBomLines!.slice(1), { partNumber: 'NEW-PART-1', manufacturer: 'Acme', description: 'Spare', qty: 3, room: 'FOH' }]
     const preview = await previewBomRevision(BOM, lines)
@@ -165,7 +165,7 @@ describe('issue a new revision', () => {
     expect(read().revisions.find((r) => r.id === `${DWG}-2`)!.status).toBe('current')
   })
 
-  it('only lets the project team issue', async () => {
+  it('only lets the project team task', async () => {
     const outsider = read().users.find(
       (u) => u.appRole !== 'admin' && !read().projectMembers.some((m) => m.projectId === 'p-p-1042' && m.userId === u.id),
     )!

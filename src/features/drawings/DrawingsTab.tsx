@@ -194,7 +194,7 @@ function PhaseCard({ data }: { data: ProjectDrawings }) {
         <span>
           Did you think about? <b className="text-foreground tabular-nums">{p.total - p.open}</b> of {p.total} answered
           {p.no > 0 && `, ${p.no} no`}
-          {p.noWithoutIssue > 0 && <span className="font-semibold text-[#a35a00] dark:text-div-orange">, {p.noWithoutIssue} with no issue or RFI</span>}
+          {p.noWithoutIssue > 0 && <span className="font-semibold text-[#a35a00] dark:text-div-orange">, {p.noWithoutIssue} with no task or RFI</span>}
         </span>
       </div>
     </Card>
@@ -408,7 +408,7 @@ function PromptRow({ row, data }: { row: DrawingItemRow; data: ProjectDrawings }
             data.canEdit && (
               <span className="flex gap-1.5">
                 <Button size="xs" variant="outline" disabled={raise.isPending} onClick={() => raise.mutate({ itemId: row.id, kind: 'issue' })}>
-                  Log issue
+                  Add task
                 </Button>
                 <Button size="xs" variant="outline" disabled={raise.isPending} onClick={() => raise.mutate({ itemId: row.id, kind: 'rfi' })}>
                   Draft RFI

@@ -125,7 +125,7 @@ function issueRef(db: DemoDatabase, issue: Issue) {
   return `${db.projects.find((p) => p.id === issue.projectId)?.code ?? ''} ${issueNumber(issue.seq)}`
 }
 
-const internalLink = (issue: Issue) => `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`
+const internalLink = (issue: Issue) => `/projects/${projectRefOf(issue.projectId)}/tasks/${issue.id}`
 export const portalItemLink = (issue: Pick<Issue, 'id' | 'projectId'>) => `/portal/projects/${projectRefOf(issue.projectId)}/items/${issue.id}`
 
 const clientMembers = (db: DemoDatabase, projectId: Id) =>
@@ -440,9 +440,9 @@ export async function requestClientApproval(issueId: Id, note: string): Promise<
   write((db) => {
     const me = requireInternal(db)
     const issue = db.issues.find((i) => i.id === issueId)
-    if (!issue) throw new Error('Issue not found')
+    if (!issue) throw new Error('Task not found')
     if (!canRequestClientApproval(db, me, issue)) throw new Error('Only the PM or an admin can ask the client to sign off')
-    if (issue.status === 'Cancelled') throw new Error('This issue is cancelled')
+    if (issue.status === 'Cancelled') throw new Error('This task is cancelled')
     if (currentApproval(db, issueId)?.status === 'requested') throw new Error('Already waiting on the client')
     const clients = clientMembers(db, issue.projectId)
     if (!clients.length) throw new Error('No client contact has portal access on this project yet')
@@ -513,7 +513,7 @@ export async function getClientSignOff(issueId: Id): Promise<ClientSignOff> {
   const db = read()
   const me = requireInternal(db)
   const issue = db.issues.find((i) => i.id === issueId)
-  if (!issue) throw new Error('Issue not found')
+  if (!issue) throw new Error('Task not found')
   return {
     clientNames: clientMembers(db, issue.projectId).map((id) => nameOf(db, id)),
     canRequest: canRequestClientApproval(db, me, issue),

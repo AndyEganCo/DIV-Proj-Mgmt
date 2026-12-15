@@ -24,7 +24,7 @@ export function seedNotifications(db: DemoDatabase) {
   const inWindow = (at: string) => at.slice(0, 10) >= since && at <= nowIso
   const project = (id: string) => db.projects.find((p) => p.id === id)!
   const label = (i: Issue) => `${project(i.projectId).code} T-${String(i.seq).padStart(4, '0')}`
-  const link = (i: Issue) => `/projects/${projectRefOf(i.projectId)}/issues/${i.id}`
+  const link = (i: Issue) => `/projects/${projectRefOf(i.projectId)}/tasks/${i.id}`
   const name = (id: string) => db.users.find((u) => u.id === id)?.name ?? 'Someone'
   const peopleWith = (issueId: string, ...roles: string[]) =>
     db.issuePeople.filter((p) => p.issueId === issueId && roles.includes(p.role)).map((p) => p.personId)

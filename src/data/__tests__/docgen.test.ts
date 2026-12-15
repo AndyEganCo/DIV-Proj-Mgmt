@@ -100,7 +100,7 @@ describe('drafts fill from project data', () => {
     expect(coTotals(f).net).toBeCloseTo(changeOrderTotals(co).price, 0)
   })
 
-  it('starts an RFI from an issue with its location', () => {
+  it('starts an RFI from a task with its location', () => {
     const db = read()
     const issue = db.issues.find((i) => i.projectId === GRACE && i.locationId)!
     const f = buildRfiDraft(db, GRACE, MARCUS, { kind: 'issue', id: issue.id, label: '' }, '2026-12-14')

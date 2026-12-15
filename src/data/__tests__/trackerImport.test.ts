@@ -119,7 +119,7 @@ describe('tracker import', () => {
     expect(byRow(19).problems[0].message).toMatch(/Imports as T-0117/)
   })
 
-  it('imports the sample as the right issues', async () => {
+  it('imports the sample as the right tasks', async () => {
     const before = read().issues.filter((i) => i.projectId === PROJECT).length
     const batch = await importTracker(await preview())
     const db = read()

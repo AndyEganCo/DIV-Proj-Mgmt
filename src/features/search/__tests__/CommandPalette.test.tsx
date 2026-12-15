@@ -23,12 +23,12 @@ describe('global search', () => {
   it('opens with Ctrl K and shows quick actions before typing', async () => {
     await renderApp('/home')
     const dialog = await openPalette()
-    expect(within(dialog).getByText('New issue')).toBeInTheDocument()
+    expect(within(dialog).getByText('New task')).toBeInTheDocument()
     expect(within(dialog).getByText('Start punch walk')).toBeInTheDocument()
     expect(within(dialog).getByText('Go to team schedule')).toBeInTheDocument()
   })
 
-  it('finds an issue by number and opens it with the keyboard only', async () => {
+  it('finds a task by number and opens it with the keyboard only', async () => {
     const user = userEvent.setup()
     await renderApp('/home')
     await openPalette()
@@ -67,6 +67,6 @@ describe('global search', () => {
     const user = userEvent.setup()
     await renderApp('/home')
     await user.click(await screen.findByRole('button', { name: 'Search' }))
-    expect(await screen.findByPlaceholderText(/Search issues, projects/)).toHaveFocus()
+    expect(await screen.findByPlaceholderText(/Search tasks, projects/)).toHaveFocus()
   })
 })

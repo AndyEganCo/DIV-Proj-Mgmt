@@ -62,7 +62,7 @@ export function AboutPage() {
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <PageHeader
         eyebrow="Roadmap"
-        title="From issue tracker to full lifecycle"
+        title="From task tracker to full lifecycle"
         highlight="full lifecycle"
         description="One place to run a Diversified project, built in five phases. Each phase starts once the one before it is in use."
       />

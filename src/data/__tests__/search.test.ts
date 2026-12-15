@@ -27,14 +27,14 @@ describe('searchEverything', () => {
     expect(await searchEverything('   ')).toEqual({ query: '   ', total: 0, groups: [] })
   })
 
-  it('puts the exact issue on top for HOWATLAN-0021142-012 and HOWATLAN-0021142 T-0012', () => {
+  it('puts the exact task on top for HOWATLAN-0021142-012 and HOWATLAN-0021142 T-0012', () => {
     const issue = read().issues.find((i) => i.projectId === 'p-p-1042' && i.seq === 12)!
     for (const q of ['HOWATLAN-0021142-012', 'HOWATLAN-0021142 T-0012', 'p1042-12']) {
       const top = first(q)
       expect(top.kind).toBe('issue')
       expect(top.id).toBe(issue.id)
       expect(top.ref).toBe(`HOWATLAN-0021142 ${issueNumber(12)}`)
-      expect(top.link).toBe(`/projects/p-p-1042/issues/${issue.id}`)
+      expect(top.link).toBe(`/projects/p-p-1042/tasks/${issue.id}`)
     }
   })
 
@@ -47,7 +47,7 @@ describe('searchEverything', () => {
     expect(group.total).toBeGreaterThanOrEqual(expected)
   })
 
-  it('matches issue titles by every word typed, in any order', () => {
+  it('matches task titles by every word typed, in any order', () => {
     const issue = read().issues.find((i) => i.title.split(' ').length >= 3)!
     const words = issue.title
       .toLowerCase()
@@ -60,7 +60,7 @@ describe('searchEverything', () => {
     expect(issues.results.some((r) => r.id === issue.id)).toBe(true)
   })
 
-  it('ranks closed issues below open ones with the same match', () => {
+  it('ranks closed tasks below open ones with the same match', () => {
     const db = read()
     const issues = searchDatabase(db, 'T-0001', 50).groups.find((g) => g.kind === 'issue')!.results
     const firstClosed = issues.findIndex((r) => r.status === 'Complete' || r.status === 'Cancelled')
@@ -110,7 +110,7 @@ describe('searchEverything', () => {
     }
   })
 
-  it('sees new issues right away', async () => {
+  it('sees new tasks right away', async () => {
     const db = read()
     db.issues.push({ ...structuredClone(db.issues[0]), id: 'i-new', seq: 4321, title: 'Zebra stripe on FOH monitor' })
     const res = await searchEverything('zebra stripe')

@@ -24,7 +24,7 @@ function Label({ t, code, origin }: { t: LabelTarget; code: string; origin: stri
         </div>
         <div className="font-display text-base leading-tight font-bold">{t.name}</div>
         <div className="text-xs text-black/70">{t.detail}</div>
-        <div className="mt-1 text-[10px] text-black/60">Scan for issues, checklists and gear</div>
+        <div className="mt-1 text-[10px] text-black/60">Scan for tasks, checklists and gear</div>
       </div>
     </div>
   )
@@ -54,8 +54,8 @@ export function LabelsTab() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="max-w-xl text-sm text-muted-foreground">
-          Stick a label on each rack and room door. Anyone on site scans it with a phone camera to see open issues, checklists and gear for that spot,
-          or log a new issue there.
+          Stick a label on each rack and room door. Anyone on site scans it with a phone camera to see open tasks, checklists and gear for that spot,
+          or log a new task there.
         </p>
         <Button onClick={() => window.print()} disabled={!chosen.length}>
           <Printer /> Print {chosen.length} labels

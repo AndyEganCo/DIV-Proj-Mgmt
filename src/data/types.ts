@@ -372,7 +372,7 @@ export interface Notification {
   detail?: string
   /** The project it is about, as people say it. Beta only. */
   context?: string
-  /** In app route, e.g. /projects/p1/issues/i9 */
+  /** In app route, e.g. /projects/p1/tasks/i9 */
   link: string
   projectId: Id | null
   read: boolean

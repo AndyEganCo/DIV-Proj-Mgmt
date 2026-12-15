@@ -46,7 +46,7 @@ export async function getIssue(id: Id) {
 }
 
 function link(issue: Issue) {
-  return `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`
+  return `/projects/${projectRefOf(issue.projectId)}/tasks/${issue.id}`
 }
 function label(db: DemoDatabase, issue: Issue) {
   const code = db.projects.find((p) => p.id === issue.projectId)?.code ?? ''
@@ -106,8 +106,8 @@ export async function createIssue(input: NewIssue): Promise<Issue> {
       event: 'issue.created',
       recipientIds: [issue.assigneeId ?? '', issue.ownerPmId, ...peopleWith(db, issue.id, 'responsible', 'watcher')],
       actorId: me.id,
-      title: `New issue ${label(db, issue)}: ${issue.title}`,
-      body: `${me.name} logged a ${issue.priority.toLowerCase()} priority issue on ${project.name}.`,
+      title: `New task ${label(db, issue)}: ${issue.title}`,
+      body: `${me.name} logged a ${issue.priority.toLowerCase()} priority task on ${project.name}.`,
       link: link(issue),
       projectId: issue.projectId,
     })
@@ -126,7 +126,7 @@ export async function updateIssue(id: Id, patch: IssuePatch, opts: { note?: stri
   const me = requireCurrentUser()
   return write((db) => {
     const issue = db.issues.find((i) => i.id === id)
-    if (!issue) throw new Error('Issue not found')
+    if (!issue) throw new Error('Task not found')
     const before = { ...issue }
     const nowIso = new Date().toISOString()
     Object.assign(issue, patch, { updatedAt: nowIso, updatedById: me.id })
@@ -187,9 +187,9 @@ export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [
   const me = requireCurrentUser()
   return write((db) => {
     const issue = db.issues.find((i) => i.id === issueId)
-    if (!issue) throw new Error('Issue not found')
+    if (!issue) throw new Error('Task not found')
     const shared = !!opts.shareWithClient
-    if (shared && !issue.clientVisible) throw new Error('Make the issue client visible before sharing an update')
+    if (shared && !issue.clientVisible) throw new Error('Make the task client visible before sharing an update')
     // A reply hangs off the top level update, so a reply to a reply joins the same conversation
     let parent: IssueComment | undefined
     if (opts.parentId) {

@@ -52,7 +52,7 @@ function Profile({ view }: { view: ProfileView }) {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <PageHeader
         title={isSelf ? 'My profile' : user.name}
-        description={isSelf ? 'How you show up to your team on issues, the schedule and emails.' : user.title || undefined}
+        description={isSelf ? 'How you show up to your team on tasks, the schedule and emails.' : user.title || undefined}
       />
       <PhotoCard user={user} canEdit={canEdit} />
       <DetailsCard view={view} teamName={teamName} canEditAdminFields={canEditAdminFields} />
@@ -61,7 +61,7 @@ function Profile({ view }: { view: ProfileView }) {
           <CardHeader>
             <CardTitle className="text-base">Notifications</CardTitle>
             <CardDescription>
-              Issue emails go to {user.email || 'your work email'} when you are assigned, mentioned or an issue you are on changes. Choosing which emails you get comes
+              Task emails go to {user.email || 'your work email'} when you are assigned, mentioned or a task you are on changes. Choosing which emails you get comes
               next.
             </CardDescription>
           </CardHeader>

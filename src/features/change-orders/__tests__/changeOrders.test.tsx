@@ -19,12 +19,12 @@ describe('change order screens', () => {
     expect(screen.queryByText('Added stage pockets and stage I/O expansion')).not.toBeInTheDocument()
   })
 
-  it('requests a CO from an issue', async () => {
+  it('requests a CO from a task', async () => {
     const issue = read().issues.find((i) => i.projectId === P)!
     await renderApp(`/projects/${P}/change-orders?new=1&issue=${issue.id}`)
     const dialog = await screen.findByRole('dialog')
     const user = userEvent.setup()
-    await waitFor(() => expect(within(dialog).getByLabelText('Issue')).toHaveValue(issue.id))
+    await waitFor(() => expect(within(dialog).getByLabelText('Task')).toHaveValue(issue.id))
     await user.type(within(dialog).getByLabelText('Title'), 'Add lectern mic')
     await user.click(within(dialog).getByRole('button', { name: 'Request change order' }))
     expect(await screen.findByRole('heading', { name: 'Add lectern mic' })).toBeInTheDocument()
@@ -88,10 +88,10 @@ describe('change orders in the client portal', () => {
   })
 })
 
-describe('change orders on the issue page', () => {
-  it('links COs started from the issue', async () => {
+describe('change orders on the task page', () => {
+  it('links COs started from the task', async () => {
     const c = co(7)
-    await renderApp(`/projects/${P}/issues/${c.source.issueId}`)
+    await renderApp(`/projects/${P}/tasks/${c.source.issueId}`)
     expect(await screen.findByRole('link', { name: 'Start a change order' })).toBeInTheDocument()
     expect(await screen.findByText(c.title)).toBeInTheDocument()
   })

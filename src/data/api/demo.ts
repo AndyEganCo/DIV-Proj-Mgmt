@@ -40,15 +40,15 @@ export interface Integration {
 export const ROADMAP: RoadmapPhase[] = [
   {
     number: 1,
-    name: 'Issue tracker',
+    name: 'Task tracker',
     summary: 'Replace the Excel tracker. Every change notifies the right people on its own.',
     items: [
-      { label: 'Log an issue from a phone with photos', status: 'live', to: '/issues' },
-      { label: 'List, board and filters across every project', status: 'live', to: '/issues' },
-      { label: 'Issue detail with updates, @mentions and full history', status: 'live', to: '/issues' },
+      { label: 'Add a task from a phone with photos', status: 'live', to: '/tasks' },
+      { label: 'List, board and filters across every project', status: 'live', to: '/tasks' },
+      { label: 'Task detail with updates, @mentions and full history', status: 'live', to: '/tasks' },
       { label: 'Teams and email alerts on create, assign, update and close', status: 'live', to: '/outbox' },
       { label: 'Meeting agenda view, export to PDF and Excel', status: 'live', to: '/projects/p-p-1042/meeting' },
-      { label: 'Import an existing Excel tracker', status: 'live', to: '/projects/p-p-1042/issues' },
+      { label: 'Import an existing Excel tracker', status: 'live', to: '/projects/p-p-1042/tasks' },
       { label: 'Search everything with Ctrl K', status: 'live' },
       { label: 'Daily reminders, past due escalation and a weekly digest', status: 'live', to: '/notifications' },
       { label: 'Sign in with your Diversified Microsoft account', status: 'it' },
@@ -67,7 +67,7 @@ export const ROADMAP: RoadmapPhase[] = [
       { label: 'Daily site logs from a phone: crew hours, work by room, delays, deliveries and sign off', status: 'live', to: '/projects/p-p-1042/logs' },
       { label: 'DPC commissioning checklists by discipline, a problem goes to the punch list', status: 'live', to: '/projects/p-p-1057/checklists' },
       { label: 'Install on a phone home screen, dark mode for the field', status: 'live' },
-      { label: 'Log issues with no signal, sync when back online', status: 'planned' },
+      { label: 'Log tasks with no signal, sync when back online', status: 'planned' },
     ],
   },
   {
@@ -99,7 +99,7 @@ export const ROADMAP: RoadmapPhase[] = [
     name: 'AI help',
     summary: 'Less typing for everyone.',
     items: [
-      { label: 'Write an issue from a photo', status: 'planned' },
+      { label: 'Write a task from a photo', status: 'planned' },
       { label: 'Summarize a project before a meeting', status: 'planned' },
       { label: 'Draft the weekly client update', status: 'planned' },
     ],
@@ -225,11 +225,11 @@ export function buildDemoStory(db: DemoDatabase, today: ISODate = todayISO()): S
     },
     {
       key: 'superseded-drawing',
-      title: 'An issue on a superseded drawing',
+      title: 'A task on a superseded drawing',
       detail: drawing
         ? `${issueNumber(drawing.issue.seq)} is still open against ${drawing.document.number} ${drawing.revision.label}, which has been replaced.`
-        : 'No open issues point at an old drawing.',
-      to: drawing ? `/projects/${projectRefOf(STORY_PROJECT_ID)}/issues/${drawing.issue.id}` : `/projects/${projectRefOf(STORY_PROJECT_ID)}/documents`,
+        : 'No open tasks point at an old drawing.',
+      to: drawing ? `/projects/${projectRefOf(STORY_PROJECT_ID)}/tasks/${drawing.issue.id}` : `/projects/${projectRefOf(STORY_PROJECT_ID)}/documents`,
       active: !!drawing,
     },
   ]

@@ -35,7 +35,7 @@ export function PrintAgenda({ agenda }: { agenda: MeetingAgenda }) {
         the next 7 days, {stats.highPriority} high or critical.
       </p>
 
-      {agenda.groups.length === 0 && <p>No open issues are past due or flagged for the agenda.</p>}
+      {agenda.groups.length === 0 && <p>No open tasks are past due or flagged for the agenda.</p>}
 
       <table className="w-full border-collapse text-left">
         <thead>
@@ -80,7 +80,7 @@ export function PrintAgenda({ agenda }: { agenda: MeetingAgenda }) {
       </table>
 
       <footer className="mt-3 border-t border-black/20 pt-1.5 text-[7.5pt] text-black/60">
-        Diversified Project Hub. Printed {formatDate(agenda.date, 'MMM d, yyyy')}. Open issues that are past due or flagged for the meeting agenda.
+        Diversified Project Hub. Printed {formatDate(agenda.date, 'MMM d, yyyy')}. Open tasks that are past due or flagged for the meeting agenda.
       </footer>
     </div>
   )

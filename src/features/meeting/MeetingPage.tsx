@@ -83,7 +83,7 @@ export function MeetingPage() {
                   <FileSpreadsheet /> Agenda items ({agenda.stats.total})
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => exportXlsx('all')}>
-                  <FileSpreadsheet /> Whole issue tracker
+                  <FileSpreadsheet /> Whole task tracker
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -102,7 +102,7 @@ export function MeetingPage() {
             <EmptyHeader>
               <EmptyTitle>Nothing to cover this week</EmptyTitle>
               <EmptyDescription>
-                No open issues are past due or flagged for the agenda. Flag an issue from its page to bring it up here.
+                No open tasks are past due or flagged for the agenda. Flag a task from its page to bring it up here.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -206,7 +206,7 @@ function ItemRow({ item, canEdit }: { item: MeetingItem; canEdit: boolean }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem asChild>
-                <Link to={item.link}>Open issue</Link>
+                <Link to={item.link}>Open task</Link>
               </DropdownMenuItem>
               {canEdit && <DropdownMenuSeparator />}
               {canEdit && (

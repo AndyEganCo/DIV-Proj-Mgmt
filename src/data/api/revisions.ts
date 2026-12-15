@@ -328,7 +328,7 @@ export async function issueRevision(input: NewRevisionInput): Promise<IssuedRevi
 
     const issuesOnSupersededRev = previous ? db.issues.filter((i) => i.documentRevisionId === previous.id && isOpen(i.status)).length : 0
     const issueNote = issuesOnSupersededRev
-      ? ` ${issuesOnSupersededRev} open ${issuesOnSupersededRev === 1 ? 'issue was' : 'issues were'} found on ${previous!.label}. Check ${issuesOnSupersededRev === 1 ? 'it' : 'them'} against ${label}.`
+      ? ` ${issuesOnSupersededRev} open ${issuesOnSupersededRev === 1 ? 'task was' : 'tasks were'} found on ${previous!.label}. Check ${issuesOnSupersededRev === 1 ? 'it' : 'them'} against ${label}.`
       : ''
     const replaces = previous ? ` It replaces ${previous.label}, which is now superseded.` : ''
     notify(db, {

@@ -26,7 +26,7 @@ describe('admin lists', () => {
     await signInAs('u-andy-egan')
   })
 
-  it('renaming a value keeps existing issues readable and logs history', async () => {
+  it('renaming a value keeps existing tasks readable and logs history', async () => {
     const used = { ...read().issues.find((i) => i.system)! }
     const row = read().lookups.find((l) => l.list === 'system' && l.value === used.system)!
     const before = read().issues.filter((i) => i.system === row.value).length
@@ -77,7 +77,7 @@ describe('admin lists', () => {
     expect((await listLookupValues('reason'))[0].id).toBe(b.id)
   })
 
-  it('hides a value from pickers but keeps it on issues', async () => {
+  it('hides a value from pickers but keeps it on tasks', async () => {
     const used = read().issues.find((i) => i.reason)!
     const row = read().lookups.find((l) => l.list === 'reason' && l.value === used.reason)!
     await setLookupHidden(row.id, true)

@@ -18,7 +18,7 @@ vi.mock('@/lib/images', async (orig) => ({
   downscaleImage: vi.fn(async () => 'data:image/jpeg;base64,' + 'B'.repeat(2000)),
 }))
 
-describe('issue form schema', () => {
+describe('task form schema', () => {
   it('requires a project and a title', () => {
     const result = issueFormSchema.safeParse(emptyIssueForm())
     expect(result.success).toBe(false)
@@ -33,11 +33,11 @@ describe('issue form schema', () => {
   })
 })
 
-describe('new issue dialog', () => {
-  it('logs an issue with a photo from inside a project and notifies the assignee and PM', async () => {
+describe('new task dialog', () => {
+  it('logs a task with a photo from inside a project and notifies the assignee and PM', async () => {
     const user = userEvent.setup()
-    await renderApp('/projects/p-p-1042/issues', 'u-wes-harlan')
-    await user.click(await screen.findByRole('button', { name: /new issue/i }))
+    await renderApp('/projects/p-p-1042/tasks', 'u-wes-harlan')
+    await user.click(await screen.findByRole('button', { name: /new task/i }))
 
     const dialog = await screen.findByRole('dialog')
     const project = within(dialog).getByLabelText('Project') as HTMLSelectElement
@@ -55,7 +55,7 @@ describe('new issue dialog', () => {
     await user.upload(within(dialog).getByTestId('photo-library-input'), file)
     expect(await within(dialog).findByRole('button', { name: 'Open Photo 1.jpg' })).toBeInTheDocument()
 
-    await user.click(within(dialog).getByRole('button', { name: 'Log issue with photo' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add task with photo' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByText(/T-\d{4} logged/)).toBeInTheDocument()
 
@@ -71,9 +71,9 @@ describe('new issue dialog', () => {
   it('shows a labelled error when the title is missing', async () => {
     const user = userEvent.setup()
     await renderApp('/home', 'u-wes-harlan')
-    await user.click(await screen.findByRole('button', { name: /new issue/i }))
+    await user.click(await screen.findByRole('button', { name: /new task/i }))
     const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Log issue' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add task' }))
     const title = within(dialog).getByLabelText('Title')
     expect(await within(dialog).findByText('Add a short title')).toBeInTheDocument()
     expect(title).toHaveAttribute('aria-invalid', 'true')

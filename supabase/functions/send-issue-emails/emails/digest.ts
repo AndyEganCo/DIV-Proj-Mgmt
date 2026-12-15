@@ -13,7 +13,7 @@ export interface DigestItem {
   body?: string | null
   detail?: string | null
   context?: string | null
-  /** An app path, such as /projects/p-1/issues/i-9 */
+  /** An app path, such as /projects/p-1/tasks/i-9 */
   link: string
   createdAt?: string | null
 }
@@ -44,9 +44,14 @@ export function digestDate(iso: string): string {
   return `${DAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`
 }
 
-/** An app path to a full https link. Anything else goes to the notifications page. */
+/**
+ * An app path to a full https link. Anything else goes to the notifications page. Notices made
+ * before issues were renamed Tasks (Dec 15) say /issues/: they link to /tasks/ (same rule as
+ * issuesPathToTasks in src/lib/taskPaths.ts, kept here so this file has no app imports).
+ */
 export function appLink(path: string): string {
-  return /^\/[A-Za-z0-9/_?=&%.:-]*$/.test(path ?? '') && !path.startsWith('//') ? `${APP_ORIGIN}${path}` : NOTIFICATIONS_URL
+  if (!(/^\/[A-Za-z0-9/_?=&%.:-]*$/.test(path ?? '') && !path.startsWith('//'))) return NOTIFICATIONS_URL
+  return `${APP_ORIGIN}${path.replace(/(^|\/)issues(?=\/|$|\?|#)/, '$1tasks')}`
 }
 
 /** Groups by project (context), keeping newest first inside each group and groups in first seen order. */
@@ -136,7 +141,7 @@ export function renderDigest(job: DigestJob): (RenderedEmail & { to: string }) |
   return { subject: subject.replace(/[\r\n]+/g, ' ').slice(0, 250), html, text, to: job.to }
 }
 
-/** The project id in an app path such as /projects/p-1/issues/i-9, if any. */
+/** The project id in an app path such as /projects/p-1/tasks/i-9, if any. */
 export function projectIdInPath(path: string): string | null {
   return /^\/(?:portal\/)?projects\/([^/?#]+)/.exec(path ?? '')?.[1] ?? null
 }

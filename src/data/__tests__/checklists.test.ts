@@ -111,7 +111,7 @@ describe('checklistStatus and canSignOff', () => {
   it('moves from not started to signed off', () => {
     expect(checklistStatus({ items: lines(null, null), signoffs: [] })).toBe('Not started')
     expect(checklistStatus({ items: lines('pass', null), signoffs: [] })).toBe('In progress')
-    expect(checklistStatus({ items: [{ result: 'fail', issueId: null }], signoffs: [] })).toBe('Needs issues')
+    expect(checklistStatus({ items: [{ result: 'fail', issueId: null }], signoffs: [] })).toBe('Needs tasks')
     expect(checklistStatus(done)).toBe('Ready for sign off')
     expect(checklistStatus({ ...done, signoffs: [{ role: 'lead', userId: 'lead', at: '' }] })).toBe('Signing')
     const all = (['lead', 'de', 'pm'] as const).map((role) => ({ role, userId: role, at: '' }))
@@ -119,10 +119,10 @@ describe('checklistStatus and canSignOff', () => {
   })
 
   it('needs every task checked and every problem on the punch list', () => {
-    expect(canSignOff(user('lead'), 'lead', { items: lines('pass', null), signoffs: [] }, members, project)).toEqual({ ok: false, reason: '1 task is still open' })
+    expect(canSignOff(user('lead'), 'lead', { items: lines('pass', null), signoffs: [] }, members, project)).toEqual({ ok: false, reason: '1 item is still open' })
     expect(canSignOff(user('lead'), 'lead', { items: [{ result: 'fail', issueId: null }], signoffs: [] }, members, project)).toEqual({
       ok: false,
-      reason: 'Log an issue for the problem first',
+      reason: 'Add a task for the problem first',
     })
     expect(canSignOff(user('lead'), 'lead', { items: [{ result: 'fail', issueId: 'i-1' }], signoffs: [] }, members, project).ok).toBe(true)
   })
@@ -226,7 +226,7 @@ describe('checklist api', () => {
     expect(n?.userId).toBe('u-marcus-bell')
   })
 
-  it('sends a problem to the punch list as a linked, prefilled issue in one call', async () => {
+  it('sends a problem to the punch list as a linked, prefilled task in one call', async () => {
     const c = await fresh()
     const line = c.items[12] // Router: confirm patchbay labeling matches the database
     await updateChecklistLine(c.id, line.id, {
@@ -287,7 +287,7 @@ describe('checklist api', () => {
     await updateChecklistLine(c.id, second, { result: 'fail' })
     await logIssueFromChecklistLine(c.id, second)
     await expect(removeChecklistLine(c.id, second)).rejects.toThrow('on the punch list')
-    await expect(addChecklistLine(c.id, '   ')).rejects.toThrow('Type the task')
+    await expect(addChecklistLine(c.id, '   ')).rejects.toThrow('Type the item')
   })
 
   it('moves a task up, down and into another group, with Other kept last', async () => {
@@ -429,7 +429,7 @@ describe('deleting a checklist and removing tasks', () => {
   it('refuses to delete a checklist with results', async () => {
     const c = await applyChecklistTemplate({ projectId: PROJECT, templateId: 'tpl-audio', locationId: null })
     await updateChecklistLine(c.id, c.items[0].id, { result: 'pass' })
-    await expect(deleteChecklist(c.id)).rejects.toThrow(/before any task has a result/)
+    await expect(deleteChecklist(c.id)).rejects.toThrow(/before any item has a result/)
   })
 
   it('tells the server which task added on site was removed', async () => {

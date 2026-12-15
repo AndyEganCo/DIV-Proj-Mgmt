@@ -44,7 +44,7 @@ describe('splitProjectTabs', () => {
     const picked = splitProjectTabs('field', 'meeting', on as never, 'beta')
     expect(first.more).toEqual([])
     expect(first.primary.map((t) => t.label)).toEqual([
-      'Overview', 'Issues', 'Checklists', 'Meeting', 'RFIs', 'Shipping', 'Status report', 'Client portal',
+      'Overview', 'Tasks', 'Checklists', 'Meeting', 'RFIs', 'Shipping', 'Status report', 'Client portal',
     ])
     expect(picked.primary).toEqual(first.primary)
     expect(splitProjectTabs('pm', '', on as never, 'beta').primary).toEqual(first.primary)
@@ -52,6 +52,6 @@ describe('splitProjectTabs', () => {
   it('finds the tab from a nested path', () => {
     expect(activeTabFor('/projects/p1/rfis/r2', 'p1')).toBe('rfis')
     expect(activeTabFor('/projects/p1', 'p1')).toBe('')
-    expect(activeTabFor('/issues', 'p1')).toBeNull()
+    expect(activeTabFor('/tasks', 'p1')).toBeNull()
   })
 })
