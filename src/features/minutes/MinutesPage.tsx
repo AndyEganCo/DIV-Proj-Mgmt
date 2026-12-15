@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils'
 import { useProjectTeam } from '@/features/risks/hooks'
 import { useConvertAction, useDeleteMinutes, useMinutes, usePublishMinutes, useSaveMinutes } from './hooks'
 import { MeetingViewSwitch } from './MeetingViewSwitch'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 
 /** /projects/:projectId/meeting/minutes/:minutesId */
 export function MinutesPage() {
@@ -36,6 +38,8 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
   const convert = useConvertAction()
   const remove = useDeleteMinutes()
   const navigate = useNavigate()
+  // Staff off the team read the minutes; only the team and leads change them
+  const { data: canEdit = true } = useCanEditProject(minutes.projectId)
   const [title, setTitle] = useState(minutes.title)
   const [date, setDate] = useState(minutes.date)
   const [attendeeIds, setAttendeeIds] = useState(minutes.attendeeIds)
@@ -103,7 +107,8 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
             <ArrowLeft /> All minutes
           </Link>
         </Button>
-        <div className="flex flex-wrap gap-2">
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
           {draft && (
             <Button variant="ghost" onClick={onDelete}>
               <Trash2 /> Delete draft
@@ -115,8 +120,10 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
           <Button onClick={onPublish} disabled={publish.isPending}>
             <Send /> {draft ? 'Publish and send' : 'Send again'}
           </Button>
-        </div>
+          </div>
+        )}
       </div>
+      {!canEdit && <ViewOnlyNote />}
 
       {!draft && minutes.publishedAt && (
         <p className="text-sm text-muted-foreground">
@@ -124,6 +131,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
         </p>
       )}
 
+      <fieldset disabled={!canEdit} className="contents">
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
         <div className="grid gap-4">
           <Card className="gap-4 p-4 sm:p-5">
@@ -292,6 +300,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
           </div>
         </Card>
       </div>
+      </fieldset>
     </div>
   )
 }

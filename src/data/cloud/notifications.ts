@@ -41,6 +41,7 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   status_report: 'statusReport.published',
   feature_status: 'feature.status',
   feature_comment: 'feature.commented',
+  minutes: 'minutes.published',
 }
 
 export function rowToNotification(r: NotificationRow, userId: string): Notification {
