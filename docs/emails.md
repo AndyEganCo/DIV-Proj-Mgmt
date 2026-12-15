@@ -21,7 +21,7 @@ Authentication > Emails > SMTP Settings (custom SMTP on):
 | Field | Value |
 | --- | --- |
 | Sender email | `hub@mail.divprojecthub.com` (a verified Resend domain) |
-| Sender name | `Diversified Project Hub` |
+| Sender name | `Project Hub` (Andy, Dec 15: no "Diversified" in the sender) |
 | Host | `smtp.resend.com` |
 | Port | `465` |
 | Username | `resend` |
@@ -62,7 +62,7 @@ triggers queue one email per person in `private.email_jobs`
   job (`issue-email-sweep`, every 5 minutes) retries failures (up to 4 tries) and clears sent rows after
   30 days. Jobs not sent within a day are dropped.
 - Secrets (Supabase > Edge Functions > Secrets): `RESEND_API_KEY` (sending access, mail.divprojecthub.com
-  only). Optional `EMAIL_FROM`, default `Diversified Project Hub <hub@mail.divprojecthub.com>`. Without the
+  only). Optional `EMAIL_FROM`, default `Project Hub <hub@mail.divprojecthub.com>`. Without the
   key, emails stay queued.
 - The function deploys its own copy of `src/emails/{layout,notifications,jobs}.ts` in its `emails/`
   folder. `npm run emails:build` refreshes it; a test fails if the copies drift.
