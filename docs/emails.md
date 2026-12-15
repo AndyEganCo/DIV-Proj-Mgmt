@@ -38,9 +38,10 @@ Authentication > Emails > Templates. Paste each body from `supabase/templates/`:
 | Magic link | `Sign in to Project Hub` | `magic-link.html` |
 | Invite user | `You have access to Diversified Project Hub` | `invite.html` |
 | Change email address | `Confirm your new Project Hub email` | `email-change.html` |
+| Reset password | `Set your Project Hub password` | `reset-password.html` |
 | Reauthentication | `Your Project Hub verification code` | `reauthentication.html` |
 
-Confirm signup and Reset password are not used (no self sign up, no passwords).
+Confirm signup is not used (no self sign up). Reset password is the email behind Set or reset password on the sign in page, for a first password and a forgotten one. Supabase sends it only to existing accounts and answers the same either way; people whose sign in is off get the email but Supabase refuses its link and code.
 
 ## Issue emails (sent by the app)
 
