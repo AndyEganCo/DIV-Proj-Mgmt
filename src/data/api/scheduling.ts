@@ -4,6 +4,7 @@ import { latency, read } from '../store'
 import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectMember, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
 import { loadBookings, memberSpan, ROLE_VIEW } from './scheduleMath'
 import { personScheduleMode, projectTeamDepartments } from './departments'
+import { getCurrentUserId } from './session'
 import { INTERNAL_PROJECTS, internalFirst, internalProjectRecord, isInternalProject } from '../internalProjects'
 
 /**
@@ -369,7 +370,15 @@ export interface RoleBooking {
 
 export interface RoleTimeline {
   /** Row groups: by role, or by department once an admin picks departments for this tab */
-  roles: { key: string; role?: ProjectRole; label: string; plural: string; people: User[] }[]
+  roles: {
+    key: string
+    role?: ProjectRole
+    label: string
+    plural: string
+    people: User[]
+    /** The signed in person's own projects, when no picked department holds them (a DE). Shown with Just me only. */
+    own?: boolean
+  }[]
   bookings: RoleBooking[]
   projects: (ProjectRef & Pick<Project, 'stage' | 'startDate' | 'installDate' | 'substantialCompletion'>)[]
   timeOff: (TimeOff & { userId: Id })[]
@@ -408,6 +417,28 @@ export async function getRoleTimeline(): Promise<RoleTimeline> {
         return { key: d.id, label: d.value, plural: d.value, people: db.users.filter((u) => ids.has(u.id)).sort((a, b) => a.name.localeCompare(b.name)) }
       })
       .filter((r) => r.people.length)
+    // Someone outside the picked departments (a DE) still gets their own projects for Just me:
+    // every project they are on the team of, and every project they are booked on, with the
+    // first to last day of their own bookings there
+    const meId = getCurrentUserId()
+    const me = meId ? db.users.find((u) => u.id === meId && !u.deactivated) : undefined
+    if (me && !bookings.some((b) => b.userId === me.id)) {
+      const own = bookedSpans(db.assignments.filter((a) => a.userId === me.id))
+      const roleOf = new Map<Id, ProjectRole>()
+      for (const m of db.projectMembers)
+        if (m.userId === me.id && m.role !== 'viewer' && m.role !== 'client' && !isInternalProject(m.projectId)) roleOf.set(m.projectId, m.role)
+      for (const id of new Set([...roleOf.keys(), ...own.keys()])) {
+        const p = db.projects.find((x) => x.id === id)
+        if (!p || isInternalProject(p.id)) continue
+        const role = roleOf.get(id) ?? 'de'
+        const m = db.projectMembers.find((x) => x.projectId === id && x.userId === me.id && x.role === role) ?? ({} as Pick<ProjectMember, 'start' | 'end'>)
+        // Their own bookings say more about their part than the project dates do
+        const mineSpan = own.get(id)
+        const span = mineSpan && !m.start && !m.end ? { ...mineSpan, custom: false, finished: d365Finished(p) } : projectTeamSpan(p, m, booked.get(id), today)
+        bookings.push({ id: `${id}:${me.id}:${role}`, projectId: id, userId: me.id, role, group: 'me', ...span })
+      }
+      if (bookings.some((b) => b.group === 'me')) roles.push({ key: 'me', label: 'My projects', plural: 'My projects', people: [me], own: true })
+    }
   } else {
     for (const m of db.projectMembers) {
       const p = db.projects.find((x) => x.id === m.projectId)

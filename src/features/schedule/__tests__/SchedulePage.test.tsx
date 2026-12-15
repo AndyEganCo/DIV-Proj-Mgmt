@@ -681,6 +681,42 @@ describe('grid view', () => {
 })
 
 describe('project teams', () => {
+  it('shows just me', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/teams')
+    await screen.findByRole('region', { name: 'Project teams timeline' })
+    const marcus = read().users.find((u) => u.id === 'u-marcus-bell')!
+    expect(screen.getAllByTestId('schedule-row').length).toBeGreaterThan(1)
+    await user.click(screen.getByRole('button', { name: 'Just me' }))
+    const rows = screen.getAllByTestId('schedule-row')
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) expect(r).toHaveTextContent(marcus.name)
+    expect(screen.getByRole('button', { name: 'Just me' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('jumps back to today from the Today button', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/teams')
+    await screen.findByRole('region', { name: 'Project teams timeline' })
+    // jsdom has no layout: give the body scroller a width and a real scrollLeft
+    const body = document.querySelector('[data-name-col]')!.parentElement!.parentElement as HTMLDivElement
+    let left = 0
+    Object.defineProperty(body, 'clientWidth', { configurable: true, value: 600 })
+    Object.defineProperty(body, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => {
+        left = v
+      },
+    })
+    await user.click(screen.getByRole('button', { name: /Today/ }))
+    // A real jump, not the pixel or two the browser's smooth scroll managed
+    await waitFor(() => expect(body.scrollLeft).toBeGreaterThan(10 * DAY_PX))
+    // Let the 300ms glide finish
+    await new Promise((r) => setTimeout(r, 450))
+    const atToday = body.scrollLeft
+    body.scrollLeft = 3
+    await user.click(screen.getByRole('button', { name: /Today/ }))
+    await waitFor(() => expect(body.scrollLeft).toBe(atToday))
+  })
+
   it('shows PMs, leads and installers by role and edits expected dates', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/teams')

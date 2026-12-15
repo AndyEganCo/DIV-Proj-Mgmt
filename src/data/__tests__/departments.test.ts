@@ -124,9 +124,10 @@ describe('project teams tab', () => {
     const m = read().projectMembers.find((x) => x.role === 'pm' && !x.start && !x.end)!
     await updateSchedulePerson(m.userId, { departmentId: pms.id })
     const t = await getRoleTimeline()
-    expect(t.roles.map((r) => r.key)).toEqual([pms.id])
+    // The signed in admin is in no picked department: their own projects ride along for Just me
+    expect(t.roles.filter((r) => !r.own).map((r) => r.key)).toEqual([pms.id])
     expect(t.roles[0].people.map((u) => u.id)).toEqual([m.userId])
-    expect(t.bookings.every((b) => b.userId === m.userId && b.group === pms.id)).toBe(true)
+    expect(t.bookings.filter((b) => b.group !== 'me').every((b) => b.userId === m.userId && b.group === pms.id)).toBe(true)
     const p = read().projects.find((x) => x.id === m.projectId)!
     expect(t.bookings.find((b) => b.projectId === m.projectId)).toMatchObject({ start: p.startDate, end: p.substantialCompletion })
   })
@@ -148,5 +149,29 @@ describe('project teams tab', () => {
     expect(t.bookings.some((b) => b.projectId === 'p-internal-training')).toBe(false)
     expect(t.bookings.some((b) => b.role === 'viewer')).toBe(false)
     expect(t.projects.some((p) => p.id === 'p-internal-training')).toBe(false)
+  })
+
+  it('gives someone outside the picked departments their own projects for Just me', async () => {
+    const { getRoleTimeline, setDepartmentProjectTeams } = await import('@/data/api')
+    const pms = await addDepartment('Project Managers')
+    await setDepartmentProjectTeams(pms.id, true)
+    const pm = read().projectMembers.find((x) => x.role === 'pm')!
+    await updateSchedulePerson(pm.userId, { departmentId: pms.id })
+    // A DE with bookings, in no picked department
+    const de = read().assignments.find((a) => a.projectId && a.userId !== pm.userId)!
+    await signInAs(de.userId)
+    const t = await getRoleTimeline()
+    const own = t.roles.find((r) => r.own)!
+    expect(own).toMatchObject({ key: 'me', label: 'My projects' })
+    expect(own.people.map((u) => u.id)).toEqual([de.userId])
+    const mine = read().assignments.filter((a) => a.userId === de.userId && a.projectId === de.projectId)
+    const first = mine.reduce((m, a) => (a.start < m ? a.start : m), mine[0].start)
+    const last = mine.reduce((m, a) => (a.end > m ? a.end : m), mine[0].end)
+    const hand = read().projectMembers.find((m) => m.userId === de.userId && m.projectId === de.projectId && (m.start || m.end))
+    if (!hand) expect(t.bookings.find((b) => b.group === 'me' && b.projectId === de.projectId)).toMatchObject({ start: first, end: last })
+
+    // Someone already in a picked department gets no extra group
+    await signInAs(pm.userId)
+    expect((await getRoleTimeline()).roles.some((r) => r.own)).toBe(false)
   })
 })

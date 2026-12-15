@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { addDays, differenceInCalendarWeeks, parseISO, startOfWeek } from 'date-fns'
-import { AlertTriangle, CalendarClock, ChevronDown, GanttChart, Search, Table2 } from 'lucide-react'
+import { AlertTriangle, CalendarClock, ChevronDown, GanttChart, Search, Table2, UserRound } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -10,12 +10,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
-import { projectShortName, updateMemberDates, type RoleBooking, type RoleTimeline } from '@/data/api'
+import { getCurrentUserId, projectShortName, updateMemberDates, type RoleBooking, type RoleTimeline } from '@/data/api'
 import type { ISODate, ProjectRole, Sprint } from '@/data/types'
 import { formatDate, isoDate, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useRoleTimeline, useScheduleBoard } from './hooks'
-import { DAY_PX, dayOffset } from './layout'
+import { DAY_PX, dayOffset, leftAlignedScroll, viewWidthOf } from './layout'
+import { glide } from './glide'
 import { featureOn } from '@/app/features'
 import { EditCell, Segmented } from './parts'
 import { ScheduleHeader } from './ScheduleTabs'
@@ -82,6 +83,10 @@ export function TeamsPage() {
   const [projectId, setProjectId] = useState('')
   const [search, setSearch] = useState('')
   const [hideDone, setHideDone] = useStoredState('teams.hideDone', true)
+  const [justMeOn, setJustMe] = useStoredState('teams.justMe', false)
+  const meId = getCurrentUserId()
+  const meOnBoard = !!meId && !!data?.bookings.some((b) => b.userId === meId)
+  const justMe = justMeOn && meOnBoard
   // Same zoom and row height as the Schedule tab, so both timelines look the same
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
   const [lanePx, setLanePx] = useStoredState<number>('schedule.lanePx', 32)
@@ -113,17 +118,18 @@ export function TeamsPage() {
     if (!data) return []
     const q = search.trim().toLowerCase()
     return data.roles
-      .filter((r) => !role || r.key === role)
+      .filter((r) => (!role || r.key === role) && (!r.own || justMe))
       .map((r) => ({
         ...r,
         people: r.people.filter((u) => {
+          if (justMe && u.id !== meId) return false
           if (q && !u.name.toLowerCase().includes(q)) return false
           const mine = data.bookings.filter((b) => b.userId === u.id && b.group === r.key && (!projectId || b.projectId === projectId) && (!hideDone || phaseOf(b, today) !== 'Done'))
           return mine.length > 0
         }),
       }))
       .filter((r) => r.people.length)
-  }, [data, role, search, projectId, hideDone, today])
+  }, [data, role, search, projectId, hideDone, today, justMe, meId])
 
   const bookingsFor = useCallback(
     (userId: string, group: string) =>
@@ -173,13 +179,25 @@ export function TeamsPage() {
   // The Teams view uses the same sprints as the schedule, generated on the same cadence
   const sprints: Sprint[] = board?.sprints ?? []
 
+  // Same as the Schedule tab: today two days in from the left. Glide by hand, since the
+  // header and body keep each other in step on every scroll event, which stops the
+  // browser's own smooth scrolling after a pixel or two.
+  const scrollToToday = useCallback(
+    (smooth: boolean) => {
+      const el = scrollerRef.current
+      if (!range || !el) return
+      const left = leftAlignedScroll(dayOffset(range.start, today), dayPx, viewWidthOf(el))
+      if (smooth) glide(el, left)
+      else el.scrollLeft = left
+    },
+    [range, today, dayPx],
+  )
   const opened = useRef(false)
   useEffect(() => {
-    const el = scrollerRef.current
-    if (!range || !el || opened.current || view !== 'timeline') return
+    if (!range || !scrollerRef.current || opened.current || view !== 'timeline') return
     opened.current = true
-    el.scrollTo?.({ left: Math.max(0, (dayOffset(range.start, today) - 3) * dayPx) })
-  }, [range, today, dayPx, view])
+    scrollToToday(false)
+  }, [range, view, scrollToToday])
 
   const totals = useMemo(() => {
     const active = (data?.bookings ?? []).filter((b) => phaseOf(b, today) === 'Active')
@@ -192,9 +210,9 @@ export function TeamsPage() {
     const bookings = data?.bookings ?? []
     if (data && data.roles.some((r) => !r.role)) {
       const active = bookings.filter((b) => phaseOf(b, today) === 'Active')
-      const undated = new Set(bookings.filter((b) => b.undated && !b.finished).map((b) => b.projectId)).size
+      const undated = new Set(bookings.filter((b) => b.undated && !b.finished && b.group !== 'me').map((b) => b.projectId)).size
       return [
-        ...data.roles.map((r) => ({ label: `${r.plural.toLowerCase()} on active jobs`, value: new Set(active.filter((b) => b.group === r.key).map((b) => b.userId)).size })),
+        ...data.roles.filter((r) => !r.own).map((r) => ({ label: `${r.plural.toLowerCase()} on active jobs`, value: new Set(active.filter((b) => b.group === r.key).map((b) => b.userId)).size })),
         ...(undated ? [{ label: undated === 1 ? 'open project with no dates yet' : 'open projects with no dates yet', value: undated, tone: 'text-[#a35a00] dark:text-div-orange' }] : []),
       ]
     }
@@ -216,7 +234,7 @@ export function TeamsPage() {
             variant="outline"
             size="sm"
             className="h-9"
-            onClick={() => scrollerRef.current?.scrollTo?.({ left: Math.max(0, (dayOffset(range.start, today) - 3) * dayPx), behavior: 'smooth' })}
+            onClick={() => scrollToToday(true)}
           >
             <CalendarClock /> Today
           </Button>
@@ -235,9 +253,22 @@ export function TeamsPage() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
           </div>
+          {meOnBoard && (
+            <Button
+              size="icon"
+              variant={justMe ? 'secondary' : 'outline'}
+              className={cn('size-9 shrink-0', justMe && 'border-div-blue text-div-blue-deep dark:text-div-blue')}
+              aria-pressed={justMe}
+              aria-label="Just me"
+              title={justMe ? 'Show everyone' : 'Show just me'}
+              onClick={() => setJustMe(!justMe)}
+            >
+              <UserRound />
+            </Button>
+          )}
           <SearchSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
             <SearchSelectOption value="">All roles</SearchSelectOption>
-            {data?.roles.map((r) => (
+            {data?.roles.filter((r) => !r.own).map((r) => (
               <SearchSelectOption key={r.key} value={r.key}>
                 {r.plural}
               </SearchSelectOption>
