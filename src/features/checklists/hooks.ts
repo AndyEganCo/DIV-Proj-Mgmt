@@ -6,6 +6,9 @@ import {
   applyChecklistTemplate,
   listChecklistAssignees,
   markSectionDone,
+  moveChecklistLine,
+  moveLineIn,
+  listProjectChecklistTasks,
   removeChecklistLine,
   getChecklist,
   getProjectChecklistSummary,
@@ -17,6 +20,7 @@ import {
   updateChecklistLine,
   type ChecklistDetail,
   type ChecklistLinePatch,
+  type ChecklistLineMove,
 } from '@/data/api'
 import type { ChecklistSignoffRole, Id } from '@/data/types'
 
@@ -80,3 +84,25 @@ export const useMarkSectionDone = (checklistId: Id) =>
   useMutation({ mutationFn: (sectionId: Id) => markSectionDone(checklistId, sectionId), onError: fail })
 
 export const useDeleteChecklist = () => useMutation({ mutationFn: deleteChecklist, onError: fail })
+
+/** Move a task. The new order shows at once; a failure puts it back. */
+export function useMoveLine(checklistId: Id) {
+  const qc = useQueryClient()
+  const key = ['checklist', checklistId]
+  return useMutation({
+    mutationFn: ({ itemId, to }: { itemId: Id; to: ChecklistLineMove }) => moveChecklistLine(checklistId, itemId, to),
+    onMutate: async ({ itemId, to }) => {
+      await qc.cancelQueries({ queryKey: key })
+      const before = qc.getQueryData<ChecklistDetail | null>(key)
+      if (before) qc.setQueryData<ChecklistDetail>(key, { ...before, checklist: { ...before.checklist, items: moveLineIn(before.checklist.items, itemId, to) } })
+      return { before }
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(key, ctx.before)
+      fail(e)
+    },
+  })
+}
+
+export const useProjectChecklistTasks = (projectId: string | undefined) =>
+  useQuery({ queryKey: ['checklistTasks', projectId], queryFn: () => listProjectChecklistTasks(projectId!), enabled: !!projectId })

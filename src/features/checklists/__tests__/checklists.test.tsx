@@ -2,6 +2,7 @@ import { selectOptionSync } from '@/test/selectOption'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
+import userEvent from '@testing-library/user-event'
 
 const item = (checklistId: string, index: number) => read().checklists.find((c) => c.id === checklistId)!.items[index]
 
@@ -116,7 +117,7 @@ describe('checklist page', () => {
     await renderApp('/projects/p-p-1042/checklists/cl-1042-2')
     const other = (await screen.findByRole('heading', { name: 'Other' })).closest('[data-slot=card]') as HTMLElement
     fireEvent.click(within(other).getByRole('button', { name: /Add a task/ }))
-    fireEvent.change(within(other).getByLabelText('New task'), { target: { value: 'Patch lobby WAP to VLAN 40' } })
+    fireEvent.change(within(other).getByLabelText('New task in Other'), { target: { value: 'Patch lobby WAP to VLAN 40' } })
     fireEvent.click(within(other).getByRole('button', { name: 'Add' }))
     expect(await screen.findByText('Patch lobby WAP to VLAN 40')).toBeInTheDocument()
     expect(screen.getByText('Added on site')).toBeInTheDocument()
@@ -172,5 +173,63 @@ describe('checklists for staff off the team', () => {
     expect(screen.queryByRole('button', { name: /Add a task/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Sign as/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Delete checklist/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('editing checklist tasks', () => {
+  it('moves a task down, into another group, assigns it and deletes a template task from its menu', async () => {
+    const user = userEvent.setup()
+    await renderApp('/projects/p-p-1042/checklists/cl-1042-4')
+    await screen.findByTestId('checklist-percent')
+    const first = item('cl-1042-4', 0)
+    const second = item('cl-1042-4', 1)
+    expect(screen.getAllByRole('button', { name: /^Move task \d+:/ }).length).toBeGreaterThan(1)
+
+    // Task 1 is alone in its group, so move task 2 within its own
+    const groupOf2 = read().checklists.find((c) => c.id === 'cl-1042-4')!.items.filter((i) => i.sectionId === second.sectionId)
+    if (groupOf2.length > 1) {
+      await user.click(screen.getByRole('button', { name: 'Task 2 options' }))
+      await user.click(await screen.findByRole('menuitem', { name: /Move down/ }))
+      await waitFor(() => expect(item('cl-1042-4', 2).id).toBe(second.id))
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Task 1 options' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Move to group/ }))
+    // A sub menu closes when the test pointer leaves its trigger, so click the item directly
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Other' }))
+    await waitFor(() => expect(read().checklists.find((c) => c.id === 'cl-1042-4')!.items.find((i) => i.id === first.id)).toMatchObject({ id: first.id, sectionId: 'other', sectionTitle: 'Other' }))
+
+    const task1 = screen.getAllByRole('button', { name: /^Task \d+ options$/ })[0]
+    await user.click(task1)
+    await user.click(await screen.findByRole('menuitem', { name: /Assign to/ }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Wes Harlan/ }))
+    const top = read().checklists.find((c) => c.id === 'cl-1042-4')!.items[0]
+    await waitFor(() => expect(item('cl-1042-4', 0).assignee?.name).toBe('Wes Harlan'))
+    expect(within(document.getElementById(`line-${top.id}`)!).getByTestId('assignee')).toHaveTextContent('Wes H.')
+
+    await user.click(screen.getAllByRole('button', { name: /^Task \d+ options$/ })[0])
+    await user.click(await screen.findByRole('menuitem', { name: /Delete task/ }))
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: /Delete/ }))
+    await waitFor(() => expect(read().checklists.find((c) => c.id === 'cl-1042-4')!.items.some((i) => i.id === top.id)).toBe(false))
+  })
+
+  it('hides the drag handles and menus for people who can only view', async () => {
+    await renderApp('/projects/p-p-1057/checklists/cl-1057-1', 'u-marcus-bell')
+    await screen.findByTestId('checklist-percent')
+    expect(screen.queryByRole('button', { name: /^Move task/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /options$/ })).not.toBeInTheDocument()
+  })
+
+  it('shows every task on the project in one list and ticks one there', async () => {
+    const user = userEvent.setup()
+    await renderApp('/projects/p-p-1042/checklists')
+    await user.click(await screen.findByRole('radio', { name: 'All tasks' }))
+    await user.click(await screen.findByRole('radio', { name: /^All \d+/ }))
+    const lists = read().checklists.filter((c) => c.projectId === 'p-p-1042')
+    for (const c of lists) expect(screen.getByRole('link', { name: new RegExp(c.name) })).toBeInTheDocument()
+    const open = lists.flatMap((c) => c.items.map((i) => ({ c, i }))).find(({ i }) => !i.result)!
+    const card = screen.getByLabelText(new RegExp(`^${open.c.name},`))
+    await user.click(within(card).getAllByRole('checkbox', { name: open.i.text })[0])
+    await waitFor(() => expect(read().checklists.find((c) => c.id === open.c.id)!.items.find((i) => i.id === open.i.id)!.result).toBe('pass'))
   })
 })

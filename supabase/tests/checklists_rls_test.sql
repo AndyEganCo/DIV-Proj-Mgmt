@@ -117,12 +117,10 @@ select pg_temp.expect(pg_temp.task('cl-1', 't2') ->> 'note' = 'EDID set to 4K', 
 -- A browser that never saw a task still keeps it
 update public.checklists set data = jsonb_set(data, '{items}', jsonb_build_array(data -> 'items' -> 0)) where id = 'cl-1';
 select pg_temp.expect(pg_temp.task('cl-1', 't2') is not null, 'tasks the browser did not send are kept');
--- Template tasks cannot be removed; tasks added on site can
-update public.checklists set data = jsonb_set(data, '{items}', jsonb_build_array(data -> 'items' -> 0)) || '{"removedItemIds":["t2"]}' where id = 'cl-1';
-select pg_temp.expect(pg_temp.task('cl-1', 't2') is not null, 'template tasks cannot be removed');
+-- Tasks added on site (deleting template tasks: checklist_editing_rls_test.sql)
 update public.checklists set data = jsonb_set(data, '{items}', (data -> 'items') || '[{"id":"c1","sectionId":"other","sectionTitle":"Other","text":"Label the rack","custom":true}]') where id = 'cl-1';
 select pg_temp.expect(pg_temp.task('cl-1', 'c1') ->> 'text' = 'Label the rack', 'a task added on site');
-select pg_temp.expect_fail($$update public.checklists set data = jsonb_set(data, '{items}', (data -> 'items') || '[{"id":"c2","sectionId":"s1","sectionTitle":"S","text":"Sneaky"}]') where id = 'cl-1'$$, 'adding a task that is not marked as added on site');
+select pg_temp.expect_fail($$update public.checklists set data = jsonb_set(data, '{items}', (data -> 'items') || '[{"id":"c2","sectionId":"s1","sectionTitle":"Displays","text":"Sneaky"}]') where id = 'cl-1'$$, 'adding a task that is not marked as added on site');
 update public.checklists set data = data || '{"removedItemIds":["c1"]}' where id = 'cl-1';
 select pg_temp.expect(pg_temp.task('cl-1', 'c1') is not null, 'a task still sent is not removed');
 update public.checklists set data = jsonb_set(data, '{items}', (select jsonb_agg(e.value) from jsonb_array_elements(data -> 'items') e where e.value ->> 'id' <> 'c1')) || '{"removedItemIds":["c1"]}' where id = 'cl-1';

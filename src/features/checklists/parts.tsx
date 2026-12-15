@@ -1,6 +1,7 @@
-import { AudioLines, ClipboardList, Laptop, Lightbulb, MonitorPlay, Network, Tablet, type LucideIcon } from 'lucide-react'
+import { AudioLines, ClipboardList, Laptop, Lightbulb, ListTodo, MonitorPlay, Network, Tablet, type LucideIcon } from 'lucide-react'
 import type { ChecklistProgress, ChecklistStatus } from '@/data/api'
-import type { ChecklistCategory } from '@/data/types'
+import { initials, UserAvatar } from '@/components/UserAvatar'
+import type { ChecklistAssignee, ChecklistCategory, User } from '@/data/types'
 import { cn } from '@/lib/utils'
 
 export const CATEGORY_ICON: Record<ChecklistCategory, LucideIcon> = {
@@ -11,6 +12,7 @@ export const CATEGORY_ICON: Record<ChecklistCategory, LucideIcon> = {
   Lighting: Lightbulb,
   Control: Tablet,
   'Computer setup': Laptop,
+  'Installer punch list': ListTodo,
 }
 
 const STATUS_CLASS: Record<ChecklistStatus, string> = {
@@ -50,4 +52,26 @@ export function progressNote(p: ChecklistProgress) {
   const parts = [`${p.checked} of ${p.total} tasks checked`]
   if (p.failed) parts.push(`${p.failed} ${p.failed === 1 ? 'problem' : 'problems'}`)
   return parts.join(', ')
+}
+
+/** Wes Harlan becomes Wes H. Short enough to sit on a phone row. */
+export function shortName(name: string) {
+  const parts = name.trim().split(/\s+/)
+  if (parts.length < 2 || name.includes('(')) return name
+  return `${parts[0]} ${parts[parts.length - 1][0]}.`
+}
+
+/** Who a task is assigned to, on the row itself, so a list shows who does what. */
+export function AssigneeChip({ assignee, user }: { assignee: ChecklistAssignee | null | undefined; user?: User | null }) {
+  if (!assignee) return null
+  return (
+    <span className="inline-flex max-w-28 min-w-0 items-center gap-1.5 text-xs text-foreground sm:max-w-36" title={`Assigned to ${assignee.name}`} data-testid="assignee">
+      {user ? (
+        <UserAvatar user={user} className="size-6 text-[10px]" />
+      ) : (
+        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-div-lavender text-[10px] font-semibold text-div-navy">{initials(assignee.name)}</span>
+      )}
+      <span className="truncate">{shortName(assignee.name)}</span>
+    </span>
+  )
 }

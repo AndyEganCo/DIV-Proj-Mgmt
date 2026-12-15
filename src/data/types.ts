@@ -789,7 +789,7 @@ export interface ImportBatch {
 
 // ---------- Checklists (Phase 2) ----------
 
-export const CHECKLIST_CATEGORIES = ['Pre-commissioning', 'Network', 'Video', 'Audio', 'Lighting', 'Control', 'Computer setup'] as const
+export const CHECKLIST_CATEGORIES = ['Pre-commissioning', 'Network', 'Video', 'Audio', 'Lighting', 'Control', 'Computer setup', 'Installer punch list'] as const
 export type ChecklistCategory = (typeof CHECKLIST_CATEGORIES)[number]
 
 /** Stored as pass, fail, na. Shown as Done, Problem, N/A to match the Div sheet's Complete column. */
@@ -873,6 +873,8 @@ export interface Checklist {
   signoffs: ChecklistSignoff[]
   /** Tasks added on site that were removed since the last save (beta). The server clears it. */
   removedItemIds?: Id[]
+  /** Order revision the server counts up when lines are reordered (beta) */
+  orderRev?: number
   createdAt: ISODateTime
   createdById: Id
   updatedAt: ISODateTime

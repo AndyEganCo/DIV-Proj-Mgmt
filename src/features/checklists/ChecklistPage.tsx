@@ -1,7 +1,24 @@
 import { format, parseISO } from 'date-fns'
 import {
+  closestCenter,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  pointerWithin,
+  TouchSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import {
   ArrowDown,
   ArrowLeft,
+  ArrowRightLeft,
   Ban,
   Camera,
   Check,
@@ -9,13 +26,18 @@ import {
   CircleAlert,
   ExternalLink,
   FolderOpen,
+  GripVertical,
   ListChecks,
   Minus,
+  MoreVertical,
+  MoveDown,
+  MoveUp,
   PenLine,
   Plus,
   StickyNote,
   Trash2,
   TriangleAlert,
+  UserRound,
   X,
 } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
@@ -25,6 +47,18 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { initials, UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { SearchSelect, SearchSelectGroup, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -47,8 +81,8 @@ import { dpcFolderUrl } from '@/lib/dpcFolders'
 import { cn } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
 import { ViewOnlyNote } from '../issues/ViewOnlyNote'
-import { useAddLine, useAssignees, useChecklist, useDeleteChecklist, useLogIssue, useMarkSectionDone, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
-import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
+import { useAddLine, useAssignees, useChecklist, useDeleteChecklist, useLogIssue, useMarkSectionDone, useMoveLine, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
+import { AssigneeChip, CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
 import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { projectRefOf } from '@/lib/projectRef'
 
@@ -66,6 +100,24 @@ interface Section {
   all: ChecklistItem[]
   items: ChecklistItem[]
 }
+
+/** A group a task can move to */
+interface Group {
+  id: string
+  title: string
+}
+
+const SECTION_DROP = 'sec:'
+
+/** Over a task first, so a drop lands between tasks; else over a group, so it lands at its end. */
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  const onTask = hits.find((h) => !String(h.id).startsWith(SECTION_DROP))
+  if (onTask) return [onTask]
+  if (hits.length) return hits
+  return closestCenter(args)
+}
+
 
 const when = (iso: string) => format(parseISO(iso), 'MMM d, h:mm a')
 const shortDate = (iso: string) => format(parseISO(iso), 'MMM d')
@@ -93,6 +145,13 @@ export function ChecklistPage() {
   const { data: assignees = [] } = useAssignees(projectId)
   const update = useUpdateLine(checklistId)
   const markSection = useMarkSectionDone(checklistId)
+  const move = useMoveLine(checklistId)
+  const [dragging, setDragging] = useState<string | null>(null)
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
   const { hash } = useLocation()
   const [view, setView] = useState<View>('all')
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -149,6 +208,33 @@ export function ChecklistPage() {
   const place = [data.location?.room, c.scope].filter(Boolean).join(', ')
   const allChecked = progress.total > 0 && progress.open === 0
   const readOnly = !data.canEdit
+  const groups: Group[] = sections.map((x) => ({ id: x.id, title: x.title }))
+  // Dragging works on the full list, where every task is on screen
+  const canDrag = !readOnly && view === 'all'
+
+  function moveTo(item: ChecklistItem, sectionId: string, index: number) {
+    if (item.sectionId === sectionId && sections.find((x) => x.id === sectionId)?.all.indexOf(item) === index) return
+    move.mutate({ itemId: item.id, to: { sectionId, index } })
+    if (item.sectionId !== sectionId) setCollapsed((m) => ({ ...m, [sectionId]: false }))
+  }
+
+  function onDragEnd(e: DragEndEvent) {
+    setDragging(null)
+    const item = c.items.find((i) => i.id === e.active.id)
+    const overId = e.over ? String(e.over.id) : null
+    if (!item || !overId || overId === item.id) return
+    if (overId.startsWith(SECTION_DROP)) {
+      const sectionId = overId.slice(SECTION_DROP.length)
+      const rest = c.items.filter((i) => i.sectionId === sectionId && i.id !== item.id)
+      moveTo(item, sectionId, rest.length)
+      return
+    }
+    const over = c.items.find((i) => i.id === overId)
+    if (!over) return
+    const target = c.items.filter((i) => i.sectionId === over.sectionId)
+    moveTo(item, over.sectionId, target.indexOf(over))
+  }
+  const draggingItem = dragging ? c.items.find((i) => i.id === dragging) : null
 
   function reveal(item: ChecklistItem, scroll: 'nearest' | 'center' | false) {
     if (!visible(item)) setView('all')
@@ -352,13 +438,21 @@ export function ChecklistPage() {
         </div>
       )}
 
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        onDragStart={(e) => setDragging(String(e.active.id))}
+        onDragCancel={() => setDragging(null)}
+        onDragEnd={onDragEnd}
+        accessibility={{ screenReaderInstructions: { draggable: 'To move a task, press space, use the arrow keys, then press space again to drop it.' } }}
+      >
       {sections.map((s) => {
         if (view !== 'all' && s.items.length === 0) return null
         const sp = checklistProgress(s.all)
         const done = s.all.length > 0 && sp.open === 0
         const folded = view === 'all' && isCollapsed(s)
         return (
-          <Card key={s.id} className="gap-0 overflow-hidden rounded-xl py-0" aria-labelledby={`sec-${s.id}`}>
+          <SectionCard key={s.id} id={s.id} droppable={canDrag}>
             <div className={cn('flex items-center gap-2 pr-3', done && 'bg-div-capri/5')}>
               <button
                 type="button"
@@ -390,27 +484,41 @@ export function ChecklistPage() {
                 {s.id === OTHER_SECTION.id && s.all.length === 0 && (
                   <p className="px-4 pt-3 text-sm text-muted-foreground">Tasks added on site go here, like extra rows in the workbook.</p>
                 )}
-                <ol className="divide-y">
-                  {s.items.map((item) => (
-                    <LineRow
-                      key={item.id}
-                      item={item}
-                      number={number(item)}
-                      data={data}
-                      assignees={assignees}
-                      readOnly={readOnly}
-                      expanded={expandedId === item.id}
-                      onExpand={(open) => setExpandedId(open ? item.id : null)}
-                      onResult={(r, advance) => setResult(item, r, advance)}
-                    />
-                  ))}
-                </ol>
-                {view === 'all' && !readOnly && <AddTask checklistId={c.id} sectionId={s.id} />}
+                <SortableContext items={s.items.map((i) => i.id)} strategy={verticalListSortingStrategy} disabled={!canDrag}>
+                  <ol className="divide-y">
+                    {s.items.map((item) => (
+                      <LineRow
+                        key={item.id}
+                        item={item}
+                        number={number(item)}
+                        data={data}
+                        assignees={assignees}
+                        readOnly={readOnly}
+                        draggable={canDrag}
+                        groups={groups}
+                        place={{ index: s.all.indexOf(item), count: s.all.length }}
+                        onMove={(sectionId, index) => moveTo(item, sectionId, index)}
+                        expanded={expandedId === item.id}
+                        onExpand={(open) => setExpandedId(open ? item.id : null)}
+                        onResult={(r, advance) => setResult(item, r, advance)}
+                      />
+                    ))}
+                  </ol>
+                </SortableContext>
+                {view === 'all' && !readOnly && <AddTask checklistId={c.id} sectionId={s.id} title={s.title} />}
               </div>
             )}
-          </Card>
+          </SectionCard>
         )
       })}
+        <DragOverlay>
+          {draggingItem && (
+            <div className="flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-lg">
+              <GripVertical className="size-4 text-muted-foreground" aria-hidden /> {draggingItem.text}
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
 
       <Signoffs data={data} />
       {data.canDelete && <DeleteChecklist id={c.id} name={c.name} projectId={projectId} />}
@@ -422,14 +530,24 @@ function Kbd({ children }: { children: string }) {
   return <kbd className="rounded border bg-muted px-1 font-sans text-[10px] font-semibold">{children}</kbd>
 }
 
-function AddTask({ checklistId, sectionId }: { checklistId: string; sectionId: string }) {
+/** A group's card. Dropping a task on it (header included) puts the task at the end of the group. */
+function SectionCard({ id, droppable, children }: { id: string; droppable: boolean; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${SECTION_DROP}${id}`, disabled: !droppable })
+  return (
+    <Card ref={setNodeRef} className={cn('gap-0 overflow-hidden rounded-xl py-0', isOver && 'ring-2 ring-div-blue/50')} aria-labelledby={`sec-${id}`}>
+      {children}
+    </Card>
+  )
+}
+
+function AddTask({ checklistId, sectionId, title }: { checklistId: string; sectionId: string; title: string }) {
   const add = useAddLine(checklistId)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   if (!open)
     return (
       <div className="border-t px-2 py-1">
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setOpen(true)}>
+        <Button variant="ghost" size="sm" className="text-link" aria-label={`Add a task to ${title}`} onClick={() => setOpen(true)}>
           <Plus /> Add a task
         </Button>
       </div>
@@ -441,16 +559,24 @@ function AddTask({ checklistId, sectionId }: { checklistId: string; sectionId: s
         e.preventDefault()
         if (!text.trim()) return
         await add.mutateAsync({ text, sectionId })
+        // Stay open so a few tasks can go in one after another
         setText('')
-        setOpen(false)
       }}
     >
-      <Input autoFocus aria-label="New task" value={text} onChange={(e) => setText(e.target.value)} placeholder="Describe the task" className="h-10 text-base md:text-sm" />
+      <Input
+        autoFocus
+        aria-label={`New task in ${title}`}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+        placeholder="Describe the task"
+        className="h-10 text-base md:text-sm"
+      />
       <Button type="submit" variant="secondary" className="h-10" disabled={!text.trim() || add.isPending}>
         Add
       </Button>
       <Button type="button" variant="ghost" className="h-10" onClick={() => setOpen(false)}>
-        Cancel
+        Done
       </Button>
     </form>
   )
@@ -503,17 +629,6 @@ function AssigneeSelect({
   )
 }
 
-function AssigneeAvatar({ item, data }: { item: ChecklistItem; data: ChecklistDetail }) {
-  const a = item.assignee
-  if (!a) return null
-  const user = a.userId ? data.users[a.userId] : null
-  if (user) return <UserAvatar user={user} className="size-6 text-[10px]" />
-  return (
-    <span title={a.name} className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-div-lavender text-[10px] font-semibold text-div-navy">
-      {initials(a.name)}
-    </span>
-  )
-}
 
 const ARIA_CHECKED: Record<ChecklistResult, 'true' | 'mixed'> = { pass: 'true', na: 'true', fail: 'mixed' }
 
@@ -523,6 +638,10 @@ function LineRow({
   data,
   assignees,
   readOnly = false,
+  draggable = false,
+  groups = [],
+  place = { index: 0, count: 1 },
+  onMove = () => {},
   expanded,
   onExpand,
   onResult,
@@ -532,6 +651,10 @@ function LineRow({
   data: ChecklistDetail
   assignees: AssigneeOption[]
   readOnly?: boolean
+  draggable?: boolean
+  groups?: Group[]
+  place?: { index: number; count: number }
+  onMove?: (sectionId: string, index: number) => void
   expanded: boolean
   onExpand: (open: boolean) => void
   onResult: (r: ChecklistResult | null, advance?: 'nearest' | false | 'none') => void
@@ -541,6 +664,9 @@ function LineRow({
   const logIssue = useLogIssue(c.id)
   const remove = useRemoveLine(c.id)
   const navigate = useNavigate()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !draggable })
+  const assign = (a: AssigneeOption | null) => update.mutate({ itemId: item.id, patch: { assignee: a ? { userId: a.userId, name: a.name } : null } })
   const [note, setNote] = useState(item.note)
   // Pick up a note saved elsewhere (another tab or persona) without an effect
   const [seenNote, setSeenNote] = useState(item.note)
@@ -565,8 +691,26 @@ function LineRow({
   }
 
   return (
-    <li id={`line-${item.id}`} data-line={item.id} className={cn('scroll-mt-32', expanded && 'bg-muted/40')}>
-      <div className="flex min-h-12 items-center gap-1 pr-3 sm:min-h-10 sm:gap-1.5">
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      id={`line-${item.id}`}
+      data-line={item.id}
+      className={cn('scroll-mt-32 bg-card', expanded && 'bg-muted/40', isDragging && 'relative z-10 opacity-40')}
+    >
+      <div className="flex min-h-12 items-center gap-1 pr-2 sm:min-h-10 sm:gap-1.5">
+        {draggable && (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Move task ${number}: ${item.text}`}
+            className="-mr-1 flex h-11 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing sm:h-9"
+          >
+            <GripVertical className="size-4" aria-hidden />
+          </button>
+        )}
         <button
           type="button"
           role="checkbox"
@@ -647,9 +791,30 @@ function LineRow({
               {initials(by.name)} · {shortDate(item.updatedAt)}
             </span>
           )}
-          <AssigneeAvatar item={item} data={data} />
+          <AssigneeChip assignee={item.assignee} user={item.assignee?.userId ? data.users[item.assignee.userId] : null} />
+          {!readOnly && (
+            <LineMenu item={item} number={number} assignees={assignees} groups={groups} place={place} onMove={onMove} onAssign={assign} onDelete={() => setConfirmDelete(true)} />
+          )}
         </div>
       </div>
+
+      {confirmDelete && (
+        <div role="alert" className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-3 py-2 text-sm">
+          <span className="mr-auto min-w-0">Delete task {number} from this checklist?</span>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
+            Keep it
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(item.id, { onSuccess: () => toast.success('Task deleted') })}
+          >
+            <Trash2 /> Delete
+          </Button>
+        </div>
+      )}
 
       {expanded && (
         <div className="space-y-3 pr-3 pb-3 pl-12 sm:pl-12">
@@ -681,13 +846,8 @@ function LineRow({
               number={number}
               assignees={assignees}
               disabled={readOnly}
-              onChange={(a) => update.mutate({ itemId: item.id, patch: { assignee: a ? { userId: a.userId, name: a.name } : null } })}
+              onChange={assign}
             />
-            {item.custom && !item.issueId && !readOnly && (
-              <Button variant="ghost" size="sm" aria-label={`Remove task ${number}`} className="text-muted-foreground" onClick={() => remove.mutate(item.id)}>
-                <Trash2 /> Remove
-              </Button>
-            )}
           </div>
           <Textarea
             aria-label={`Note for task ${number}`}
@@ -741,6 +901,86 @@ function LineRow({
   )
 }
 
+/** Assign, move and delete, one tap away on every task. */
+function LineMenu({
+  item,
+  number,
+  assignees,
+  groups,
+  place,
+  onMove,
+  onAssign,
+  onDelete,
+}: {
+  item: ChecklistItem
+  number: number
+  assignees: AssigneeOption[]
+  groups: Group[]
+  place: { index: number; count: number }
+  onMove: (sectionId: string, index: number) => void
+  onAssign: (a: AssigneeOption | null) => void
+  onDelete: () => void
+}) {
+  const others = groups.filter((g) => g.id !== item.sectionId)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-9 shrink-0 text-muted-foreground sm:size-8" aria-label={`Task ${number} options`}>
+          <MoreVertical />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <UserRound /> Assign to
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
+            <DropdownMenuRadioGroup value={item.assignee?.name ?? ''} onValueChange={(name) => onAssign(assignees.find((a) => a.name === name) ?? null)}>
+              <DropdownMenuRadioItem value="">Not assigned</DropdownMenuRadioItem>
+              {assignees.map((a) => (
+                <DropdownMenuRadioItem key={a.name} value={a.name}>
+                  <span className="truncate">{a.name}</span>
+                  {a.userId && <span className="ml-auto pl-2 text-xs text-muted-foreground">{a.detail}</span>}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={place.index <= 0} onSelect={() => onMove(item.sectionId, place.index - 1)}>
+          <MoveUp /> Move up
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={place.index >= place.count - 1} onSelect={() => onMove(item.sectionId, place.index + 1)}>
+          <MoveDown /> Move down
+        </DropdownMenuItem>
+        {others.length > 0 && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <ArrowRightLeft /> Move to group
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
+              {others.map((g) => (
+                <DropdownMenuItem key={g.id} onSelect={() => onMove(g.id, Number.MAX_SAFE_INTEGER)}>
+                  {g.title}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={!!item.issueId}
+          onSelect={onDelete}
+          title={item.issueId ? 'On the punch list. Close the issue instead.' : undefined}
+        >
+          <Trash2 /> {item.issueId ? 'On the punch list' : 'Delete task'}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function Signoffs({ data }: { data: ChecklistDetail }) {
   const sign = useSignOff(data.checklist.id)
   const signed = (r: ChecklistSignoffRole) => data.checklist.signoffs.find((s) => s.role === r)
@@ -750,7 +990,7 @@ function Signoffs({ data }: { data: ChecklistDetail }) {
         <h3 id="signoff-title" className="font-display text-base font-bold">
           Sign off
         </h3>
-        <p className="text-xs text-muted-foreground">Install lead, then DE, then PM. Changing a result or adding a task clears the signatures.</p>
+        <p className="text-xs text-muted-foreground">Install lead, then DE, then PM. Changing a result, adding a task or deleting one clears the signatures.</p>
       </div>
       <ol className="grid gap-3 sm:grid-cols-3">
         {SIGNOFF_ROLES.map((role) => {

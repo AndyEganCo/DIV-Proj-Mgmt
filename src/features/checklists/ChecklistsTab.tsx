@@ -8,6 +8,7 @@ import { SIGNOFF_LABEL, SIGNOFF_ROLES, summarizeProjectChecklists, type Checklis
 import { cn } from '@/lib/utils'
 import { useCanEditProject } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
+import { AllTasks } from './AllTasks'
 import { ApplyTemplateDialog } from './ApplyTemplateDialog'
 import { useChecklists } from './hooks'
 import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
@@ -93,6 +94,7 @@ export function ChecklistsTab() {
   const projectId = useProjectId() ?? ''
   const { data, isLoading } = useChecklists(projectId)
   const [applyTo, setApplyTo] = useState<string | null>(null)
+  const [show, setShow] = useState<'lists' | 'tasks'>('lists')
   const { data: canEdit = false } = useCanEditProject(projectId)
 
   if (isLoading || !data)
@@ -151,6 +153,32 @@ export function ChecklistsTab() {
             <Stat label="Open tasks" value={String(summary.progress.open)} note={`Across ${summary.checklists} ${summary.checklists === 1 ? 'checklist' : 'checklists'}`} />
           </Card>
 
+          <div role="radiogroup" aria-label="View" className="inline-flex rounded-lg border p-0.5">
+            {(
+              [
+                ['lists', 'By checklist'],
+                ['tasks', 'All tasks'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={show === v}
+                onClick={() => setShow(v)}
+                className={cn(
+                  'inline-flex h-8 items-center rounded-md px-3 text-xs font-semibold transition-colors sm:h-7',
+                  show === v ? 'bg-div-navy text-white dark:bg-white dark:text-div-navy' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {show === 'tasks' ? (
+            <AllTasks projectId={projectId} />
+          ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {rooms.map(({ room, lists }) => (
               <Card key={room.key} className={cn('gap-3 rounded-3xl px-5 py-5', !room.locationId && 'lg:col-span-2')} aria-label={room.room}>
@@ -177,6 +205,7 @@ export function ChecklistsTab() {
               </Card>
             ))}
           </div>
+          )}
         </>
       )}
 
