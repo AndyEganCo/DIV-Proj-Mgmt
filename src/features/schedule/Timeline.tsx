@@ -21,6 +21,7 @@ import { glowSnapshot, isGlowing, resizeRange, shiftRange, subscribeGlow } from 
 import type { ISODate, Sprint, User } from '@/data/types'
 import { formatDate, isoDate } from '@/lib/dates'
 import { glide } from './glide'
+import { TimelineScrollbar } from './TimelineScrollbar'
 import { cn } from '@/lib/utils'
 import {
   clampDayPx,
@@ -1485,7 +1486,11 @@ export function Timeline({
           />
         </div>
       </div>
-      <div ref={scrollerRef} className="overflow-x-auto overflow-y-hidden rounded-b-xl" onScroll={(e) => syncScroll(e.currentTarget, headRef.current)}>
+      {/* The browser's own scroll bar sits at the bottom of a tall board, so TimelineScrollbar replaces it, pinned to the screen */}
+      <div
+        ref={scrollerRef}
+        className="overflow-x-auto overflow-y-hidden [scrollbar-width:none] print:rounded-b-xl [&::-webkit-scrollbar]:hidden"
+        onScroll={(e) => syncScroll(e.currentTarget, headRef.current)}>
         <div className="relative" style={{ width: `calc(var(--name-w) + ${width}px)` }}>
           <span data-name-col className="pointer-events-none absolute top-0 left-0 h-0 w-(--name-w)" aria-hidden />
 
@@ -1582,6 +1587,7 @@ export function Timeline({
           </div>
         </div>
       </div>
+      <TimelineScrollbar scrollerRef={scrollerRef} start={start} days={days} dayPx={dayPx} today={today} />
     </div>
   )
 }
