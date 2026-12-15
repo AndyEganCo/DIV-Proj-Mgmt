@@ -11,6 +11,8 @@ const people = [
   { id: 'mike1', name: 'Mike Janes' },
   { id: 'mike2', name: 'Michael Janes' },
   { id: 'gone', name: 'Mark Lusk', deactivated: true },
+  { id: 'bk', name: 'BK Beard' },
+  { id: 'jack', name: 'Jack Alston' },
 ]
 const match = (name: string) => {
   const r = matchPersonByName(name, people)
@@ -24,6 +26,12 @@ describe('matching D365 names to people', () => {
     expect(match('Margaret Foster')).toBe('meg')
     expect(match('VINEET SINHA')).toBe('vineet')
     expect(match('Sean ONeill')).toBe('sean')
+    expect(match('Jacques Michael Alston')).toBe('jack')
+  })
+
+  it('matches people who go by their initials', () => {
+    expect(match('Brian K Beard')).toBe('bk')
+    expect(match('Brian Beard')).toBe('none')
   })
 
   it('keeps people with the same last name apart', () => {
