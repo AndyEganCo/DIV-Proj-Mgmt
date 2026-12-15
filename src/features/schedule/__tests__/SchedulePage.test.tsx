@@ -356,6 +356,20 @@ describe('zoom anchor', () => {
     expect(parseFloat(cell().style.width)).toBe(width)
   })
 
+  it('moves to the next sprint and back to today from the toolbar', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    const body = fakeScroller()
+    const today = todayISO()
+    const sprint = [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).find((s) => s.start > today)!
+    await user.click(screen.getByRole('button', { name: 'Next sprint' }))
+    // The next sprint starts two days into the view
+    await waitFor(() => expect(Math.abs(body.scrollLeft - ((dayLeft(today) / DAY_PX + dayOffset(today, sprint.start) - 2) * DAY_PX))).toBeLessThan(1))
+    await user.click(screen.getByRole('button', { name: 'Today' }))
+    await waitFor(() => expect(Math.abs(dayLeft(today) - body.scrollLeft - 2 * DAY_PX)).toBeLessThan(1))
+  })
+
   it('lines today up on the left when a zoom preset is chosen', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
