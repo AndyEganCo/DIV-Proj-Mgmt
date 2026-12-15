@@ -832,6 +832,8 @@ export interface ChecklistItem {
   custom?: boolean
   updatedAt: ISODateTime | null
   updatedById: Id | null
+  /** Revision the server counts up on each change (beta). Lets two people work one checklist at once. */
+  rev?: number
 }
 
 export interface ChecklistSignoff {
@@ -853,6 +855,8 @@ export interface Checklist {
   scope: string
   items: ChecklistItem[]
   signoffs: ChecklistSignoff[]
+  /** Tasks added on site that were removed since the last save (beta). The server clears it. */
+  removedItemIds?: Id[]
   createdAt: ISODateTime
   createdById: Id
   updatedAt: ISODateTime

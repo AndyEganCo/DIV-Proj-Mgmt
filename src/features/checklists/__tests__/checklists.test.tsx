@@ -7,7 +7,7 @@ const item = (checklistId: string, index: number) => read().checklists.find((c) 
 
 describe('checklists tab', () => {
   it('lists checklists by discipline for the whole site, with status and sign offs', async () => {
-    await renderApp('/projects/p-p-1057/checklists')
+    await renderApp('/projects/p-p-1057/checklists', 'u-andy-egan')
     expect(await screen.findByRole('button', { name: /Start a checklist/ })).toBeInTheDocument()
     expect(screen.getAllByText('Signed off').length).toBeGreaterThan(1)
     const site = screen.getByLabelText('Whole site')
@@ -142,5 +142,35 @@ describe('checklist page', () => {
     fireEvent.click(within(pm).getByRole('button', { name: /Sign as project manager/ }))
     expect(await within(pm).findByText(/Erin Castillo/)).toBeInTheDocument()
     expect(await screen.findAllByText('Signed off')).not.toHaveLength(0)
+  })
+})
+
+describe('checklists for staff off the team', () => {
+  const outsiderFor = (projectId: string) => {
+    const db = read()
+    return db.users.find(
+      (u) =>
+        u.orgId === 'org-div' && !u.deactivated && u.appRole !== 'admin' && !u.teamId && !/director|vice president|\bvp\b/i.test(u.title) &&
+        !db.teams.some((t) => t.leadId === u.id) && !db.projectMembers.some((m) => m.projectId === projectId && m.userId === u.id),
+    )!
+  }
+
+  it('shows the list view only, with no way to start one', async () => {
+    await renderApp('/projects/p-p-1042/checklists', outsiderFor('p-p-1042').id)
+    expect(await screen.findByRole('note')).toHaveTextContent('View only')
+    expect(screen.queryByRole('button', { name: /Start a checklist/ })).not.toBeInTheDocument()
+  })
+
+  it('shows a checklist without letting them tick, sign or add tasks', async () => {
+    await renderApp('/projects/p-p-1042/checklists/cl-1042-1', outsiderFor('p-p-1042').id)
+    expect(await screen.findByRole('note')).toHaveTextContent('View only')
+    const first = read().checklists.find((c) => c.id === 'cl-1042-1')!.items.find((i) => !i.result)!
+    const toggle = screen.getByRole('checkbox', { name: new RegExp(`: ${first.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
+    fireEvent.click(toggle)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(read().checklists.find((c) => c.id === 'cl-1042-1')!.items.find((i) => i.id === first.id)!.result).toBeNull()
+    expect(screen.queryByRole('button', { name: /Add a task/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Sign as/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete checklist/ })).not.toBeInTheDocument()
   })
 })

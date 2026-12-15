@@ -49,7 +49,10 @@ export const FEATURES = {
   demoTools: { label: 'Demo sign in and reset', beta: false },
   // Project tabs
   punch: { label: 'Punch list', beta: false },
-  checklists: { label: 'Checklists', beta: false },
+  // Install and commissioning checklists (public.checklists). The server merges tasks and checks sign offs.
+  checklists: { label: 'Checklists', beta: true },
+  // Task photos need their own Storage bucket first; the demo keeps them in the browser
+  checklistPhotos: { label: 'Checklist task photos', beta: false },
   siteLogs: { label: 'Daily logs', beta: false },
   projectSchedule: { label: 'Project schedule', beta: false },
   drawings: { label: 'Drawings', beta: false },

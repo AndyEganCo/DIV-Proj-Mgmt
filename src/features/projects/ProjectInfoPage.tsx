@@ -2,8 +2,9 @@ import { Link, useParams } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { isAdmin, PROJECT_ROLES, type ProjectOverview } from '@/data/api'
-import { formatDate } from '@/lib/dates'
 import { featureOn } from '@/app/features'
+import { formatDate } from '@/lib/dates'
+import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { LatestReportCard } from '@/features/status-report/LatestReportCard'
 import { useProjectOverview } from './hooks'
 import { IssuesByStatus, OverviewSkeleton, PastDueList, RecentActivity, SectionCard, Stats } from './ProjectOverviewPage'
@@ -30,6 +31,7 @@ export function ProjectInfoPage() {
           <RecentActivity items={data.recentActivity} base={base} />
         </div>
         <div className="space-y-6">
+          {featureOn('checklists') && <ChecklistProgressCard projectId={data.project.id} />}
           {featureOn('statusReports') && <LatestReportCard projectId={data.project.id} />}
           <D365Details data={data} />
           <Team data={data} />
