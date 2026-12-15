@@ -23,7 +23,7 @@ const SORTS: { key: SortKey; label: string; dir: Sort['dir'] }[] = [
   { key: 'name', label: 'Name', dir: 'asc' },
   { key: 'client', label: 'Client', dir: 'asc' },
   { key: 'status', label: 'D365 status', dir: 'asc' },
-  { key: 'pm', label: 'Program manager', dir: 'asc' },
+  { key: 'pm', label: 'Project manager', dir: 'asc' },
   { key: 'openIssues', label: 'Most open tasks', dir: 'desc' },
 ]
 
@@ -40,7 +40,7 @@ const sortValue = (p: ProjectSummary, key: SortKey): string | number => {
     case 'status':
       return p.d365?.status ?? ''
     case 'pm':
-      return p.d365?.programManager ?? ''
+      return p.d365?.projectManager ?? ''
     case 'openIssues':
       return p.openIssues
   }
@@ -64,7 +64,7 @@ export function filterProjects(list: ProjectSummary[], q: string, status: string
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return list.filter((p) => {
     if (status && (p.d365?.status ?? '') !== status) return false
-    const hay = [p.number, p.name, p.client.name, p.d365?.programManager, p.d365?.coordinator, p.d365?.status].filter(Boolean).join(' ').toLowerCase()
+    const hay = [p.number, p.name, p.client.name, p.d365?.projectManager, p.d365?.programManager, p.d365?.coordinator, p.d365?.status].filter(Boolean).join(' ').toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }
@@ -273,7 +273,7 @@ function ProjectTable({
             {head(sortKey === 'name' ? 'name' : 'number', sortKey === 'name' ? 'Project, by name' : 'Project')}
             {head('client', 'Client', 'max-md:hidden')}
             {head('status', 'D365 status', 'max-lg:hidden')}
-            {head('pm', 'Program manager', 'max-lg:hidden')}
+            {head('pm', 'Project manager', 'max-lg:hidden')}
             {head('openIssues', 'Open tasks', 'text-right')}
           </TableRow>
         </TableHeader>
@@ -289,7 +289,7 @@ function ProjectTable({
               </TableCell>
               <TableCell className="max-md:hidden whitespace-normal">{p.client.name}</TableCell>
               <TableCell className="max-lg:hidden">{p.d365?.status ?? <span className="text-muted-foreground">Not imported</span>}</TableCell>
-              <TableCell className="max-lg:hidden">{p.d365?.programManager ?? ''}</TableCell>
+              <TableCell className="max-lg:hidden">{p.d365?.projectManager ?? ''}</TableCell>
               <TableCell className="text-right font-mono">{p.openIssues}</TableCell>
             </TableRow>
           ))}

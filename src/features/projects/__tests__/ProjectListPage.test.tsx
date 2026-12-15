@@ -26,7 +26,7 @@ describe('projects list', () => {
     await user.click(await screen.findByRole('button', { name: /Import from D365/ }))
     const file = new File(
       [makeXlsx([
-        ['Project ID', 'Project name', 'Customer name', 'Project Status', 'Program manager'],
+        ['Project ID', 'Project name', 'Customer name', 'Project Status', 'Project manager'],
         ['HOWATLAN-0030010', 'Riverside Campus AVL', 'Riverside Church', 'Integration', 'Riley Sutter'],
       ])],
       'Projects_1.xlsx',
