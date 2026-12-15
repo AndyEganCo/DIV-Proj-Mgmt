@@ -37,6 +37,8 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   move_approved: 'request.approved',
   move_declined: 'request.declined',
   portal_message: 'portal.message',
+  feature_status: 'feature.status',
+  feature_comment: 'feature.commented',
 }
 
 export function rowToNotification(r: NotificationRow, userId: string): Notification {

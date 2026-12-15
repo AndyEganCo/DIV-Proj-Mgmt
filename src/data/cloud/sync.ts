@@ -240,6 +240,7 @@ async function enter(session: Session | null) {
   if (!session) {
     snapshot = new Map()
     hydrate(emptyDatabase())
+    if (isSettingPassword()) markSettingPassword(false)
     set({ status: 'signed-out', userId: null, email: null, outside: false })
     return
   }
@@ -332,7 +333,68 @@ export async function signInWithPassword(email: string, password: string): Promi
   if (!error) return
   if (error.status === 429) throw new Error('Too many tries. Wait a few minutes, then try again.')
   if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
-  throw new Error('That email and password do not match. Ask your admin if you need a password.')
+  throw new Error('That email and password do not match. If you have never set a password, use Set or reset password.')
+}
+
+/**
+ * Emails a link and code to set a new password (Supabase recovery). Works for a first password
+ * too. Supabase never creates an account here, and the answer is the same whether or not the
+ * address has one, so the form cannot be used to find out who has access. People whose sign in
+ * is off can get the email but cannot use it: Supabase refuses the link and the code for them.
+ */
+export async function sendPasswordSetupLink(email: string): Promise<void> {
+  const clean = email.trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || clean.length > 254) throw new Error('Enter a full email address.')
+  const { error } = await supabase().auth.resetPasswordForEmail(clean, { redirectTo: window.location.origin })
+  if (!error) return
+  if (error.status === 429) throw new Error('Too many emails. Wait a minute, then try again.')
+  if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+}
+
+/** Signs in with the code from the set password email, ready to choose a password. */
+export async function verifyPasswordSetupCode(email: string, code: string): Promise<void> {
+  const clean = code.replace(/\s+/g, '')
+  if (!/^\d{6,10}$/.test(clean)) throw new Error('Enter the code from the email.')
+  const { error } = await supabase().auth.verifyOtp({ email: email.trim().toLowerCase(), token: clean, type: 'recovery' })
+  if (!error) {
+    markSettingPassword(true)
+    return
+  }
+  if (error.status === 429) throw new Error('Too many tries. Wait a minute, then try again.')
+  if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
+  throw new Error('That code is wrong or has expired. Check the latest email, or send a new one.')
+}
+
+/**
+ * After a set password link or code, the person picks a password before the app opens. Kept in
+ * sessionStorage so a reload of the tab keeps them on that screen.
+ */
+const SETTING_PASSWORD = 'div_setting_password'
+const settingPasswordListeners = new Set<() => void>()
+export function subscribeSettingPassword(fn: () => void): () => void {
+  settingPasswordListeners.add(fn)
+  return () => settingPasswordListeners.delete(fn)
+}
+let settingPassword: boolean | null = null
+export function markSettingPassword(on: boolean) {
+  settingPassword = on
+  try {
+    if (on) sessionStorage.setItem(SETTING_PASSWORD, '1')
+    else sessionStorage.removeItem(SETTING_PASSWORD)
+  } catch {
+    // Private mode without storage: the flag lives in memory only
+  }
+  settingPasswordListeners.forEach((fn) => fn())
+}
+export function isSettingPassword(): boolean {
+  if (settingPassword === null) {
+    try {
+      settingPassword = sessionStorage.getItem(SETTING_PASSWORD) === '1'
+    } catch {
+      settingPassword = false
+    }
+  }
+  return settingPassword
 }
 
 /** The signed in person changes their own password. */
@@ -358,7 +420,7 @@ export async function adminSetPassword(userId: string, email: string, password: 
 }
 
 /** The kinds of link our Supabase email templates send to /auth/confirm. */
-export const CONFIRM_TYPES = ['email', 'invite', 'email_change'] as const
+export const CONFIRM_TYPES = ['email', 'invite', 'email_change', 'recovery'] as const
 export type ConfirmType = (typeof CONFIRM_TYPES)[number]
 
 /**
@@ -388,7 +450,10 @@ const LINK_EXPIRED = 'This link has expired or was already used. Ask for a new s
  */
 export async function confirmEmailLink(tokenHash: string, type: ConfirmType): Promise<void> {
   const { error } = await supabase().auth.verifyOtp({ token_hash: tokenHash, type })
-  if (!error) return
+  if (!error) {
+    if (type === 'recovery') markSettingPassword(true)
+    return
+  }
   if (error.status === 429) throw new Error('Too many tries. Wait a minute, then try again.')
   if (!error.status || error.status >= 500) throw new Error('Could not reach the sign in service. Check your connection, then try again.')
   throw new Error(LINK_EXPIRED)
@@ -408,6 +473,7 @@ export async function verifySignInCode(email: string, code: string): Promise<voi
 export async function cloudSignOut(): Promise<void> {
   await flushNow().catch(() => undefined)
   forgetPhotos()
+  markSettingPassword(false)
   await supabase().auth.signOut()
 }
 

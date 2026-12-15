@@ -40,6 +40,8 @@ export const FEATURES = {
   search: { label: 'Global search', beta: false },
   emailSettings: { label: 'Email notification settings', beta: true },
   profile: { label: 'Profile page', beta: true },
+  // Staff only (RLS: private.is_staff); one vote per person; admins set status
+  featureRequests: { label: 'Feature requests board', beta: true },
   calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
   portal: { label: 'Client portal', beta: false },
   // Clients and contractors by invite only: they read nothing from the tables, only the portal
