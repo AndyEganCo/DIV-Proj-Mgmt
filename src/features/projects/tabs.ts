@@ -1,5 +1,6 @@
 import { featureOn, type FeatureKey } from '@/app/features'
 import type { ProjectFocus } from '@/data/api'
+import { edition, type Edition } from '@/lib/edition'
 
 export interface ProjectTab {
   to: string
@@ -55,17 +56,20 @@ export function splitProjectTabs(
   focus: ProjectFocus,
   activeTo: string | null,
   on: (key: FeatureKey) => boolean = featureOn,
+  ed: Edition = edition(),
 ): { primary: ProjectTab[]; more: ProjectTab[] } {
   // Switched off features have no tab at all
   const tabs = PROJECT_TABS.filter((t) => (Array.isArray(t.feature) ? t.feature.some(on) : on(t.feature)))
+  // Beta (Andy, Dec 15): every tab in one fixed row, no More menu, so nothing moves when you pick one.
+  // The row scrolls sideways when it runs out of room.
+  if (ed === 'beta') return { primary: tabs, more: [] }
   const keys = PRIMARY[focus].filter((k) => tabs.some((t) => t.to === k))
-  const pick = (ks: string[]) => ks.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
-  // A More menu holding up to four tabs only hides them (the beta, with few tabs on): show them
-  // inline, in a fixed order so tabs do not move as people switch between them
-  const rest = tabs.filter((t) => !keys.includes(t.to))
-  if (rest.length <= 4) return { primary: [...pick(keys), ...rest], more: [] }
   if (activeTo !== null && !keys.includes(activeTo) && tabs.some((t) => t.to === activeTo)) keys.push(activeTo)
-  return { primary: pick(keys), more: tabs.filter((t) => !keys.includes(t.to)) }
+  const primary = keys.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
+  const more = tabs.filter((t) => !keys.includes(t.to))
+  // A More menu holding one or two tabs only hides them (the beta, with few tabs on): show them inline
+  if (more.length <= 2) return { primary: [...primary, ...more], more: [] }
+  return { primary, more }
 }
 
 /** The tab a project path belongs to, for example /projects/p-1/rfis/r-2 gives 'rfis'. */

@@ -49,7 +49,7 @@ export const FEATURES = {
   portal: { label: 'Client portal', beta: false },
   // Clients and contractors by invite only: they read nothing from the tables, only the portal
   // database functions (supabase/migrations/*_outside_portal.sql). Staff invite from a project's
-  // Client portal tab; while the beta is in testing, only approved test addresses can be invited.
+  // Client portal tab; the invite is the approval (rate limited in portal-access).
   outsidePortal: { label: 'Client and contractor portal (invite only)', beta: true },
   tour: { label: 'Guided demo tour', beta: false },
   d365Sync: { label: 'D365 team and project sync', beta: false, microsoft: true },
@@ -68,7 +68,10 @@ export const FEATURES = {
   meeting: { label: 'Meeting agenda and minutes', beta: true },
   // The weekly agenda email to the team. Off on the beta: no emails beyond the allowlist yet
   meetingDigest: { label: 'Meeting agenda email to the team', beta: false },
-  rfis: { label: 'RFIs', beta: false },
+  // public.rfis and public.workflow_messages: the server numbers each RFI; attachments stay off on the beta
+  rfis: { label: 'RFIs', beta: true },
+  // Files on RFI questions and answers: off on the beta until they have their own private Storage bucket
+  rfiFiles: { label: 'Files on RFIs', beta: false },
   submittals: { label: 'Submittals', beta: false },
   documents: { label: 'Documents', beta: false, microsoft: true },
   generate: { label: 'Generate documents', beta: false },

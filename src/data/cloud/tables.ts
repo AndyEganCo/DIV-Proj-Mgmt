@@ -94,6 +94,10 @@ export const CLOUD_TABLES: CloudTable[] = [
   { key: 'shipments', table: 'shipments', id: (r) => str(r, 'id'), feature: 'purchaseOrders' },
   // Weekly meeting minutes. History about them takes its project from the row on the server.
   { key: 'minutes', table: 'meeting_minutes', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'meeting' },
+  // RFIs. The server gives out the number (seq) and the author; thread entries take their project,
+  // time and logger from the server and are never changed. Both go before activity.
+  { key: 'rfis', table: 'rfis', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'rfis' },
+  { key: 'workflowMessages', table: 'workflow_messages', id: (r) => str(r, 'id'), insertOnly: true, feature: 'rfis' },
   // Issue history takes its project from the issue on the server. Status report, PO and shipment
   // history send their project (the server keeps it on insert when there is no issue, and takes
   // the PO's or shipment's own project when that row still exists); the rest send none.

@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Download, ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -10,12 +10,17 @@ import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { featureOn } from '@/app/features'
 import { RfiChangeOrdersCard } from '@/features/change-orders/RfiChangeOrdersCard'
+import { nativeFile, saveBlob } from '@/features/docgen/export/download'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { getCurrentUserId, type ProjectSummary, type RfiDetail } from '@/data/api'
 import type { RfiImpact, WorkflowMessage } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { LinkedDocumentPreview } from '@/features/documents/LinkedDocumentPreview'
-import { useCloseRfi, useFollowUpRfi, useRespondToRfi, useRfi, useSendRfi, useUpdateRfi, useVoidRfi, useWorkflowFormOptions } from './hooks'
+import { AddContactInline } from './AddContactInline'
+import { useCloseRfi, useFollowUpRfi, useRespondToRfi, useRfi, useRfiForm, useSendRfi, useUpdateRfi, useVoidRfi, useWorkflowFormOptions } from './hooks'
 import { AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, parseRefKey, PartySelect, refKey, RfiStatusBadge } from './parts'
 
 type Mode = 'answer' | 'response' | 'followUp' | 'close' | 'void'
@@ -68,10 +73,11 @@ function Composer({ detail, mode, onDone, sharePointBase }: { detail: RfiDetail;
         <div className="grid gap-1.5 sm:max-w-sm">
           <Label htmlFor="rfi-from">From</Label>
           <PartySelect id="rfi-from" value={from} onChange={setFrom} parties={options?.parties ?? []} />
+          <AddContactInline projectId={rfi.projectId} onAdded={(c) => setFrom(`contact:${c.id}`)} />
         </div>
       )}
       <Textarea aria-label={copy.title} value={body} onChange={(e) => setBody(e.target.value)} placeholder={copy.placeholder} className="min-h-24 bg-background" required={mode !== 'close'} />
-      {mode !== 'close' && mode !== 'void' && <AttachmentPicker value={files} onChange={setFiles} sharePointBase={`${sharePointBase}/RFIs`} />}
+      {mode !== 'close' && mode !== 'void' && featureOn('rfiFiles') && <AttachmentPicker value={files} onChange={setFiles} sharePointBase={`${sharePointBase}/RFIs`} />}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
@@ -122,6 +128,27 @@ function Actions({ detail, setMode }: { detail: RfiDetail; setMode: (m: Mode) =>
   return null
 }
 
+/** Div's RFI form (Word), filled from the RFI and its answer, named the way Div files it. */
+function DownloadFormButton({ rfiId }: { rfiId: string }) {
+  const get = useRfiForm()
+  return (
+    <Button
+      variant="outline"
+      disabled={get.isPending}
+      onClick={() =>
+        get.mutate([rfiId], {
+          onSuccess: async ({ form, fileName }) => {
+            saveBlob(await nativeFile(form), fileName)
+            toast.success(`Downloaded ${fileName}`)
+          },
+        })
+      }
+    >
+      <Download /> RFI form
+    </Button>
+  )
+}
+
 function ImpactSelect({ id, value, onChange }: { id: string; value: RfiImpact; onChange: (v: RfiImpact) => void }) {
   return (
     <SearchSelect id={id} className="h-9 w-32 text-sm" value={value} onChange={(e) => onChange(e.target.value as RfiImpact)}>
@@ -134,10 +161,10 @@ function ImpactSelect({ id, value, onChange }: { id: string; value: RfiImpact; o
   )
 }
 
-function Details({ detail }: { detail: RfiDetail }) {
+function Details({ detail, canEdit }: { detail: RfiDetail; canEdit: boolean }) {
   const { rfi, row } = detail
   const update = useUpdateRfi()
-  const editable = rfi.status !== 'Closed' && rfi.status !== 'Void'
+  const editable = canEdit && rfi.status !== 'Closed' && rfi.status !== 'Void'
   const patch = (p: Parameters<typeof update.mutate>[0][1]) => update.mutate([rfi.id, p])
   return (
     <Card className="gap-2 rounded-xl">
@@ -181,12 +208,14 @@ function Details({ detail }: { detail: RfiDetail }) {
           </Field>
           <Field label="Cost impact">{editable ? <ImpactSelect id="rfi-cost-edit" value={rfi.costImpact} onChange={(v) => patch({ costImpact: v })} /> : rfi.costImpact}</Field>
           <Field label="Schedule impact">{editable ? <ImpactSelect id="rfi-schedule-edit" value={rfi.scheduleImpact} onChange={(v) => patch({ scheduleImpact: v })} /> : rfi.scheduleImpact}</Field>
-          <Field label="Client report">
-            <label className="flex items-center gap-2">
-              <Switch checked={rfi.clientVisible} onCheckedChange={(v) => patch({ clientVisible: v })} aria-label="Show on the client status report" />
-              <span className="text-xs text-muted-foreground">{rfi.clientVisible ? 'On the RFI log' : 'Internal'}</span>
-            </label>
-          </Field>
+          {(featureOn('statusReports') || featureOn('portal')) && (
+            <Field label="Client report">
+              <label className="flex items-center gap-2">
+                <Switch checked={rfi.clientVisible} disabled={!canEdit} onCheckedChange={(v) => patch({ clientVisible: v })} aria-label="Show on the client status report" />
+                <span className="text-xs text-muted-foreground">{rfi.clientVisible ? 'On the RFI log' : 'Internal'}</span>
+              </label>
+            </Field>
+          )}
         </dl>
       </CardContent>
     </Card>
@@ -200,6 +229,7 @@ export function RfiDetailPage() {
   const { data: detail, isLoading } = useRfi(rfiId)
   const [mode, setMode] = useState<Mode | null>(null)
   const me = getCurrentUserId()
+  const { data: canEdit = true } = useCanEditProject(projectId)
 
   if (isLoading)
     return (
@@ -251,9 +281,12 @@ export function RfiDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Actions detail={detail} setMode={setMode} />
+          <DownloadFormButton rfiId={rfi.id} />
+          {canEdit && <Actions detail={detail} setMode={setMode} />}
         </div>
       </div>
+
+      {!canEdit && <ViewOnlyNote />}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid min-w-0 content-start gap-5">
@@ -272,7 +305,7 @@ export function RfiDetailPage() {
             </CardContent>
           </Card>
 
-          <LinkedDocumentPreview documentId={rfi.documentId} revisionId={rfi.revisionId} title={rfi.drawingRef ? `Drawing, ${rfi.drawingRef}` : 'Drawing'} />
+          {featureOn('documents') && <LinkedDocumentPreview documentId={rfi.documentId} revisionId={rfi.revisionId} title={rfi.drawingRef ? `Drawing, ${rfi.drawingRef}` : 'Drawing'} />}
 
           <Card className="gap-3 rounded-xl">
             <CardHeader>
@@ -280,7 +313,7 @@ export function RfiDetailPage() {
             </CardHeader>
             <CardContent className="grid gap-4">
               <MessageThread messages={detail.messages} empty="Not sent yet. Send the RFI to start the thread." />
-              {mode && <Composer key={mode} detail={detail} mode={mode} onDone={() => setMode(null)} sharePointBase={sharePointBase} />}
+              {mode && canEdit && <Composer key={mode} detail={detail} mode={mode} onDone={() => setMode(null)} sharePointBase={sharePointBase} />}
             </CardContent>
           </Card>
 
@@ -294,9 +327,9 @@ export function RfiDetailPage() {
           </Card>
         </div>
         <div className="grid min-w-0 content-start gap-5">
-          <Details detail={detail} />
-          <RfiChangeOrdersCard rfi={rfi} />
-          {sharePointBase && (
+          <Details detail={detail} canEdit={canEdit} />
+          {featureOn('changeOrders') && <RfiChangeOrdersCard rfi={rfi} />}
+          {sharePointBase && featureOn('documents') && (
             <Button variant="outline" asChild className="w-fit">
               <a href={`${sharePointBase}/RFIs`} target="_blank" rel="noreferrer">
                 RFI folder in SharePoint <ExternalLink />
