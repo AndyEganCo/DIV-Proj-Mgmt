@@ -1,10 +1,10 @@
 import { addDays, differenceInCalendarDays, isWeekend, parseISO, startOfWeek } from 'date-fns'
 import { isoDate, todayISO } from '@/lib/dates'
 import { latency, read } from '../store'
-import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
+import type { Assignment, DemoDatabase, Id, ISODate, Project, ProjectMember, ProjectRole, Region, Sprint, Team, TimeOff, User, WorkType } from '../types'
 import { loadBookings, memberSpan, ROLE_VIEW } from './scheduleMath'
 import { personScheduleMode, projectTeamDepartments } from './departments'
-import { INTERNAL_PROJECTS, internalFirst, internalProjectRecord } from '../internalProjects'
+import { INTERNAL_PROJECTS, internalFirst, internalProjectRecord, isInternalProject } from '../internalProjects'
 
 /**
  * People scheduling. Replaces the FP Engineering Smartsheet: who is on what,
@@ -292,6 +292,64 @@ export async function getScheduleBoard(range?: DateRange): Promise<ScheduleBoard
 
 // ---------- Teams by role ----------
 
+/** D365 statuses that mean the project is done. Close-out still has work in it. */
+const D365_DONE = new Set(['complete', 'completed', 'closed', 'cancelled', 'canceled'])
+
+/** True when the D365 export says the project is finished. */
+export function d365Finished(p: Pick<Project, 'd365'>): boolean {
+  const d = p.d365
+  if (!d) return false
+  return D365_DONE.has((d.status ?? '').trim().toLowerCase()) || (d.stage ?? '').trim().toLowerCase() === 'cost complete'
+}
+
+/** First and last day each project is booked on the team schedule. */
+export function bookedSpans(assignments: Pick<Assignment, 'projectId' | 'start' | 'end'>[]): Map<Id, DateRange> {
+  const out = new Map<Id, DateRange>()
+  for (const a of assignments) {
+    if (!a.projectId || !a.start || !a.end) continue
+    const s = out.get(a.projectId)
+    if (!s) out.set(a.projectId, { start: a.start, end: a.end })
+    else {
+      if (a.start < s.start) s.start = a.start
+      if (a.end > s.end) s.end = a.end
+    }
+  }
+  return out
+}
+
+/** How long a stand in bar runs when a project has no dates yet */
+export const UNDATED_DAYS = 56
+
+/**
+ * Where a person's bar on a project sits on the Project teams tab. In order: dates set by
+ * hand on the member, the D365 actual start and end, the project's own dates (projects not
+ * from D365), then the first to last day the project is booked on the team schedule. A D365
+ * import has no real dates of its own (it stamps the import day), so those are never used.
+ * A project still open in D365 stays on the board through today, and one with no dates at
+ * all gets a stand in bar from today so it can be seen and given dates.
+ */
+export function projectTeamSpan(
+  p: Pick<Project, 'startDate' | 'substantialCompletion' | 'd365'>,
+  m: Pick<ProjectMember, 'start' | 'end'>,
+  booked: DateRange | undefined,
+  today: ISODate,
+): Pick<RoleBooking, 'start' | 'end' | 'custom' | 'finished' | 'undated'> {
+  const finished = d365Finished(p)
+  const own = p.d365 ? { start: p.d365.actualStart, end: p.d365.actualEnd } : { start: p.startDate, end: p.substantialCompletion }
+  let start = m.start ?? own.start ?? booked?.start ?? null
+  let end = m.end ?? own.end ?? booked?.end ?? null
+  if (!start && !end) {
+    if (finished) return { start: today, end: today, custom: false, finished, undated: true }
+    return { start: today, end: isoDate(addDays(parseISO(today), UNDATED_DAYS - 1)), custom: false, finished, undated: true }
+  }
+  start ??= end!
+  end ??= finished ? start : start > today ? start : today
+  if (end < start) end = start
+  // Still open in D365: keep it on the board through today even if its dates ran out
+  if (p.d365 && !finished && end < today) end = today
+  return { start, end, custom: !!(m.start || m.end), finished }
+}
+
 export interface RoleBooking {
   id: string
   projectId: Id
@@ -303,6 +361,10 @@ export interface RoleBooking {
   end: ISODate
   /** True when the dates were set by hand rather than taken from the project dates */
   custom: boolean
+  /** D365 says the project is complete. Only set where D365 data decides it. */
+  finished?: boolean
+  /** No dates anywhere yet: the bar is a stand in that runs from today */
+  undated?: boolean
 }
 
 export interface RoleTimeline {
@@ -329,14 +391,16 @@ export async function getRoleTimeline(): Promise<RoleTimeline> {
     // project teams for access but plan on the team schedule instead.
     const deptOf = new Map(db.users.filter((u) => !u.deactivated && u.departmentId).map((u) => [u.id, u.departmentId!]))
     const picked = new Set(departments.map((d) => d.id))
+    const today = todayISO()
+    const booked = bookedSpans(db.assignments)
     for (const m of db.projectMembers) {
       const p = db.projects.find((x) => x.id === m.projectId)
       const dept = deptOf.get(m.userId)
-      if (!p || !dept || !picked.has(dept) || m.role === 'client') continue
-      const start = m.start ?? p.startDate
-      const end = m.end ?? p.substantialCompletion
-      if (!start || !end) continue
-      bookings.push({ id: `${m.projectId}:${m.userId}:${m.role}`, projectId: p.id, userId: m.userId, role: m.role, group: dept, start, end, custom: !!(m.start || m.end) })
+      // Viewers (placeholder access rows) and clients are not on the team, and the
+      // Presales, Internal, Training and Other placeholders are not projects to run
+      if (!p || !dept || !picked.has(dept) || m.role === 'client' || m.role === 'viewer' || isInternalProject(p.id)) continue
+      const span = projectTeamSpan(p, m, booked.get(p.id), today)
+      bookings.push({ id: `${m.projectId}:${m.userId}:${m.role}`, projectId: p.id, userId: m.userId, role: m.role, group: dept, ...span })
     }
     roles = departments
       .map((d) => {
@@ -363,7 +427,7 @@ export async function getRoleTimeline(): Promise<RoleTimeline> {
   return {
     roles,
     bookings,
-    projects: db.projects.map((p) => ({ ...projectRef(db, p.id)!, stage: p.stage, startDate: p.startDate, installDate: p.installDate, substantialCompletion: p.substantialCompletion })),
+    projects: db.projects.filter((p) => !isInternalProject(p.id)).map((p) => ({ ...projectRef(db, p.id)!, stage: p.stage, startDate: p.startDate, installDate: p.installDate, substantialCompletion: p.substantialCompletion })),
     timeOff,
   }
 }

@@ -130,4 +130,23 @@ describe('project teams tab', () => {
     const p = read().projects.find((x) => x.id === m.projectId)!
     expect(t.bookings.find((b) => b.projectId === m.projectId)).toMatchObject({ start: p.startDate, end: p.substantialCompletion })
   })
+
+  it('leaves out viewers and the Presales, Internal, Training and Other placeholders', async () => {
+    const { getRoleTimeline, setDepartmentProjectTeams } = await import('@/data/api')
+    const { write } = await import('@/data/store')
+    const pms = await addDepartment('Project Managers')
+    await setDepartmentProjectTeams(pms.id, true)
+    const m = read().projectMembers.find((x) => x.role === 'pm' && !x.start && !x.end)!
+    await updateSchedulePerson(m.userId, { departmentId: pms.id })
+    const other = read().projects.find((p) => p.id !== m.projectId)!
+    write((db) => {
+      db.projects.push({ ...other, id: 'p-internal-training', number: 'TRAINING-0000001', code: 'TRAINING-0000001', name: 'Training' })
+      db.projectMembers.push({ projectId: 'p-internal-training', userId: m.userId, role: 'viewer' } as (typeof db.projectMembers)[number])
+      db.projectMembers.push({ projectId: other.id, userId: m.userId, role: 'viewer' } as (typeof db.projectMembers)[number])
+    })
+    const t = await getRoleTimeline()
+    expect(t.bookings.some((b) => b.projectId === 'p-internal-training')).toBe(false)
+    expect(t.bookings.some((b) => b.role === 'viewer')).toBe(false)
+    expect(t.projects.some((p) => p.id === 'p-internal-training')).toBe(false)
+  })
 })
