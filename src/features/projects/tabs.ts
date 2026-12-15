@@ -30,7 +30,7 @@ export const PROJECT_TABS: ProjectTab[] = [
   { to: 'budget', feature: 'budget', label: 'Budget' },
   { to: 'status', feature: 'statusReports', label: 'Status report' },
   { to: 'risks', feature: 'risks', label: 'Risks' },
-  { to: 'client', feature: 'portal', label: 'Client portal' },
+  { to: 'client', feature: ['portal', 'outsidePortal'], label: 'Client portal' },
   { to: 'labels', feature: 'labels', label: 'QR labels' },
   { to: 'closeout', feature: 'closeout', label: 'Closeout' },
   { to: 'service', feature: 'service', label: 'Warranty and service' },

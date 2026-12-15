@@ -60,6 +60,7 @@ alter table auth.users
   add column if not exists email_change text, add column if not exists email_change_token_current text,
   add column if not exists phone_change text, add column if not exists phone_change_token text,
   add column if not exists reauthentication_token text, add column if not exists is_sso_user boolean default false,
+  add column if not exists last_sign_in_at timestamptz,
   add column if not exists is_anonymous boolean default false;
 create table if not exists auth.identities (
   id uuid primary key default gen_random_uuid(), provider_id text not null, user_id uuid not null,

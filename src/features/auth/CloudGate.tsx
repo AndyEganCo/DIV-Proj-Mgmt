@@ -20,6 +20,7 @@ import {
   verifySignInCode,
   type ConfirmType,
 } from '@/data/api'
+import { OutsideApp } from '@/features/portal/outside/OutsideApp'
 
 /**
  * On the beta with Supabase, nothing of the app renders until the person has signed in with an
@@ -41,6 +42,8 @@ function Gate({ children }: { children: ReactNode }) {
     }
   }, [state.status, state.error])
   const [confirmLink] = useState(() => readConfirmLink(window.location.href))
+  // People outside Diversified get only the portal, never the staff app
+  if (state.status === 'ready' && state.outside) return <OutsideApp />
   if (state.status === 'ready') return <>{children}</>
   return (
     <Shell>

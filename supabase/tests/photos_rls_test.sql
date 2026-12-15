@@ -68,6 +68,11 @@ select pg_temp.expect((select count(*) from storage.objects where name = 'p-a/i-
 select pg_temp.expect((select count(*) from public.issue_attachments where id = 'at-1') = 1, 'outsider cannot delete the row');
 
 -- ---------- member c (not uploader, not PM) cannot remove; becomes PM, then can
+-- Only Diversified staff touch tables since outside_portal: c joins Diversified for the rest of this file
+update auth.users set email = 'installer.c@onediversified.com' where id = '00000000-0000-0000-0000-00000000000c';
+set session_replication_role = replica;
+update public.profiles set email = 'installer.c@onediversified.com' where id = '00000000-0000-0000-0000-00000000000c';
+set session_replication_role = origin;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select pg_temp.expect((select count(*) from public.issue_attachments) = 1, 'other member sees the photo row');
 delete from storage.objects where name = 'p-a/i-a1/at-1.jpg';
