@@ -16,6 +16,11 @@ console.log(`Wrote ${AUTH_TEMPLATES.length} templates to supabase/templates`)
 
 // The send-issue-emails Edge Function deploys its own copy of the notification templates
 const FUNCTION_EMAIL_FILES = ['layout.ts', 'notifications.ts', 'jobs.ts', 'digest.ts']
+// The portal-access function sends the portal invite
+const PORTAL_EMAIL_FILES = ['layout.ts', 'portal.ts']
+const portalDir = join(root, 'supabase/functions/portal-access/emails')
+mkdirSync(portalDir, { recursive: true })
+for (const f of PORTAL_EMAIL_FILES) copyFileSync(join(root, 'src/emails', f), join(portalDir, f))
 const fnDir = join(root, 'supabase/functions/send-issue-emails/emails')
 mkdirSync(fnDir, { recursive: true })
 for (const f of FUNCTION_EMAIL_FILES) copyFileSync(join(root, 'src/emails', f), join(fnDir, f))

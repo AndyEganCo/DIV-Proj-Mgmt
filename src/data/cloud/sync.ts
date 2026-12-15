@@ -40,8 +40,13 @@ interface CloudState {
   email: string | null
   /** A save the server refused, shown once */
   error: string | null
+  /**
+   * Signed in from outside Diversified (a client or contractor). They get only the portal, which
+   * reads through database functions; the staff app and its store never load.
+   */
+  outside: boolean
 }
-let state: CloudState = { status: 'starting', userId: null, email: null, error: null }
+let state: CloudState = { status: 'starting', userId: null, email: null, error: null, outside: false }
 const listeners = new Set<() => void>()
 const set = (next: Partial<CloudState>) => {
   state = { ...state, ...next }
@@ -258,12 +263,22 @@ async function enter(session: Session | null) {
     snapshot = new Map()
     hydrate(emptyDatabase())
     if (isSettingPassword()) markSettingPassword(false)
-    set({ status: 'signed-out', userId: null, email: null })
+    set({ status: 'signed-out', userId: null, email: null, outside: false })
     return
   }
   if (state.userId === session.user.id && state.status === 'ready') return
   set({ status: 'loading', userId: session.user.id, email: session.user.email ?? null })
   try {
+    // People outside Diversified read no table (RLS refuses them): they get the portal only.
+    // (If the check itself fails, load as usual: row level security still decides what loads.)
+    const me = await callCloudRpc<{ staff: boolean }>('portal_me').catch(() => ({ staff: true }))
+    if (!me.staff) {
+      snapshot = new Map()
+      hydrate(emptyDatabase())
+      set({ status: 'ready', outside: true })
+      return
+    }
+    set({ outside: false })
     const db = await loadFromCloud()
     snapshot = snapshotOf(db)
     hydrate(db)
@@ -278,7 +293,7 @@ async function enter(session: Session | null) {
  * minutes, but never over changes of this person's that are still being saved.
  */
 export async function refreshFromCloud(): Promise<void> {
-  if (state.status !== 'ready' || flushing || diff(read(), snapshot).length) return
+  if (state.status !== 'ready' || state.outside || flushing || diff(read(), snapshot).length) return
   try {
     const db = await loadFromCloud()
     if (flushing || diff(read(), snapshot).length) return
@@ -296,7 +311,7 @@ export function startCloud() {
   started = true
   switchToCloudStore()
   onWrite(() => {
-    if (state.status === 'ready') void flush()
+    if (state.status === 'ready' && !state.outside) void flush()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void refreshFromCloud()

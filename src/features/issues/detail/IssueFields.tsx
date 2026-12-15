@@ -143,7 +143,7 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
         <Row label="Tags" className="col-span-2">
           <TagEditor tags={issue.tags} onChange={(tags) => patch({ tags })} />
         </Row>
-        {(featureOn('meeting') || featureOn('portal')) && (
+        {(featureOn('meeting') || featureOn('portal') || featureOn('outsidePortal')) && (
           <div className="col-span-2 grid gap-3 rounded-2xl bg-muted/60 p-3">
             {featureOn('meeting') && (
               <label className="flex items-center justify-between gap-3 text-sm font-medium">
@@ -154,7 +154,7 @@ export function IssueFields({ detail, team }: { detail: IssueDetailData; team: U
                 <Switch checked={issue.meetingAgenda} onCheckedChange={(meetingAgenda) => patch({ meetingAgenda })} />
               </label>
             )}
-            {(featureOn('portal') || featureOn('statusReports')) && (
+            {(featureOn('portal') || featureOn('statusReports') || featureOn('outsidePortal')) && (
               <label className="flex items-center justify-between gap-3 text-sm font-medium">
                 <span>
                   Client visible
