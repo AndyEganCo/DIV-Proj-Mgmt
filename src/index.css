@@ -258,3 +258,30 @@
     print-color-adjust: exact;
   }
 }
+
+/*
+ * A schedule block someone else just moved or added (features/schedule, data/cloud/live.ts).
+ * Andy asked for a glow so the change is noticed: a blue outline that pulses a few times and
+ * fades, over GLOW_MS. Outside any layer so it wins over outline-none on the blocks.
+ */
+@keyframes schedule-glow {
+  0%, 50%, 100% {
+    outline-color: transparent;
+    filter: none;
+  }
+  12%, 62% {
+    outline-color: var(--div-blue);
+    filter: drop-shadow(0 0 6px color-mix(in oklab, var(--div-blue) 70%, transparent));
+  }
+}
+.schedule-glow {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  animation: schedule-glow 3.8s ease-in-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-glow {
+    animation: none;
+    outline-color: var(--div-blue);
+  }
+}

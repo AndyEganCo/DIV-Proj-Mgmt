@@ -22,3 +22,6 @@ export {
   subscribeCloud,
   type CloudStatus,
 } from '../cloud/sync'
+
+/** Live team schedule: who else has it open, and blocks someone else just moved. See src/data/cloud/live.ts. */
+export { joinSchedule, scheduleViewers, subscribeViewers, isGlowing, glowSnapshot, subscribeGlow } from '../cloud/live'
