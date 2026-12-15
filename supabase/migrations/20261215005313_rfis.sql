@@ -130,11 +130,13 @@ end $$;
 create trigger a_project_from_rfi before insert or update on public.activity for each row execute function private.project_from_rfi();
 
 -- ---------------------------------------------------------------- notices (bell and morning digest, no instant email)
+-- Keeps every kind other migrations added (feature requests, meeting minutes)
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check check (kind in (
   'created', 'assigned', 'mentioned', 'replied', 'commented', 'status', 'closed',
   'booked', 'booking_changed', 'booking_removed',
   'request_approved', 'request_declined', 'move_approved', 'move_declined',
+  'feature_status', 'feature_comment', 'minutes',
   'rfi_sent', 'rfi_answered', 'rfi_closed'
 ));
 
