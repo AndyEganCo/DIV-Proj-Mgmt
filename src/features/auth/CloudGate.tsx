@@ -61,6 +61,8 @@ function Gate({ children }: { children: ReactNode }) {
         <SetNewPassword email={state.email ?? ''} />
       ) : state.status === 'signed-out' && confirmLink ? (
         <ConfirmLink {...confirmLink} />
+      ) : state.status === 'signed-out' && portalPath(window.location.pathname) ? (
+        <PortalSignIn initialEmail={emailFromLink(window.location.search)} />
       ) : state.status === 'signed-out' ? (
         <SignInForm />
       ) : state.status === 'error' ? (
@@ -98,6 +100,75 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
+/** The link in a client or contractor invite opens /portal, which asks for a code, never a password. */
+export const portalPath = (pathname: string) => pathname === '/portal' || pathname.startsWith('/portal/')
+
+/** The invite link carries the invited address (?email=) so the form is filled in. Anything else is ignored. */
+export function emailFromLink(search: string): string {
+  const email = (new URLSearchParams(search).get('email') ?? '').trim().toLowerCase()
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : ''
+}
+
+/** Sign in for clients and contractors: their email, then a one time code. No password. */
+export function PortalSignIn({ initialEmail = '' }: { initialEmail?: string }) {
+  const id = useId()
+  const [email, setEmail] = useState(initialEmail)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [staff, setStaff] = useState(false)
+  const send = useMutation({
+    mutationFn: () => sendSignInLink(email),
+    onSuccess: () => setSentTo(email.trim().toLowerCase()),
+  })
+  if (staff) return <SignInForm />
+  if (sentTo) return <CheckEmail email={sentTo} onBack={() => setSentTo(null)} />
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        send.mutate()
+      }}
+    >
+      <div>
+        <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Sign in to your project</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Enter the email address your Diversified team invited. We email you a 6 digit code to sign in. There is no password to set.
+        </p>
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-email`} className="text-sm font-medium">
+          Email
+        </label>
+        <Input
+          id={`${id}-email`}
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@company.com"
+        />
+      </div>
+      {send.error && (
+        <p role="alert" className="text-sm text-div-red">
+          {send.error.message}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" className="w-fit" disabled={send.isPending || !email.trim()}>
+          {send.isPending && <Spinner />}
+          Email me a code
+        </Button>
+        <Button type="button" variant="link" className="h-auto p-0 text-div-blue-deep dark:text-div-blue" onClick={() => setStaff(true)}>
+          Diversified staff sign in
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 export function SignInForm() {
   const id = useId()
   const [email, setEmail] = useState('')
@@ -123,7 +194,9 @@ export function SignInForm() {
     >
       <div>
         <h1 className="font-display text-xl font-bold text-div-navy dark:text-white">Sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Use your work email and your Project Hub password. Ask your admin if you need access.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Diversified staff: use your work email and your Project Hub password. Clients and contractors: enter your email and choose Email me a sign in code.
+        </p>
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-email`} className="text-sm font-medium">
@@ -138,7 +211,7 @@ export function SignInForm() {
           maxLength={254}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="name@onediversified.com"
+          placeholder="you@company.com"
         />
       </div>
       <div className="grid gap-1.5">
@@ -178,7 +251,7 @@ export function SignInForm() {
             send.mutate()
           }}
         >
-          Email me a sign in link instead
+          Email me a sign in code instead
         </Button>
       </div>
     </form>

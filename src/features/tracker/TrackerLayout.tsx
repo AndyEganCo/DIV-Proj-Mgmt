@@ -1,4 +1,4 @@
-import { Check, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
+import { Check, Plus, RotateCcw } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, useMatch, useSearchParams } from 'react-router'
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { DEMO_PERSONAS, getCurrentUser, getCurrentUserId, isExternalUser, listUsers, resetDemo, signInAs, subscribeSession } from '@/data/api'
 import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
-import { useTheme } from '@/lib/theme'
+import { ThemeMenuButton } from '@/components/ThemeMenu'
 import { TRACKER_BASE } from './base'
 
 /** People who can use the tracker in the demo: Diversified staff, not portal accounts. */
@@ -35,7 +35,6 @@ export function TrackerLayout() {
     if (needsUser) void signInAs(TRACKER_PERSONAS[0].userId)
   }, [needsUser])
   const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
-  const { resolved, setTheme } = useTheme()
   // ?new=issue opens the new issue form, so the home screen shortcut works here too
   const [params, setParams] = useSearchParams()
   const newIssueOpen = params.get('new') === 'issue'
@@ -68,15 +67,7 @@ export function TrackerLayout() {
             <Plus />
             <span className="max-sm:sr-only">New issue</span>
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-white hover:bg-white/10 hover:text-white"
-            aria-label="Toggle dark mode"
-            onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-          >
-            {resolved === 'dark' ? <Sun /> : <Moon />}
-          </Button>
+          <ThemeMenuButton className="text-white hover:bg-white/10 hover:text-white" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-2 rounded-full p-1 hover:bg-white/10 sm:pr-3" aria-label="Account">

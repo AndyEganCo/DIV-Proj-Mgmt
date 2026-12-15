@@ -28,7 +28,11 @@ export interface RenderedPortalEmail {
 
 export const PORTAL_URL = `${APP_ORIGIN}/portal`
 
+/** The invite link fills in the invited address on the portal sign in page. */
+export const portalSignInUrl = (email: string) => `${PORTAL_URL}?email=${encodeURIComponent(email)}`
+
 export function portalInviteEmail(p: PortalInviteEmailData): RenderedPortalEmail {
+  const url = portalSignInUrl(p.email)
   const what =
     p.audience === 'client'
       ? 'the items, updates and messages your Diversified team shares with you'
@@ -46,9 +50,9 @@ export function portalInviteEmail(p: PortalInviteEmailData): RenderedPortalEmail
         ['Project', p.projectLabel],
         ['Sign in with', p.email],
       ]),
-      paragraph('Open the hub, enter this email address and we will send you a one time code. There is no password to set.'),
-      button('Open the project hub', PORTAL_URL),
-      linkFallback(PORTAL_URL),
+      paragraph('Open the hub and press Email me a code. We send a 6 digit code to this address. There is no password to set.'),
+      button('Open the project hub', url),
+      linkFallback(url),
     ]
       .filter(Boolean)
       .join('\n'),
@@ -61,9 +65,9 @@ export function portalInviteEmail(p: PortalInviteEmailData): RenderedPortalEmail
     `You can now see ${what}.`,
     ...(p.note ? ['', `"${p.note}"`, ''] : []),
     `Sign in with: ${p.email}`,
-    'Open the hub, enter this email address and we will send you a one time code. There is no password to set.',
+    'Open the hub and press Email me a code. We send a 6 digit code to this address. There is no password to set.',
     '',
-    `Open the project hub: ${PORTAL_URL}`,
+    `Open the project hub: ${url}`,
     '',
     `You got this email because ${p.inviter} at Diversified gave ${p.email} access to this project. If you did not expect it, you can ignore it.`,
     'Diversified Project Hub, beta.divprojmgmt.com',

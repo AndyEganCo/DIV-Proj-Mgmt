@@ -109,6 +109,57 @@ export function zoomAnchorDay({
   return (from + to) / 2
 }
 
+/**
+ * Days of lead-in to the left of a date that is jumped to or zoomed to, so the
+ * picked day or sprint sits near the left edge with a little context before it.
+ * Two days on a wide screen, one on a phone, and never more than a fifth of
+ * what is showing (the Day view on a laptop shows a week, so one day there).
+ */
+export function leadDays(dayPx: number, viewWidth?: number) {
+  if (!viewWidth || viewWidth <= 0) return 2
+  const base = viewWidth < 520 ? 1 : 2
+  return Math.max(0, Math.min(base, Math.floor(viewWidth / Math.max(dayPx, 1) / 5)))
+}
+
+/** Scroll position that puts a day (whole days from the board start) at the left edge, after the lead-in. */
+export function leftAlignedScroll(day: number, dayPx: number, viewWidth?: number) {
+  return Math.max(0, Math.round((day - leadDays(dayPx, viewWidth)) * dayPx))
+}
+
+/**
+ * The day (whole days from the board start) a zoom preset lines up at the left
+ * edge: the start of the picked day, week or sprint when any of it is on screen,
+ * then today when it is on screen, else the day already near the left edge.
+ */
+export function zoomLeftDay({
+  boardStart,
+  dayPx,
+  scrollLeft,
+  viewWidth,
+  selection,
+  today,
+}: {
+  boardStart: ISODate
+  dayPx: number
+  scrollLeft: number
+  viewWidth: number
+  selection?: { start: ISODate; end: ISODate } | null
+  today?: ISODate
+}) {
+  const from = scrollLeft / dayPx
+  const to = (scrollLeft + viewWidth) / dayPx
+  if (selection) {
+    const a = dayOffset(boardStart, selection.start)
+    const b = dayOffset(boardStart, selection.end) + 1
+    if (a < to && b > from) return a
+  }
+  if (today) {
+    const t = dayOffset(boardStart, today)
+    if (t + 1 > from && t < to) return t
+  }
+  return Math.round(from + leadDays(dayPx, viewWidth))
+}
+
 /** What the header shows at a day width. */
 export function headerMode(dayPx: number): { top: 'sprints' | 'months'; bottom: 'days' | 'weeks' | 'sprints' } {
   if (dayPx >= 22) return { top: 'sprints', bottom: 'days' }

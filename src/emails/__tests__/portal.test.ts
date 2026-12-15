@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { portalInviteEmail, PORTAL_URL } from '../portal'
+import { portalInviteEmail, portalSignInUrl, PORTAL_URL } from '../portal'
 
 const base = {
   inviter: 'Marcus Bell',
@@ -16,7 +16,8 @@ describe('portal invite email', () => {
     expect(e.subject).toBe('Marcus Bell invited you to HOWATLAN-0020648 The Village Phase 2')
     expect(e.html).toContain(PORTAL_URL)
     expect(e.html).toContain('owner@example.com')
-    expect(e.text).toContain(`Open the project hub: ${PORTAL_URL}`)
+    expect(e.text).toContain(`Open the project hub: ${PORTAL_URL}?email=owner%40example.com`)
+    expect(portalSignInUrl('a+b@x.com')).toBe(`${PORTAL_URL}?email=a%2Bb%40x.com`)
     expect(e.html).not.toMatch(/token|code=/i)
   })
 

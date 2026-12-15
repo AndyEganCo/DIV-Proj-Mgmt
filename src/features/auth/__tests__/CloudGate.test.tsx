@@ -20,8 +20,31 @@ vi.mock('@/data/api', async (importOriginal) => ({
   verifySignInCode: (...a: unknown[]) => verifySignInCode(...a),
 }))
 
-const { CheckEmail, ConfirmLink, SetNewPassword, SignInForm } = await import('../CloudGate')
+const { CheckEmail, ConfirmLink, emailFromLink, PortalSignIn, portalPath, SetNewPassword, SignInForm } = await import('../CloudGate')
 const { isSettingPassword, markSettingPassword } = await import('@/data/api')
+
+describe('client and contractor sign in', () => {
+  it('opens from the invite link with the address filled in and asks for a code, not a password', async () => {
+    sendSignInLink.mockResolvedValue(undefined)
+    expect(portalPath('/portal')).toBe(true)
+    expect(portalPath('/portal/projects/p-1')).toBe(true)
+    expect(portalPath('/portals')).toBe(false)
+    expect(emailFromLink('?email=Owner%40Example.com')).toBe('owner@example.com')
+    expect(emailFromLink('?email=not-an-email')).toBe('')
+    renderWithProviders(<PortalSignIn initialEmail="owner@example.com" />)
+    expect(screen.getByLabelText('Email')).toHaveValue('owner@example.com')
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+    await waitFor(() => expect(sendSignInLink).toHaveBeenCalledWith('owner@example.com'))
+    expect(await screen.findByLabelText('Code')).toBeInTheDocument()
+  })
+
+  it('lets Diversified staff switch to the password sign in', () => {
+    renderWithProviders(<PortalSignIn />)
+    fireEvent.click(screen.getByRole('button', { name: 'Diversified staff sign in' }))
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+  })
+})
 
 describe('email sign in screens', () => {
   beforeEach(() => {
@@ -83,7 +106,7 @@ describe('password sign in', () => {
     sendSignInLink.mockResolvedValue(undefined)
     renderWithProviders(<SignInForm />)
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'andy@onediversified.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign in link instead' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign in code instead' }))
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
     expect(signInWithPassword).not.toHaveBeenCalled()
   })

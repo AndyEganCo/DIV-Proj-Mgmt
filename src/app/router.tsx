@@ -63,6 +63,8 @@ import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { SetupPage } from '@/features/schedule/setup/SetupPage'
 import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
+import { PurchaseOrdersTab } from '@/features/purchase-orders/PurchaseOrdersTab'
+import { ShipmentsTab } from '@/features/purchase-orders/ShipmentsTab'
 import { ShippingPage } from '@/features/shipping/ShippingPage'
 import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
 import { EmailSettingsPage } from '@/features/email-settings/EmailSettingsPage'
@@ -127,6 +129,9 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['submittals', { path: 'submittals/:submittalId', element: <SubmittalDetailPage /> }],
     ['equipment', { path: 'equipment', element: <EquipmentTab /> }],
     ['shipping', { path: 'shipping', element: <ProjectShippingPage /> }],
+    // The demo keeps its D365 shipping page; the beta's Shipping tab lists tracking on hand entered POs
+    ...(on('shipping') ? [] : ([['purchaseOrders', { path: 'shipping', element: <ShipmentsTab /> }]] as [FeatureKey, RouteObject][])),
+    ['purchaseOrders', { path: 'purchase-orders', element: <PurchaseOrdersTab /> }],
     ['projectSchedule', { path: 'schedule', element: <ProjectSchedulePage /> }],
     ['changeOrders', { path: 'change-orders', element: <ChangeOrdersTab /> }],
     ['changeOrders', { path: 'change-orders/:changeOrderId', element: <ChangeOrderPage /> }],

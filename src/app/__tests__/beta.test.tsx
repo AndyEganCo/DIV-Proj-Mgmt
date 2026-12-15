@@ -31,7 +31,7 @@ async function renderBeta(path: string) {
 describe('beta feature switches', () => {
   it('starts with only the issue tracker on, and every feature on in the demo', () => {
     const on = Object.keys(FEATURES).filter((k) => betaOn(k as keyof typeof FEATURES))
-    expect(on.sort()).toEqual(['admin', 'checklists', 'emailSettings', 'featureRequests', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'meeting', 'myWork', 'notifications', 'outsidePortal', 'profile', 'projectList', 'rfis', 'schedule', 'statusReports'])
+    expect(on.sort()).toEqual(['admin', 'checklists', 'emailSettings', 'featureRequests', 'issueExport', 'issueImport', 'issuePhotos', 'issues', 'meeting', 'myWork', 'notifications', 'outsidePortal', 'profile', 'projectList', 'purchaseOrders', 'rfis', 'schedule', 'statusReports'])
     expect(Object.keys(FEATURES).every((k) => featureOnIn('demo', k as keyof typeof FEATURES))).toBe(true)
   })
 
@@ -45,8 +45,8 @@ describe('beta feature switches', () => {
   })
 
   it('shows only switched on project tabs', () => {
-    const { primary, more } = splitProjectTabs('pm', 'submittals', betaOn)
-    expect(primary.map((t) => t.to)).toEqual(['', 'issues', 'meeting', 'rfis', 'status', 'checklists', 'client'])
+    const { primary, more } = splitProjectTabs('pm', 'submittals', betaOn, 'beta')
+    expect(primary.map((t) => t.to)).toEqual(['', 'issues', 'checklists', 'meeting', 'rfis', 'purchase-orders', 'shipping', 'status', 'client'])
     expect(more).toEqual([])
     expect(splitProjectTabs('pm', null, () => true).primary.length + splitProjectTabs('pm', null, () => true).more.length).toBe(PROJECT_TABS.length)
   })

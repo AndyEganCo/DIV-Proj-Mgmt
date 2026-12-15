@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, CircleUser, Download, KeyRound, Lightbulb, ListChecks, LogOut, Mail, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, CircleUser, Download, KeyRound, Lightbulb, ListChecks, LogOut, Mail, RotateCcw } from 'lucide-react'
 import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
@@ -26,7 +26,7 @@ import { promptInstall, useCanInstall } from '@/features/pwa/install'
 import { MobileTabBar } from '@/features/pwa/MobileTabBar'
 import { GlobalSearch } from '@/features/search/GlobalSearch'
 import { DemoTour } from '@/features/tour/DemoTour'
-import { useTheme } from '@/lib/theme'
+import { ThemeMenuItems } from '@/components/ThemeMenu'
 import { cn } from '@/lib/utils'
 import { useNewConversionCount } from '@/features/new-projects/hooks'
 import { featureOn, homePath } from './features'
@@ -82,7 +82,6 @@ export function AppLayout() {
   useSyncExternalStore(subscribeSession, getCurrentUserId)
   const user = getCurrentUser()
   const navigate = useNavigate()
-  const { resolved, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   // The demo's stand in for the 7 AM job. On the beta the server sends the digest
@@ -112,14 +111,6 @@ export function AppLayout() {
     <>
       {featureOn('notifications') && <NotificationBell />}
       {!isBeta() && <NewIssueButton compact className="max-md:hidden" />}
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Toggle dark mode"
-        onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-      >
-        {resolved === 'dark' ? <Sun /> : <Moon />}
-      </Button>
       {featureOn('featureRequests') && (
         // Phones have no room beside the bell: there it sits in the account menu
         <Button variant="ghost" size="icon" asChild className={cn('max-sm:hidden', featureRequestsOpen && 'bg-white/10 text-white')}>
@@ -176,6 +167,9 @@ export function AppLayout() {
               <LogOut /> Switch person
             </DropdownMenuItem>
           )}
+          <DropdownMenuSeparator />
+          <ThemeMenuItems />
+          <DropdownMenuSeparator />
           {cloudConfigured() && (
             <DropdownMenuItem onClick={() => setPasswordOpen(true)}>
               <KeyRound /> Change password
