@@ -120,18 +120,19 @@ function DetailsCard({ view, teamName, canEditAdminFields }: { view: ProfileView
     holidaySet: user.holidaySet,
     title: user.title,
     region: user.region,
+    location: user.location ?? '',
   })
   const { save } = useProfileActions(user.id)
   const dirty =
     form.name !== user.name ||
     form.phone !== (user.phone ?? '') ||
     form.holidaySet !== user.holidaySet ||
-    (canEditAdminFields && (form.title !== user.title || form.region !== user.region))
+    (canEditAdminFields && (form.title !== user.title || form.region !== user.region || form.location !== (user.location ?? '')))
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const patch: ProfilePatch = { name: form.name, phone: form.phone, holidaySet: form.holidaySet }
-    if (canEditAdminFields) Object.assign(patch, { title: form.title, region: form.region })
+    if (canEditAdminFields) Object.assign(patch, { title: form.title, region: form.region, location: form.location })
     save.mutate(patch)
   }
 
@@ -197,6 +198,16 @@ function DetailsCard({ view, teamName, canEditAdminFields }: { view: ProfileView
                 </NativeSelectOption>
               ))}
             </NativeSelect>
+          </Field>
+          <Field id="profile-location" label="Location" hint={canEditAdminFields ? 'As Teams shows it, for example US-TN-virtual.' : 'Set by an admin.'}>
+            <Input
+              id="profile-location"
+              value={form.location}
+              disabled={!canEditAdminFields}
+              maxLength={80}
+              placeholder={canEditAdminFields ? 'US-TN-virtual' : 'No location yet'}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+            />
           </Field>
           <Field id="profile-holidays" label="Holiday calendar" hint="Company holidays that show on your schedule row.">
             <NativeSelect
