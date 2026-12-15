@@ -8,9 +8,8 @@ import { makeXlsx } from '@/test/makeXlsx'
 import type { ProjectSummary } from '@/data/api'
 import { filterProjects, ProjectListPage, sortProjects } from '../ProjectListPage'
 
-async function renderList(userId: string, { keepScope = false } = {}) {
+async function renderList(userId: string) {
   resetDemo()
-  if (!keepScope) localStorage.removeItem('div.projects.scope')
   await signInAs(userId)
   const router = createMemoryRouter([{ path: '/projects', element: <ProjectListPage /> }, { path: '*', element: null }], { initialEntries: ['/projects'] })
   render(
@@ -59,7 +58,7 @@ describe('projects list', () => {
 describe('my projects and all projects', () => {
   const mineFor = (userId: string) => new Set(read().projectMembers.filter((m) => m.userId === userId).map((m) => m.projectId))
 
-  it('opens on my projects, switches to all and remembers it', async () => {
+  it('always opens on my projects and switches to all', async () => {
     const user = userEvent.setup()
     await renderList('u-marcus-bell')
     const mine = mineFor('u-marcus-bell')
@@ -70,7 +69,6 @@ describe('my projects and all projects', () => {
     expect(screen.queryByRole('link', { name: other.name })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'All projects' }))
     expect(await screen.findByRole('link', { name: other.name })).toBeInTheDocument()
-    expect(localStorage.getItem('div.projects.scope')).toBe('"all"')
   })
 
   it('finds other projects when searching my projects', async () => {

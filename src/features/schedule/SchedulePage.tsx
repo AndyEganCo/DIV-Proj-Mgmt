@@ -34,6 +34,7 @@ import { BoardMenu } from './BoardMenu'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
+import { glide } from './glide'
 import { dayOffset, DAY_PX, leadDays, leftAlignedScroll, nearestScale, ROW_SIZES, scaleDayPx, viewWidthOf, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleHeader } from './ScheduleTabs'
@@ -353,7 +354,11 @@ export function SchedulePage() {
     (date: ISODate, behavior: ScrollBehavior = 'smooth') => {
       const el = scrollerRef.current
       if (!el || !board) return
-      el.scrollTo?.({ left: leftAlignedScroll(dayOffset(board.start, date), dayPx, viewWidthOf(el)), behavior })
+      const left = leftAlignedScroll(dayOffset(board.start, date), dayPx, viewWidthOf(el))
+      // Glide by hand: the header and body keep each other in step on every scroll
+      // event, which stops the browser's own smooth scrolling after a pixel or two
+      if (behavior === 'smooth') glide(el, left)
+      else el.scrollLeft = left
     },
     [board, dayPx],
   )

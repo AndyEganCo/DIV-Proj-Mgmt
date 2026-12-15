@@ -33,6 +33,9 @@ export const FEATURES = {
   // Project Purchase orders and Shipping tabs on real data (public.purchase_orders, po_lines, shipments).
   // POs are entered by hand until D365 is connected; the team adds tracking numbers to them.
   purchaseOrders: { label: 'Project purchase orders and shipment tracking', beta: true },
+  // Vendor emails staff forward to projects@divprojmgmt.com (public.project_emails, Edge Function
+  // inbound-email). Shows on the Shipping tab; emails with no known project go to Admin > Email inbox.
+  emailIntake: { label: 'Forwarded vendor emails', beta: true },
   // Server triggers add them (public.notifications); a morning digest email lists the unread ones
   notifications: { label: 'Notifications', beta: true },
   outbox: { label: 'Email and Teams outbox', beta: false, microsoft: true },
