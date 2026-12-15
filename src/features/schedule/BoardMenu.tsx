@@ -99,7 +99,7 @@ export function BoardMenu({
   manager: boolean
   canEdit: (userId: string) => boolean
   edits: ReturnType<typeof useBoardEdits>
-  /** The booking open in the side sheet, for copy and duplicate shortcuts */
+  /** The booking open on screen, for copy and duplicate shortcuts */
   openId: string | null
   onOpen: (id: string) => void
   onNew: (userId: string, day: ISODate) => void

@@ -26,7 +26,8 @@ describe('moving a booking to another person', () => {
 
   const jordanTask = () => ({ ...read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.end < todayISO())! })
 
-  it('drags a bar onto another person with a preview, then undoes it', async () => {
+  // Heavy render, 3 to 4s on CI runners: allow more than the 5s default
+  it('drags a bar onto another person with a preview, then undoes it', { timeout: 15_000 }, async () => {
     await renderApp('/schedule', 'u-dana-whitfield')
     await screen.findByRole('region', { name: TIMELINE })
     const task = jordanTask()

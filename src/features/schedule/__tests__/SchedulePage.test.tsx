@@ -356,7 +356,8 @@ describe('zoom anchor', () => {
     expect(parseFloat(cell().style.width)).toBe(width)
   })
 
-  it('zooms in far past the old cap and spells out the day', async () => {
+  // Heavy render, 2 to 4s on CI runners: allow more than the 5s default
+  it('zooms in far past the old cap and spells out the day', { timeout: 15_000 }, async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
     await screen.findByRole('region', { name: TIMELINE })
@@ -575,7 +576,7 @@ describe('editing on the timeline', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('edits and removes a task from the side sheet', async () => {
+  it('edits and removes a task from the open task', async () => {
     const { user, row } = await openFor('Jordan Pike')
     const target = pastTask()
     await user.click(barFor(row, target))

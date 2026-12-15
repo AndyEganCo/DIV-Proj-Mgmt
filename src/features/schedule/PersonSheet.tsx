@@ -14,7 +14,7 @@ const span = (start: ISODate, end: ISODate) => (start === end ? formatDate(start
 
 /**
  * A person on the team schedule: who they are, how booked they are for the time frame in view,
- * what they are on now and next, and their time off. Opens beside the schedule so it stays in view.
+ * what they are on now and next, and their time off. Opens as a centered modal, full screen on phones.
  */
 export function PersonSheet({
   person,
