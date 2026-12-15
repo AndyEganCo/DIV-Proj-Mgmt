@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   addChecklistLine,
+  deleteChecklist,
   applyChecklistTemplate,
   listChecklistAssignees,
   markSectionDone,
@@ -77,3 +78,5 @@ export const useRemoveLine = (checklistId: Id) => useMutation({ mutationFn: (ite
 
 export const useMarkSectionDone = (checklistId: Id) =>
   useMutation({ mutationFn: (sectionId: Id) => markSectionDone(checklistId, sectionId), onError: fail })
+
+export const useDeleteChecklist = () => useMutation({ mutationFn: deleteChecklist, onError: fail })

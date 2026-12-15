@@ -832,6 +832,8 @@ export interface ChecklistItem {
   custom?: boolean
   updatedAt: ISODateTime | null
   updatedById: Id | null
+  /** Revision the server counts up on each change (beta). Lets two people work one checklist at once. */
+  rev?: number
 }
 
 export interface ChecklistSignoff {
@@ -853,6 +855,8 @@ export interface Checklist {
   scope: string
   items: ChecklistItem[]
   signoffs: ChecklistSignoff[]
+  /** Tasks added on site that were removed since the last save (beta). The server clears it. */
+  removedItemIds?: Id[]
   createdAt: ISODateTime
   createdById: Id
   updatedAt: ISODateTime
@@ -937,6 +941,14 @@ export type KeyRole = 'leadership' | 'techOps' | 'accountExec' | 'pm' | 'coordin
 export type MilestoneState = 'Complete' | 'In progress' | 'Behind' | 'Not started'
 export type PaymentStatus = 'Paid' | 'Invoiced' | 'Partly paid' | 'Not invoiced'
 
+/** A key date row the PM types on the report */
+export interface ReportMilestone {
+  name: string
+  start: ISODate
+  target: ISODate
+  percentComplete: number
+}
+
 /** The generated sections of a status report, frozen when it is published. */
 export interface StatusReportSnapshot {
   asOf: ISODate
@@ -977,6 +989,16 @@ export interface StatusReport {
   narrative: StatusNarrative
   /** Set on publish. A draft always shows live project data. */
   snapshot: StatusReportSnapshot | null
+  /**
+   * Client phase (0 to 4) the PM picked for the journey strip. Missing: from the project stage.
+   * The beta has no D365 stage yet, so the PM sets it here.
+   */
+  phaseIndex?: number
+  /**
+   * Key dates the PM keeps on the report itself, for a project with no project schedule (the
+   * beta). Each new report carries them over. Missing or empty: the project schedule.
+   */
+  schedule?: ReportMilestone[]
   createdById: Id
   createdAt: ISODateTime
   updatedAt: ISODateTime

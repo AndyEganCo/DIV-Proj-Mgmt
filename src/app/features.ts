@@ -49,7 +49,10 @@ export const FEATURES = {
   demoTools: { label: 'Demo sign in and reset', beta: false },
   // Project tabs
   punch: { label: 'Punch list', beta: false },
-  checklists: { label: 'Checklists', beta: false },
+  // Install and commissioning checklists (public.checklists). The server merges tasks and checks sign offs.
+  checklists: { label: 'Checklists', beta: true },
+  // Task photos need their own Storage bucket first; the demo keeps them in the browser
+  checklistPhotos: { label: 'Checklist task photos', beta: false },
   siteLogs: { label: 'Daily logs', beta: false },
   projectSchedule: { label: 'Project schedule', beta: false },
   drawings: { label: 'Drawings', beta: false },
@@ -65,7 +68,8 @@ export const FEATURES = {
   equipment: { label: 'Equipment (D365 IR)', beta: false, microsoft: true },
   changeOrders: { label: 'Change orders', beta: false },
   budget: { label: 'Budget', beta: false, microsoft: true },
-  statusReports: { label: 'Status report', beta: false },
+  // Weekly report on real data (public.status_reports). Financials stay off until D365 is reached.
+  statusReports: { label: 'Status report', beta: true },
   risks: { label: 'Risks', beta: false },
   labels: { label: 'QR labels', beta: false },
   closeout: { label: 'Closeout', beta: false },

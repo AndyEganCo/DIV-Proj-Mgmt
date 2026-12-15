@@ -42,10 +42,12 @@ import {
   type ChecklistDetail,
 } from '@/data/api'
 import type { ChecklistItem, ChecklistResult, ChecklistSignoffRole } from '@/data/types'
+import { featureOn } from '@/app/features'
 import { dpcFolderUrl } from '@/lib/dpcFolders'
 import { cn } from '@/lib/utils'
 import { PhotoInput } from '../issue-photos/PhotoInput'
-import { useAddLine, useAssignees, useChecklist, useLogIssue, useMarkSectionDone, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
+import { ViewOnlyNote } from '../issues/ViewOnlyNote'
+import { useAddLine, useAssignees, useChecklist, useDeleteChecklist, useLogIssue, useMarkSectionDone, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
 import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
 
 const RESULTS: { value: ChecklistResult; icon: typeof Check; on: string }[] = [
@@ -143,6 +145,7 @@ export function ChecklistPage() {
   const Icon = CATEGORY_ICON[c.category]
   const place = [data.location?.room, c.scope].filter(Boolean).join(', ')
   const allChecked = progress.total > 0 && progress.open === 0
+  const readOnly = !data.canEdit
 
   function reveal(item: ChecklistItem, scroll: 'nearest' | 'center' | false) {
     if (!visible(item)) setView('all')
@@ -151,7 +154,7 @@ export function ChecklistPage() {
   }
 
   function setResult(item: ChecklistItem, result: ChecklistResult | null, advance: 'nearest' | false | 'none' = false) {
-    if (item.result === result) return
+    if (readOnly || item.result === result) return
     update.mutate({ itemId: item.id, patch: { result } })
     if (result === 'fail') {
       setExpandedId(item.id)
@@ -246,7 +249,7 @@ export function ChecklistPage() {
         <ChecklistStatusBadge status={data.status} className="shrink-0" />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {data.template && (
+        {data.template && featureOn('documents') && (
           <>
             <a
               href={dpcFolderUrl(data.project.sharePointUrl, data.template.dpcFolder)}
@@ -275,6 +278,8 @@ export function ChecklistPage() {
           </ul>
         </details>
       </div>
+
+      {readOnly && <ViewOnlyNote />}
 
       {/* Sticky so the bar and the jump button stay under the thumb while scrolling */}
       <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 sm:mx-0 sm:rounded-xl sm:border sm:px-3">
@@ -371,7 +376,7 @@ export function ChecklistPage() {
                   </span>
                 )}
               </button>
-              {!done && sp.open > 1 && (
+              {!readOnly && !done && sp.open > 1 && (
                 <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => markRest(s)} disabled={markSection.isPending} aria-label={`Mark rest of ${s.title} done`}>
                   <ListChecks /> <span className="hidden sm:inline">Mark rest done</span>
                 </Button>
@@ -390,13 +395,14 @@ export function ChecklistPage() {
                       number={number(item)}
                       data={data}
                       assignees={assignees}
+                      readOnly={readOnly}
                       expanded={expandedId === item.id}
                       onExpand={(open) => setExpandedId(open ? item.id : null)}
                       onResult={(r, advance) => setResult(item, r, advance)}
                     />
                   ))}
                 </ol>
-                {view === 'all' && <AddTask checklistId={c.id} sectionId={s.id} />}
+                {view === 'all' && !readOnly && <AddTask checklistId={c.id} sectionId={s.id} />}
               </div>
             )}
           </Card>
@@ -404,6 +410,7 @@ export function ChecklistPage() {
       })}
 
       <Signoffs data={data} />
+      {data.canDelete && <DeleteChecklist id={c.id} name={c.name} projectId={projectId} />}
     </div>
   )
 }
@@ -446,7 +453,19 @@ function AddTask({ checklistId, sectionId }: { checklistId: string; sectionId: s
   )
 }
 
-function AssigneeSelect({ item, number, assignees, onChange }: { item: ChecklistItem; number: number; assignees: AssigneeOption[]; onChange: (a: AssigneeOption | null) => void }) {
+function AssigneeSelect({
+  item,
+  number,
+  assignees,
+  disabled,
+  onChange,
+}: {
+  item: ChecklistItem
+  number: number
+  assignees: AssigneeOption[]
+  disabled?: boolean
+  onChange: (a: AssigneeOption | null) => void
+}) {
   const team = assignees.filter((a) => a.userId)
   const outside = assignees.filter((a) => !a.userId)
   const current = item.assignee?.name ?? ''
@@ -457,6 +476,7 @@ function AssigneeSelect({ item, number, assignees, onChange }: { item: Checklist
       size="sm"
       aria-label={`Assigned to, task ${number}`}
       value={current}
+      disabled={disabled}
       onChange={(e) => onChange(assignees.find((a) => a.name === e.target.value) ?? null)}
       className="h-9 max-w-52 text-xs sm:h-8"
     >
@@ -469,7 +489,7 @@ function AssigneeSelect({ item, number, assignees, onChange }: { item: Checklist
           </SearchSelectOption>
         ))}
       </SearchSelectGroup>
-      <SearchSelectGroup label="Client and partners">
+      <SearchSelectGroup label={outside.some((a) => a.detail === 'Partner') ? 'Client and partners' : 'Client'}>
         {outside.map((a) => (
           <SearchSelectOption key={a.name} value={a.name}>
             {a.name}
@@ -499,6 +519,7 @@ function LineRow({
   number,
   data,
   assignees,
+  readOnly = false,
   expanded,
   onExpand,
   onResult,
@@ -507,6 +528,7 @@ function LineRow({
   number: number
   data: ChecklistDetail
   assignees: AssigneeOption[]
+  readOnly?: boolean
   expanded: boolean
   onExpand: (open: boolean) => void
   onResult: (r: ChecklistResult | null, advance?: 'nearest' | false | 'none') => void
@@ -547,6 +569,7 @@ function LineRow({
           role="checkbox"
           data-toggle={item.id}
           aria-checked={item.result ? ARIA_CHECKED[item.result] : 'false'}
+          aria-readonly={readOnly || undefined}
           aria-label={`Task ${number}: ${item.text}`}
           title={item.result ? RESULT_LABEL[item.result] : 'Mark done'}
           onClick={() => onResult(item.result ? null : 'pass', false)}
@@ -600,7 +623,8 @@ function LineRow({
                 <CircleAlert className="size-3" aria-hidden /> {issue.number}
               </Link>
             ) : (
-              !expanded && (
+              !expanded &&
+              !readOnly && (
                 <Button
                   variant="outline"
                   size="xs"
@@ -636,6 +660,7 @@ function LineRow({
                     key={r.value}
                     type="button"
                     aria-pressed={on}
+                    disabled={readOnly}
                     onClick={() => onResult(on ? null : r.value, 'none')}
                     className={cn(
                       'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors sm:h-8',
@@ -652,9 +677,10 @@ function LineRow({
               item={item}
               number={number}
               assignees={assignees}
+              disabled={readOnly}
               onChange={(a) => update.mutate({ itemId: item.id, patch: { assignee: a ? { userId: a.userId, name: a.name } : null } })}
             />
-            {item.custom && !item.issueId && (
+            {item.custom && !item.issueId && !readOnly && (
               <Button variant="ghost" size="sm" aria-label={`Remove task ${number}`} className="text-muted-foreground" onClick={() => remove.mutate(item.id)}>
                 <Trash2 /> Remove
               </Button>
@@ -665,12 +691,13 @@ function LineRow({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={saveNote}
+            readOnly={readOnly}
             placeholder={item.result === 'fail' ? 'What is wrong and where. This goes on the punch list item.' : 'Versions, readings, serials or anything worth keeping'}
             rows={2}
             className="min-h-14 bg-background text-base md:text-sm"
           />
           <div className="flex flex-wrap items-center gap-3">
-            {item.photo ? (
+            {!featureOn('checklistPhotos') ? null : item.photo ? (
               <>
                 <a href={item.photo.url} target="_blank" rel="noreferrer" className="block shrink-0">
                   <img src={item.photo.url} alt={item.photo.name} className="size-14 rounded-lg object-cover ring-1 ring-border" />
@@ -680,10 +707,10 @@ function LineRow({
                   <Trash2 /> Remove
                 </Button>
               </>
-            ) : (
+            ) : readOnly ? null : (
               <PhotoInput size="sm" onPhotos={(photos) => update.mutate({ itemId: item.id, patch: { photo: { name: photos[0].name, url: photos[0].url } } })} />
             )}
-            {item.result === 'fail' && !issue && (
+            {item.result === 'fail' && !issue && !readOnly && (
               <Button
                 variant="outline"
                 className="h-10 border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red"
@@ -744,17 +771,56 @@ function Signoffs({ data }: { data: ChecklistDetail }) {
                     <div className="text-xs text-muted-foreground">{when(s.at)}</div>
                   </div>
                 </div>
-              ) : rule.ok ? (
+              ) : rule.ok && data.canEdit ? (
                 <Button className="h-11 w-full" onClick={() => sign.mutate(role, { onSuccess: () => toast.success(`Signed as ${SIGNOFF_LABEL[role].toLowerCase()}`) })} disabled={sign.isPending}>
                   <PenLine /> Sign as {SIGNOFF_LABEL[role].toLowerCase()}
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">{rule.reason}</p>
+                <p className="text-sm text-muted-foreground">{rule.ok ? 'Not signed yet' : rule.reason}</p>
               )}
             </li>
           )
         })}
       </ol>
     </Card>
+  )
+}
+
+/** For a checklist started by mistake: its starter before any task has a result, or an admin. */
+function DeleteChecklist({ id, name, projectId }: { id: string; name: string; projectId: string }) {
+  const remove = useDeleteChecklist()
+  const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming)
+    return (
+      <div className="flex justify-end">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfirming(true)}>
+          <Trash2 /> Delete checklist
+        </Button>
+      </div>
+    )
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-end gap-2 rounded-lg border px-3 py-2 text-sm">
+      <span className="mr-auto">Delete the {name} checklist? Its history stays.</span>
+      <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+        Keep it
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className="border-div-red/40 text-div-red hover:bg-div-red/10 hover:text-div-red"
+        disabled={remove.isPending}
+        onClick={() =>
+          remove.mutate(id, {
+            onSuccess: () => {
+              toast.success(`${name} checklist deleted`)
+              navigate(`/projects/${projectId}/checklists`)
+            },
+          })
+        }
+      >
+        <Trash2 /> Delete
+      </Button>
+    </div>
   )
 }

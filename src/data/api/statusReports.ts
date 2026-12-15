@@ -1,4 +1,5 @@
 import { daysPast, now, shiftISO, todayISO } from '@/lib/dates'
+import { isBeta } from '@/lib/edition'
 import { latency, newId, read, write } from '../store'
 import type {
   BillingContractStatus,
@@ -11,6 +12,7 @@ import type {
   PaymentStatus,
   Project,
   ProjectStage,
+  ReportMilestone,
   StatusHealth,
   StatusNarrative,
   StatusReport,
@@ -24,7 +26,8 @@ import { orderRisk, submittalNumber } from './submittals'
 import { partyName } from './workflow'
 import { weekStartOf } from './scheduling'
 import { siteActivityFor, siteLogSuggestions } from './siteLogs'
-import { getCurrentUserId, requireCurrentUser } from './session'
+import { getCurrentUser, getCurrentUserId, requireCurrentUser } from './session'
+import { canEditProjectIn } from './projects'
 
 /**
  * Project status reports. Replaces the weekly PDF PMs build by hand: the PM
@@ -195,19 +198,68 @@ function actionItems(db: DemoDatabase, projectId: Id, today: string): StatusRepo
   return [...issues, ...rfis].sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.number.localeCompare(b.number))
 }
 
-/** Everything on the report that comes from project data, as of a day. */
-export function buildStatusSnapshot(db: DemoDatabase, projectId: Id, today: string = todayISO()): StatusReportSnapshot | null {
+/** Keeps a phase pick in range: whole number 0 to 4, or undefined */
+const phaseOrNull = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < CLIENT_PHASES.length ? n : undefined)
+
+/** The report's own key dates as schedule rows, in the order the PM typed them */
+export function reportMilestones(rows: ReportMilestone[], projectId: Id): Milestone[] {
+  return rows.map((r, i) => ({ id: `rm-${i}`, projectId, name: r.name, start: r.start, target: r.target, percentComplete: r.percentComplete, sortOrder: i }))
+}
+
+/** The standard Div milestones, the same rows the demo's project schedule uses */
+export const KEY_DATE_NAMES = [
+  'Design completed and approved',
+  'Equipment procurement and delivery',
+  'On site installation',
+  'On site commissioning',
+  'Client training and turnover',
+  'Punch list',
+] as const
+
+/**
+ * A starting set of key dates: the standard milestones one after another from `from` to
+ * `to` (est. completion), in equal parts. The PM moves them from there.
+ */
+export function standardKeyDates(from: string, to: string): ReportMilestone[] {
+  const end = to > from ? to : shiftISO(from, 7 * KEY_DATE_NAMES.length)
+  const days = Math.max(KEY_DATE_NAMES.length, daysPast(from, end))
+  const step = days / KEY_DATE_NAMES.length
+  return KEY_DATE_NAMES.map((name, i) => {
+    const start = shiftISO(from, Math.round(step * i))
+    const last = i === KEY_DATE_NAMES.length - 1
+    const target = last ? end : shiftISO(from, Math.max(Math.round(step * (i + 1)) - 1, Math.round(step * i)))
+    return { name, start, target, percentComplete: 0 }
+  })
+}
+
+/** Whether a project has its own project schedule (the demo). The beta keeps key dates on the report. */
+export const hasProjectSchedule = (db: DemoDatabase, projectId: Id) => db.milestones.some((m) => m.projectId === projectId)
+
+/**
+ * Everything on the report that comes from project data, as of a day. A report may bring its
+ * own phase pick and key dates (see StatusReport.phaseIndex and .schedule).
+ */
+export function buildStatusSnapshot(
+  db: DemoDatabase,
+  projectId: Id,
+  today: string = todayISO(),
+  report?: Pick<StatusReport, 'phaseIndex' | 'schedule'> | null,
+): StatusReportSnapshot | null {
   const project = db.projects.find((p) => p.id === projectId)
   if (!project) return null
   const client = db.organizations.find((o) => o.id === project.clientOrgId)
-  const milestones = db.milestones.filter((m) => m.projectId === projectId).sort((a, b) => a.sortOrder - b.sortOrder)
-  const phaseIndex = STAGE_PHASE[project.stage]
+  const own = report?.schedule?.filter((r) => r.name.trim())
+  const milestones = own?.length
+    ? reportMilestones(own, projectId)
+    : db.milestones.filter((m) => m.projectId === projectId).sort((a, b) => a.sortOrder - b.sortOrder)
+  const phaseIndex = phaseOrNull(report?.phaseIndex) ?? STAGE_PHASE[project.stage] ?? 1
   return {
     asOf: today,
     project: { name: project.name, number: project.number, code: project.code, client: client?.name ?? '', siteAddress: project.siteAddress },
     team: keyTeam(db, project),
     phaseIndex,
-    phaseEstCompletion: phaseEstCompletion(milestones, phaseIndex),
+    // Typed key dates do not map to phases, so the phase date only comes from a project schedule
+    phaseEstCompletion: own?.length ? null : phaseEstCompletion(milestones, phaseIndex),
     milestones: milestones.map((m) => ({
       name: m.name,
       start: m.start,
@@ -379,6 +431,10 @@ export interface StatusReportView {
   report: StatusReport
   /** The frozen snapshot of a published report, or live data for a draft */
   snapshot: StatusReportSnapshot
+  /** The project has a project schedule. Without one the PM keeps key dates on the report. */
+  projectSchedule: boolean
+  /** The signed in person may change this project's reports (the team and leads) */
+  canEdit: boolean
   createdByName: string
   publishedByName: string | null
 }
@@ -388,9 +444,14 @@ export async function getStatusReport(reportId: Id): Promise<StatusReportView | 
   const db = read()
   const report = db.statusReports.find((r) => r.id === reportId)
   if (!report) return null
-  const snapshot = report.snapshot ?? buildStatusSnapshot(db, report.projectId)
+  const snapshot = report.snapshot ?? buildStatusSnapshot(db, report.projectId, todayISO(), report)
   if (!snapshot) return null
-  return { report, snapshot, createdByName: nameOf(db, report.createdById) ?? 'Someone', publishedByName: nameOf(db, report.publishedById) }
+  return {
+    report,
+    snapshot,
+    projectSchedule: hasProjectSchedule(db, report.projectId),
+    canEdit: canEditProjectIn(db, getCurrentUser(), report.projectId),
+    createdByName: nameOf(db, report.createdById) ?? 'Someone', publishedByName: nameOf(db, report.publishedById) }
 }
 
 // ---------- Writes ----------
@@ -412,6 +473,7 @@ export async function createStatusReportDraft(projectId: Id): Promise<StatusRepo
     if (existing) return existing
     const project = db.projects.find((p) => p.id === projectId)
     if (!project) throw new Error('Project not found')
+    if (!canEditProjectIn(db, me, projectId)) throw new Error(VIEW_ONLY_ERROR)
     const last = db.statusReports.filter((r) => r.projectId === projectId && r.status === 'published').sort(byWeekDesc)[0]
     const today = todayISO()
     const suggested = suggestNarrative(db, projectId, today, last ? Math.max(7, daysPast(last.weekOf, today)) : 7)
@@ -431,6 +493,9 @@ export async function createStatusReportDraft(projectId: Id): Promise<StatusRepo
         needFromClient: last?.narrative.needFromClient.length ? [...last.narrative.needFromClient] : suggested.needFromClient,
       },
       snapshot: null,
+      ...(last?.phaseIndex !== undefined ? { phaseIndex: last.phaseIndex } : {}),
+      // Key dates typed on the last report carry over, so the PM only moves what changed
+      ...(last?.schedule?.length || !hasProjectSchedule(db, projectId) ? { schedule: (last?.schedule ?? []).map((m) => ({ ...m })) } : {}),
       createdById: me.id,
       createdAt: at,
       updatedAt: at,
@@ -443,18 +508,44 @@ export async function createStatusReportDraft(projectId: Id): Promise<StatusRepo
   })
 }
 
-export type StatusReportPatch = Partial<Pick<StatusReport, 'weekOf' | 'estCompletion'>> & { health?: Partial<StatusHealth>; narrative?: Partial<StatusNarrative> }
+export type StatusReportPatch = Partial<Pick<StatusReport, 'weekOf' | 'estCompletion' | 'phaseIndex' | 'schedule'>> & {
+  health?: Partial<StatusHealth>
+  narrative?: Partial<StatusNarrative>
+}
+
+const VIEW_ONLY_ERROR = 'Only the project team and leads change status reports.'
+
+/** Problems with typed key dates, or null when they are fine */
+export function scheduleProblem(rows: ReportMilestone[]): string | null {
+  for (const r of rows) {
+    if (!r.name.trim()) continue
+    if (!r.start || !r.target) return `Give ${r.name.trim()} a start and target date.`
+    if (r.target < r.start) return `${r.name.trim()} ends before it starts.`
+  }
+  return null
+}
+
+const cleanSchedule = (rows: ReportMilestone[]): ReportMilestone[] =>
+  rows.map((r) => ({
+    name: r.name.slice(0, 120),
+    start: r.start,
+    target: r.target,
+    percentComplete: Math.max(0, Math.min(100, Math.round(Number(r.percentComplete) || 0))),
+  }))
 
 const cleanList = (items: string[]) => items.map((s) => s.trim()).filter(Boolean)
 
 export async function updateStatusReportDraft(reportId: Id, patch: StatusReportPatch): Promise<StatusReport> {
   await latency()
-  requireCurrentUser()
+  const me = requireCurrentUser()
   return write((db) => {
     const report = db.statusReports.find((r) => r.id === reportId)
     if (!report) throw new Error('Report not found')
     if (report.status !== 'draft') throw new Error('A published report cannot be changed. Start a new one.')
+    if (!canEditProjectIn(db, me, report.projectId)) throw new Error(VIEW_ONLY_ERROR)
     if (patch.weekOf) report.weekOf = reportWeekOf(patch.weekOf)
+    if (patch.phaseIndex !== undefined) report.phaseIndex = phaseOrNull(patch.phaseIndex)
+    if (patch.schedule) report.schedule = cleanSchedule(patch.schedule)
     if (patch.health) report.health = { ...report.health, ...patch.health }
     if (patch.estCompletion) report.estCompletion = patch.estCompletion
     if (patch.narrative) {
@@ -473,8 +564,10 @@ export async function updateStatusReportDraft(reportId: Id, patch: StatusReportP
 }
 
 /** What has to be filled in before a report can go out */
-export function publishProblems(report: Pick<StatusReport, 'narrative'>): string[] {
+export function publishProblems(report: Pick<StatusReport, 'narrative'> & Partial<Pick<StatusReport, 'schedule'>>): string[] {
   const problems: string[] = []
+  const schedule = report.schedule ? scheduleProblem(report.schedule) : null
+  if (schedule) problems.push(schedule)
   if (!report.narrative.summary.trim()) problems.push('Write a status summary.')
   if (!cleanList(report.narrative.completed).length) problems.push('List at least one thing completed this period.')
   if (!cleanList(report.narrative.lookingAhead).length) problems.push('List what is coming up in the next two weeks.')
@@ -492,9 +585,11 @@ export async function publishStatusReport(reportId: Id): Promise<StatusReport> {
     const report = db.statusReports.find((r) => r.id === reportId)
     if (!report) throw new Error('Report not found')
     if (report.status !== 'draft') throw new Error('This report is already published.')
+    if (!canEditProjectIn(db, me, report.projectId)) throw new Error(VIEW_ONLY_ERROR)
     const problems = publishProblems(report)
     if (problems.length) throw new Error(problems[0])
-    const snapshot = buildStatusSnapshot(db, report.projectId)!
+    if (report.schedule) report.schedule = cleanSchedule(report.schedule.filter((r) => r.name.trim()))
+    const snapshot = buildStatusSnapshot(db, report.projectId, todayISO(), report)!
     const at = now().toISOString()
     report.narrative = {
       ...report.narrative,
@@ -511,6 +606,8 @@ export async function publishStatusReport(reportId: Id): Promise<StatusReport> {
     report.updatedAt = at
     audit(db, report, me.id, 'published')
 
+    // On the beta the server tells the team (public.notifications) and nothing is emailed
+    if (isBeta()) return report
     const project = db.projects.find((p) => p.id === report.projectId)!
     const client = db.organizations.find((o) => o.id === project.clientOrgId)
     const ownerRep = db.contacts.find((c) => c.company === client?.name)
@@ -536,6 +633,7 @@ export async function deleteStatusReportDraft(reportId: Id): Promise<void> {
   write((db) => {
     const report = db.statusReports.find((r) => r.id === reportId)
     if (!report || report.status !== 'draft') return
+    if (!canEditProjectIn(db, getCurrentUser(), report.projectId)) throw new Error(VIEW_ONLY_ERROR)
     db.statusReports = db.statusReports.filter((r) => r.id !== reportId)
     if (me) audit(db, report, me, 'deleted')
   })

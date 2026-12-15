@@ -1,4 +1,6 @@
-import type { DemoDatabase } from '../types'
+import { featureOn, type FeatureKey } from '@/app/features'
+import type { Checklist, DemoDatabase } from '../types'
+import { rebaseChecklist } from './checklistMerge'
 
 /**
  * Which parts of the app's database live in Supabase, and how a record maps to a row.
@@ -27,6 +29,14 @@ export interface CloudTable {
   updateOnly?: boolean
   /** The record as sent in `data`, when it differs from the store's record */
   toData?: (record: unknown) => Rec
+  /** Loaded and saved only while this feature is on, so a switched off feature needs no table yet */
+  feature?: FeatureKey
+  /**
+   * The record came back from a save while it was changed again here. Returns the record to keep:
+   * the server's copy with the newer local changes on top, which the next save then sends.
+   * Without it the local record is kept as it is and sent again.
+   */
+  rebase?: (local: unknown, server: unknown, sent: unknown) => unknown
 }
 
 type Rec = Record<string, unknown>
@@ -69,11 +79,30 @@ export const CLOUD_TABLES: CloudTable[] = [
       return data
     },
   },
+  // Install and commissioning checklists. The server merges tasks one by one (private.checklist_guard).
+  {
+    key: 'checklists',
+    table: 'checklists',
+    id: (r) => str(r, 'id'),
+    projectId: (r) => str(r, 'projectId'),
+    feature: 'checklists',
+    rebase: (local, server, sent) => rebaseChecklist(local as Checklist, server as Checklist, sent as Checklist),
+  },
   // RFIs. The server gives out the number (seq) and the author; thread entries take their project,
-  // time and logger from the server and are never changed.
-  { key: 'rfis', table: 'rfis', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
-  { key: 'workflowMessages', table: 'workflow_messages', id: (r) => str(r, 'id'), insertOnly: true },
-  { key: 'activity', table: 'activity', id: (r) => str(r, 'id'), appendOnly: true },
+  // time and logger from the server and are never changed. Both go before activity.
+  { key: 'rfis', table: 'rfis', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'rfis' },
+  { key: 'workflowMessages', table: 'workflow_messages', id: (r) => str(r, 'id'), insertOnly: true, feature: 'rfis' },
+  // Issue history takes its project from the issue on the server. Status report history sends
+  // its project (the server keeps it on insert when there is no issue); the rest send none.
+  {
+    key: 'activity',
+    table: 'activity',
+    id: (r) => str(r, 'id'),
+    appendOnly: true,
+    projectId: (r) => ((r as Rec).entity === 'statusReport' ? str(r, 'projectId') || null : null),
+  },
+  // Weekly status reports. The server stamps the author and the publish, and freezes a published report.
+  { key: 'statusReports', table: 'status_reports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   { key: 'imports', table: 'imports', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId') },
   // Team schedule. The server sets the person, project and requester columns from the record.
   { key: 'teams', table: 'teams', id: (r) => str(r, 'id') },
@@ -83,6 +112,9 @@ export const CLOUD_TABLES: CloudTable[] = [
   { key: 'moveRequests', table: 'move_requests', id: (r) => str(r, 'id') },
   { key: 'assignmentRequests', table: 'assignment_requests', id: (r) => str(r, 'id') },
 ]
+
+/** Whether a table is in use in this build (its feature, if any, is on). */
+export const cloudTableOn = (t: CloudTable) => !t.feature || featureOn(t.feature)
 
 export interface CloudRow {
   id: string
@@ -120,7 +152,7 @@ export interface TableChanges {
 export function diff(db: DemoDatabase, snap: Snapshot): TableChanges[] {
   const out: TableChanges[] = []
   for (const t of CLOUD_TABLES) {
-    if (t.readOnly) continue
+    if (t.readOnly || !cloudTableOn(t)) continue
     const before = snap.get(t.key) ?? new Map<string, string>()
     const seen = new Set<string>()
     const upserts: CloudRow[] = []

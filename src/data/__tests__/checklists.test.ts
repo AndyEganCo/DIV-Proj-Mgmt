@@ -1,6 +1,8 @@
 import {
   addChecklistLine,
   applyChecklistTemplate,
+  canDeleteChecklist,
+  deleteChecklist,
   canSignOff,
   checklistProgress,
   checklistStatus,
@@ -360,5 +362,39 @@ describe('markSectionDone', () => {
     expect(after.items.filter((i) => i.sectionId !== sectionId).map((i) => i.result)).toEqual(others)
     expect(read().activity.length).toBe(activity + open)
     expect(await markSectionDone('cl-1042-3', sectionId)).toBe(0)
+  })
+})
+
+describe('deleting a checklist and removing tasks', () => {
+  beforeEach(async () => {
+    resetDemo()
+    await signInAs('u-marcus-bell')
+  })
+
+  it('lets the person who started it delete it before any result, and admins any time', async () => {
+    const c = await applyChecklistTemplate({ projectId: PROJECT, templateId: 'tpl-audio', locationId: null })
+    expect(canDeleteChecklist({ id: 'u-marcus-bell', appRole: 'member' }, c, true)).toBe(true)
+    expect(canDeleteChecklist({ id: 'u-someone', appRole: 'member' }, c, true)).toBe(false)
+    expect(canDeleteChecklist({ id: 'u-marcus-bell', appRole: 'member' }, c, false)).toBe(false)
+    const ticked = { ...c, items: c.items.map((i, n) => (n === 0 ? { ...i, result: 'pass' as const } : i)) }
+    expect(canDeleteChecklist({ id: 'u-marcus-bell', appRole: 'member' }, ticked, true)).toBe(false)
+    expect(canDeleteChecklist({ id: 'u-x', appRole: 'admin' }, ticked, true)).toBe(true)
+
+    await deleteChecklist(c.id)
+    expect(read().checklists.some((x) => x.id === c.id)).toBe(false)
+    expect(read().activity.some((a) => a.entityId === c.id && a.action === 'deleted')).toBe(true)
+  })
+
+  it('refuses to delete a checklist with results', async () => {
+    const c = await applyChecklistTemplate({ projectId: PROJECT, templateId: 'tpl-audio', locationId: null })
+    await updateChecklistLine(c.id, c.items[0].id, { result: 'pass' })
+    await expect(deleteChecklist(c.id)).rejects.toThrow(/before any task has a result/)
+  })
+
+  it('tells the server which task added on site was removed', async () => {
+    const c = await applyChecklistTemplate({ projectId: PROJECT, templateId: 'tpl-audio', locationId: null })
+    const added = await addChecklistLine(c.id, 'Label the amp rack')
+    await removeChecklistLine(c.id, added.id)
+    expect(read().checklists.find((x) => x.id === c.id)!.removedItemIds).toEqual([added.id])
   })
 })
