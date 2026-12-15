@@ -7,7 +7,12 @@
 // the CORS preflight, and this function verifies the token itself before doing anything.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const ALLOWED_ORIGINS = new Set(['https://beta.divprojmgmt.com', 'http://localhost:5173'])
+const ALLOWED_ORIGINS = new Set([
+  'https://beta.divprojecthub.com',
+  // Old address, kept until it redirects to the new domain (Dec 15 move)
+  'https://beta.divprojmgmt.com',
+  'http://localhost:5173',
+])
 const STAFF_DOMAIN = '@onediversified.com'
 const COMMON = ['password', 'welcome', 'diversified', 'qwerty', '123456', 'letmein', 'projecthub', 'changeme']
 

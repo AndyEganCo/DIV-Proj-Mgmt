@@ -1,6 +1,6 @@
 # Exec demo script
 
-A ten minute pitch for the Diversified exec team, run from the app itself. Every step below is a click in the live demo at [divprojmgmt.com](https://divprojmgmt.com). No IT approval, Microsoft account or real data is needed.
+A ten minute pitch for the Diversified exec team, run from the app itself. Every step below is a click in the live demo at [divprojecthub.com](https://divprojecthub.com). No IT approval, Microsoft account or real data is needed.
 
 The short version is built in: on the sign in screen, click **Take the guided tour** and press **Next**. It switches people and opens each page for you, in the same order as this script. Use this page when you want to drive by hand or go deeper on a question.
 

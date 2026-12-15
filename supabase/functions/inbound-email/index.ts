@@ -1,7 +1,7 @@
-// Files vendor emails that Diversified staff forward to projects@divprojmgmt.com under the
+// Files vendor emails that Diversified staff forward to projects@divprojecthub.com under the
 // project named in the subject (HOWATLAN-0020648).
 //
-// Resend receives the mail (MX on divprojmgmt.com) and posts an email.received webhook here.
+// Resend receives the mail (MX on divprojecthub.com, and on the old divprojmgmt.com while it winds down) and posts an email.received webhook here.
 // Deployed with verify_jwt off because Resend has no Supabase token; the Svix signature on every
 // request is checked instead, with the webhook's signing secret, and requests older than five
 // minutes are refused so a captured request cannot be replayed.
@@ -20,7 +20,7 @@
 // Secrets (Supabase > Edge Functions > Secrets):
 //   RESEND_INBOUND_SECRET   the receiving webhook's signing secret (whsec_...)
 //   RESEND_INBOUND_API_KEY  a Resend API key that can read received emails
-//   INBOUND_ADDRESS         optional, default projects@divprojmgmt.com
+//   INBOUND_ADDRESS         optional, comma separated, default projects@divprojecthub.com,projects@divprojmgmt.com
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { bareAddress, htmlToText, poNumbersIn, projectNumberIn, safeFileName, surePoNumbers, trackingNumbersIn, vendorIn } from './extract.ts'
 
@@ -101,7 +101,13 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get('RESEND_INBOUND_SECRET')
   const apiKey = Deno.env.get('RESEND_INBOUND_API_KEY')
   if (!secret || !apiKey) return json(503, { error: 'Inbound email is not set up' })
-  const inbox = (Deno.env.get('INBOUND_ADDRESS') ?? 'projects@divprojmgmt.com').toLowerCase()
+  // INBOUND_ADDRESS may list several addresses, comma separated. The old address keeps working
+  // during the move to divprojecthub.com.
+  const inboxes = (Deno.env.get('INBOUND_ADDRESS') ?? 'projects@divprojecthub.com,projects@divprojmgmt.com')
+    .toLowerCase()
+    .split(',')
+    .map((a) => a.trim())
+    .filter(Boolean)
 
   const body = await req.text()
   if (body.length > MAX_BODY) return json(413, { error: 'Too large' })
@@ -135,7 +141,7 @@ Deno.serve(async (req) => {
   }
 
   const to = (email.to ?? []).map(bareAddress)
-  if (!to.includes(inbox)) return json(200, { skipped: 'not for the projects inbox' })
+  if (!inboxes.some((a) => to.includes(a))) return json(200, { skipped: 'not for the projects inbox' })
 
   // Only active Diversified staff, and only when DMARC says the From address is real
   const from = bareAddress(email.from ?? '')

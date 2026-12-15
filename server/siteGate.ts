@@ -13,7 +13,8 @@ const PUBLIC_PATHS = new Set(['/favicon.ico', '/favicon.png', '/brand/diversifie
 
 // Hosts that skip the gate. The beta runs open until real sign in ships (Andy, Dec 14), and
 // sign in will then be its lock. Exact host match only, so the demo and preview URLs stay gated.
-export const OPEN_HOSTS = new Set(['beta.divprojmgmt.com'])
+// beta.divprojmgmt.com stays open until it redirects to the new domain (Dec 15 move).
+export const OPEN_HOSTS = new Set(['beta.divprojecthub.com', 'beta.divprojmgmt.com'])
 
 /** What the middleware should do with a request. `null` means let it through. */
 export async function handleGate(request: Request, password: string | undefined): Promise<Response | null> {

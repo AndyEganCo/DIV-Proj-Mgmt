@@ -28,7 +28,7 @@ export const EMAIL_BRAND = {
 } as const
 
 /** Every link in an email points here. Beta only for now. */
-export const APP_ORIGIN = 'https://beta.divprojmgmt.com'
+export const APP_ORIGIN = 'https://beta.divprojecthub.com'
 export const LOGO_URL = `${APP_ORIGIN}/email/diversified-logo-white@2x.png`
 /**
  * The whole navy top bar as one picture (scripts/build-email-header.cjs). Outlook for Mac repaints
@@ -225,7 +225,7 @@ ${body}
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;">
 <tr><td class="em-foot" style="padding:20px 32px 8px;font-family:${FONT_BODY};font-size:12px;line-height:18px;color:${EMAIL_BRAND.faint};">
 <p class="em-muted" style="margin:0 0 6px;color:${EMAIL_BRAND.faint};">${html(reason)}</p>
-<p class="em-muted" style="margin:0;color:${EMAIL_BRAND.faint};">Diversified Project Hub &middot; <a href="${APP_ORIGIN}" target="_blank" class="em-link" style="color:${EMAIL_BRAND.faint};text-decoration:underline;">beta.divprojmgmt.com</a></p>
+<p class="em-muted" style="margin:0;color:${EMAIL_BRAND.faint};">Diversified Project Hub &middot; <a href="${APP_ORIGIN}" target="_blank" class="em-link" style="color:${EMAIL_BRAND.faint};text-decoration:underline;">beta.divprojecthub.com</a></p>
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->

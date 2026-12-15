@@ -32,7 +32,7 @@ import { projectRefOf } from '@/lib/projectRef'
  * are written straight to Outlook through Microsoft Graph.
  */
 
-export const APP_ORIGIN = 'https://divprojmgmt.com'
+export const APP_ORIGIN = 'https://divprojecthub.com'
 export const MAX_CALENDARS = 8
 
 /** Bookings that mean being away from the desk go in the travel category. */

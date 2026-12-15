@@ -85,7 +85,7 @@ const textDetails = (i: IssueEmailData) =>
     i.nextStep ? `Next step: ${i.nextStep}` : null,
   ].filter(Boolean) as string[]
 
-const FOOTER_TEXT = 'Diversified Project Hub, beta.divprojmgmt.com'
+const FOOTER_TEXT = 'Diversified Project Hub, beta.divprojecthub.com'
 
 function render(input: {
   subject: string

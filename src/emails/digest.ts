@@ -133,7 +133,7 @@ export function renderDigest(job: DigestJob): (RenderedEmail & { to: string }) |
     '',
     'You got this email because you have unread notifications. It only comes when you do.',
     `Turn off the morning digest: ${EMAIL_SETTINGS_URL}`,
-    'Diversified Project Hub, beta.divprojmgmt.com',
+    'Diversified Project Hub, beta.divprojecthub.com',
   ]
     .filter((l) => l !== null)
     .join('\n')

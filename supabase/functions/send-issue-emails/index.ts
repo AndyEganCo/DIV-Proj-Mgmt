@@ -7,7 +7,7 @@
 // Deployed with verify_jwt off for that reason (the database has no user token to send).
 //
 // Secrets (Supabase > Edge Functions > Secrets): RESEND_API_KEY, a Resend key with sending
-// access to the mail.divprojmgmt.com domain only. EMAIL_FROM is optional.
+// access to the mail.divprojecthub.com domain only. EMAIL_FROM is optional.
 // The emails/ folder is a copy of src/emails, written by npm run emails:build.
 //
 // Digest mode: once an hour pg_cron (private.digest_hourly) wakes this function with
@@ -17,7 +17,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { projectIdInPath, renderDigest, withProjectNumbers, type DigestJob } from './emails/digest.ts'
 import { renderEmailJob, withProjectNumber, type EmailJob, type ProjectNumbers } from './emails/jobs.ts'
 
-const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojmgmt.com>'
+const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojecthub.com>'
 const RESEND_URL = 'https://api.resend.com/emails'
 // Resend allows a few requests a second; stay under it
 const GAP_MS = 600

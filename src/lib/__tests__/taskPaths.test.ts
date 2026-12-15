@@ -18,6 +18,6 @@ describe('issuesPathToTasks', () => {
   })
 
   it('sends digest links from older notices to tasks', () => {
-    expect(appLink('/projects/p-1/issues/i-2')).toBe('https://beta.divprojmgmt.com/projects/p-1/tasks/i-2')
+    expect(appLink('/projects/p-1/issues/i-2')).toBe('https://beta.divprojecthub.com/projects/p-1/tasks/i-2')
   })
 })

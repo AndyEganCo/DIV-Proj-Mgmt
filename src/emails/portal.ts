@@ -70,7 +70,7 @@ export function portalInviteEmail(p: PortalInviteEmailData): RenderedPortalEmail
     `Open the project hub: ${url}`,
     '',
     `You got this email because ${p.inviter} at Diversified gave ${p.email} access to this project. If you did not expect it, you can ignore it.`,
-    'Diversified Project Hub, beta.divprojmgmt.com',
+    'Diversified Project Hub, beta.divprojecthub.com',
   ].join('\n')
   return { subject, html, text }
 }

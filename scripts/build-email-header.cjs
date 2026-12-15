@@ -2,7 +2,7 @@ const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
 // Renders the whole email top bar (navy, logo, "Project Hub") as one image at 2x into
-// public/email, served from beta.divprojmgmt.com/email/. Outlook for Mac repaints navy
+// public/email, served from beta.divprojecthub.com/email/. Outlook for Mac repaints navy
 // backgrounds purple in dark mode, but leaves images alone, so the bar ships as a picture.
 // Run from the repo root: node scripts/build-email-header.cjs
 const root = path.resolve(__dirname, '..')
