@@ -13,7 +13,14 @@ import type { ShipmentStatus } from '@/data/types'
 import { todayISO } from '@/lib/dates'
 import { useAddTracking, useDeleteShipment, useUpdateShipment } from './hooks'
 
-function draftFrom(s?: ShipmentView): TrackingInput {
+function draftFrom(s?: ShipmentView, initial?: Partial<TrackingInput>): TrackingInput {
+  return {
+    ...blank(s),
+    ...(s ? {} : initial),
+  }
+}
+
+function blank(s?: ShipmentView): TrackingInput {
   return {
     trackingNumber: s?.trackingNumber ?? '',
     carrier: s?.carrier ?? '',
@@ -34,18 +41,21 @@ export function TrackingDialog({
   po,
   pos,
   shipment,
+  initial,
   open,
   onOpenChange,
 }: {
   po?: PurchaseOrderView
   pos?: PurchaseOrderView[]
   shipment?: ShipmentView
+  /** Values to start a new tracking number with, such as one found in a forwarded email */
+  initial?: Partial<TrackingInput>
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const [draft, setDraft] = useState<TrackingInput>(() => draftFrom(shipment))
+  const [draft, setDraft] = useState<TrackingInput>(() => draftFrom(shipment, initial))
   const [poId, setPoId] = useState(po?.id ?? '')
-  const [carrierPicked, setCarrierPicked] = useState(!!shipment)
+  const [carrierPicked, setCarrierPicked] = useState(!!shipment || !!initial?.carrier)
   const [error, setError] = useState('')
   const add = useAddTracking()
   const update = useUpdateShipment()
@@ -56,9 +66,9 @@ export function TrackingDialog({
 
   function reset(next: boolean) {
     if (next) {
-      setDraft(draftFrom(shipment))
+      setDraft(draftFrom(shipment, initial))
       setPoId(po?.id ?? '')
-      setCarrierPicked(!!shipment)
+      setCarrierPicked(!!shipment || !!initial?.carrier)
       setError('')
     }
     onOpenChange(next)
