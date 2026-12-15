@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { getIssue, listMyNotifications, signInAs } from '@/data/api'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
+import { canonicalProjectPath } from '@/lib/projectRef'
 
 const PATH = '/projects/p-p-1042/issues/i-p-1042-2'
 
@@ -67,7 +68,7 @@ describe('issue detail page', () => {
     await waitFor(() => expect(screen.getByText('@Sam Rivera')).toBeInTheDocument())
     await signInAs('u-sam-rivera')
     const mine = await listMyNotifications()
-    expect(mine.some((n) => n.event === 'issue.mentioned' && n.link === PATH)).toBe(true)
+    expect(mine.some((n) => n.event === 'issue.mentioned' && canonicalProjectPath(n.link) === canonicalProjectPath(PATH))).toBe(true)
   })
 
   it('mentions someone off the team and replies under an update', async () => {

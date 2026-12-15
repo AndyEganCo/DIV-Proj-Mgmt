@@ -9,8 +9,9 @@ import { cn } from '@/lib/utils'
 import type { IssueColumn } from './columns'
 import { displayNumber, type SortKey } from './query'
 import { useTrackerBase } from '../tracker/base'
+import { projectRefOf } from '@/lib/projectRef'
 
-export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${r.projectId}/issues/${r.id}`
+export const issueLink = (r: Pick<IssueRow, 'projectId' | 'id'>) => `/projects/${projectRefOf(r.projectId)}/issues/${r.id}`
 
 /** Ticking rows for a bulk action. Only rows `can` allows get a box. */
 export interface RowSelection {

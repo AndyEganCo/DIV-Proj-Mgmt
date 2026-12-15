@@ -18,6 +18,7 @@ import {
   type MessageView,
   type PartyInfo,
 } from './workflow'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Submittals: Div sends product data, shop drawings or samples to the
@@ -27,7 +28,7 @@ import {
  */
 
 export const submittalNumber = (seq: number) => `SUB-${String(seq).padStart(3, '0')}`
-export const submittalLink = (s: Pick<Submittal, 'id' | 'projectId'>) => `/projects/${s.projectId}/submittals/${s.id}`
+export const submittalLink = (s: Pick<Submittal, 'id' | 'projectId'>) => `/projects/${projectRefOf(s.projectId)}/submittals/${s.id}`
 export const APPROVED_ACTIONS: SubmittalAction[] = ['Approved', 'Approved as noted']
 export const isSubmittalOpen = (s: SubmittalStatus) => s !== 'Closed'
 
@@ -159,7 +160,7 @@ export async function getSubmittal(id: Id): Promise<SubmittalDetail | null> {
   const project = s && db.projects.find((p) => p.id === s.projectId)
   if (!s || !project) return null
   const doc = s.documentId ? db.documents.find((d) => d.id === s.documentId) : null
-  const docLink = doc ? `/projects/${doc.projectId}/documents/${doc.id}` : ''
+  const docLink = doc ? `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}` : ''
   return {
     submittal: { ...s },
     row: toRow(db, s, todayISO()),

@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { CHANGE_ORDER_REASONS, CHANGE_ORDER_SOURCE_LABEL, createChangeOrder, issueNumber, rfiNumber } from '@/data/api'
 import type { ChangeOrderReason, ChangeOrderSourceKind } from '@/data/types'
 import { useCoAction, useProjectIssues, useProjectRfis } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 const SOURCES = Object.keys(CHANGE_ORDER_SOURCE_LABEL) as ChangeOrderSourceKind[]
 
@@ -63,7 +64,7 @@ export function NewChangeOrderDialog({
       {
         onSuccess: (co) => {
           onOpenChange(false)
-          navigate(`/projects/${projectId}/change-orders/${co.id}`)
+          navigate(`/projects/${projectRefOf(projectId)}/change-orders/${co.id}`)
         },
       },
     )

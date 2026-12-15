@@ -7,6 +7,7 @@ import { formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { DAY_PX, dayOffset } from '../layout'
 import { HOLD_MS } from '../Timeline'
 import { renderApp } from '@/test/render'
+import { projectRefOf } from '@/lib/projectRef'
 
 const TIMELINE = 'Team schedule timeline'
 const currentSprint = () => [...read().sprints].sort((a, b) => a.start.localeCompare(b.start)).find((s, i, all) => s.start <= todayISO() && todayISO() < (all[i + 1]?.start ?? '9999'))!
@@ -238,7 +239,7 @@ describe('team schedule', () => {
     await user.click(within(screen.getByTestId('schedule-row')).getByRole('button', { name: new RegExp(`^${a.title.replace(/[()]/g, '\\$&')} for Jordan Pike, ${formatDate(a.start, 'MMM d')}`) }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Percent complete')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: /Open project/ })).toHaveAttribute('href', `/projects/${a.projectId}`)
+    expect(within(dialog).getByRole('link', { name: /Open project/ })).toHaveAttribute('href', `/projects/${projectRefOf(a.projectId)}`)
     expect(within(dialog).getByRole('region', { name: 'Project team' })).toBeInTheDocument()
     expect(await within(dialog).findByRole('button', { name: /Copy to next sprint/ })).toBeInTheDocument()
   })

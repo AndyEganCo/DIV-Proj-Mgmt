@@ -21,6 +21,7 @@ import { clientProjectIds, isClientUser } from './portal'
 import { isPunch } from './punch'
 import { HANDOFF_ITEMS, newHandoff } from './service'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Project closeout. Takes a job from punch list to final acceptance: the
@@ -453,7 +454,7 @@ export async function sendCloseoutItem(projectId: Id, key: CloseoutPackageKey, t
       actorId: me.id,
       title: `${project.number} ${p.label}`,
       body: `${me.name} sent the ${p.label} for ${project.name}: ${p.fileName}. It is also in your project portal.`,
-      link: `/portal/projects/${projectId}?tab=closeout`,
+      link: `/portal/projects/${projectRefOf(projectId)}?tab=closeout`,
       projectId,
       at,
     })
@@ -526,7 +527,7 @@ export async function requestCloseoutSignoff(projectId: Id, target: CloseoutSign
         target.kind === 'final'
           ? `${me.name} is asking for final acceptance of ${project.name}.${open ? ` ${open} open punch ${open === 1 ? 'item is' : 'items are'} listed as exceptions we will finish.` : ''} Warranty starts on the date you sign.`
           : `${me.name} is asking you to confirm the training took place. Sign in your project portal.`,
-      link: `/portal/projects/${projectId}?tab=closeout`,
+      link: `/portal/projects/${projectRefOf(projectId)}?tab=closeout`,
       projectId,
       at,
     })
@@ -549,7 +550,7 @@ function afterSigned(db: DemoDatabase, project: Project, target: CloseoutSignTar
     actorId,
     title: `${what} signed on ${project.number}`,
     body: `${signedName} signed the ${what.toLowerCase()} for ${project.name}.${target.kind === 'final' ? ' Warranty starts today.' : ''}`,
-    link: `/projects/${project.id}/closeout`,
+    link: `/projects/${projectRefOf(project.id)}/closeout`,
     projectId: project.id,
     at,
   })
@@ -640,7 +641,7 @@ export async function handOffToService(projectId: Id): Promise<{ ticked: number 
       actorId: me.id,
       title: `${project.number} is ready for service`,
       body: `${me.name} handed ${project.name} to service after final acceptance. ${h.items.filter((i) => i.done).length} of ${h.items.length} handoff items are done. Review and accept on the Warranty and service tab.`,
-      link: `/projects/${projectId}/service`,
+      link: `/projects/${projectRefOf(projectId)}/service`,
       projectId,
       at,
     })
@@ -673,7 +674,7 @@ export async function closeOutProject(projectId: Id): Promise<void> {
       actorId: me.id,
       title: `${project.number} is closed out`,
       body: `${project.name} is closed out. The certificate of completion is filed in ${dpcPath(CLOSEOUT_FOLDER)}.`,
-      link: `/projects/${projectId}/closeout`,
+      link: `/projects/${projectRefOf(projectId)}/closeout`,
       projectId,
       at,
     })

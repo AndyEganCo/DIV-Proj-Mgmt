@@ -14,6 +14,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useCreateStatusDraft, useProjectStatus, useUpdateMilestone } from './hooks'
 import { HealthBadge, MilestoneBadge, money, PaymentBadge } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Project overview cards for everything the weekly status report shows, so
@@ -49,7 +50,7 @@ export function ProjectStatusStrip({ projectId }: { projectId: string }) {
   if (isLoading) return <Skeleton className="h-40 rounded-xl" />
   if (!data) return null
   const { latest, draft, snapshot } = data
-  const base = `/projects/${projectId}/status`
+  const base = `/projects/${projectRefOf(projectId)}/status`
 
   const start = async () => {
     try {
@@ -133,7 +134,7 @@ export function ScheduleCard({ projectId }: { projectId: string }) {
   const [editing, setEditing] = useState<ProjectStatusView['milestones'][number] | null>(null)
   if (!data) return null
   return (
-    <Section title="Schedule" action={<ViewLink to={`/projects/${projectId}/schedule`}>Gantt</ViewLink>}>
+    <Section title="Schedule" action={<ViewLink to={`/projects/${projectRefOf(projectId)}/schedule`}>Gantt</ViewLink>}>
       <div className="-mx-1 overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead className="text-xs text-muted-foreground">
@@ -233,14 +234,14 @@ export function ClientActionItemsCard({ projectId }: { projectId: string }) {
   if (!data) return null
   const items = data.snapshot.actionItems
   return (
-    <Section title="Client action items and RFIs" action={<ViewLink to={`/projects/${projectId}/rfis`}>RFI log</ViewLink>}>
+    <Section title="Client action items and RFIs" action={<ViewLink to={`/projects/${projectRefOf(projectId)}/rfis`}>RFI log</ViewLink>}>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No open client visible items.</p>
       ) : (
         <ul className="-my-2 divide-y">
           {items.slice(0, 6).map((a) => (
             <li key={a.issueId}>
-              <Link to={a.link ?? `/projects/${projectId}/issues/${a.issueId}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-2 hover:bg-muted/60">
+              <Link to={a.link ?? `/projects/${projectRefOf(projectId)}/issues/${a.issueId}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-2 hover:bg-muted/60">
                 <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{a.number}</span>
                 <span className="min-w-0 flex-1 basis-40 truncate text-sm">{a.title}</span>
                 <span className="text-xs text-muted-foreground">{a.assignedTo}</span>

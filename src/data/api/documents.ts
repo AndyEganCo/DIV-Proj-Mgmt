@@ -1,6 +1,7 @@
 import { latency, read } from '../store'
 import { dpcFolderUrl } from '@/lib/dpcFolders'
 import type { BomLine, DemoDatabase, DocumentRevision, DocumentType, Id, Issue, ProjectDocument, Transmittal } from '../types'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Display order for the project Documents tab. */
 export const DOCUMENT_TYPE_ORDER: DocumentType[] = ['Drawing Set', 'BOM', 'Change Order', 'Submittal']
@@ -151,7 +152,7 @@ export async function getRevisionRef(revisionId: Id): Promise<RevisionRef | null
     documentNumber: doc.number,
     documentTitle: doc.title,
     projectId: doc.projectId,
-    link: `/projects/${doc.projectId}/documents/${doc.id}?rev=${rev.id}`,
+    link: `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}?rev=${rev.id}`,
   }
 }
 

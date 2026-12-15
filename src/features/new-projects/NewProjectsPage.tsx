@@ -25,6 +25,7 @@ import { HANDOFF_ROLES, type HandoffRole, type Region } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useConversions, useHandoffCandidates, useHandoffEdits, useMarkSeen } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 const shortMoney = (n: number) => (n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : `$${Math.round(n / 1000)}K`)
 const ago = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`)
@@ -241,7 +242,7 @@ function ConversionCard({ row, isNew, focused, edits }: { row: ConversionRow; is
                 {isNew && <span className={cn(pillCls, 'bg-div-blue text-div-navy')}>New</span>}
                 <span className={cn(pillCls, STAGE_TONE[row.stage])}>{row.stage}</span>
               </div>
-              <Link to={`/projects/${project.id}`} className="font-display block text-base font-bold text-div-navy hover:underline dark:text-white">
+              <Link to={`/projects/${projectRefOf(project.id)}`} className="font-display block text-base font-bold text-div-navy hover:underline dark:text-white">
                 {project.name}
               </Link>
               <div className="text-sm text-muted-foreground">

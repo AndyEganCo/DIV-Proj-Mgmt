@@ -6,6 +6,7 @@ import { pastDueDays } from './issueList'
 import { meetingDigestFor } from './meeting'
 import { notify, queueDailyDigests } from './notify'
 import { getCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * The overnight reminder job. In production this is a Supabase cron that calls
@@ -69,7 +70,7 @@ export function runDailyJobsIn(db: DemoDatabase, date: ISODate, trigger: JobRun[
   const project = (id: Id) => db.projects.find((p) => p.id === id)
   const userName = (id: Id | null) => (id ? db.users.find((u) => u.id === id)?.name : undefined)
   const label = (i: Issue) => `${project(i.projectId)?.code ?? ''} T-${String(i.seq).padStart(4, '0')}`
-  const link = (i: Issue) => `/projects/${i.projectId}/issues/${i.id}`
+  const link = (i: Issue) => `/projects/${projectRefOf(i.projectId)}/issues/${i.id}`
   const responsible = (i: Issue) => db.issuePeople.filter((p) => p.issueId === i.id && p.role === 'responsible').map((p) => p.personId)
 
   // 1. Due soon and past due reminders

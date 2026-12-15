@@ -11,6 +11,7 @@ import type { Id } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { useApplyTemplate, useChecklistTemplates, useProjectLocations } from './hooks'
 import { CATEGORY_ICON } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Pick a DPC template and the room it covers. Opens the new checklist when done. */
 export function ApplyTemplateDialog({
@@ -44,7 +45,7 @@ export function ApplyTemplateDialog({
     onOpenChange(false)
     setTemplateId('')
     setScope('')
-    navigate(`/projects/${projectId}/checklists/${c.id}`)
+    navigate(`/projects/${projectRefOf(projectId)}/checklists/${c.id}`)
   }
 
   return (

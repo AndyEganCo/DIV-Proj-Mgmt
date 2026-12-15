@@ -13,6 +13,8 @@ import { timeAgo } from '@/features/notifications/events'
 import { ApprovalBadge, DecisionPanel, PersonChip } from './components'
 import { usePortalAction, usePortalItem } from './hooks'
 import { PortalNotFound } from './PortalProjectPage'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 function Conversation({ item }: { item: PortalItemDetail }) {
   const [text, setText] = useState('')
@@ -74,7 +76,8 @@ function Conversation({ item }: { item: PortalItemDetail }) {
 
 /** /portal/projects/:projectId/items/:itemId */
 export function PortalItemPage() {
-  const { projectId = '', itemId = '' } = useParams()
+  const { itemId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: item, isLoading } = usePortalItem(itemId)
 
   if (isLoading)
@@ -88,7 +91,7 @@ export function PortalItemPage() {
 
   return (
     <div className="grid gap-6">
-      <Link to={`/portal/projects/${projectId}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
+      <Link to={`/portal/projects/${projectRefOf(projectId)}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft className="size-4" /> Back to the project
       </Link>
 

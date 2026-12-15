@@ -33,7 +33,7 @@ describe('checklists tab', () => {
     await renderApp('/projects/p-p-1042')
     expect(await screen.findByText('Checklists', { selector: '[data-slot=card-title]' })).toBeInTheDocument()
     expect(await screen.findByText(/of 4 signed off/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Pre-commissioning/ })).toHaveAttribute('href', '/projects/p-p-1042/checklists/cl-1042-1')
+    expect(screen.getByRole('link', { name: /Pre-commissioning/ })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/checklists/cl-1042-1')
   })
 })
 
@@ -109,7 +109,7 @@ describe('checklist page', () => {
     const issue = read().issues.find((i) => i.id === item('cl-1042-3', 14).issueId)!
     expect(issue.title).toBe('Two IEM channels collide with a local TV station')
     expect(issue.tags).toContain('punch')
-    expect(await screen.findByRole('link', { name: new RegExp(issue.title) })).toHaveAttribute('href', `/projects/p-p-1042/issues/${issue.id}`)
+    expect(await screen.findByRole('link', { name: new RegExp(issue.title) })).toHaveAttribute('href', `/projects/HOWATLAN-0021142/issues/${issue.id}`)
   })
 
   it('adds a task on site to the Other section', async () => {
@@ -162,7 +162,7 @@ describe('checklists for staff off the team', () => {
   })
 
   it('shows a checklist without letting them tick, sign or add tasks', async () => {
-    await renderApp('/projects/p-p-1042/checklists/cl-1042-1', outsiderFor('p-p-1042').id)
+    await renderApp('/projects/HOWATLAN-0021142/checklists/cl-1042-1', outsiderFor('p-p-1042').id)
     expect(await screen.findByRole('note')).toHaveTextContent('View only')
     const first = read().checklists.find((c) => c.id === 'cl-1042-1')!.items.find((i) => !i.result)!
     const toggle = screen.getByRole('checkbox', { name: new RegExp(`: ${first.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })

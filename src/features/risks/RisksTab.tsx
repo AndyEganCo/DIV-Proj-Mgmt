@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { useRiskRegister } from './hooks'
 import { cellTone, RiskLevelBadge, RiskStatusBadge } from './parts'
 import { RiskDialog } from './RiskDialog'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 type Filter = 'open' | 'high' | 'all'
 
@@ -108,7 +109,7 @@ function RiskItem({ r, onOpen }: { r: RiskRow; onOpen: () => void }) {
 }
 
 export function RisksTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data, isLoading } = useRiskRegister(projectId)
   const [params, setParams] = useSearchParams()
   const [filter, setFilter] = useState<Filter>('open')

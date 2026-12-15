@@ -87,7 +87,7 @@ describe('punch list review', () => {
   it('shows the Start punch walk button and tab on a project in install', async () => {
     // The install lead gets Punch list in the main tab strip; PMs find it under More.
     await renderApp('/projects/p-p-1042', 'u-wes-harlan')
-    expect(await screen.findByRole('link', { name: /start punch walk/i })).toHaveAttribute('href', '/projects/p-p-1042/punch/walk')
+    expect(await screen.findByRole('link', { name: /start punch walk/i })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/punch/walk')
     expect(await screen.findByRole('link', { name: 'Punch list' })).toBeInTheDocument()
   })
 })

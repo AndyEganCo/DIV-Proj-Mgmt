@@ -4,6 +4,7 @@ import type { DemoDatabase, Id, ISODate } from '../types'
 import { isClosed, issueNumber } from './issues'
 import { computeWeekLoad, timeOffFor, weeksBetween } from './scheduling'
 import { shipmentLateness } from './shipping'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * The pitch: roadmap content for /about and the three moments the demo script
@@ -210,7 +211,7 @@ export function buildDemoStory(db: DemoDatabase, today: ISODate = todayISO()): S
       detail: late
         ? `${late.po.number} from ${late.po.vendor} for ${name} lands ${late.lateness.daysLate || 'some'} days after it is needed.`
         : `Every ${name} shipment is on time now.`,
-      to: `/projects/${STORY_PROJECT_ID}/shipping`,
+      to: `/projects/${projectRefOf(STORY_PROJECT_ID)}/shipping`,
       active: !!late,
     },
     {
@@ -228,7 +229,7 @@ export function buildDemoStory(db: DemoDatabase, today: ISODate = todayISO()): S
       detail: drawing
         ? `${issueNumber(drawing.issue.seq)} is still open against ${drawing.document.number} ${drawing.revision.label}, which has been replaced.`
         : 'No open issues point at an old drawing.',
-      to: drawing ? `/projects/${STORY_PROJECT_ID}/issues/${drawing.issue.id}` : `/projects/${STORY_PROJECT_ID}/documents`,
+      to: drawing ? `/projects/${projectRefOf(STORY_PROJECT_ID)}/issues/${drawing.issue.id}` : `/projects/${projectRefOf(STORY_PROJECT_ID)}/documents`,
       active: !!drawing,
     },
   ]

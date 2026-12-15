@@ -1,6 +1,6 @@
 import { Eye, ImageIcon, ListChecks, Printer, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBadge'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -16,6 +16,8 @@ import { daysPast, formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useBulkUpdatePunch, usePunchItems, usePunchRooms, usePunchTeam } from './hooks'
 import { StartPunchWalkButton } from './StartPunchWalkButton'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const isOpen = (i: PunchItem) => !CLOSED_STATUSES.includes(i.status)
 const UNASSIGNED = 'none'
@@ -26,7 +28,7 @@ const selectClass = 'h-9 w-full text-sm'
  * prioritize and share in bulk. After a walk, the new items arrive selected.
  */
 export function PunchListPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const [params, setParams] = useSearchParams()
   const { data: items, isLoading } = usePunchItems(projectId)
   const { data: rooms = [] } = usePunchRooms(projectId)
@@ -92,7 +94,7 @@ export function PunchListPage() {
         </h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
-            <Link to={`/projects/${projectId}/punch/report`}>
+            <Link to={`/projects/${projectRefOf(projectId)}/punch/report`}>
               <Printer /> Punch report
             </Link>
           </Button>
@@ -238,7 +240,7 @@ function PunchRow({ item, checked, onCheck, team }: { item: PunchItem; checked: 
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <Link to={`/projects/${item.projectId}/issues/${item.id}`} className="line-clamp-2 text-sm font-medium hover:text-link hover:underline">
+        <Link to={`/projects/${projectRefOf(item.projectId)}/issues/${item.id}`} className="line-clamp-2 text-sm font-medium hover:text-link hover:underline">
           {item.title}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

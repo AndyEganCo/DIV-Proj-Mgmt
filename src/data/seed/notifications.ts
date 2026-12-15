@@ -3,6 +3,7 @@ import { runDailyJobsIn } from '../api/jobs'
 import { notify } from '../api/notify'
 import { requestAskText } from '../api/requests'
 import type { DemoDatabase, Issue } from '../types'
+import { projectRefOf } from '@/lib/projectRef'
 
 const WINDOW_DAYS = 10
 const SYSTEM = 'system'
@@ -23,7 +24,7 @@ export function seedNotifications(db: DemoDatabase) {
   const inWindow = (at: string) => at.slice(0, 10) >= since && at <= nowIso
   const project = (id: string) => db.projects.find((p) => p.id === id)!
   const label = (i: Issue) => `${project(i.projectId).code} T-${String(i.seq).padStart(4, '0')}`
-  const link = (i: Issue) => `/projects/${i.projectId}/issues/${i.id}`
+  const link = (i: Issue) => `/projects/${projectRefOf(i.projectId)}/issues/${i.id}`
   const name = (id: string) => db.users.find((u) => u.id === id)?.name ?? 'Someone'
   const peopleWith = (issueId: string, ...roles: string[]) =>
     db.issuePeople.filter((p) => p.issueId === issueId && roles.includes(p.role)).map((p) => p.personId)
@@ -76,7 +77,7 @@ export function seedNotifications(db: DemoDatabase) {
       actorId: rev.issuedById,
       title: `${doc.number} ${rev.label} issued`,
       body: `${name(rev.issuedById)} issued ${doc.title} ${rev.label} for ${rev.purpose}. ${rev.changeSummary}.`,
-      link: `/projects/${doc.projectId}/documents/${doc.id}`,
+      link: `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}`,
       projectId: doc.projectId,
       at: rev.issuedAt,
     })
@@ -90,7 +91,7 @@ export function seedNotifications(db: DemoDatabase) {
       actorId: SYSTEM,
       title: `${po.number} from ${po.vendor} is delayed`,
       body: `${s.carrier} ${s.trackingNumber || 'no tracking yet'}. ${s.eta ? `New ETA ${formatDate(s.eta, 'MMM d')}.` : 'No new ETA yet.'}`,
-      link: `/projects/${po.projectId}/shipping`,
+      link: `/projects/${projectRefOf(po.projectId)}/shipping`,
       projectId: po.projectId,
       at: `${shiftISO(today, -1)}T14:30:00.000Z`,
     })

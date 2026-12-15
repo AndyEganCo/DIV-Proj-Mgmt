@@ -11,6 +11,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ShipmentStatusBadge } from './components'
 import { useIngestEmail, usePurchaseOrders, useSampleEmails } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 export const EXTRACTED_LABELS: [keyof ExtractedFields, string][] = [
   ['poNumber', 'PO'],
@@ -195,7 +196,7 @@ function IngestOutcome({ result, projectId, neededBy }: { result: IngestResult; 
             </div>
           )}
           {projectId && (
-            <Link to={`/projects/${projectId}/shipping`} className="mt-2 inline-block text-sm font-medium text-link hover:underline">
+            <Link to={`/projects/${projectRefOf(projectId)}/shipping`} className="mt-2 inline-block text-sm font-medium text-link hover:underline">
               Open project shipping
             </Link>
           )}

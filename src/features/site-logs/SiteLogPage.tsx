@@ -16,6 +16,8 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useAddSiteLogPhotos, useDeleteSiteLog, useSignSiteLog, useSiteLog, useUpdateSiteLog } from './hooks'
 import { LogStatusBadge, LostHours } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 let rowSeq = 0
 const rowId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(rowSeq++).toString(36)}`
@@ -24,7 +26,8 @@ const CONDITIONS: DeliveryCondition[] = ['Good', 'Damaged', 'Short']
 
 /** /projects/:projectId/logs/:logId: write the day's log on a phone, or read a signed one */
 export function SiteLogPage() {
-  const { projectId = '', logId = '' } = useParams()
+  const { logId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: view, isLoading } = useSiteLog(logId)
   if (isLoading) return <Skeleton className="h-96 rounded-xl" />
   if (!view) return <p className="text-sm text-muted-foreground">This log was not found.</p>
@@ -32,13 +35,13 @@ export function SiteLogPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link to={`/projects/${projectId}/logs`} className="text-sm text-div-blue-deep hover:underline dark:text-div-blue">
+        <Link to={`/projects/${projectRefOf(projectId)}/logs`} className="text-sm text-div-blue-deep hover:underline dark:text-div-blue">
           Daily logs
         </Link>
         <div className="ml-auto flex gap-1">
           <Button variant="outline" size="icon-sm" asChild disabled={!view.prevId} aria-label="Previous log">
             {view.prevId ? (
-              <Link to={`/projects/${projectId}/logs/${view.prevId}`}>
+              <Link to={`/projects/${projectRefOf(projectId)}/logs/${view.prevId}`}>
                 <ChevronLeft />
               </Link>
             ) : (
@@ -49,7 +52,7 @@ export function SiteLogPage() {
           </Button>
           <Button variant="outline" size="icon-sm" asChild aria-label="Next log">
             {view.nextId ? (
-              <Link to={`/projects/${projectId}/logs/${view.nextId}`}>
+              <Link to={`/projects/${projectRefOf(projectId)}/logs/${view.nextId}`}>
                 <ChevronRight />
               </Link>
             ) : (
@@ -100,7 +103,7 @@ function SiteLogEditor({ view }: { view: SiteLogView }) {
   const addPhotos = useAddSiteLogPhotos()
   const navigate = useNavigate()
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((prev) => ({ ...prev, [key]: value }))
-  const back = `/projects/${log.projectId}/logs`
+  const back = `/projects/${projectRefOf(log.projectId)}/logs`
 
   const unusedCrew = view.crewOptions.filter((c) => !d.crew.some((x) => x.userId === c.userId))
   const unusedDeliveries = view.deliveryOptions.filter((o) => !d.deliveries.some((x) => x.shipmentId === o.shipmentId))
@@ -505,7 +508,7 @@ function SiteLogEditor({ view }: { view: SiteLogView }) {
         </Button>
         <p className="mt-2 text-xs text-muted-foreground">
           Count gear in by room on the{' '}
-          <Link className="text-div-blue-deep hover:underline dark:text-div-blue" to={`/projects/${log.projectId}/shipping`}>
+          <Link className="text-div-blue-deep hover:underline dark:text-div-blue" to={`/projects/${projectRefOf(log.projectId)}/shipping`}>
             Shipping tab
           </Link>
           .
@@ -653,7 +656,7 @@ function SiteLogRead({ view }: { view: SiteLogView }) {
               <li key={x.id}>
                 <div className="font-medium">
                   {x.shipmentId ? (
-                    <Link className="text-div-blue-deep hover:underline dark:text-div-blue" to={`/projects/${log.projectId}/shipping`}>
+                    <Link className="text-div-blue-deep hover:underline dark:text-div-blue" to={`/projects/${projectRefOf(log.projectId)}/shipping`}>
                       {x.poNumber}
                     </Link>
                   ) : (

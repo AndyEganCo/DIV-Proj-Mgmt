@@ -14,6 +14,7 @@ import { nativeFile, saveBlob } from './export/download'
 import { DOC_GUIDES } from './guides'
 import { useDeleteGeneratedDocument, useFileGeneratedDocument, useGeneratedDocument, useUpdateGeneratedDocument } from './hooks'
 import { FormPaper } from './Papers'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** /projects/:projectId/generate/:docId: edit on the left, the Div formatted page on the right. */
 export function DocEditorPage() {
@@ -43,14 +44,14 @@ function Editor({ view }: { view: View }) {
   const remove = useDeleteGeneratedDocument()
   const guide = DOC_GUIDES[doc.kind]
   const flags = form.kind === 'changeOrder' ? coApprovalFlags(form) : []
-  const base = `/projects/${doc.projectId}/generate`
+  const base = `/projects/${projectRefOf(doc.projectId)}/generate`
   const sourceLink =
     doc.source?.kind === 'rfi'
-      ? `/projects/${doc.projectId}/rfis/${doc.source.id}`
+      ? `/projects/${projectRefOf(doc.projectId)}/rfis/${doc.source.id}`
       : doc.source?.kind === 'submittal'
-        ? `/projects/${doc.projectId}/submittals/${doc.source.id}`
+        ? `/projects/${projectRefOf(doc.projectId)}/submittals/${doc.source.id}`
         : doc.source?.kind === 'issue'
-          ? `/projects/${doc.projectId}/issues/${doc.source.id}`
+          ? `/projects/${projectRefOf(doc.projectId)}/issues/${doc.source.id}`
           : null
 
   const save = async () => {

@@ -14,6 +14,7 @@ import type { RfiImpact, WorkflowMessage } from '@/data/types'
 import { useCreateRfi, useWorkflowFormOptions } from './hooks'
 import { AddContactInline } from './AddContactInline'
 import { AttachmentPicker, DistributionPicker, parseRefKey, PartySelect } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 const IMPACTS: RfiImpact[] = ['None', 'TBD', 'Yes']
 const selectClass = 'h-9 w-full text-sm'
@@ -83,7 +84,7 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
           toast.success(send ? `${rfiNumber(rfi.seq)} sent` : `${rfiNumber(rfi.seq)} saved as a draft`)
           reset()
           onOpenChange(false)
-          navigate(`/projects/${projectId}/rfis/${rfi.id}`)
+          navigate(`/projects/${projectRefOf(projectId)}/rfis/${rfi.id}`)
         },
       },
     )

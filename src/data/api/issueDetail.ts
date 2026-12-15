@@ -5,6 +5,7 @@ import type { ActivityEntry, DemoDatabase, Id, Issue, IssuePerson, IssuePersonRo
 import { isClosed, issueNumber, updateIssue } from './issues'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Issue detail rules: who may close, cancel and reopen, the close note,
@@ -114,7 +115,7 @@ export async function addIssuePerson(issueId: Id, personId: Id, role: IssuePerso
         actorId: me.id,
         title: `${me.name} added you to ${issueLabel(db, issue)} as ${PERSON_ROLE_LABELS[role].toLowerCase()}`,
         body: issue.title,
-        link: `/projects/${issue.projectId}/issues/${issue.id}`,
+        link: `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`,
         projectId: issue.projectId,
       })
     }

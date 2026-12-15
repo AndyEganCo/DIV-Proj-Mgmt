@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createProject, isAdmin } from '@/data/api'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Admins add a project by its D365 Project ID, so the team can log issues on it. */
 export function AddProjectButton({ variant = 'outline' }: { variant?: 'default' | 'outline' }) {
@@ -40,7 +41,7 @@ export function AddProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
       setName('')
       setClientName('')
       setError(null)
-      navigate(`/projects/${project.id}`)
+      navigate(`/projects/${projectRefOf(project.id)}`)
     },
     onError: (e) => setError(e instanceof Error ? e.message : 'Something went wrong'),
   })

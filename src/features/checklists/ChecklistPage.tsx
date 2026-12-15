@@ -49,6 +49,8 @@ import { PhotoInput } from '../issue-photos/PhotoInput'
 import { ViewOnlyNote } from '../issues/ViewOnlyNote'
 import { useAddLine, useAssignees, useChecklist, useDeleteChecklist, useLogIssue, useMarkSectionDone, useRemoveLine, useSignOff, useUpdateLine } from './hooks'
 import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const RESULTS: { value: ChecklistResult; icon: typeof Check; on: string }[] = [
   { value: 'pass', icon: Check, on: 'bg-div-capri text-div-navy' },
@@ -85,7 +87,8 @@ function isTyping(t: EventTarget | null) {
 }
 
 export function ChecklistPage() {
-  const { projectId = '', checklistId = '' } = useParams()
+  const { checklistId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data, isLoading } = useChecklist(checklistId)
   const { data: assignees = [] } = useAssignees(projectId)
   const update = useUpdateLine(checklistId)
@@ -231,7 +234,7 @@ export function ChecklistPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 pb-10" onKeyDown={onKeyDown}>
-      <Link to={`/projects/${projectId}/checklists`} className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline">
+      <Link to={`/projects/${projectRefOf(projectId)}/checklists`} className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> All checklists
       </Link>
 
@@ -557,7 +560,7 @@ function LineRow({
     if (note.trim() !== item.note) await update.mutateAsync({ itemId: item.id, patch: { note: note.trim() } })
     const created = await logIssue.mutateAsync(item.id)
     toast.success(`Added to the punch list: ${created.title}`, {
-      action: { label: 'Open', onClick: () => navigate(`/projects/${c.projectId}/issues/${created.id}`) },
+      action: { label: 'Open', onClick: () => navigate(`/projects/${projectRefOf(c.projectId)}/issues/${created.id}`) },
     })
   }
 
@@ -616,7 +619,7 @@ function LineRow({
           {item.result === 'fail' &&
             (issue ? (
               <Link
-                to={`/projects/${c.projectId}/issues/${issue.id}`}
+                to={`/projects/${projectRefOf(c.projectId)}/issues/${issue.id}`}
                 aria-label={`${issue.number} ${issue.title}`}
                 className="inline-flex items-center gap-1 rounded-md bg-div-red/10 px-1.5 py-0.5 text-[11px] font-semibold text-div-red hover:bg-div-red/15"
               >
@@ -723,7 +726,7 @@ function LineRow({
           </div>
           {issue && (
             <Link
-              to={`/projects/${c.projectId}/issues/${issue.id}`}
+              to={`/projects/${projectRefOf(c.projectId)}/issues/${issue.id}`}
               className="flex items-center gap-2 rounded-lg border border-div-red/30 bg-div-red/5 px-3 py-2 text-sm hover:bg-div-red/10"
             >
               <span className="font-mono text-xs font-semibold text-muted-foreground">{issue.number}</span>
@@ -814,7 +817,7 @@ function DeleteChecklist({ id, name, projectId }: { id: string; name: string; pr
           remove.mutate(id, {
             onSuccess: () => {
               toast.success(`${name} checklist deleted`)
-              navigate(`/projects/${projectId}/checklists`)
+              navigate(`/projects/${projectRefOf(projectId)}/checklists`)
             },
           })
         }

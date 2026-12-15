@@ -11,6 +11,7 @@ import { submittalNumber } from '@/data/api'
 import { SUBMITTAL_TYPES, type SubmittalType, type WorkflowMessage } from '@/data/types'
 import { useCreateSubmittal, useWorkflowFormOptions } from './hooks'
 import { AttachmentPicker, DistributionPicker, parseRefKey, PartySelect } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 export function NewSubmittalDialog({ projectId, open, onOpenChange, sharePointBase = '' }: { projectId: string; open: boolean; onOpenChange: (o: boolean) => void; sharePointBase?: string }) {
   const navigate = useNavigate()
@@ -58,7 +59,7 @@ export function NewSubmittalDialog({ projectId, open, onOpenChange, sharePointBa
           setLead('')
           setNote('')
           setFiles([])
-          navigate(`/projects/${projectId}/submittals/${s.id}`)
+          navigate(`/projects/${projectRefOf(projectId)}/submittals/${s.id}`)
         },
       },
     )

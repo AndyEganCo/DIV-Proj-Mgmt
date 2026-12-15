@@ -1,5 +1,5 @@
 import { ChevronRight, Plus } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -9,10 +9,11 @@ import { useMinutesList, useStartMinutes } from './hooks'
 import { MeetingViewSwitch } from './MeetingViewSwitch'
 import { useCanEditProject } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 /** /projects/:projectId/meeting/minutes: every call's minutes, newest first */
 export function MinutesListPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data, isLoading } = useMinutesList(projectId)
   const start = useStartMinutes()
   const navigate = useNavigate()

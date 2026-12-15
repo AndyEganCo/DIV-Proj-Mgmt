@@ -11,6 +11,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { WORK_TYPE_COLOR } from './layout'
 import { canOpenProject, EditCell, UtilPill } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * The text view of one sprint, like the Smartsheet: teams as collapsible
@@ -342,7 +343,7 @@ export function ScheduleTable({
                             </span>
                           ) : t.project ? (
                             <Link
-                              to={`/projects/${t.project.id}`}
+                              to={`/projects/${projectRefOf(t.project.id)}`}
                               title={t.project.name}
                               className="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap text-div-blue-deep hover:underline dark:text-div-blue"
                             >

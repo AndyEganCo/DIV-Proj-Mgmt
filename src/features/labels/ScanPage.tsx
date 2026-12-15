@@ -11,6 +11,7 @@ import { daysPast } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
 import { useScanView } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 const GEAR_TONE: Record<GearStatus, string> = {
   Received: 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',
@@ -55,7 +56,7 @@ export function ScanPage() {
   return (
     <div className="mx-auto min-h-dvh max-w-xl bg-background pb-24">
       <header className="flex items-center gap-3 bg-div-navy px-4 py-3 text-white">
-        <Link to={`/projects/${project.id}`} aria-label="Open the project">
+        <Link to={`/projects/${projectRefOf(project.id)}`} aria-label="Open the project">
           <ArrowLeft className="size-5" />
         </Link>
         <DivMark className="size-6" />
@@ -92,7 +93,7 @@ export function ScanPage() {
             <ul className="divide-y">
               {data.openIssues.map((i) => (
                 <li key={i.id}>
-                  <Link to={`/projects/${project.id}/issues/${i.id}`} className="block px-4 py-3 hover:bg-muted/50">
+                  <Link to={`/projects/${projectRefOf(project.id)}/issues/${i.id}`} className="block px-4 py-3 hover:bg-muted/50">
                     <div className="flex items-start gap-2">
                       <span className="pt-0.5 font-mono text-xs text-muted-foreground">{i.number}</span>
                       <span className="flex-1 text-sm font-medium">{i.title}</span>
@@ -116,7 +117,7 @@ export function ScanPage() {
             <ul className="divide-y">
               {data.checklists.map((c) => (
                 <li key={c.id}>
-                  <Link to={`/projects/${project.id}/checklists/${c.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50">
+                  <Link to={`/projects/${projectRefOf(project.id)}/checklists/${c.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50">
                     <span className="flex-1">{c.name}</span>
                     {c.failed > 0 && <span className="text-xs font-semibold text-div-red">{c.failed} failed</span>}
                     <span className="w-10 text-right font-display font-bold tabular-nums">{c.percent}%</span>

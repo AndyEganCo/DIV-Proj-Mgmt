@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { SiteLog } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { useStartSiteLog } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 const pill = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 
@@ -42,7 +43,7 @@ export function TodayLogButton({
       onClick={async () => {
         try {
           const log = await start.mutateAsync({ projectId })
-          navigate(`/projects/${projectId}/logs/${log.id}`)
+          navigate(`/projects/${projectRefOf(projectId)}/logs/${log.id}`)
         } catch (e) {
           toast.error(e instanceof Error ? e.message : 'Could not open the log')
         }

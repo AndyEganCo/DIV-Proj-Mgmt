@@ -21,6 +21,7 @@ import { EditCell, Segmented } from './parts'
 import { ScheduleHeader } from './ScheduleTabs'
 import { Timeline, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Teams by role: which projects each PM, DE, programmer, onsite lead and
@@ -264,7 +265,7 @@ export function TeamsPage() {
           groups={groups}
           collapsed={collapsed}
           onToggleGroup={toggleGroup}
-          onSelect={(id) => featureOn('projects') && navigate(`/projects/${id.split(':')[0]}`)}
+          onSelect={(id) => featureOn('projects') && navigate(`/projects/${projectRefOf(id.split(':')[0])}`)}
           scrollerRef={scrollerRef}
           rowSize={lanePx}
           onRowZoom={setLanePx}
@@ -322,7 +323,7 @@ export function TeamsPage() {
                             </td>
                             <td className="px-2">
                               {featureOn('projects') ? (
-                                <Link to={`/projects/${p.id}`} className="inline-flex items-center gap-1.5 font-semibold text-div-blue-deep hover:underline dark:text-div-blue">
+                                <Link to={`/projects/${projectRefOf(p.id)}`} className="inline-flex items-center gap-1.5 font-semibold text-div-blue-deep hover:underline dark:text-div-blue">
                                   <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
                                   {p.code} <span className="font-normal text-foreground">{p.name}</span>
                                 </Link>

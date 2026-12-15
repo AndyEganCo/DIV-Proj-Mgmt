@@ -1,6 +1,7 @@
 import { featureOn, type FeatureKey } from '@/app/features'
 import type { ProjectFocus } from '@/data/api'
 import { edition, type Edition } from '@/lib/edition'
+import { projectRefOf } from '@/lib/projectRef'
 
 export interface ProjectTab {
   to: string
@@ -73,7 +74,7 @@ export function splitProjectTabs(
 
 /** The tab a project path belongs to, for example /projects/p-1/rfis/r-2 gives 'rfis'. */
 export function activeTabFor(pathname: string, projectId: string): string | null {
-  const prefix = `/projects/${projectId}`
+  const prefix = `/projects/${projectRefOf(projectId)}`
   if (!pathname.startsWith(prefix)) return null
   const first = pathname.slice(prefix.length).split('/').filter(Boolean)[0] ?? ''
   return first

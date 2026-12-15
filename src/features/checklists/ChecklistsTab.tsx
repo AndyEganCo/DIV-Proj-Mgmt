@@ -1,6 +1,6 @@
 import { ChevronRight, ClipboardCheck, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,6 +11,7 @@ import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { ApplyTemplateDialog } from './ApplyTemplateDialog'
 import { useChecklists } from './hooks'
 import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 const SIGNOFF_INITIAL = { lead: 'L', de: 'D', pm: 'P' } as const
 
@@ -89,7 +90,7 @@ function ChecklistRow({ s }: { s: ChecklistSummary }) {
 }
 
 export function ChecklistsTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data, isLoading } = useChecklists(projectId)
   const [applyTo, setApplyTo] = useState<string | null>(null)
   const { data: canEdit = false } = useCanEditProject(projectId)

@@ -1,6 +1,5 @@
 import { CheckCircle2, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router'
 import { toast } from 'sonner'
 import { PriorityBadge } from '@/components/StatusBadge'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -28,6 +27,7 @@ import {
   useSetTicketStatus,
   useSyncHypercare,
 } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 const pill = 'rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 const WARRANTY_TONE: Record<WarrantyState, string> = {
@@ -286,7 +286,7 @@ function NewTicketDialog({
 
 /** /projects/:projectId/service: warranty, the handoff to service, hypercare and service tickets */
 export function ServiceTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: view, isLoading } = useServiceView(projectId)
   const setStatus = useSetTicketStatus()
   const [adding, setAdding] = useState(false)

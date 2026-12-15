@@ -1,6 +1,6 @@
 import { Printer, QrCode as QrIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { useProject } from '@/features/projects/hooks'
 import { useLabelTargets } from './hooks'
 import { QrCode } from './QrCode'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 type Show = 'all' | 'room' | 'rack'
 
@@ -31,7 +32,7 @@ function Label({ t, code, origin }: { t: LabelTarget; code: string; origin: stri
 
 /** /projects/:projectId/labels: pick rooms and racks and print a sheet of QR labels */
 export function LabelsTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: project } = useProject(projectId)
   const { data: targets, isLoading } = useLabelTargets(projectId)
   const [show, setShow] = useState<Show>('all')

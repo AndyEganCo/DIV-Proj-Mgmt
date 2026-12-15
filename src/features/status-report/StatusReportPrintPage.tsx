@@ -5,13 +5,16 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate } from '@/lib/dates'
 import { useStatusReport } from './hooks'
 import { StatusReportDocument } from './StatusReportDocument'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * /projects/:projectId/status/:reportId/print: the report alone on the page,
  * outside the app chrome. The browser's print dialog saves it as a PDF.
  */
 export function StatusReportPrintPage() {
-  const { projectId = '', reportId = '' } = useParams()
+  const { reportId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data, isLoading } = useStatusReport(reportId)
   const r = data?.report
 
@@ -20,7 +23,7 @@ export function StatusReportPrintPage() {
       <div className="sticky top-0 z-10 border-b bg-background/95 print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3">
           <Button variant="ghost" size="sm" asChild>
-            <Link to={`/projects/${projectId}/status/${reportId}`}>
+            <Link to={`/projects/${projectRefOf(projectId)}/status/${reportId}`}>
               <ArrowLeft /> Status reports
             </Link>
           </Button>

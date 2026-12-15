@@ -20,7 +20,7 @@ describe('drawings tab', () => {
   it('links phases to drawing set revisions in Documents', async () => {
     await renderApp('/projects/p-p-1042/drawings', 'u-jordan-pike')
     const ifc = await screen.findByRole('region', { name: 'IFC checklist' })
-    expect(within(ifc).getByRole('link', { name: /IFC Rev 2/ })).toHaveAttribute('href', '/projects/p-p-1042/documents/d-p-1042-dwg?rev=d-p-1042-dwg-2')
+    expect(within(ifc).getByRole('link', { name: /IFC Rev 2/ })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/documents/d-p-1042-dwg?rev=d-p-1042-dwg-2')
   })
 
   it('answers "Did you think about?" and turns a no into an RFI', async () => {

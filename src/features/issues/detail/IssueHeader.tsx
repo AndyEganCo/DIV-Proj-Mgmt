@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { CloseIssueDialog, ReopenIssueDialog } from './CloseIssueDialog'
 import { useAction, type IssueDetailData } from './hooks'
 import { FieldLabel } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 const STATUS_DOT: Record<IssueStatus, string> = {
   'Not Started': 'bg-muted-foreground/50',
@@ -97,7 +98,7 @@ export function IssueHeader({ detail, label, team, users = [] }: { detail: Issue
   const { data: rights } = useDeleteRights()
   const canDelete = !!rights && canDeleteIssue(rights, issue)
   const navigate = useNavigate()
-  const listPath = inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${issue.projectId}/issues`
+  const listPath = inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${projectRefOf(issue.projectId)}/issues`
 
   const closed = isClosed(issue.status)
   const canComplete = canCloseIssue(me, issue, 'Complete', people)
@@ -134,7 +135,7 @@ export function IssueHeader({ detail, label, team, users = [] }: { detail: Issue
         )}
         {issue.checklistSource && checklistLink && (
           <Link
-            to={`/projects/${issue.projectId}/checklists/${issue.checklistSource.checklistId}#line-${issue.checklistSource.itemId}`}
+            to={`/projects/${projectRefOf(issue.projectId)}/checklists/${issue.checklistSource.checklistId}#line-${issue.checklistSource.itemId}`}
             className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-link hover:underline"
           >
             <ClipboardList className="size-3" aria-hidden /> From checklist

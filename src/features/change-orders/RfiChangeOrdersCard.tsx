@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import type { Rfi } from '@/data/types'
 import { ChangeOrderStatusBadge, formatUsd } from './badges'
 import { useRfiChangeOrders } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * On the RFI page: change orders priced from this RFI. When the answer has a
@@ -20,7 +21,7 @@ export function RfiChangeOrdersCard({ rfi }: { rfi: Pick<Rfi, 'id' | 'projectId'
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-display text-sm font-semibold">Change orders</h3>
         {!ask && rfi.status !== 'Void' && (
-          <Link to={`/projects/${rfi.projectId}/change-orders?new=1&rfi=${rfi.id}`} className="text-xs font-medium text-link hover:underline">
+          <Link to={`/projects/${projectRefOf(rfi.projectId)}/change-orders?new=1&rfi=${rfi.id}`} className="text-xs font-medium text-link hover:underline">
             Start a change order
           </Link>
         )}
@@ -35,7 +36,7 @@ export function RfiChangeOrdersCard({ rfi }: { rfi: Pick<Rfi, 'id' | 'projectId'
         <ul className="grid gap-1.5">
           {cos.map((c) => (
             <li key={c.id}>
-              <Link to={`/projects/${c.projectId}/change-orders/${c.id}`} className="group flex items-center gap-2 text-sm">
+              <Link to={`/projects/${projectRefOf(c.projectId)}/change-orders/${c.id}`} className="group flex items-center gap-2 text-sm">
                 <span className="font-mono text-xs text-muted-foreground">{c.number}</span>
                 <span className="min-w-0 flex-1 truncate group-hover:text-link group-hover:underline">{c.title}</span>
                 <ChangeOrderStatusBadge status={c.status} />
@@ -47,7 +48,7 @@ export function RfiChangeOrdersCard({ rfi }: { rfi: Pick<Rfi, 'id' | 'projectId'
       )}
       {ask && (
         <Button variant="outline" size="sm" className="mt-1 w-fit" asChild>
-          <Link to={`/projects/${rfi.projectId}/change-orders?new=1&rfi=${rfi.id}`}>
+          <Link to={`/projects/${projectRefOf(rfi.projectId)}/change-orders?new=1&rfi=${rfi.id}`}>
             <FilePen /> Request change order
           </Link>
         </Button>

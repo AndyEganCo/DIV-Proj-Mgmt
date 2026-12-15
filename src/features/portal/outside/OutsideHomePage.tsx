@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useOutsideProjects } from './hooks'
+import { projectRef } from '@/lib/projectRef'
 
 /** /portal on the beta: the projects this person was invited to. */
 export function OutsideHomePage() {
@@ -30,7 +31,7 @@ export function OutsideHomePage() {
           {projects.map((p) => (
             <li key={p.id}>
               <Link
-                to={`/portal/projects/${encodeURIComponent(p.id)}`}
+                to={`/portal/projects/${encodeURIComponent(projectRef(p))}`}
                 className="group block rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <Card className="flex-row items-center gap-4 p-4 transition-colors group-hover:border-div-blue/40 sm:p-5">

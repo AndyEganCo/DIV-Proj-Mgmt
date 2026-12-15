@@ -5,6 +5,7 @@ import { ISSUE_PRIORITIES } from '../types'
 import { isClosed, issueNumber } from './issues'
 import { pastDueDays } from './issueList'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * The weekly project meeting: open issues flagged for the agenda plus anything
@@ -103,7 +104,7 @@ function toItem(db: DemoDatabase, issue: Issue, today: ISODate): MeetingItem {
     assigneeId: issue.assigneeId,
     assigneeName: issue.assigneeId ? (db.users.find((u) => u.id === issue.assigneeId)?.name ?? '') : '',
     onAgenda: issue.meetingAgenda,
-    link: `/projects/${issue.projectId}/issues/${issue.id}`,
+    link: `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`,
   }
 }
 
@@ -258,7 +259,7 @@ export async function getTrackerExport(projectId: Id, scope: 'agenda' | 'all' = 
 
 // ---------- Weekly digest the team gets before the meeting ----------
 
-const MEETING_LINK = (projectId: Id) => `/projects/${projectId}/meeting`
+const MEETING_LINK = (projectId: Id) => `/projects/${projectRefOf(projectId)}/meeting`
 
 function teamEmails(db: DemoDatabase, projectId: Id, exceptUserId?: Id) {
   return db.projectMembers

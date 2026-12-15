@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronDown, FileSpreadsheet, Mail, MoreHorizontal, Printer } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { PastDueBadge, PriorityBadge, StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -27,10 +27,11 @@ import { MeetingViewSwitch } from '@/features/minutes/MeetingViewSwitch'
 import { useCanEditProject } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { featureOn } from '@/app/features'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 /** /projects/:projectId/meeting: one click prep for the weekly project call. */
 export function MeetingPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: agenda, isLoading } = useMeetingAgenda(projectId)
   const exporter = useExportTracker(projectId)
   const [digestOpen, setDigestOpen] = useState(false)

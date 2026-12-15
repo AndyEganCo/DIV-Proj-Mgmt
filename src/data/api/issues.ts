@@ -3,6 +3,7 @@ import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, Issue, IssueComment, IssuePerson, IssueStatus } from '../types'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 export const CLOSED_STATUSES: IssueStatus[] = ['Complete', 'Cancelled']
 export const isClosed = (s: IssueStatus) => CLOSED_STATUSES.includes(s)
@@ -46,7 +47,7 @@ export async function getIssue(id: Id) {
 }
 
 function link(issue: Issue) {
-  return `/projects/${issue.projectId}/issues/${issue.id}`
+  return `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`
 }
 function label(db: DemoDatabase, issue: Issue) {
   const code = db.projects.find((p) => p.id === issue.projectId)?.code ?? ''
@@ -215,7 +216,7 @@ export async function addComment(issueId: Id, body: string, mentionIds: Id[] = [
         actorId: me.id,
         title: `New update on ${issueNumber(issue.seq)}: ${issue.title}`,
         body: `${me.name}: ${body}`,
-        link: `/portal/projects/${issue.projectId}/items/${issue.id}`,
+        link: `/portal/projects/${projectRefOf(issue.projectId)}/items/${issue.id}`,
         projectId: issue.projectId,
       })
     }

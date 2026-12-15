@@ -15,7 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { PastDueBadge, PriorityBadge } from '@/components/StatusBadge'
 import { initials, UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
@@ -32,6 +32,8 @@ import { D365ProjectCard } from '../equipment/D365ProjectCard'
 import { ClientActionItemsCard, FinancialsCard, ProjectStatusStrip, ScheduleCard } from '../status-report/OverviewCards'
 import { useMyProjectFocus, useProjectOverview } from './hooks'
 import { STAGE_LABEL, STAGES } from './stage'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Bar segment colors. Status colors only, matching StatusBadge. */
 const STATUS_BAR: Record<IssueStatus, string> = {
@@ -46,12 +48,12 @@ const STATUS_BAR: Record<IssueStatus, string> = {
 const ago = (iso: string) => formatDistanceStrict(parseISO(iso), now(), { addSuffix: true })
 
 export function ProjectOverviewPage() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data, isLoading } = useProjectOverview(projectId)
   const { data: focus = 'general' } = useMyProjectFocus(projectId)
   if (isLoading) return <OverviewSkeleton />
   if (!data) return <p className="text-sm text-muted-foreground">Project not found.</p>
-  const base = `/projects/${data.project.id}`
+  const base = `/projects/${projectRefOf(data.project.id)}`
 
   // Not everyone needs every card. Money and D365 detail are for PMs and leadership,
   // the field sees its checklists and drawings first.

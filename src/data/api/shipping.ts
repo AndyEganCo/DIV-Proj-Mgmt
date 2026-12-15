@@ -3,6 +3,7 @@ import type { DemoDatabase, Id, InboundEmail, PoLine, Project, PurchaseOrder, Sh
 import { daysPast, shiftISO, todayISO } from '@/lib/dates'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 // ---------- Late detection ----------
 
@@ -431,7 +432,7 @@ export function notifyIfNewlyLate(db: DemoDatabase, s: Shipment, po: PurchaseOrd
     actorId,
     title: `${po.number} from ${po.vendor} is late`,
     body: `${lateLabel(now)}. Needed by ${po.neededBy} for ${project.name}.`,
-    link: `/projects/${po.projectId}/shipping`,
+    link: `/projects/${projectRefOf(po.projectId)}/shipping`,
     projectId: po.projectId,
   })
   return true

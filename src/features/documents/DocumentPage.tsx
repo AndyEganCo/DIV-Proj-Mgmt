@@ -17,6 +17,7 @@ import { BomCompare } from './BomCompare'
 import { DOCUMENT_ICON } from './DocumentsTab'
 import { useDocument, useDocumentFile, useRevisionDraftContext, useUserMap } from './hooks'
 import { IssueRevisionDialog } from './IssueRevisionDialog'
+import { projectRefOf } from '@/lib/projectRef'
 
 const dateTime = (iso: string) => formatDate(iso, 'MMM d, yyyy h:mm a')
 
@@ -180,7 +181,7 @@ function LinkedIssues({ detail }: { detail: DocumentDetail }) {
       <CardContent className="divide-y px-5">
         {detail.issues.length === 0 && <p className="text-sm text-muted-foreground">No issues logged against any revision.</p>}
         {detail.issues.map(({ issue, revisionLabel, revisionStatus }) => (
-          <Link key={issue.id} to={`/projects/${issue.projectId}/issues/${issue.id}`} className="-mx-2 flex flex-wrap items-center gap-2 rounded-lg px-2 py-2.5 hover:bg-muted/60">
+          <Link key={issue.id} to={`/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`} className="-mx-2 flex flex-wrap items-center gap-2 rounded-lg px-2 py-2.5 hover:bg-muted/60">
             <span className="font-mono text-xs text-muted-foreground">{issueNumber(issue.seq)}</span>
             <span className="min-w-0 flex-1 basis-40 truncate text-sm font-medium">{issue.title}</span>
             {revisionStatus !== 'current' && issue.status !== 'Complete' && issue.status !== 'Cancelled' && <span className="text-xs text-[#a35a00] dark:text-div-orange">Found on superseded rev</span>}

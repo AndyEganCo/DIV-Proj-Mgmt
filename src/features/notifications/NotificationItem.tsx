@@ -1,3 +1,4 @@
+import { canonicalProjectPath } from '@/lib/projectRef'
 import { useNavigate } from 'react-router'
 import type { Notification } from '@/data/types'
 import { cn } from '@/lib/utils'
@@ -16,7 +17,7 @@ export function NotificationItem({ n, compact, onOpen }: { n: Notification; comp
       onClick={() => {
         if (!n.read) markRead.mutate(n.id)
         onOpen?.()
-        navigate(n.link)
+        navigate(canonicalProjectPath(n.link))
       }}
       className={cn(
         'group flex w-full items-start gap-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none',

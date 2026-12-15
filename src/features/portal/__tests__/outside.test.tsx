@@ -120,7 +120,13 @@ describe('portal for people outside Diversified (beta)', () => {
       return []
     })
     const user = userEvent.setup()
-    renderOutside('/portal/projects/p-op')
+    rpc.mockImplementation(async (name: string) => {
+      if (name === 'portal_projects') return [{ id: 'p-op', number: 'HOWATLAN-0099200', name: 'Grace sanctuary refresh', clientName: null, siteAddress: null, audience: 'client', openItems: 1, lastMessageAt: null }]
+      if (name === 'portal_project') return PROJECT
+      if (name === 'portal_send_message') return [...PROJECT.messages, { ...PROJECT.messages[0], id: 'm-2', body: 'Thanks' }]
+      return []
+    })
+    renderOutside('/portal/projects/HOWATLAN-0099200')
     expect(await screen.findByRole('heading', { name: 'Grace sanctuary refresh' })).toBeInTheDocument()
     expect(screen.getByText('Your project manager')).toBeInTheDocument()
     expect(rpc).toHaveBeenCalledWith('portal_project', { pid: 'p-op' })
@@ -138,6 +144,24 @@ describe('portal for people outside Diversified (beta)', () => {
       pid: 'p-op',
       body: 'Thanks',
     })
+  })
+
+  it('links each project by its D365 number', async () => {
+    const SUMMARY = { id: 'p-op', number: 'HOWATLAN-0099200', name: 'Grace sanctuary refresh', clientName: 'Grace Church', siteAddress: '1 Main St', audience: 'client', openItems: 1, lastMessageAt: null }
+    rpc.mockImplementation(async (name: string) => (name === 'portal_projects' ? [SUMMARY] : name === 'portal_project' ? PROJECT : []))
+    renderOutside('/portal')
+    expect(await screen.findByRole('link', { name: /Grace sanctuary refresh/ })).toHaveAttribute('href', '/portal/projects/HOWATLAN-0099200')
+  })
+
+  it('resolves a number only against their own projects, so a guess looks like any project not shared', async () => {
+    rpc.mockImplementation(async (name: string) => {
+      if (name === 'portal_projects') return [{ id: 'p-op', number: 'HOWATLAN-0099200', name: 'Grace', clientName: null, siteAddress: null, audience: 'client', openItems: 0, lastMessageAt: null }]
+      if (name === 'portal_project') throw new Error('not shared with you')
+      return []
+    })
+    renderOutside('/portal/projects/HOWATLAN-0012345')
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('portal_project', { pid: 'HOWATLAN-0012345' })
   })
 
   it('says so when a project is not shared', async () => {

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,9 +13,10 @@ import { useD365Header } from '@/features/equipment/hooks'
 import { LateBadge, ReceivedMeter, ShipmentStatusBadge, StatTile, TrackingCell } from './components'
 import { usePurchaseOrders, useRoomReceipts } from './hooks'
 import { ReceiveButton } from './ReceiveDialog'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 export function ProjectShippingPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
   const { data: rooms = [] } = useRoomReceipts(projectId)
   const { data: header } = useD365Header(projectId)

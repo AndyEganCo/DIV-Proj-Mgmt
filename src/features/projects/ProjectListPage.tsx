@@ -14,6 +14,7 @@ import { useStoredState } from '@/features/schedule/useStoredState'
 import { AddProjectButton } from './AddProjectDialog'
 import { useProjects } from './hooks'
 import { ImportProjectsButton } from './ImportProjectsDialog'
+import { projectRefOf } from '@/lib/projectRef'
 
 type SortKey = 'number' | 'name' | 'client' | 'status' | 'pm' | 'openIssues'
 type Sort = { key: SortKey; dir: 'asc' | 'desc' }
@@ -280,7 +281,7 @@ function ProjectTable({
           {rows.map((p) => (
             <TableRow key={p.id}>
               <TableCell className="max-w-0 min-w-48 whitespace-normal">
-                <Link to={`/projects/${p.id}`} className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
+                <Link to={`/projects/${projectRefOf(p.id)}`} className="font-medium text-div-blue-deep hover:underline dark:text-div-blue">
                   {p.name}
                 </Link>
                 <div className="font-mono text-xs text-muted-foreground">{p.number}</div>

@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { acceptInvite, getInvite, sendInviteCode } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Demo stand in for the inbox: the code the email would carry. */
 export function DemoCodeNote({ code }: { code: string }) {
@@ -44,7 +45,7 @@ export function InvitePage() {
     onSuccess: async (r) => {
       await queryClient.resetQueries()
       toast.success('You are in. Welcome to the project.')
-      navigate(`/portal/projects/${r.projectId}`, { replace: true })
+      navigate(`/portal/projects/${projectRefOf(r.projectId)}`, { replace: true })
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong'),
   })

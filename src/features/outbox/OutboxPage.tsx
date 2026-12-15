@@ -1,3 +1,4 @@
+import { projectRef } from '@/lib/projectRef'
 import { Mail, MessagesSquare, Send } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -30,8 +31,8 @@ export function OutboxPage() {
 
   const selected = messages.find((m) => m.id === selectedId) ?? messages[0]
   const projectLabel = (m: OutboxMessage) => {
-    const id = m.link.match(/^\/projects\/([^/]+)/)?.[1]
-    const p = projects.find((x) => x.id === id)
+    const seg = m.link.match(/^\/projects\/([^/?#]+)/)?.[1]
+    const p = projects.find((x) => x.id === seg || projectRef(x) === seg)
     return p ? `${p.code} ${p.name}` : undefined
   }
   const preview = (m: OutboxMessage) =>

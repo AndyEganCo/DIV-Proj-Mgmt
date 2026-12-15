@@ -28,6 +28,7 @@ import { weekStartOf } from './scheduling'
 import { siteActivityFor, siteLogSuggestions } from './siteLogs'
 import { getCurrentUser, getCurrentUserId, requireCurrentUser } from './session'
 import { canEditProjectIn } from './projects'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Project status reports. Replaces the weekly PDF PMs build by hand: the PM
@@ -179,7 +180,7 @@ function actionItems(db: DemoDatabase, projectId: Id, today: string): StatusRepo
         dueDate: i.dueDate,
         pastDue: !!i.dueDate && daysPast(i.dueDate, today) > 0,
         kind: 'issue' as const,
-        link: `/projects/${projectId}/issues/${i.id}`,
+        link: `/projects/${projectRefOf(projectId)}/issues/${i.id}`,
       }
     })
   // Open RFIs shared with the client, named by who has the ball
@@ -619,7 +620,7 @@ export async function publishStatusReport(reportId: Id): Promise<StatusReport> {
       actorId: me.id,
       title: `${project.code} status report, week of ${report.weekOf}`,
       body: `${project.name}: overall ${report.health.overall.toLowerCase()}. ${report.narrative.summary}`,
-      link: `/projects/${project.id}/status/${report.id}`,
+      link: `/projects/${projectRefOf(project.id)}/status/${report.id}`,
       projectId: project.id,
       at,
     })

@@ -17,6 +17,7 @@ import { createRfi, rfiLink, rfiNumber } from './rfis'
 import { userRef } from './workflow'
 import { notify } from './notify'
 import { requireAdmin, requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 // ---------- Pure rules (tested directly) ----------
 
@@ -202,7 +203,7 @@ export async function getProjectDrawings(projectId: Id): Promise<ProjectDrawings
       raised: rfi
         ? { label: `${rfiNumber(rfi.seq)} ${rfi.status.toLowerCase()}`, link: rfiLink(rfi) }
         : issue
-          ? { label: `Issue T-${String(issue.seq).padStart(4, '0')}`, link: `/projects/${projectId}/issues/${issue.id}` }
+          ? { label: `Issue T-${String(issue.seq).padStart(4, '0')}`, link: `/projects/${projectRefOf(projectId)}/issues/${issue.id}` }
           : null,
     }
   }
@@ -230,7 +231,7 @@ export async function getProjectDrawings(projectId: Id): Promise<ProjectDrawings
           number: set.number,
           title: set.title,
           currentLabel: set.currentRevisionId ? (revLabel.get(set.currentRevisionId) ?? null) : null,
-          link: `/projects/${projectId}/documents/${set.id}`,
+          link: `/projects/${projectRefOf(projectId)}/documents/${set.id}`,
           revisions: [...revisions]
             .sort((a, b) => a.issuedAt.localeCompare(b.issuedAt))
             .map((r) => ({
@@ -240,7 +241,7 @@ export async function getProjectDrawings(projectId: Id): Promise<ProjectDrawings
               status: r.status,
               issuedAt: r.issuedAt,
               phase: phaseForRevision(r.purpose),
-              link: `/projects/${projectId}/documents/${set.id}?rev=${r.id}`,
+              link: `/projects/${projectRefOf(projectId)}/documents/${set.id}?rev=${r.id}`,
             })),
         }
       : null,
@@ -401,7 +402,7 @@ export async function setDrawingPhase(projectId: Id, phase: DrawingPhase): Promi
       actorId: me.id,
       title: `${project.code} drawings moved to ${DRAWING_PHASE_LABEL[phase]}`,
       body: `${me.name} moved the ${project.name} drawings from ${DRAWING_PHASE_LABEL[old]} to ${DRAWING_PHASE_LABEL[phase]}.`,
-      link: `/projects/${projectId}/drawings`,
+      link: `/projects/${projectRefOf(projectId)}/drawings`,
       projectId,
     })
   })
@@ -473,7 +474,7 @@ export async function raiseFromPrompt(itemId: Id, kind: 'issue' | 'rfi'): Promis
     line.issueId = issue.id
     audit(db, line.projectId, line.id, me.id, 'issue raised', `line:${line.text}`, null, label)
   })
-  return { kind, label: `Issue ${label}`, link: `/projects/${item.projectId}/issues/${issue.id}` }
+  return { kind, label: `Issue ${label}`, link: `/projects/${projectRefOf(item.projectId)}/issues/${issue.id}` }
 }
 
 // ---------- Admin: company defaults ----------

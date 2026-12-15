@@ -4,6 +4,7 @@ import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, HealthStatus, Id, Milestone, Project, ProjectStage, ScheduleTask, User } from '../types'
 import { notify } from './notify'
 import { getCurrentUser, isAdmin, requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Project schedule: the Gantt behind each project, from sales handoff to
@@ -520,7 +521,7 @@ export async function updateScheduleTask(id: Id, patch: ScheduleTaskPatch): Prom
         actorId: me.id,
         title: `${project.code} finish moved to ${formatDate(finish)}`,
         body: `${task.name} moved the forecast finish ${plan.finishShiftDays} ${plan.finishShiftDays === 1 ? 'day' : 'days'} later.${patch.note ? ` ${patch.note}` : ''}`,
-        link: `/projects/${project.id}/schedule?task=${task.id}`,
+        link: `/projects/${projectRefOf(project.id)}/schedule?task=${task.id}`,
         projectId: project.id,
         at,
       })
