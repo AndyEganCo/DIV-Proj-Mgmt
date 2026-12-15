@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate } from '@/lib/dates'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { usePortalProjects } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** /portal: the client's projects. */
 export function PortalHomePage() {
@@ -31,7 +32,7 @@ export function PortalHomePage() {
           {projects.map((p) => (
             <li key={p.id}>
               <Link
-                to={`/portal/projects/${p.id}`}
+                to={`/portal/projects/${projectRefOf(p.id)}`}
                 className="group block rounded-3xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <Card className="gap-4 rounded-3xl p-6 transition group-hover:shadow-md">

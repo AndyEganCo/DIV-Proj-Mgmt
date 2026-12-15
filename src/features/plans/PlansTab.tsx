@@ -1,6 +1,6 @@
 import { MapPin, Move, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { PriorityBadge, StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,8 @@ import { useProjectTeam } from '@/features/risks/hooks'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useCreateIssueAtPin, usePlaceIssuePin, useProjectPlans, useRemoveIssuePin } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const VIEW_W = 1000
 const VIEW_H = 620
@@ -223,7 +225,7 @@ function DropPinDialog({
 
 /** Project Floor plans tab: sheets per building and floor with issue pins. */
 export function PlansTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const [params, setParams] = useSearchParams()
   const { data, isLoading } = useProjectPlans(projectId)
   const place = usePlaceIssuePin()
@@ -395,7 +397,7 @@ export function PlansTab() {
               </dl>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/projects/${projectId}/issues/${selected.issueId}`}>Open issue</Link>
+                  <Link to={`/projects/${projectRefOf(projectId)}/issues/${selected.issueId}`}>Open issue</Link>
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setMode({ kind: 'move', issueId: selected.issueId, number: selected.number })}>
                   <Move /> Move pin

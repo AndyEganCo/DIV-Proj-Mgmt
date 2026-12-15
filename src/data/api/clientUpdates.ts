@@ -3,6 +3,7 @@ import { latency, newId, read, write } from '../store'
 import type { ClientUpdate, Contact, DemoDatabase, Id, StatusReport } from '../types'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * One click weekly client update. Turns the latest published status report
@@ -130,7 +131,7 @@ export async function sendClientUpdate(
       actorId: me.id,
       title: update.subject,
       body: update.body,
-      link: input.statusReportId ? `/portal/projects/${projectId}` : `/projects/${projectId}`,
+      link: input.statusReportId ? `/portal/projects/${projectRefOf(projectId)}` : `/projects/${projectRefOf(projectId)}`,
       projectId,
       at,
     })

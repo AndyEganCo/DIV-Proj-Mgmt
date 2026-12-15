@@ -20,6 +20,7 @@ import {
   type MessageView,
   type PartyInfo,
 } from './workflow'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * RFIs: Div asks the architect, engineer, GC or owner a question, the ball
@@ -29,7 +30,7 @@ import {
 
 /** Two digits like Div's RFI form (RFI-05), more once a job passes 99 */
 export const rfiNumber = (seq: number) => `RFI-${String(seq).padStart(2, '0')}`
-export const rfiLink = (rfi: Pick<Rfi, 'id' | 'projectId'>) => `/projects/${rfi.projectId}/rfis/${rfi.id}`
+export const rfiLink = (rfi: Pick<Rfi, 'id' | 'projectId'>) => `/projects/${projectRefOf(rfi.projectId)}/rfis/${rfi.id}`
 export const OPEN_RFI_STATUSES: RfiStatus[] = ['Open', 'Answered']
 export const isRfiOpen = (s: RfiStatus) => OPEN_RFI_STATUSES.includes(s)
 
@@ -165,9 +166,9 @@ export async function getRfi(id: Id): Promise<RfiDetail | null> {
     activity: activityViews(db, 'rfi', rfi.id),
     revision:
       rev && doc
-        ? { id: rev.id, label: rev.label, documentId: doc.id, documentNumber: doc.number, documentTitle: doc.title, link: `/projects/${doc.projectId}/documents/${doc.id}?rev=${rev.id}`, current: rev.status === 'current' }
+        ? { id: rev.id, label: rev.label, documentId: doc.id, documentNumber: doc.number, documentTitle: doc.title, link: `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}?rev=${rev.id}`, current: rev.status === 'current' }
         : null,
-    issue: issue ? { id: issue.id, number: `${project.code} ${issueNumber(issue.seq)}`, title: issue.title, link: `/projects/${project.id}/issues/${issue.id}` } : null,
+    issue: issue ? { id: issue.id, number: `${project.code} ${issueNumber(issue.seq)}`, title: issue.title, link: `/projects/${projectRefOf(project.id)}/issues/${issue.id}` } : null,
   }
 }
 

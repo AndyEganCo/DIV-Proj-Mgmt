@@ -1,6 +1,6 @@
 import { CheckCircle2, Circle, CircleAlert, ExternalLink, FileCheck2, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { PriorityBadge } from '@/components/StatusBadge'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -31,6 +31,7 @@ import {
   useSetPackageOwner,
   useSetTask,
 } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 const pill = 'rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 const DONE = 'bg-div-capri/15 text-[#00776f] dark:text-div-capri'
@@ -583,7 +584,7 @@ function MainAction({ view }: { view: CloseoutView }) {
 
 /** /projects/:projectId/closeout: punch to final acceptance, closeout package, training sign off, checklist and handoff to service */
 export function CloseoutTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: view, isLoading } = useCloseout(projectId)
   const [sign, setSign] = useState<SignMode | null>(null)
   if (isLoading || !view) return <Skeleton className="h-96 rounded-xl" />

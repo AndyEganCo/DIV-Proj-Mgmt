@@ -6,6 +6,7 @@ import { extractShipmentFields, parseForwardedEmail, type ExtractedFields } from
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
 import { applyEmailToPo, isArrived, logShipment, logShipmentChanges, notifyIfNewlyLate, projectLeads, shipmentLateness } from './shipping'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Forwarded email intake. In production a shared M365 mailbox (shipping@)
@@ -223,7 +224,7 @@ export async function refreshTracking(shipmentId: Id, opts: { delayDays?: number
         actorId: me.id,
         title: `${po.number} delivered to ${project.name}`,
         body: `${s.carrier} ${s.trackingNumber} is on site. Check it in against the packing slip.`,
-        link: `/projects/${po.projectId}/shipping`,
+        link: `/projects/${projectRefOf(po.projectId)}/shipping`,
         projectId: po.projectId,
       })
     }

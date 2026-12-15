@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
-import { useMatch, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { NAV } from '@/app/nav'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -25,6 +25,8 @@ import { NewIssueDialog } from '@/features/issue-form/NewIssueDialog'
 import { useProjects } from '@/features/projects/hooks'
 import { cn } from '@/lib/utils'
 import { useGlobalSearch } from './hooks'
+import { useProjectIdInPath } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const KIND_ICON: Record<SearchKind, LucideIcon> = {
   issue: ListChecks,
@@ -111,8 +113,7 @@ export const shortcutLabel = () => (isMac() ? '⌘K' : 'Ctrl K')
  */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate()
-  const projectMatch = useMatch('/projects/:projectId/*')
-  const currentProjectId = projectMatch?.params.projectId
+  const currentProjectId = useProjectIdInPath()
   const [query, setQuery] = useState('')
   const [page, setPage] = useState<'root' | 'punch-project'>('root')
   const [newIssueOpen, setNewIssueOpen] = useState(false)
@@ -151,7 +152,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       icon: ClipboardCheck,
       keywords: 'punch list walk field',
       run: () => {
-        if (currentProjectId) go(`/projects/${currentProjectId}/punch/walk`)
+        if (currentProjectId) go(`/projects/${projectRefOf(currentProjectId)}/punch/walk`)
         else {
           setQuery('')
           setPage('punch-project')
@@ -270,7 +271,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       <CommandItem
                         key={p.id}
                         value={`project:${p.id}`}
-                        onSelect={() => go(`/projects/${p.id}/punch/walk`)}
+                        onSelect={() => go(`/projects/${projectRefOf(p.id)}/punch/walk`)}
                         className="gap-3 rounded-xl"
                       >
                         <Row icon={FolderKanban}>

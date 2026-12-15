@@ -1,5 +1,5 @@
 import { Camera, ChevronLeft, ChevronRight, Package, ShieldAlert, Users } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -8,13 +8,15 @@ import { formatDate, shiftISO, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useCanWriteSiteLogs, useSiteLogs, useSiteWeek } from './hooks'
 import { LogStatusBadge, LostHours, TodayLogButton } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * /projects/:projectId/logs: the install lead's daily logs as a timeline, and
  * a weekly rollup of crew hours, work by area, lost time and deliveries.
  */
 export function SiteLogsTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'week' ? 'week' : 'timeline'
   const weekOf = weekStartOf(params.get('week') ?? todayISO())
@@ -101,7 +103,7 @@ function Timeline({ projectId, onWeek }: { projectId: string; onWeek: (weekOf: s
 function LogCard({ projectId, log }: { projectId: string; log: SiteLogListItem }) {
   return (
     <Link
-      to={`/projects/${projectId}/logs/${log.id}`}
+      to={`/projects/${projectRefOf(projectId)}/logs/${log.id}`}
       className="flex gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-muted/40 sm:p-4"
       aria-label={`Daily log for ${formatDate(log.date, 'EEEE, MMM d')}`}
     >
@@ -182,7 +184,7 @@ function RollupBody({ projectId, week }: { projectId: string; week: SiteWeekRoll
           return (
             <li key={d.date}>
               {d.logId ? (
-                <Link to={`/projects/${projectId}/logs/${d.logId}`} className="block rounded-lg border p-2 text-center hover:bg-muted/40">
+                <Link to={`/projects/${projectRefOf(projectId)}/logs/${d.logId}`} className="block rounded-lg border p-2 text-center hover:bg-muted/40">
                   {inner}
                 </Link>
               ) : (

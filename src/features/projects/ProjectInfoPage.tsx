@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +13,8 @@ import { LatestReportCard } from '@/features/status-report/LatestReportCard'
 import { useProjectOverview } from './hooks'
 import { TeamEditor } from './TeamEditor'
 import { IssuesByStatus, OverviewSkeleton, PastDueList, RecentActivity, SectionCard, Stats } from './ProjectOverviewPage'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const roleLabel = (role: string) => PROJECT_ROLES.find((r) => r.role === role)?.label ?? role
 
@@ -21,11 +23,11 @@ const roleLabel = (role: string) => PROJECT_ROLES.find((r) => r.role === role)?.
  * the team and recent activity. Only real data, nothing mocked.
  */
 export function ProjectInfoPage() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data, isLoading } = useProjectOverview(projectId)
   if (isLoading) return <OverviewSkeleton />
   if (!data) return <p className="text-sm text-muted-foreground">Project not found.</p>
-  const base = `/projects/${data.project.id}`
+  const base = `/projects/${projectRefOf(data.project.id)}`
   return (
     <div className="space-y-6">
       <Stats data={data} base={base} />

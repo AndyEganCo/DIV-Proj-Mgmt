@@ -1,10 +1,10 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useCanEditProject } from './hooks'
 import { NewIssueDialog } from './NewIssueDialog'
+import { useProjectIdInPath } from '@/features/projects/ProjectRefRoute'
 
 /**
  * The gradient New issue button. Inside a project it preselects that project, and it is hidden
@@ -13,8 +13,8 @@ import { NewIssueDialog } from './NewIssueDialog'
  */
 export function NewIssueButton({ projectId, compact = false, className }: { projectId?: string; compact?: boolean; className?: string }) {
   const [open, setOpen] = useState(false)
-  const match = useMatch('/projects/:projectId/*')
-  const inProject = projectId ?? match?.params.projectId
+  const inPath = useProjectIdInPath()
+  const inProject = projectId ?? inPath
   const { data: canEdit = true } = useCanEditProject(inProject)
   if (inProject && !canEdit) return null
   return (

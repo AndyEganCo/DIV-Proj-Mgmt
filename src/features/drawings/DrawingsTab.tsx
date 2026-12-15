@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ChevronDown, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -12,6 +12,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useAddItem, useAnswer, useApplyDefaults, useNote, usePhase, useProjectDrawings, useRaise, useRemoveItem, useUpdateItem } from './hooks'
 import { LineDialog, type LineDraft } from './LineDialog'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 type Filter = 'all' | 'open' | 'no'
 
@@ -21,7 +22,7 @@ type Filter = 'all' | 'open' | 'no'
  * lists start from the company defaults on the Admin page.
  */
 export function DrawingsTab() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data, isLoading } = useProjectDrawings(projectId)
   const [params, setParams] = useSearchParams()
   const list: DesignListKind = params.get('list') === 'prompts' ? 'prompt' : 'check'

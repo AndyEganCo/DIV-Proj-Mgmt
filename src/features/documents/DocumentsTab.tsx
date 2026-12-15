@@ -1,7 +1,7 @@
 import { CircleAlert, ExternalLink, FileSpreadsheet, FileStack, FileText, PenLine } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { DocumentPreviewSheet, DocumentThumbnail } from '@/components/document-preview'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import type { DocumentType, User } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { D365Badge, formatUsd, PurposeBadge, RevisionPill } from './badges'
 import { useDocumentFile, useDocuments, useUserMap } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 export const DOCUMENT_ICON: Record<DocumentType, LucideIcon> = {
   'Drawing Set': FileStack,
@@ -76,7 +77,7 @@ function DocumentRow({ doc, users }: { doc: DocumentSummary; users: Map<string, 
 }
 
 export function DocumentsTab() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data: docs, isLoading } = useDocuments(projectId)
   const users = useUserMap()
 

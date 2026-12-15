@@ -1,6 +1,6 @@
 import { ClipboardList, FileSpreadsheet, FileText, FolderOpen, Send } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -14,6 +14,8 @@ import { formatDate } from '@/lib/dates'
 import { dpcPath } from '@/lib/dpcFolders'
 import { DOC_GUIDES } from './guides'
 import { useCreateGeneratedDocument, useDocgenSources, useGeneratedDocuments } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const ICON: Record<GeneratedDocKind, typeof FileText> = {
   changeOrder: FileSpreadsheet,
@@ -27,7 +29,7 @@ const ICON: Record<GeneratedDocKind, typeof FileText> = {
  * data, and the documents already made from them.
  */
 export function GeneratePage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: docs, isLoading } = useGeneratedDocuments(projectId)
   const [starting, setStarting] = useState<DocKindMeta | null>(null)
 
@@ -71,7 +73,7 @@ export function GeneratePage() {
       <Card className="gap-0 p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h3 className="text-sm font-semibold">Generated on this project</h3>
-          <Link to={`/projects/${projectId}/status`} className="text-xs text-div-blue-deep hover:underline">
+          <Link to={`/projects/${projectRefOf(projectId)}/status`} className="text-xs text-div-blue-deep hover:underline">
             Status reports are on their own tab
           </Link>
         </div>
@@ -100,7 +102,7 @@ function DocRow({ projectId, doc }: { projectId: string; doc: GeneratedDocument 
   const meta = docKindMeta(doc.kind)
   return (
     <li>
-      <Link to={`/projects/${projectId}/generate/${doc.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-muted/60">
+      <Link to={`/projects/${projectRefOf(projectId)}/generate/${doc.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-muted/60">
         <span className="w-16 shrink-0 font-mono text-sm font-semibold">{doc.number}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{doc.title}</span>
@@ -142,7 +144,7 @@ function StartDialog({ projectId, kind, onClose }: { projectId: string; kind: Do
       const doc = await create.mutateAsync({ projectId, kind: kind.kind, source: picked })
       setSourceKey('')
       onClose()
-      navigate(`/projects/${projectId}/generate/${doc.id}`)
+      navigate(`/projects/${projectRefOf(projectId)}/generate/${doc.id}`)
     } catch (e) {
       toast.error((e as Error).message)
     }

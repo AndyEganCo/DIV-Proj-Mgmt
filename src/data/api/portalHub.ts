@@ -24,6 +24,7 @@ import { isCovered, warrantyState } from './service'
 import { milestoneState } from './statusReports'
 import { submittalNumber } from './submittals'
 import { partyName, userRef } from './workflow'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * The client portal's project hub: everything an owner wants in one place,
@@ -82,7 +83,7 @@ export function buildWaiting(db: DemoDatabase, projectId: Id): WaitingItem[] {
         ask: 'Review the scope and price, then sign or decline.',
         since: c.sentAt ?? c.updatedAt,
         dueDate: null,
-        link: `/portal/projects/${projectId}/change-orders/${c.id}`,
+        link: `/portal/projects/${projectRefOf(projectId)}/change-orders/${c.id}`,
       }),
     )
   db.rfis
@@ -96,13 +97,13 @@ export function buildWaiting(db: DemoDatabase, projectId: Id): WaitingItem[] {
         ask: r.question,
         since: r.sentAt ?? r.createdAt,
         dueDate: r.dueDate,
-        link: `/portal/projects/${projectId}?tab=decisions#${r.id}`,
+        link: `/portal/projects/${projectRefOf(projectId)}?tab=decisions#${r.id}`,
       }),
     )
   // Closeout signatures the PM asked the owner for
   const closeout = db.closeouts?.find((c) => c.projectId === projectId && !c.closedAt)
   if (closeout) {
-    const link = `/portal/projects/${projectId}?tab=closeout`
+    const link = `/portal/projects/${projectRefOf(projectId)}?tab=closeout`
     closeout.training
       .filter((t) => t.signature.requestedAt && !t.signature.signedAt)
       .forEach((t) =>
@@ -484,7 +485,7 @@ export async function sendPortalMessage(projectId: Id, body: string): Promise<vo
       actorId: me.id,
       title: external ? `${me.name} wrote on ${project.name}` : `${me.name} from Diversified wrote on ${project.name}`,
       body: text,
-      link: external ? `/projects/${projectId}/client` : `/portal/projects/${projectId}?tab=messages`,
+      link: external ? `/projects/${projectRefOf(projectId)}/client` : `/portal/projects/${projectRefOf(projectId)}?tab=messages`,
       projectId,
       at,
     })
@@ -592,7 +593,7 @@ export async function requestPortalService(projectId: Id, input: PortalServiceRe
       actorId: me.id,
       title: `${input.urgent ? 'Urgent: ' : ''}${me.name} reported a problem at ${project.name}`,
       body: `${number}, ${system}: ${input.title.trim()}`,
-      link: `/projects/${projectId}/service`,
+      link: `/projects/${projectRefOf(projectId)}/service`,
       projectId,
     })
     return { number }

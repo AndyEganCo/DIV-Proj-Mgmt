@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
+import { projectRefOf } from '@/lib/projectRef'
 
 const P = 'p-p-1042'
 const co = (n: number) => read().changeOrders.find((c) => c.id === `co-p-1042-${n}`)!
@@ -97,7 +98,7 @@ describe('change orders on the issue page', () => {
 
   it('requests a CO from an RFI with cost impact', async () => {
     const rfi = read().rfis.find((r) => r.projectId === P && r.costImpact === 'Yes' && !read().changeOrders.some((c) => c.source.rfiId === r.id))!
-    await renderApp(`/projects/${P}/rfis/${rfi.id}`)
+    await renderApp(`/projects/${projectRefOf(P)}/rfis/${rfi.id}`)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('link', { name: 'Request change order' }))
     const dialog = await screen.findByRole('dialog')
@@ -106,7 +107,7 @@ describe('change orders on the issue page', () => {
     expect(await screen.findByRole('heading', { name: rfi.subject })).toBeInTheDocument()
     const created = read().changeOrders.find((c) => c.source.rfiId === rfi.id)!
     expect(created.source.kind).toBe('rfi')
-    expect(screen.getByRole('link', { name: created.source.ref! })).toHaveAttribute('href', `/projects/${P}/rfis/${rfi.id}`)
+    expect(screen.getByRole('link', { name: created.source.ref! })).toHaveAttribute('href', `/projects/${projectRefOf(P)}/rfis/${rfi.id}`)
   })
 
   it('shows the IR line number on a synced CO', async () => {
@@ -114,6 +115,6 @@ describe('change orders on the issue page', () => {
     await renderApp(`/projects/${P}/change-orders/${synced.id}`)
     const links = await screen.findAllByRole('link', { name: /^IR line \d+$/ })
     expect(links.length).toBe(synced.lines.filter((l) => l.kind === 'equipment').length)
-    expect(links[0]).toHaveAttribute('href', `/projects/${P}/equipment`)
+    expect(links[0]).toHaveAttribute('href', `/projects/HOWATLAN-0021142/equipment`)
   })
 })

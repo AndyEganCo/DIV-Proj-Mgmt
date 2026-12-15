@@ -18,6 +18,7 @@ import {
 } from 'recharts'
 import { AGE_BUCKETS, type AgingRow, type ShippingException, type ShippingExceptionCount, type SprintUtilization, type WeekFlow } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Dashboard charts. Colors come from theme tokens in index.css (validated for
@@ -262,7 +263,7 @@ export function ShippingExceptionsChart({ counts, worst }: { counts: ShippingExc
           {worst.slice(0, 3).map((s) => (
             <li key={s.shipmentId} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
-                <Link to={`/projects/${s.projectId}/shipping`} className="font-medium text-link hover:underline">
+                <Link to={`/projects/${projectRefOf(s.projectId)}/shipping`} className="font-medium text-link hover:underline">
                   {s.projectCode} {s.poNumber}
                 </Link>
                 <div className="truncate text-xs text-muted-foreground">{s.vendor}</div>

@@ -14,8 +14,8 @@
 // {"digest": true} when someone's morning digest is due. digest_claim hands out each due person's
 // unread notifications, and checks the same allowlist and settings as every issue email.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { renderDigest, type DigestJob } from './emails/digest.ts'
-import { renderEmailJob, type EmailJob } from './emails/jobs.ts'
+import { projectIdInPath, renderDigest, withProjectNumbers, type DigestJob } from './emails/digest.ts'
+import { renderEmailJob, withProjectNumber, type EmailJob, type ProjectNumbers } from './emails/jobs.ts'
 
 const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojmgmt.com>'
 const RESEND_URL = 'https://api.resend.com/emails'
@@ -44,9 +44,11 @@ Deno.serve(async (req) => {
   if (error) return json(error.code === '42501' ? 401 : 500, { error: error.code === '42501' ? 'Not allowed' : 'Could not read the queue' })
 
   const results: { id: number; ok: boolean; providerId?: string; error?: string }[] = []
-  for (const [n, job] of ((jobs ?? []) as EmailJob[]).entries()) {
+  const claimed = (jobs ?? []) as EmailJob[]
+  const numbers = await projectNumbers(db, claimed.map((j) => j?.issue?.projectId))
+  for (const [n, job] of claimed.entries()) {
     if (n > 0) await sleep(GAP_MS)
-    const email = renderEmailJob(job)
+    const email = renderEmailJob(withProjectNumber(job, numbers))
     if (!email) {
       results.push({ id: job.id, ok: false, error: 'could not build the email' })
       continue
@@ -80,9 +82,11 @@ async function sendDigests(db: SupabaseClient, token: string, resendKey: string)
   if (error) return json(error.code === '42501' ? 401 : 500, { error: error.code === '42501' ? 'Not allowed' : 'Could not read the digests' })
 
   const results: { id: number; ok: boolean; providerId?: string; error?: string }[] = []
-  for (const [n, digest] of ((digests ?? []) as DigestJob[]).entries()) {
+  const claimed = (digests ?? []) as DigestJob[]
+  const numbers = await projectNumbers(db, claimed.flatMap((d) => (d?.items ?? []).map((i) => projectIdInPath(i.link))))
+  for (const [n, digest] of claimed.entries()) {
     if (n > 0) await sleep(GAP_MS)
-    const email = renderDigest(digest)
+    const email = renderDigest(withProjectNumbers(digest, numbers))
     if (!email) {
       results.push({ id: digest.id, ok: false, error: 'could not build the email' })
       continue
@@ -108,4 +112,16 @@ async function sendDigests(db: SupabaseClient, token: string, resendKey: string)
     if (doneError) return json(500, { error: 'Sent, but could not record it' })
   }
   return json(200, { digests: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length })
+}
+
+/**
+ * D365 numbers for the projects in this batch, so links read /projects/HOWATLAN-0017325.
+ * A failed lookup only means the links keep the id, which the app redirects.
+ */
+async function projectNumbers(db: SupabaseClient, ids: (string | null | undefined)[]): Promise<ProjectNumbers> {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))]
+  if (!unique.length) return {}
+  const { data, error } = await db.from('projects').select('id, number').in('id', unique)
+  if (error || !data) return {}
+  return Object.fromEntries((data as { id: string; number: string | null }[]).filter((r) => r.number).map((r) => [r.id, r.number as string]))
 }

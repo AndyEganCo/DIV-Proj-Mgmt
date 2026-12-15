@@ -4,6 +4,7 @@ import type { ActionItem, DemoDatabase, Id, Issue, MeetingMinutes, User } from '
 import { createIssue, isClosed, issueNumber } from './issues'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Meeting minutes for the weekly project call. Attendees, notes, decisions and
@@ -162,7 +163,7 @@ export async function publishMinutes(id: Id): Promise<MeetingMinutes> {
       actorId: me.id,
       title: `${project?.code ?? ''} minutes: ${m.title}, ${m.date}`,
       body: lines.join(' ') || m.notes,
-      link: `/projects/${m.projectId}/meeting/minutes/${m.id}`,
+      link: `/projects/${projectRefOf(m.projectId)}/meeting/minutes/${m.id}`,
       projectId: m.projectId,
       at,
     })

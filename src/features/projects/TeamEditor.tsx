@@ -2,6 +2,7 @@ import { featureOn } from '@/app/features'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { projectRefOf } from '@/lib/projectRef'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -137,7 +138,7 @@ export function TeamEditor({ project }: { project: Pick<ProjectSummary, 'id'> & 
       {outsideByInvite() && (
         <p className="text-xs text-muted-foreground">
           Clients and contractors are not added here. Invite them from the project's{' '}
-          <Link to={`/projects/${project.id}/client`} className="font-medium text-link underline-offset-2 hover:underline">
+          <Link to={`/projects/${projectRefOf(project.id)}/client`} className="font-medium text-link underline-offset-2 hover:underline">
             Client portal tab
           </Link>
           , so they see only what you share.

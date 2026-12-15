@@ -72,3 +72,20 @@ describe('issue email jobs', () => {
     }
   })
 })
+
+describe('project numbers in email links', () => {
+  it('swaps the project id for its D365 number, and keeps the id when the number is unknown', async () => {
+    const { withProjectNumber, renderEmailJob } = await import('../jobs')
+    const job = { id: 1, kind: 'assigned' as const, to: 'a@example.com', actor: 'Sam', issue: { projectId: 'p-1', projectLabel: 'X', issueId: 'i-9', seq: 9, title: 'Rack' } }
+    expect(renderEmailJob(withProjectNumber(job, { 'p-1': 'HOWATLAN-0017325' }))!.html).toContain('/projects/HOWATLAN-0017325/issues/i-9')
+    expect(renderEmailJob(withProjectNumber(job, {}))!.html).toContain('/projects/p-1/issues/i-9')
+  })
+
+  it('swaps project ids in digest links', async () => {
+    const { withProjectNumbers, projectIdInPath } = await import('../digest')
+    expect(projectIdInPath('/projects/p-1/issues/i-9')).toBe('p-1')
+    expect(projectIdInPath('/schedule')).toBeNull()
+    const d = withProjectNumbers({ id: 1, to: 'a@example.com', date: '2026-12-15', total: 2, items: [{ kind: 'x', title: 'A', link: '/projects/p-1/issues/i-9' }, { kind: 'x', title: 'B', link: '/schedule' }] }, { 'p-1': 'HOWATLAN-0017325' })
+    expect(d.items.map((i) => i.link)).toEqual(['/projects/HOWATLAN-0017325/issues/i-9', '/schedule'])
+  })
+})

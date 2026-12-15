@@ -1,10 +1,11 @@
-import { Navigate, Outlet, useParams, useSearchParams } from 'react-router'
+import { Navigate, Outlet, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ImportTrackerButton } from '@/features/issue-import/ImportTrackerButton'
 import { IssueList } from '@/features/issues/IssueList'
 import { useProject } from '@/features/projects/hooks'
 import { TRACKER_BASE } from './base'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 /** Excel import shows once the list is narrowed to one project. */
 function ImportForFilteredProject() {
@@ -30,7 +31,7 @@ export function TrackerHomePage() {
 
 /** /tracker/projects/:projectId: loads the project for the issue detail screen under it. */
 export function TrackerProjectOutlet() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data: project, isLoading } = useProject(projectId)
   if (isLoading) return <Skeleton className="h-48 rounded-xl" />
   if (!project) return <Navigate to={TRACKER_BASE} replace />

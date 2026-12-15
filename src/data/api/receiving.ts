@@ -6,6 +6,7 @@ import { createIssue, issueNumber } from './issues'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
 import { logShipment, logShipmentChanges, projectLeads } from './shipping'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Receiving in the field. The install lead checks a delivery against the
@@ -168,7 +169,7 @@ export async function receiveShipment(shipmentId: Id, input: ReceiveInput): Prom
       actorId: me.id,
       title: problems.length ? `${po.number} checked in with ${problems.length === 1 ? 'a problem' : `${problems.length} problems`}` : `${po.number} checked in complete`,
       body: `${me.name} received ${received} ${received === 1 ? 'item' : 'items'} from ${po.vendor} on ${project.name}.`,
-      link: `/projects/${po.projectId}/shipping`,
+      link: `/projects/${projectRefOf(po.projectId)}/shipping`,
       projectId: po.projectId,
     })
     return { shipment: { ...s }, receipt, received, problems }

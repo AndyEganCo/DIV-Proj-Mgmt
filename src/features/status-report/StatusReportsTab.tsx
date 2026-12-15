@@ -21,6 +21,8 @@ import { useCreateStatusDraft, useDeleteStatusDraft, useProjectStatus, usePublis
 import { HealthBadge } from './parts'
 import { StatusReportDocument } from './StatusReportDocument'
 import { ClientUpdateButton } from './ClientUpdateDialog'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * /projects/:projectId/status and /status/:reportId. History on the left, the
@@ -28,7 +30,8 @@ import { ClientUpdateButton } from './ClientUpdateDialog'
  * shows exactly what went out.
  */
 export function StatusReportsTab() {
-  const { projectId = '', reportId } = useParams()
+  const { reportId } = useParams()
+  const projectId = useProjectId() ?? ''
   const navigate = useNavigate()
   const { data: reports, isLoading } = useStatusReports(projectId)
   const { data: status } = useProjectStatus(projectId)
@@ -42,7 +45,7 @@ export function StatusReportsTab() {
   const startDraft = async () => {
     try {
       const r = await create.mutateAsync(projectId)
-      navigate(`/projects/${projectId}/status/${r.id}`)
+      navigate(`/projects/${projectRefOf(projectId)}/status/${r.id}`)
     } catch (e) {
       toast.error((e as Error).message)
     }
@@ -63,7 +66,7 @@ export function StatusReportsTab() {
           {sends && <ClientUpdateButton projectId={projectId} />}
           {rightsLoading || (!canEdit && !draft) ? null : draft ? (
           <Button variant="outline" asChild>
-            <Link to={`/projects/${projectId}/status/${draft.id}`}>
+            <Link to={`/projects/${projectRefOf(projectId)}/status/${draft.id}`}>
               <FileText /> Open draft
             </Link>
           </Button>
@@ -122,7 +125,7 @@ function History({ projectId, reports, loading, selectedId }: { projectId: strin
           {reports.map((r) => (
             <li key={r.id}>
               <Link
-                to={`/projects/${projectId}/status/${r.id}`}
+                to={`/projects/${projectRefOf(projectId)}/status/${r.id}`}
                 aria-current={r.id === selectedId ? 'page' : undefined}
                 className={cn('block px-4 py-3 hover:bg-muted/60', r.id === selectedId && 'bg-muted')}
               >
@@ -168,7 +171,7 @@ function DraftPreview({ view }: { view: StatusReportView }) {
 function PrintButton({ view }: { view: StatusReportView }) {
   return (
     <Button variant="outline" asChild>
-      <Link to={`/projects/${view.report.projectId}/status/${view.report.id}/print`}>
+      <Link to={`/projects/${projectRefOf(view.report.projectId)}/status/${view.report.id}/print`}>
         <Printer /> Print or PDF
       </Link>
     </Button>
@@ -283,7 +286,7 @@ function DraftEditor({ view, sends }: { view: StatusReportView; sends: boolean }
   }
   const doDelete = async () => {
     await remove.mutateAsync(r.id)
-    navigate(`/projects/${r.projectId}/status`)
+    navigate(`/projects/${projectRefOf(r.projectId)}/status`)
     toast('Draft deleted')
   }
 

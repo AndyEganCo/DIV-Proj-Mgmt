@@ -1,6 +1,6 @@
 import { Download, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,7 @@ import { useExportSubmittalLog, useSubmittals } from './hooks'
 import { NewSubmittalDialog } from './NewSubmittalDialog'
 import { ActionBadge, BallInCourt, DueText, OrderRiskBadge, Segmented, StatTiles, SubmittalStatusBadge } from './parts'
 import { downloadLog } from './xlsx'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 type View = 'open' | 'review' | 'returned' | 'closed' | 'all'
 
@@ -21,7 +22,7 @@ const inView = (s: SubmittalRow, view: View) =>
 
 /** /projects/:projectId/submittals: the project submittal log. */
 export function SubmittalLogPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const [params, setParams] = useSearchParams()
   const { data: rows, isLoading } = useSubmittals(projectId)

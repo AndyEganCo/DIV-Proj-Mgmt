@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
+import { canonicalProjectPath } from '@/lib/projectRef'
 
 // Radix Switch measures itself; jsdom has no ResizeObserver
 globalThis.ResizeObserver ??= class {
@@ -120,6 +121,6 @@ describe('asking the client to sign off', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Send for sign off' }))
     expect(await screen.findByText(/Waiting on Renee Ellison/)).toBeInTheDocument()
     expect(read().issues.find((i) => i.id === issue.id)!.clientVisible).toBe(true)
-    expect(read().notifications.some((n) => n.userId === CLIENT && n.link === `/portal/projects/${P}/items/${issue.id}`)).toBe(true)
+    expect(read().notifications.some((n) => n.userId === CLIENT && canonicalProjectPath(n.link) === canonicalProjectPath(`/portal/projects/${P}/items/${issue.id}`))).toBe(true)
   })
 })

@@ -25,6 +25,7 @@ import { notify } from './notify'
 import { requireCurrentUser } from './session'
 import { canEditProjectIn } from './projects'
 import { edition } from '@/lib/edition'
+import { projectRefOf } from '@/lib/projectRef'
 
 // ---------- Pure rules (tested directly) ----------
 
@@ -292,7 +293,7 @@ function where(db: DemoDatabase, c: Checklist) {
   return [room, c.scope].filter(Boolean).join(', ') || 'the whole site'
 }
 
-const link = (c: Checklist) => `/projects/${c.projectId}/checklists/${c.id}`
+const link = (c: Checklist) => `/projects/${projectRefOf(c.projectId)}/checklists/${c.id}`
 
 function audit(db: DemoDatabase, c: Checklist, actorId: Id, action: string, field?: string, oldValue?: string | null, newValue?: string | null) {
   db.activity.push({ id: newId('a'), entity: 'checklist', entityId: c.id, projectId: c.projectId, actorId, action, field, oldValue, newValue, at: new Date().toISOString() })

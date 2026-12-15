@@ -13,6 +13,8 @@ import { formatDate } from '@/lib/dates'
 import { PortalNotFound } from '@/features/portal/PortalProjectPage'
 import { formatUsd, formatUsdCents } from './badges'
 import { useCoAction, usePortalChangeOrder, usePortalChangeOrders } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const when = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10), 'MMM d, yyyy') : '')
 
@@ -41,7 +43,7 @@ export function PortalChangeOrdersCard({ projectId }: { projectId: string }) {
       <ul className="grid divide-y">
         {cos.map((c) => (
           <li key={c.id}>
-            <Link to={`/portal/projects/${projectId}/change-orders/${c.id}`} className="group flex items-center gap-3 py-2.5">
+            <Link to={`/portal/projects/${projectRefOf(projectId)}/change-orders/${c.id}`} className="group flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs text-muted-foreground">{c.number}</span>
@@ -146,15 +148,16 @@ function DecisionCard({ co }: { co: PortalChangeOrder }) {
 
 /** /portal/projects/:projectId/change-orders/:changeOrderId. Sell prices only. */
 export function PortalChangeOrderPage() {
-  const { projectId = '', changeOrderId = '' } = useParams()
+  const { changeOrderId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: co, isLoading } = usePortalChangeOrder(changeOrderId)
 
   if (isLoading) return <Skeleton className="h-96 rounded-xl" />
-  if (!co) return <PortalNotFound what="Change order" backTo={`/portal/projects/${projectId}`} />
+  if (!co) return <PortalNotFound what="Change order" backTo={`/portal/projects/${projectRefOf(projectId)}`} />
 
   return (
     <div className="grid gap-4">
-      <Link to={`/portal/projects/${projectId}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
+      <Link to={`/portal/projects/${projectRefOf(projectId)}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft className="size-4" /> Back to the project
       </Link>
       <div>

@@ -6,11 +6,12 @@ import { DRAWING_PHASE_LABEL } from '@/data/api'
 import { DRAWING_PHASES } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { useDrawingSummary } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Drawing phase and DE checklist progress, for the project overview. */
 export function DrawingProgressCard({ projectId }: { projectId: string }) {
   const { data } = useDrawingSummary(projectId)
-  const base = `/projects/${projectId}/drawings`
+  const base = `/projects/${projectRefOf(projectId)}/drawings`
   const phaseIndex = data ? DRAWING_PHASES.indexOf(data.phase) : 0
   return (
     <Card className="gap-4">

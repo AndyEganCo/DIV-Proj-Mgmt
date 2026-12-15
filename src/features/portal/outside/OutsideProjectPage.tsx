@@ -1,6 +1,7 @@
+import { findProjectRef, projectRef, swapProjectSegment } from '@/lib/projectRef'
 import { ArrowLeft, ChevronDown, Mail, MapPin } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { PriorityBadge, StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -14,7 +15,7 @@ import { timeAgo } from '@/features/notifications/events'
 import { PersonChip } from '../components'
 import { MessageThreadView, type ThreadMessageView } from '../hub/MessagesTab'
 import { Empty, Section } from '../hub/parts'
-import { useOutsideProject, useSendOutsideMessage } from './hooks'
+import { useOutsideProject, useOutsideProjects, useSendOutsideMessage } from './hooks'
 
 const TABS = ['overview', 'items', 'messages', 'people'] as const
 type Tab = (typeof TABS)[number]
@@ -57,7 +58,18 @@ function NotShared() {
 
 /** /portal/projects/:projectId on the beta. Tabs live in ?tab= so links can open one. */
 export function OutsideProjectPage() {
-  const { projectId = '' } = useParams()
+  const { projectId: segment = '' } = useParams()
+  const { pathname, search, hash } = useLocation()
+  // The address carries the D365 number. Only the person's own projects are searched, so a
+  // guessed number tells them nothing: it lands on the same "not shared" card as any other.
+  const { data: mine, isLoading: listLoading } = useOutsideProjects()
+  const match = mine ? findProjectRef(mine.map((p) => ({ id: p.id, ref: projectRef(p) })), segment) : null
+  if (listLoading && !mine) return <Skeleton className="h-64 rounded-xl" />
+  if (match && match.ref !== segment) return <Navigate to={`${swapProjectSegment(pathname, segment, match.ref)}${search}${hash}`} replace />
+  return <OutsideProjectView projectId={match?.id ?? segment} />
+}
+
+function OutsideProjectView({ projectId }: { projectId: string }) {
   const [params, setParams] = useSearchParams()
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'overview'
   const { data, isLoading, isError } = useOutsideProject(projectId)

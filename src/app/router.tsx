@@ -27,6 +27,7 @@ import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { OutboxPage } from '@/features/outbox/OutboxPage'
 import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
+import { ProjectRefRoute } from '@/features/projects/ProjectRefRoute'
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { ProjectListPage } from '@/features/projects/ProjectListPage'
@@ -91,7 +92,7 @@ import { RequireAuth } from './RequireAuth'
 /** Sends a switched off or unknown project tab to the project's first tab. */
 function ToProject() {
   const { projectId } = useParams()
-  return <Navigate to={`/projects/${projectId}`} replace />
+  return <Navigate to={`/projects/${encodeURIComponent(projectId ?? '')}`} replace />
 }
 
 /**
@@ -158,7 +159,7 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['forecast', { path: 'forecast', element: <ForecastPage /> }],
     // The demo's card overview, or on the beta the plain list with the D365 export import
     on('projects') ? ['projects', { path: 'projects', element: <ProjectsPage /> }] : ['projectList', { path: 'projects', element: <ProjectListPage /> }],
-    [null, { path: 'projects/:projectId', element: <ProjectLayout />, children: projectChildren }],
+    [null, { path: 'projects/:projectId', element: <ProjectRefRoute />, children: [{ element: <ProjectLayout />, children: projectChildren }] }],
     ['newProjects', { path: 'new-projects', element: <NewProjectsPage /> }],
     ['issues', { path: 'issues', element: <AllIssuesPage /> }],
     ['schedule', { path: 'schedule', element: <SchedulePage /> }],
@@ -187,10 +188,10 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
 
   const signedIn = pick([
     // Full screen field and print views, outside the app chrome
-    ['punch', { path: 'projects/:projectId/punch/walk', element: <PunchWalkPage /> }],
-    ['punch', { path: 'projects/:projectId/punch/report', element: <PunchReportPage /> }],
-    ['statusReports', { path: 'projects/:projectId/status/:reportId/print', element: <StatusReportPrintPage /> }],
-    ['generate', { path: 'projects/:projectId/generate/:docId/print', element: <DocPrintPage /> }],
+    ['punch', { path: 'projects/:projectId/punch/walk', element: <ProjectRefRoute><PunchWalkPage /></ProjectRefRoute> }],
+    ['punch', { path: 'projects/:projectId/punch/report', element: <ProjectRefRoute><PunchReportPage /></ProjectRefRoute> }],
+    ['statusReports', { path: 'projects/:projectId/status/:reportId/print', element: <ProjectRefRoute><StatusReportPrintPage /></ProjectRefRoute> }],
+    ['generate', { path: 'projects/:projectId/generate/:docId/print', element: <ProjectRefRoute><DocPrintPage /></ProjectRefRoute> }],
     // QR label target on a rack or room door, built for a phone
     ['labels', { path: 'scan/:kind/:targetId', element: <ScanPage /> }],
     // Client portal: client accounts only, with its own lighter chrome
@@ -204,9 +205,9 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
             element: <PortalLayout />,
             children: [
               { index: true, element: <PortalHomePage /> },
-              { path: 'projects/:projectId', element: <PortalProjectPage /> },
-              { path: 'projects/:projectId/items/:itemId', element: <PortalItemPage /> },
-              { path: 'projects/:projectId/change-orders/:changeOrderId', element: <PortalChangeOrderPage /> },
+              { path: 'projects/:projectId', element: <ProjectRefRoute><PortalProjectPage /></ProjectRefRoute> },
+              { path: 'projects/:projectId/items/:itemId', element: <ProjectRefRoute><PortalItemPage /></ProjectRefRoute> },
+              { path: 'projects/:projectId/change-orders/:changeOrderId', element: <ProjectRefRoute><PortalChangeOrderPage /></ProjectRefRoute> },
               { path: '*', element: <Navigate to="/portal" replace /> },
             ],
           },
@@ -228,7 +229,11 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
             { index: true, element: <TrackerHomePage /> },
             {
               path: 'projects/:projectId',
-              element: <TrackerProjectOutlet />,
+              element: (
+                <ProjectRefRoute>
+                  <TrackerProjectOutlet />
+                </ProjectRefRoute>
+              ),
               children: [{ path: 'issues/:issueId', element: <IssueDetailPage /> }],
             },
             { path: '*', element: <Navigate to="/tracker" replace /> },

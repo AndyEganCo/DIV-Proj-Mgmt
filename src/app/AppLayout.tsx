@@ -33,6 +33,7 @@ import { featureOn, homePath } from './features'
 import { navItems } from './nav'
 import { TopBar } from './TopBar'
 import { isBeta } from '@/lib/edition'
+import { useProjectIdInPath } from '@/features/projects/ProjectRefRoute'
 
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { data: notifications = [] } = useQuery({ queryKey: ['notifications', 'mine'], queryFn: listMyNotifications })
@@ -90,7 +91,7 @@ export function AppLayout() {
   // ?new=issue opens the new issue form: the tab bar's New button and the home screen shortcut use it
   const [params, setParams] = useSearchParams()
   const newIssueOpen = params.get('new') === 'issue'
-  const projectMatch = useMatch('/projects/:projectId/*')
+  const projectInPath = useProjectIdInPath()
   // The team schedule tabs use the whole window width, so they all line up
   const wide = !!useMatch('/schedule/*')
   const featureRequestsOpen = !!useMatch('/feature-requests/*')
@@ -210,7 +211,7 @@ export function AppLayout() {
       <Outlet />
     </main>
   )
-  const newIssueDialog = <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={projectMatch?.params.projectId} />
+  const newIssueDialog = <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={projectInPath} />
 
   // The beta has few screens, so it uses a top bar with a hamburger on phones instead of the side nav
   if (isBeta()) {

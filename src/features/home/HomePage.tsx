@@ -11,6 +11,7 @@ import { TodayLogsCard } from '@/features/site-logs/TodayLogsCard'
 import { TimeAgo } from '@/features/issues/detail/parts'
 import { projectPagesOn } from '@/features/schedule/parts'
 import { useMyWork } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 type Segment = MyIssueReason | 'pastDue'
 
@@ -151,7 +152,7 @@ function IssuesCard({ work, className }: { work: MyWork; className?: string }) {
           {rows.slice(0, ISSUE_LIMIT).map((i) => (
             <li key={i.id}>
               <Link
-                to={`/projects/${i.projectId}/issues/${i.id}`}
+                to={`/projects/${projectRefOf(i.projectId)}/issues/${i.id}`}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-muted/50"
               >
                 <span className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
@@ -359,7 +360,7 @@ function ProjectsCard({ work, className }: { work: MyWork; className?: string })
               return (
                 <li key={p.id}>
                   {p.canOpen && projectPagesOn() ? (
-                    <Link to={`/projects/${p.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted">
+                    <Link to={`/projects/${projectRefOf(p.id)}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted">
                       {body}
                     </Link>
                   ) : (
@@ -395,7 +396,7 @@ function ActivityCard({ work, className }: { work: MyWork; className?: string })
           <ul className="divide-y">
             {work.activity.map((a) => (
               <li key={a.id}>
-                <Link to={`/projects/${a.projectId}/issues/${a.issueId}`} className="-mx-2 block rounded-lg px-2 py-2 hover:bg-muted">
+                <Link to={`/projects/${projectRefOf(a.projectId)}/issues/${a.issueId}`} className="-mx-2 block rounded-lg px-2 py-2 hover:bg-muted">
                   <div className="text-sm">
                     <span className="font-semibold">{a.actorName}</span> {a.summary}
                   </div>

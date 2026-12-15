@@ -9,6 +9,7 @@ import { HealthBadge } from '@/features/status-report/parts'
 import { PersonChip } from '../components'
 import { usePortalOverview } from '../hooks'
 import { Bar, Empty, MILESTONE_TONE, PhotoDialog, PhotoGrid, Section, shortDate, Tag } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 const KIND_LABEL: Record<WaitingItem['kind'], string> = {
   signOff: 'Sign off',
@@ -95,7 +96,7 @@ function Progress({ data, projectId }: { data: PortalOverview; projectId: string
     <Section
       title="Progress"
       action={
-        <Link to={`/portal/projects/${projectId}?tab=schedule`} className="text-sm font-medium text-link hover:underline">
+        <Link to={`/portal/projects/${projectRefOf(projectId)}?tab=schedule`} className="text-sm font-medium text-link hover:underline">
           Full schedule
         </Link>
       }
@@ -132,7 +133,7 @@ export function OverviewTab({ projectId }: { projectId: string }) {
   const [photo, setPhoto] = useState<PortalPhoto | null>(null)
   if (isLoading || !data) return <Skeleton className="h-64 rounded-xl" />
   const client = data.audience === 'client'
-  const tab = (t: string) => `/portal/projects/${projectId}?tab=${t}`
+  const tab = (t: string) => `/portal/projects/${projectRefOf(projectId)}?tab=${t}`
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">

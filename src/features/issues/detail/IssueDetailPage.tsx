@@ -22,6 +22,8 @@ import { IssuePeople } from './IssuePeople'
 import { IssueUpdates } from './IssueUpdates'
 import { useIssueRights } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '../ViewOnlyNote'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 function Description({ detail }: { detail: IssueDetailData }) {
   const { issue } = detail
@@ -96,7 +98,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
   return (
     <div className="grid gap-6">
       <Link
-        to={inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${issue.projectId}/issues`}
+        to={inTracker ? `${TRACKER_BASE}?project=${issue.projectId}` : `/projects/${projectRefOf(issue.projectId)}/issues`}
         className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline"
       >
         <ArrowLeft className="size-4" /> All issues on this project
@@ -152,7 +154,7 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
           </fieldset>
           {!inTracker && featureOn('changeOrders') && <IssueChangeOrdersCard issue={issue} />}
           {!inTracker && featureOn('plans') && (
-            <Link to={`/projects/${issue.projectId}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
+            <Link to={`/projects/${projectRefOf(issue.projectId)}/plans?pin=${issue.id}`} className="px-2 text-sm font-medium text-link hover:underline">
               Show on the floor plan
             </Link>
           )}
@@ -167,7 +169,8 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
 
 /** /projects/:projectId/issues/:issueId */
 export function IssueDetailPage() {
-  const { projectId, issueId } = useParams()
+  const { issueId } = useParams()
+  const projectId = useProjectId()
   const base = useTrackerBase()
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const { data, isLoading } = useIssueDetail(issueId)
@@ -188,7 +191,7 @@ export function IssueDetailPage() {
           <h2 className="font-display text-lg font-bold">Issue not found</h2>
           <p className="max-w-sm text-sm text-muted-foreground">It may have been moved to another project, or the link is wrong.</p>
           <Button variant="outline" asChild>
-            <Link to={base ? `${base}?project=${projectId}` : `/projects/${projectId}/issues`}>Back to issues</Link>
+            <Link to={base ? `${base}?project=${projectId}` : `/projects/${projectRefOf(projectId)}/issues`}>Back to issues</Link>
           </Button>
         </CardContent>
       </Card>

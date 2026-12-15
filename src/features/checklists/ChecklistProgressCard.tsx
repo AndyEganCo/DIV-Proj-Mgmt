@@ -6,11 +6,12 @@ import { WHOLE_SITE } from '@/data/api'
 import { cn } from '@/lib/utils'
 import { useChecklistSummary } from './hooks'
 import { ProgressBar } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** Checklist progress by discipline, for the project overview. */
 export function ChecklistProgressCard({ projectId }: { projectId: string }) {
   const { data } = useChecklistSummary(projectId)
-  const base = `/projects/${projectId}/checklists`
+  const base = `/projects/${projectRefOf(projectId)}/checklists`
   return (
     <Card className="gap-4 rounded-3xl">
       <CardHeader className="flex flex-row items-center justify-between gap-2">

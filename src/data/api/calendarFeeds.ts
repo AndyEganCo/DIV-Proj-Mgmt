@@ -18,6 +18,7 @@ import {
 } from '../types'
 import { requireCurrentUser } from './session'
 import { timeOffFor } from './scheduling'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Personal calendar sync. A person's schedule is split into categories
@@ -146,7 +147,7 @@ export function buildScheduleEvents(src: ScheduleSource): CalendarEvent[] {
   for (const id of new Set(src.myProjectIds)) {
     const p = projects.get(id)
     if (!p) continue
-    const info = [`${p.code} ${p.name}`, `D365 ${p.number}`, p.siteAddress, `Open in Project Hub: ${APP_ORIGIN}/projects/${p.id}`].join('\n')
+    const info = [`${p.code} ${p.name}`, `D365 ${p.number}`, p.siteAddress, `Open in Project Hub: ${APP_ORIGIN}/projects/${projectRefOf(p.id)}`].join('\n')
     const dates: [string, ISODate][] = [
       ['Install start', p.installDate],
       ['Substantial completion', p.substantialCompletion],
@@ -161,7 +162,7 @@ export function buildScheduleEvents(src: ScheduleSource): CalendarEvent[] {
         end: date,
         location: p.siteAddress,
         description: info,
-        url: `${APP_ORIGIN}/projects/${p.id}`,
+        url: `${APP_ORIGIN}/projects/${projectRefOf(p.id)}`,
         busy: 'free',
       })
     }

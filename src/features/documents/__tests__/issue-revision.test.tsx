@@ -14,7 +14,7 @@ beforeAll(() => {
 
 describe('issue a new revision', () => {
   it('issues IFC Rev 3 on a drawing set and supersedes Rev 2', async () => {
-    await renderApp('/projects/p-p-1042/documents/d-p-1042-dwg')
+    await renderApp('/projects/HOWATLAN-0021142/documents/d-p-1042-dwg')
     fireEvent.click(await screen.findByRole('button', { name: 'Issue new revision' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByLabelText('Label')).toHaveValue('IFC Rev 3')
@@ -60,6 +60,6 @@ describe('issue a new revision', () => {
     await renderApp(`/projects/p-p-1042/issues/${issue.id}`)
     await updateIssue(issue.id, { documentRevisionId: 'd-p-1042-dwg-1' })
     expect(await screen.findByText(/Found on superseded rev\. HOWATLAN-0021142-AV IFC Rev 2 is current/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'check it there' })).toHaveAttribute('href', '/projects/p-p-1042/documents/d-p-1042-dwg')
+    expect(screen.getByRole('link', { name: 'check it there' })).toHaveAttribute('href', '/projects/HOWATLAN-0021142/documents/d-p-1042-dwg')
   })
 })

@@ -15,6 +15,8 @@ import { formatDate } from '@/lib/dates'
 import { LinkedDocumentPreview } from '@/features/documents/LinkedDocumentPreview'
 import { useAddSubmittalNote, useReturnSubmittal, useSubmitSubmittal, useSubmittal, useUpdateSubmittal, useWorkflowFormOptions } from './hooks'
 import { ActionBadge, AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, OrderRiskBadge, parseRefKey, PartySelect, refKey, SubmittalStatusBadge } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 type Mode = 'submit' | 'review' | 'note'
 
@@ -167,7 +169,8 @@ function Details({ detail }: { detail: SubmittalDetail }) {
 
 /** /projects/:projectId/submittals/:submittalId */
 export function SubmittalDetailPage() {
-  const { projectId, submittalId } = useParams()
+  const { submittalId } = useParams()
+  const projectId = useProjectId()
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const { data: detail, isLoading } = useSubmittal(submittalId)
   const [mode, setMode] = useState<Mode | null>(null)
@@ -185,7 +188,7 @@ export function SubmittalDetailPage() {
       <div className="rounded-xl border border-dashed px-6 py-12 text-center">
         <p className="font-display font-bold">Submittal not found</p>
         <Button variant="outline" className="mt-3" asChild>
-          <Link to={`/projects/${projectId}/submittals`}>Back to the submittal log</Link>
+          <Link to={`/projects/${projectRefOf(projectId)}/submittals`}>Back to the submittal log</Link>
         </Button>
       </div>
     )
@@ -195,7 +198,7 @@ export function SubmittalDetailPage() {
 
   return (
     <div className="grid gap-5">
-      <Link to={`/projects/${projectId}/submittals`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
+      <Link to={`/projects/${projectRefOf(projectId)}/submittals`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft className="size-4" /> Submittal log
       </Link>
 

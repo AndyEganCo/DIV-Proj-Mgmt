@@ -1,6 +1,7 @@
 import { shiftISO, todayISO } from '@/lib/dates'
 import { notify } from '../api/notify'
 import type { ClientApprovalStatus, DemoDatabase, Issue, IssueStatus } from '../types'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Client portal demo data on the Grace Fellowship project (P-1042): the owner
@@ -262,7 +263,7 @@ export function seedPortal(db: DemoDatabase) {
       actorId: pmId,
       title: `Please review T-${String(seq).padStart(4, '0')}: ${row.title}`,
       body: a.ask,
-      link: `/portal/projects/${project.id}/items/${id}`,
+      link: `/portal/projects/${projectRefOf(project.id)}/items/${id}`,
       projectId: project.id,
       at: askedAt,
     })
@@ -295,7 +296,7 @@ export function seedPortal(db: DemoDatabase) {
       actorId: CLIENT_USER_ID,
       title: `Renee Ellison ${a.status === 'approved' ? 'signed off on' : 'sent back'} P-1042 T-${String(seq).padStart(4, '0')}`,
       body: `${row.title}. "${a.decision}"`,
-      link: `/projects/${project.id}/issues/${id}`,
+      link: `/projects/${projectRefOf(project.id)}/issues/${id}`,
       projectId: project.id,
       at: decidedAt,
     })

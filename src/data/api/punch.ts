@@ -3,6 +3,7 @@ import type { DemoDatabase, Id, Issue, IssuePriority, Location } from '../types'
 import { CLOSED_STATUSES, issueNumber } from './issues'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Punch walk. Punch items are ordinary issues tagged `punch`, so they show up
@@ -165,7 +166,7 @@ export async function finishPunchWalk(projectId: Id, issueIds: Id[]): Promise<{ 
       actorId: me.id,
       title: `${me.name} logged ${n} punch ${n === 1 ? 'item' : 'items'} on ${project.code}`,
       body: `Punch walk on ${project.name}: ${n} ${n === 1 ? 'item' : 'items'} across ${rooms} ${rooms === 1 ? 'room' : 'rooms'}. Review and assign them from the punch list.`,
-      link: `/projects/${projectId}/punch`,
+      link: `/projects/${projectRefOf(projectId)}/punch`,
       projectId,
     })
     return { count: n, rooms }
@@ -238,7 +239,7 @@ export async function bulkUpdatePunch(issueIds: Id[], patch: PunchBulkPatch): Pr
         actorId: me.id,
         title: n === 1 ? `${project.code} ${issueNumber(items[0].seq)} assigned to you` : `${n} punch items on ${project.code} assigned to you`,
         body: n === 1 ? items[0].title : `${me.name} assigned you ${n} punch items. ${sample}${n > 3 ? `, and ${n - 3} more` : ''}.`,
-        link: n === 1 ? `/projects/${project.id}/issues/${items[0].id}` : `/projects/${project.id}/punch?assignee=${userId}`,
+        link: n === 1 ? `/projects/${projectRefOf(project.id)}/issues/${items[0].id}` : `/projects/${projectRefOf(project.id)}/punch?assignee=${userId}`,
         projectId: project.id,
       })
       notified.push(...sent)

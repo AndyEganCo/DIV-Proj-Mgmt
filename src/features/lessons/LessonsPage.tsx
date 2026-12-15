@@ -13,6 +13,7 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useLessons, useProjectTemplates } from './hooks'
 import { AddLessonDialog, ApplyTemplateDialog, LessonCard } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 function Library() {
   const [q, setQ] = useState('')
@@ -74,7 +75,7 @@ function Templates() {
               {t.source && (
                 <>
                   {' · from '}
-                  <Link className="hover:underline" to={`/projects/${t.source.id}`}>
+                  <Link className="hover:underline" to={`/projects/${projectRefOf(t.source.id)}`}>
                     {t.source.code}
                   </Link>
                 </>

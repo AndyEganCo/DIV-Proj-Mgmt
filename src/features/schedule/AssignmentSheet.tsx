@@ -37,6 +37,7 @@ import { setCopiedBooking, useCopiedBooking } from './BoardMenu'
 import { useAssignmentActivity } from './hooks'
 import { WORK_TYPE_COLOR } from './layout'
 import { canOpenProject } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
   Planned: 'bg-muted text-muted-foreground',
@@ -625,7 +626,7 @@ export function AssignmentSheet({
               <div className="flex flex-wrap gap-2">
                 {a.projectId && canOpenProject(a.project) && (
                   <Button asChild variant="outline">
-                    <Link to={`/projects/${a.projectId}`}>
+                    <Link to={`/projects/${projectRefOf(a.projectId)}`}>
                       Open project <ArrowRight />
                     </Link>
                   </Button>

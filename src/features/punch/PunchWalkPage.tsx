@@ -1,6 +1,6 @@
 import { Check, ChevronDown, ImageIcon, LoaderCircle, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,8 @@ import { PhotoInput } from '@/features/issue-photos/PhotoInput'
 import { useProject } from '@/features/projects/hooks'
 import { cn } from '@/lib/utils'
 import { useFinishPunchWalk, useLogPunchItem, usePunchRooms, usePunchSystems, usePunchTeam } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const PRIORITY_DOT: Record<IssuePriority, string> = {
   Critical: 'bg-div-red',
@@ -49,7 +51,7 @@ const roomShort = (l: Location) => l.room
  * over to the next item, so most items are a title and the Enter key.
  */
 export function PunchWalkPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: project, isLoading } = useProject(projectId)
   const { data: rooms } = usePunchRooms(projectId)
 
@@ -130,7 +132,7 @@ function Walk({ projectId, code, name, rooms }: { projectId: Id; code: string; n
   async function done() {
     if (saving) return
     const ids = saved.map((l) => l.id!)
-    if (!ids.length) return navigate(`/projects/${projectId}/punch`)
+    if (!ids.length) return navigate(`/projects/${projectRefOf(projectId)}/punch`)
     try {
       const { count, rooms: roomCount } = await finish.mutateAsync({ projectId, ids })
       toast.success(`${count} punch ${count === 1 ? 'item' : 'items'} logged across ${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}`, {
@@ -141,7 +143,7 @@ function Walk({ projectId, code, name, rooms }: { projectId: Id; code: string; n
         toast.error(`${lostPhotos === 1 ? 'One photo was' : `${lostPhotos} photos were`} not saved`, {
           description: 'Demo photo storage is full. Reset the demo data to free space.',
         })
-      navigate(`/projects/${projectId}/punch?select=${ids.join(',')}`)
+      navigate(`/projects/${projectRefOf(projectId)}/punch?select=${ids.join(',')}`)
     } catch (e) {
       toast.error('The walk was not closed out', { description: e instanceof Error ? e.message : undefined })
     }
@@ -156,7 +158,7 @@ function Walk({ projectId, code, name, rooms }: { projectId: Id; code: string; n
       <header className="sticky top-0 z-20 bg-div-hero px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white shadow-md">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <Button asChild variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white">
-            <Link to={`/projects/${projectId}/punch`} aria-label="Leave punch walk">
+            <Link to={`/projects/${projectRefOf(projectId)}/punch`} aria-label="Leave punch walk">
               <X />
             </Link>
           </Button>

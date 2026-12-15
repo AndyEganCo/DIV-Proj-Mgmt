@@ -3,6 +3,7 @@ import { changeOrderTotals, LABOR_RATES, pushChangeOrderToIr, requiredApprovalSt
 import { rfiNumber } from '../api/rfis'
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderReason, ChangeOrderSource, ChangeOrderStatus, DemoDatabase, Id, LaborRole } from '../types'
 import { CLIENT_USER_ID } from './portal'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Change order workflow data. Every project gets its three CO documents
@@ -345,7 +346,7 @@ export function seedChangeOrders(db: DemoDatabase, todayStart: string) {
         actorId: project.pmId,
         title: `Approve ${co4.number}: ${co4.title}`,
         body: `Over $25,000, so it needs director approval. Engineering review is done.`,
-        link: `/projects/${project.id}/change-orders/${co4.id}`,
+        link: `/projects/${projectRefOf(project.id)}/change-orders/${co4.id}`,
         projectId: project.id,
         at: atOffset(todayStart, -3, 16),
       })
@@ -356,7 +357,7 @@ export function seedChangeOrders(db: DemoDatabase, todayStart: string) {
       actorId: project.pmId,
       title: `Please review ${co3.number}: ${co3.title}`,
       body: `A change order is ready for your signature.`,
-      link: `/portal/projects/${project.id}/change-orders/${co3.id}`,
+      link: `/portal/projects/${projectRefOf(project.id)}/change-orders/${co3.id}`,
       projectId: project.id,
       at: co3.sentAt ?? undefined,
     })
@@ -367,7 +368,7 @@ export function seedChangeOrders(db: DemoDatabase, todayStart: string) {
       actorId: clientIds[0] ?? deId,
       title: `${signer} signed ${co2.number}`,
       body: `${co2.title}. Sync it to D365 to add it to the contract.`,
-      link: `/projects/${project.id}/change-orders/${co2.id}`,
+      link: `/projects/${projectRefOf(project.id)}/change-orders/${co2.id}`,
       projectId: project.id,
       at: co2.clientDecidedAt ?? undefined,
     })

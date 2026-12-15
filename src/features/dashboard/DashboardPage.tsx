@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { STAGE_LABEL } from '@/features/projects/stage'
 import { IssueAgingChart, OpenedClosedChart, ShippingExceptionsChart, UtilizationChart } from './charts'
 import { usePortfolioStats } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 export function DashboardPage() {
   const allowed = canViewPortfolio()
@@ -228,7 +229,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
             <li key={p.id} className="rounded-2xl border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <Link to={`/projects/${p.id}`} className="font-semibold text-link hover:underline">
+                  <Link to={`/projects/${projectRefOf(p.id)}`} className="font-semibold text-link hover:underline">
                     {p.code} {p.name}
                   </Link>
                   <div className="text-xs text-muted-foreground">
@@ -277,7 +278,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
               {projects.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell className="max-w-72 whitespace-normal">
-                    <Link to={`/projects/${p.id}`} className="font-semibold text-link hover:underline">
+                    <Link to={`/projects/${projectRefOf(p.id)}`} className="font-semibold text-link hover:underline">
                       {p.code}
                     </Link>{' '}
                     <span className="font-medium">{p.name}</span>
@@ -291,7 +292,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
                     {p.healthReasons.length > 0 && <div className="mt-1 text-xs text-muted-foreground">{p.healthReasons.join(', ')}</div>}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Link to={`/projects/${p.id}/issues`} className="hover:underline">
+                    <Link to={`/projects/${projectRefOf(p.id)}/issues`} className="hover:underline">
                       <Count n={p.openIssues} />
                     </Link>
                   </TableCell>
@@ -299,7 +300,7 @@ function PortfolioTable({ projects }: { projects: PortfolioProject[] }) {
                     <Count n={p.pastDue} tone="red" />
                   </TableCell>
                   <TableCell className="text-right">
-                    <Link to={`/projects/${p.id}/shipping`} className="hover:underline">
+                    <Link to={`/projects/${projectRefOf(p.id)}/shipping`} className="hover:underline">
                       <Count n={p.lateShipments} tone="orange" />
                     </Link>
                   </TableCell>
