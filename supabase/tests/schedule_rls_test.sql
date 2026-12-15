@@ -87,12 +87,12 @@ select pg_temp.expect((select user_id from public.assignments where id = 'as-2')
 select pg_temp.expect_fail($$insert into public.assignments (id, data) values ('as-bad', '{"userId":"00000000-0000-0000-0000-00000000000f","start":"2027-01-08","end":"2027-01-04","allocation":50}')$$, 'end before start');
 select pg_temp.expect_fail($$insert into public.assignments (id, data) values ('as-bad', '{"userId":"00000000-0000-0000-0000-00000000000f","start":"2027-01-04","end":"2027-01-08","allocation":500}')$$, 'allocation over 100');
 select pg_temp.expect_fail($$insert into public.time_off (id, data) values ('h-y', '{"userId":null,"holidaySet":"US","type":"Holiday","label":"Day off for all","start":"2027-02-16","end":"2027-02-16"}')$$, 'director adds a company holiday');
--- Linking an existing booking to a project puts the person on that team too
+-- Linking an existing booking to a project never puts the person on that team (Andy, Dec 15)
 update public.assignments set data = data || '{"projectId":"p-c"}' where id = 'as-2';
 select pg_temp.expect_fail($$insert into public.teams (id, data) values ('t-2', '{"name":"Team 2"}')$$, 'director adds a team');
 reset role;
-select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-c' and user_id = '00000000-0000-0000-0000-000000000001') = 1, 'linking a booking to a project adds the person');
-select pg_temp.expect((select data ->> 'role' from public.project_members where project_id = 'p-b' and user_id = '00000000-0000-0000-0000-00000000000f') = 'de', 'booked engineer joins the project team as a DE');
+select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-c' and user_id = '00000000-0000-0000-0000-000000000001') = 0, 'linking a booking to a project does not add the person');
+select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-b' and user_id = '00000000-0000-0000-0000-00000000000f') = 0, 'a booked engineer does not join the project team');
 select pg_temp.expect((select count(*) from public.project_members where user_id = '00000000-0000-0000-0000-00000000000d') = 0, 'booking someone else does not add the booker');
 
 -- ---------- the team lead manages their team and themself only
@@ -112,8 +112,7 @@ select pg_temp.expect((select count(*) from public.assignments where id = 'as-2'
 -- ---------- an engineer updates progress on their own booking, nothing else
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
 select pg_temp.expect((select count(*) from public.assignments) = 3, 'staff see the whole schedule');
-select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-b' and user_id = '00000000-0000-0000-0000-00000000000f') = 1, 'booked engineer is on the team of the project they are booked on');
-select pg_temp.expect((select count(*) from public.project_members where project_id = 'p-a' and user_id = '00000000-0000-0000-0000-00000000000f') = 0, 'but not on other teams');
+select pg_temp.expect((select count(*) from public.project_members where user_id = '00000000-0000-0000-0000-00000000000f') = 0, 'booked engineer is on no team');
 update public.assignments set data = data || '{"percentComplete":40,"status":"In Progress"}' where id = 'as-1';
 select pg_temp.expect_fail($$update public.assignments set data = data || '{"end":"2027-02-26"}' where id = 'as-1'$$, 'engineer moves their own booking');
 select pg_temp.expect_fail($$update public.assignments set data = data || '{"percentComplete":40,"allocation":10}' where id = 'as-1'$$, 'engineer sneaks a change in with progress');

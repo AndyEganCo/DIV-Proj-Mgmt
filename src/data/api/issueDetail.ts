@@ -1,4 +1,3 @@
-import { bringOntoTeam } from './issueTeam'
 import { formatDate } from '@/lib/dates'
 import { latency, newId, read, write } from '../store'
 import type { ActivityEntry, DemoDatabase, Id, Issue, IssuePerson, IssuePersonRole, IssueStatus, User } from '../types'
@@ -107,7 +106,6 @@ export async function addIssuePerson(issueId: Id, personId: Id, role: IssuePerso
     if (personKind === 'contact' && !db.contacts.some((c) => c.id === personId)) throw new Error('Person not found')
     db.issuePeople.push({ issueId, personId, personKind, role })
     audit(db, issue, me.id, role, null, personId)
-    if (personKind === 'user') bringOntoTeam(db, issue.projectId, personId, me)
     if (role !== 'watcher') {
       notify(db, {
         event: 'issue.changed',

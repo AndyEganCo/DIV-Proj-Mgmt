@@ -32,8 +32,8 @@ describe('admin page', () => {
   it('shows a project team with roles', async () => {
     await renderApp('/admin?tab=projects', 'u-andy-egan')
     expect(await screen.findByText('Synced from D365')).toBeInTheDocument()
-    const pm = await screen.findByText('Project PM')
-    expect(within(pm.closest('li')!).getByRole('combobox')).toHaveValue('pm')
+    const roles = await screen.findAllByRole('combobox', { name: /^Role for / })
+    expect(roles.some((r) => (r as HTMLInputElement).value === 'pm' || r.getAttribute('data-value') === 'pm' || r.textContent === 'PM')).toBe(true)
     expect(screen.getByRole('button', { name: /add to team/i })).toBeDisabled()
   })
 })

@@ -79,6 +79,8 @@ export interface PastDueItem {
 export interface TeamMember {
   user: User
   role: ProjectRole
+  /** Engineer of record */
+  eor?: boolean
 }
 
 /** A role someone plays on the project. Team roles come from project members, key roles from the project record (D365). */
@@ -89,6 +91,7 @@ export const PERSON_ROLE_LABEL: Record<PersonRole, string> = {
   accountExec: 'Account executive',
   pm: 'Project manager',
   coordinator: 'Coordinator',
+  pc: 'Project coordinator',
   techOps: 'Technical operations',
   de: 'Design engineer',
   programmer: 'Programmer',
@@ -99,7 +102,7 @@ export const PERSON_ROLE_LABEL: Record<PersonRole, string> = {
   contractor: 'Contractor',
 }
 
-const PERSON_ROLE_ORDER: PersonRole[] = ['pm', 'accountExec', 'coordinator', 'de', 'programmer', 'lead', 'installer', 'leadership', 'techOps', 'viewer']
+const PERSON_ROLE_ORDER: PersonRole[] = ['pm', 'accountExec', 'coordinator', 'pc', 'de', 'programmer', 'lead', 'installer', 'leadership', 'techOps', 'viewer']
 
 export interface ProjectPerson {
   user: User
@@ -226,7 +229,7 @@ export interface DocumentsSlot {
 }
 
 /** Display order for the team list: PM first, client and viewers last. */
-const ROLE_ORDER: ProjectRole[] = ['pm', 'de', 'programmer', 'lead', 'installer', 'client', 'contractor', 'viewer']
+const ROLE_ORDER: ProjectRole[] = ['pm', 'pc', 'de', 'programmer', 'lead', 'installer', 'client', 'contractor', 'viewer']
 
 const STAGE_ORDER: ProjectStage[] = ['handoff', 'engineering', 'procurement', 'install', 'commissioning', 'closeout']
 
@@ -278,7 +281,7 @@ export function buildOverview(db: DemoDatabase, project: Project, today: string)
 
   const team: TeamMember[] = db.projectMembers
     .filter((m) => m.projectId === project.id)
-    .map((m) => ({ user: userById(m.userId), role: m.role }))
+    .map((m) => ({ user: userById(m.userId), role: m.role, ...(m.eor ? { eor: true } : {}) }))
     .filter((m): m is TeamMember => !!m.user)
     .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.user.name.localeCompare(b.user.name))
 

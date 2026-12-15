@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import { importProjects, isAdmin, previewProjectImport, type ProjectImportLine, type ProjectImportPreview } from '@/data/api'
+import { importProjects, isAdmin, previewProjectImport, TEAM_SLOT_LABEL, type ProjectImportLine, type ProjectImportPreview } from '@/data/api'
 import { cn } from '@/lib/utils'
 
 /** Admins add or update projects from a D365 Projects export. */
@@ -36,8 +36,8 @@ export function ImportProjectsDialog({ open, onOpenChange }: { open: boolean; on
   })
   const save = useMutation({
     mutationFn: (p: ProjectImportPreview) => importProjects(p),
-    onSuccess: ({ added, updated }) => {
-      const parts = [added && `${plural(added, 'project')} added`, updated && `${plural(updated, 'project')} updated`].filter(Boolean)
+    onSuccess: ({ added, updated, teamChanges }) => {
+      const parts = [added && `${plural(added, 'project')} added`, updated && `${plural(updated, 'project')} updated`, teamChanges && `${plural(teamChanges, 'person', 'people')} put on teams`].filter(Boolean)
       toast.success(parts.length ? parts.join(', ') : 'Nothing to change')
       close(false)
     },
@@ -57,7 +57,7 @@ export function ImportProjectsDialog({ open, onOpenChange }: { open: boolean; on
           <DialogTitle className="font-display text-lg">{preview ? 'Check the import' : 'Import projects from D365'}</DialogTitle>
           <DialogDescription>
             {preview
-              ? `${preview.fileName}. Projects are matched on the D365 Project ID. Issues and teams are never changed.`
+              ? `${preview.fileName}. Projects are matched on the D365 Project ID. The PM, PC and design engineer (EOR) named in D365 join each team. Nobody is removed and issues are never changed.`
               : 'In D365 open Projects > All projects, filter to the jobs you want and choose Export to Excel. Upload that file here. You will see every row before anything is saved.'}
           </DialogDescription>
         </DialogHeader>
@@ -79,7 +79,7 @@ export function ImportProjectsDialog({ open, onOpenChange }: { open: boolean; on
               <Button variant="outline" onClick={() => setPreview(null)} disabled={save.isPending}>
                 Choose another file
               </Button>
-              <Button onClick={() => save.mutate(preview)} disabled={save.isPending || !preview.lines.some((l) => l.action === 'add' || l.action === 'update')}>
+              <Button onClick={() => save.mutate(preview)} disabled={save.isPending || !preview.lines.some((l) => l.action === 'add' || l.action === 'update' || l.team?.length)}>
                 {save.isPending && <Spinner />}
                 {importLabel(preview.lines)}
               </Button>
@@ -98,7 +98,8 @@ export function ImportProjectsDialog({ open, onOpenChange }: { open: boolean; on
 function importLabel(lines: ProjectImportLine[]) {
   const add = lines.filter((l) => l.action === 'add').length
   const update = lines.filter((l) => l.action === 'update').length
-  if (!add && !update) return 'Nothing to import'
+  const people = lines.reduce((n, l) => n + (l.team?.length ?? 0), 0)
+  if (!add && !update) return people ? `Add ${plural(people, 'person', 'people')} to teams` : 'Nothing to import'
   if (add && update) return `Add ${add}, update ${update}`
   return add ? `Add ${plural(add, 'project')}` : `Update ${plural(update, 'project')}`
 }
@@ -137,7 +138,7 @@ function PickStep({ reading, error, onFile }: { reading: boolean; error: string 
         </span>
         <span className="font-display text-base font-semibold">{reading ? 'Reading the export' : 'Drop the .xlsx here or choose a file'}</span>
         <span className="max-w-md text-sm text-muted-foreground">
-          We use Project ID, Project name, Customer name, status, stage, coordinator, program manager and dates. Contract values stay in D365.
+          We use Project ID, Project name, Customer name, status, stage, coordinator, program manager, design engineer and dates. Contract values stay in D365. To bring in the EOR, add the Design engineer column to the All projects grid before you export.
         </span>
         <input
           ref={inputRef}
@@ -171,6 +172,14 @@ const ACTION_CLASS: Record<ProjectImportLine['action'], string> = {
 
 function PreviewStep({ preview }: { preview: ProjectImportPreview }) {
   const count = (a: ProjectImportLine['action']) => preview.lines.filter((l) => l.action === a).length
+  const joins = preview.lines.flatMap((l) => l.team ?? [])
+  const missing = new Map<string, { name: string; slot: string; reason: string; projects: number }>()
+  for (const u of preview.lines.flatMap((l) => l.unmatched ?? [])) {
+    const key = `${u.slot}|${u.name}`
+    const seen = missing.get(key)
+    if (seen) seen.projects++
+    else missing.set(key, { name: u.name, slot: TEAM_SLOT_LABEL[u.slot], reason: u.reason, projects: 1 })
+  }
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -181,6 +190,30 @@ function PreviewStep({ preview }: { preview: ProjectImportPreview }) {
           </div>
         ))}
       </dl>
+      <div className="rounded-lg border p-3 text-sm">
+        <div className="font-medium">Project teams</div>
+        <p className="text-muted-foreground">
+          {joins.length
+            ? `${plural(joins.filter((j) => j.kind === 'add').length, 'person', 'people')} join a team${joins.some((j) => j.kind === 'role') ? `, ${plural(joins.filter((j) => j.kind === 'role').length, 'role')} set on people already there` : ''}: ${(['pm', 'pc', 'eor'] as const)
+                .map((slot) => [slot, joins.filter((j) => j.slot === slot).length] as const)
+                .filter(([, n]) => n)
+                .map(([slot, n]) => `${n} ${TEAM_SLOT_LABEL[slot]}`)
+                .join(', ')}.`
+            : 'Everyone D365 names is already on their team.'}
+        </p>
+        {missing.size > 0 && (
+          <div className="mt-2">
+            <div className="text-xs font-medium text-div-orange">Not matched to anyone, so not added. Check their name in Admin, then import again.</div>
+            <ul aria-label="Names not matched" className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+              {[...missing.values()].map((m) => (
+                <li key={`${m.slot}-${m.name}`}>
+                  {m.slot} {m.name}: {m.reason} ({plural(m.projects, 'project')})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
       <ul aria-label="Rows in the export" className="divide-y rounded-lg border">
         {preview.lines.map((l) => (
           <li key={`${l.row}-${l.number}`} className="flex items-start gap-3 px-3 py-2.5 text-sm">
@@ -191,6 +224,9 @@ function PreviewStep({ preview }: { preview: ProjectImportPreview }) {
               <div className="truncate text-xs text-muted-foreground">{l.customerName}</div>
               {l.reason && <div className="text-xs text-div-red">Row {l.row}: {l.reason}</div>}
               {l.changes && <div className="text-xs text-muted-foreground">Changes: {l.changes.join(', ')}</div>}
+              {l.team?.length ? (
+                <div className="text-xs text-muted-foreground">Team: {l.team.map((t) => `${t.name} (${TEAM_SLOT_LABEL[t.slot]}${t.kind === 'role' ? ', already on team' : ''})`).join(', ')}</div>
+              ) : null}
             </div>
           </li>
         ))}

@@ -20,7 +20,7 @@ import { IssueHeader } from './IssueHeader'
 import { IssueHistory } from './IssueHistory'
 import { IssuePeople } from './IssuePeople'
 import { IssueUpdates } from './IssueUpdates'
-import { useCanEditProject } from '@/features/issue-form/hooks'
+import { useIssueRights } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '../ViewOnlyNote'
 import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { projectRefOf } from '@/lib/projectRef'
@@ -90,8 +90,10 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
   const creator = users.find((u) => u.id === issue.createdById)
   const inTracker = useInTracker()
   // Staff off the team see everything but change nothing: the database refuses it too
-  const { data: canEdit = true } = useCanEditProject(issue.projectId)
-  const viewOnly = !canEdit
+  // An assignee or responsible person off the team works this issue only: fields and updates, not people or photos
+  const { data: rights = { project: true, issue: true } } = useIssueRights(issue.id)
+  const viewOnly = !rights.issue
+  const projectOnly = !rights.project
 
   return (
     <div className="grid gap-6">
@@ -112,6 +114,8 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
         <div className="grid min-w-0 content-start gap-6">
           <fieldset disabled={viewOnly} className="contents">
             <Description detail={detail} />
+          </fieldset>
+          <fieldset disabled={projectOnly} className="contents">
             {featureOn('issuePhotos') && <IssuePhotos issueId={issue.id} />}
           </fieldset>
           <Card className="gap-4 rounded-3xl">
@@ -144,6 +148,8 @@ function IssueDetail({ detail, project }: { detail: IssueDetailData; project?: P
           {featureOn('portal') && <ClientSignOffCard issue={issue} />}
           <fieldset disabled={viewOnly} className="contents">
             <IssueFields detail={detail} team={team} />
+          </fieldset>
+          <fieldset disabled={projectOnly} className="contents">
             <IssuePeople detail={detail} team={team} users={users} contacts={contacts} />
           </fieldset>
           {!inTracker && featureOn('changeOrders') && <IssueChangeOrdersCard issue={issue} />}

@@ -1,5 +1,4 @@
-import { addIssuePerson, signInAs, updateIssue } from '../api'
-import { roleFromTitle } from '../api/issueTeam'
+import { addComment, addIssuePerson, signInAs, updateIssue } from '../api'
 import { read, resetDemo, write } from '../store'
 import { issuePeopleChoices } from '@/features/issues/people'
 
@@ -30,31 +29,14 @@ describe('assigning an issue to anyone in the company', () => {
     expect(others.map((u) => u.name)).toEqual([...others.map((u) => u.name)].sort((a, b) => a.localeCompare(b)))
   })
 
-  it('puts the assignee on the project team so they can open the issue', async () => {
-    const person = outsiders()[0]
+  it('never puts the assignee, issue people or mentioned staff on the project team (Andy, Dec 15)', async () => {
+    const [assignee, watcher, mentioned] = outsiders()
     const issue = read().issues.find((i) => i.projectId === P)!
-    await updateIssue(issue.id, { assigneeId: person.id })
-    expect(onTeam(person.id)).toBe(true)
-    expect(read().projectMembers.find((m) => m.projectId === P && m.userId === person.id)!.role).not.toBe('pm')
-  })
-
-  it('does the same for people added to an issue, but never for a deactivated person', async () => {
-    const [watcher, gone] = outsiders()
-    write((d) => {
-      d.users.find((u) => u.id === gone.id)!.deactivated = true
-    })
-    const issue = read().issues.find((i) => i.projectId === P)!
+    await updateIssue(issue.id, { assigneeId: assignee.id })
     await addIssuePerson(issue.id, watcher.id, 'watcher')
-    await updateIssue(issue.id, { assigneeId: gone.id })
-    expect(onTeam(watcher.id)).toBe(true)
-    expect(onTeam(gone.id)).toBe(false)
-  })
-
-  it('picks a role from the title and never PM', () => {
-    expect(roleFromTitle('Senior Programmer')).toBe('programmer')
-    expect(roleFromTitle('Install Lead')).toBe('installer')
-    expect(roleFromTitle('Design Engineer')).toBe('de')
-    expect(roleFromTitle('Senior Project Manager')).toBe('viewer')
-    expect(roleFromTitle('')).toBe('viewer')
+    await addComment(issue.id, `Can you check this @${mentioned.name}`, [mentioned.id])
+    expect(onTeam(assignee.id)).toBe(false)
+    expect(onTeam(watcher.id)).toBe(false)
+    expect(onTeam(mentioned.id)).toBe(false)
   })
 })

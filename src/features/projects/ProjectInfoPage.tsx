@@ -1,12 +1,17 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Badge } from '@/components/ui/badge'
-import { isAdmin, PROJECT_ROLES, type ProjectOverview } from '@/data/api'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { canManageTeam, isAdmin, PROJECT_ROLES, type ProjectOverview } from '@/data/api'
 import { featureOn } from '@/app/features'
 import { formatDate } from '@/lib/dates'
 import { ChecklistProgressCard } from '../checklists/ChecklistProgressCard'
 import { LatestReportCard } from '@/features/status-report/LatestReportCard'
 import { useProjectOverview } from './hooks'
+import { TeamEditor } from './TeamEditor'
 import { IssuesByStatus, OverviewSkeleton, PastDueList, RecentActivity, SectionCard, Stats } from './ProjectOverviewPage'
 import { useProjectId } from '@/features/projects/ProjectRefRoute'
 import { projectRefOf } from '@/lib/projectRef'
@@ -87,14 +92,17 @@ function D365Details({ data }: { data: ProjectOverview }) {
 }
 
 function Team({ data }: { data: ProjectOverview }) {
+  const [open, setOpen] = useState(false)
+  // The team, admins and leads manage the team here (Andy, Dec 15). The database checks it too.
+  const { data: canManage = false } = useQuery({ queryKey: ['can-manage-team', data.project.id], queryFn: () => canManageTeam(data.project.id) })
   return (
     <SectionCard
       title="Team"
       action={
-        isAdmin() ? (
-          <Link to={`/admin?project=${data.project.id}`} className="text-xs font-semibold text-link hover:underline">
+        canManage ? (
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs font-semibold" onClick={() => setOpen(true)}>
             Manage team
-          </Link>
+          </Button>
         ) : undefined
       }
     >
@@ -109,10 +117,28 @@ function Team({ data }: { data: ProjectOverview }) {
                 <div className="truncate text-sm font-medium">{m.user.name}</div>
                 {m.user.title && <div className="truncate text-xs text-muted-foreground">{m.user.title}</div>}
               </div>
-              <Badge variant="secondary">{roleLabel(m.role)}</Badge>
+              <div className="flex shrink-0 gap-1">
+                {m.eor && <Badge variant="secondary" title="Engineer of record">EOR</Badge>}
+                <Badge variant="secondary">{roleLabel(m.role)}</Badge>
+              </div>
             </li>
           ))}
         </ul>
+      )}
+      {canManage && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
+            <DialogHeader className="border-b px-5 py-4 text-left sm:px-6">
+              <DialogTitle className="font-display text-lg">Manage team</DialogTitle>
+              <DialogDescription>
+                {data.project.number} {data.project.name}. Add people, set their role and mark one DE as the engineer of record (EOR).
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <TeamEditor project={data.project} />
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </SectionCard>
   )

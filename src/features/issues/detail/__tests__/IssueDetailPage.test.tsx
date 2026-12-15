@@ -39,7 +39,7 @@ describe('issue detail page', () => {
     expect(screen.getByLabelText('Write an update')).toBeInTheDocument()
   })
 
-  it('assigns the issue to someone off the team, found by search, and puts them on the team', async () => {
+  it('assigns the issue to someone off the team, found by search, without adding them to the team', async () => {
     const user = userEvent.setup()
     await renderApp(PATH)
     const db = read()
@@ -50,8 +50,8 @@ describe('issue detail page', () => {
     expect(screen.getByText(/Everyone else/)).toBeInTheDocument()
     await user.type(screen.getByPlaceholderText('Type to search'), person.name)
     await user.click(screen.getByRole('option', { name: new RegExp(person.name) }))
-    await waitFor(() => expect(onTeam(person.id)).toBe(true))
-    expect(read().issues.find((i) => i.id === 'i-p-1042-2')!.assigneeId).toBe(person.id)
+    await waitFor(() => expect(read().issues.find((i) => i.id === 'i-p-1042-2')!.assigneeId).toBe(person.id))
+    expect(onTeam(person.id)).toBe(false)
   })
 
   it('posts an update with an @mention that notifies the person', async () => {
@@ -83,7 +83,7 @@ describe('issue detail page', () => {
     await user.click(within(list).getByRole('option', { name: new RegExp(person.name) }))
     await user.click(screen.getByRole('button', { name: /Post update/ }))
     await waitFor(() => expect(screen.getByText(`@${person.name}`)).toBeInTheDocument())
-    if (person.appRole !== 'admin') expect(onTeam(person.id)).toBe(true)
+    expect(onTeam(person.id)).toBe(false)
 
     const posted = screen.getByText(`@${person.name}`).closest('li')!
     await user.click(within(posted).getByRole('button', { name: /Reply/ }))
