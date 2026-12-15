@@ -23,7 +23,7 @@ export function ProjectsTab() {
         <Label htmlFor="team-project">Project</Label>
         <SearchSelect id="team-project" value={project?.id ?? ''} onChange={(e) => setPicked(e.target.value)} placeholder="Pick a project" searchPlaceholder="Search by D365 ID, name, client or PM" className="w-full sm:w-[32rem]">
           {projects.map((p) => (
-            <SearchSelectOption key={p.id} value={p.id} keywords={[p.number, p.client.name, p.d365?.programManager].filter(Boolean).join(' ')} hint={p.client.name}>
+            <SearchSelectOption key={p.id} value={p.id} keywords={[p.number, p.client.name, p.d365?.projectManager, p.d365?.programManager].filter(Boolean).join(' ')} hint={p.client.name}>
               {p.code} {p.name}
             </SearchSelectOption>
           ))}
@@ -45,7 +45,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
         <CardTitle className="font-display text-lg">{project.name}</CardTitle>
         <CardDescription>
           {project.client.name.replace(/\.$/, '')}. {team.length} {team.length === 1 ? 'person' : 'people'} on the team.
-          {project.d365?.programManager && <> D365 program manager: {project.d365.programManager}.</>}
+          {project.d365?.projectManager && <> D365 project manager: {project.d365.projectManager}.</>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
