@@ -50,7 +50,7 @@ import {
   type RowSize,
 } from './layout'
 import { shortLabel } from './holidayTheme'
-import { OffBlocks } from './OffBlocks'
+import { OffBlocks, offLaneId } from './OffBlocks'
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
@@ -316,15 +316,12 @@ const Row = memo(function Row({
   ghost?: CrossDrop
 }) {
   const { dayPx } = geo
-  const { lanes, count } = useMemo(() => packLanesInView(row.items, geo.view, geo.live), [row.items, geo.view, geo.live])
+  // Everything gets its own lane: bookings, holidays, PTO and No travel never overlap
+  const laneItems = useMemo(() => [...row.off.map((t) => ({ id: offLaneId(t), start: t.start, end: t.end })), ...row.items], [row.off, row.items])
+  const { lanes, count } = useMemo(() => packLanesInView(laneItems, geo.view, geo.live), [laneItems, geo.view, geo.live])
   const { lanePx: LANE_PX, textPx } = geo
   const ease = geo.animate && 'transition-[height] duration-200 ease-out motion-reduce:transition-none'
   const height = rowHeight(count, LANE_PX)
-  // Where each bar sits, so time off labels stay clear of work
-  const barSpans = useMemo(
-    () => row.items.map((i) => ({ id: i.id, lane: lanes.get(i.id) ?? 0, ...spanPx(geo.start, geo.days, i.start, i.end, dayPx) })).filter((b) => b.width > 0),
-    [row.items, lanes, geo.start, geo.days, dayPx],
-  )
   const [drag, setDrag] = useState<DragState | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)
   const [paint, setPaint] = useState<PaintState | null>(null)
@@ -505,7 +502,7 @@ const Row = memo(function Row({
   const preview = dragging && drag ? dragRange(dragging, drag.mode, drag.days) : null
   const warning = dragging && preview && dragEdit ? dragEdit.checkRange(dragging.id, preview) : null
   const ghostPos = ghost && spanPx(geo.start, geo.days, ghost.range.start, ghost.range.end, dayPx)
-  const ghostTop = ghost ? ROW_PAD + freeLane(row.items, lanes, ghost.range) * (LANE_PX + LANE_GAP) : 0
+  const ghostTop = ghost ? ROW_PAD + freeLane(laneItems, lanes, ghost.range) * (LANE_PX + LANE_GAP) : 0
 
   return (
     <div className={cn('flex border-b border-foreground/15 last:border-b-0', row.highlight && 'bg-muted/40')} data-testid="schedule-row" data-reorder-row={row.id}>
@@ -581,7 +578,14 @@ const Row = memo(function Row({
         }}
         onPointerLeave={() => setHoverDay(null)}
       >
-        <OffBlocks off={row.off} start={geo.start} days={geo.days} dayPx={dayPx} textPx={textPx} height={height} obstacles={barSpans} />
+        <OffBlocks
+          off={row.off}
+          start={geo.start}
+          days={geo.days}
+          dayPx={dayPx}
+          textPx={textPx}
+          laneOf={(t) => ({ top: ROW_PAD + (lanes.get(offLaneId(t)) ?? 0) * (LANE_PX + LANE_GAP), height: LANE_PX })}
+        />
         {showPaint && (
           <>
             <div

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { holidayLabelFit, holidayPattern, holidayTheme, labelSlot, shortHolidayName, shortLabel } from '../holidayTheme'
 import { OffBlocks } from '../OffBlocks'
+import { packLanes } from '../layout'
 import type { TimelineOff } from '../Timeline'
 
 describe('holiday themes', () => {
@@ -74,24 +75,29 @@ describe('time off blocks', () => {
     { id: 'h-US-2026-13:u1', type: 'Holiday', label: 'Labor Day', start: '2026-12-29', end: '2026-12-29', holiday: { set: 'US', people: ['Adrian Cole'] } },
   ]
 
-  it('draws holidays on top of PTO with full labels and shows details on click', async () => {
+  // Each block in its own lane, the way the timeline packs them
+  const laneOf = (list: TimelineOff[]) => {
+    const { lanes } = packLanes(list)
+    return (t: TimelineOff) => ({ top: 6 + (lanes.get(t.id) ?? 0) * 34, height: 30 })
+  }
+
+  it('gives holidays and PTO their own lanes and shows holiday details on click', async () => {
     const user = userEvent.setup()
     render(
       <div style={{ position: 'relative' }}>
-        <OffBlocks off={off} start="2026-12-21" days={21} dayPx={80} textPx={12} height={36} />
+        <OffBlocks off={off} start="2026-12-21" days={21} dayPx={80} textPx={12} laneOf={laneOf(off)} />
       </div>,
     )
     const pto = screen.getByTestId('off-block')
     expect(pto).toHaveAttribute('title', 'Adrian - PTO, Dec 21 to Dec 31')
+    expect(screen.getByTestId('off-label')).toHaveTextContent('Adrian - PTO')
     const holidays = screen.getAllByTestId('holiday-block')
     expect(holidays.map((h) => h.dataset.theme)).toEqual(['christmas', 'plain'])
     expect(holidays[0]).toHaveTextContent('Christmas Day')
     expect(holidays[0]).toHaveAttribute('title', 'Christmas Day, Dec 25')
-    // The PTO label sits in the days before Christmas, not under it
-    const label = screen.getByTestId('off-label')
-    expect(label).toHaveTextContent('Adrian - PTO')
-    expect(label.style.left).toBe('0px')
-    expect(parseFloat(label.style.width)).toBeLessThanOrEqual(320)
+    // Christmas sits inside the PTO's dates, so it gets a lane below it, never on top
+    expect(pto.style.top).toBe('6px')
+    expect(holidays[0].style.top).toBe('40px')
 
     await user.click(holidays[0])
     const details = await screen.findByRole('dialog')
@@ -105,7 +111,7 @@ describe('time off blocks', () => {
   it('shows only the icon when a holiday is too narrow, keeping the name in the tooltip', () => {
     render(
       <div style={{ position: 'relative' }}>
-        <OffBlocks off={[off[1]]} start="2026-12-21" days={21} dayPx={20} textPx={12} height={36} />
+        <OffBlocks off={[off[1]]} start="2026-12-21" days={21} dayPx={20} textPx={12} laneOf={laneOf([off[1]])} />
       </div>,
     )
     const h = screen.getByTestId('holiday-block')
@@ -113,62 +119,37 @@ describe('time off blocks', () => {
     expect(h).toHaveAccessibleName('Christmas Day, Dec 25, holiday. Show details')
   })
 
-  it('stacks holidays over PTO over No travel in one band, labels in the free parts', () => {
+  it('never lets holidays, PTO and No travel overlap', () => {
+    const list: TimelineOff[] = [
+      { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
+      { id: 'nt', type: 'NoTravel', label: 'No Travel for the rest of the year', start: '2026-12-21', end: '2027-01-01' },
+      { id: 'pto', type: 'PTO', label: 'PTO - Christmas', start: '2026-12-24', end: '2026-12-25' },
+    ]
     render(
       <div style={{ position: 'relative' }}>
-        <OffBlocks
-          off={[
-            { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
-            { id: 'nt', type: 'NoTravel', label: 'No Travel for the rest of the year', start: '2026-12-21', end: '2027-01-01' },
-            { id: 'pto', type: 'PTO', label: 'PTO - Christmas', start: '2026-12-24', end: '2026-12-25' },
-          ]}
-          start="2026-12-21"
-          days={21}
-          dayPx={40}
-          textPx={12}
-          height={60}
-        />
+        <OffBlocks off={list} start="2026-12-21" days={21} dayPx={40} textPx={12} laneOf={laneOf(list)} />
       </div>,
     )
-    // Same height for all: no lanes
-    const nt = screen.getByTestId('no-travel-block')
-    const pto = screen.getByTestId('off-block')
-    expect(nt.className).toContain('inset-y-1')
-    expect(pto.className).toContain('inset-y-1')
-    // Drawing order: No travel first (bottom), then PTO, then the holiday on top
-    const order = [...document.querySelectorAll('[data-testid$="block"]')].map((e) => e.getAttribute('data-testid'))
-    expect(order).toEqual(['no-travel-block', 'off-block', 'holiday-block'])
-    // No travel's name does not fit before the PTO, so it goes in the free days after Christmas; PTO's one free day before Christmas shows its short name
-    const [ntLabel, ptoLabel] = screen.getAllByTestId('off-label')
-    expect(ntLabel).toHaveTextContent('No Travel for the rest of the year')
-    expect(parseFloat(ntLabel.style.left)).toBeGreaterThanOrEqual(200)
-    expect(ptoLabel).toHaveTextContent(/^PTO$/)
-    expect(ptoLabel.style.left).toBe('120px')
+    const tops = [screen.getByTestId('no-travel-block'), screen.getByTestId('off-block'), screen.getByTestId('holiday-block')].map((e) => e.style.top)
+    expect(new Set(tops).size).toBe(3)
+    expect(screen.getByTestId('no-travel-block')).toHaveTextContent('No Travel for the rest of the year')
+    expect(screen.getByTestId('off-block')).toHaveTextContent('PTO - Christmas')
   })
 
   it('keeps a short block name inside its block, shortened, with the full name on hover', () => {
+    const list: TimelineOff[] = [
+      { id: 'pto', type: 'PTO', label: 'Adrian - PTO for the holidays', start: '2026-12-21', end: '2026-12-24' },
+      { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
+    ]
     render(
       <div style={{ position: 'relative' }}>
-        <OffBlocks
-          off={[
-            { id: 'pto', type: 'PTO', label: 'Adrian - PTO for the holidays', start: '2026-12-21', end: '2026-12-24' },
-            { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
-          ]}
-          start="2026-12-21"
-          days={21}
-          dayPx={14}
-          textPx={12}
-          height={36}
-          obstacles={[{ left: 140, width: 28 }]}
-        />
+        <OffBlocks off={list} start="2026-12-21" days={21} dayPx={14} textPx={12} laneOf={laneOf(list)} />
       </div>,
     )
     // PTO is 56px wide: its label stays inside it, cut to the part before the dash
-    const [pto] = screen.getAllByTestId('off-label')
-    expect(pto).toHaveTextContent(/^Adrian$/)
-    expect(parseFloat(pto.style.left) + parseFloat(pto.style.width)).toBeLessThanOrEqual(56)
+    expect(screen.getByTestId('off-label')).toHaveTextContent(/^Adrian$/)
     expect(screen.getByTestId('off-block')).toHaveAttribute('title', expect.stringContaining('Adrian - PTO for the holidays'))
-    // Christmas is one 14px day: icon only, no name drawn outside it
+    // Christmas is one 14px day: icon only, no name drawn
     expect(screen.getAllByTestId('off-label')).toHaveLength(1)
     expect(screen.getByTestId('holiday-block')).toHaveAttribute('title', expect.stringContaining('Christmas Day'))
   })
