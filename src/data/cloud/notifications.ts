@@ -36,6 +36,8 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   request_declined: 'request.declined',
   move_approved: 'request.approved',
   move_declined: 'request.declined',
+  feature_status: 'feature.status',
+  feature_comment: 'feature.commented',
   rfi_sent: 'rfi.sent',
   rfi_answered: 'rfi.answered',
   rfi_closed: 'rfi.closed',
