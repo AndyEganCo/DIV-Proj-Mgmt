@@ -36,6 +36,8 @@ export interface User {
   teamId?: Id | null
   /** Department or group (Engineers, Project Managers ...), a company list admins keep. Grants nothing. */
   departmentId?: Id | null
+  /** Division (Sports, Media, Faith and Performance ...), the level above departments. Admin set. Grants nothing. */
+  divisionId?: Id | null
   /** Work phone, shown on status reports and contact cards */
   phone?: string
   /** Where they work from, as Teams shows it (US-TN-virtual, US-GA-Atlanta). Admin set. */
@@ -165,7 +167,7 @@ export interface Location {
 
 export type LookupListName = 'activityArea' | 'system' | 'reason'
 /** Departments are a company wide list kept with the pick lists, but people use them, not issues */
-export type LookupStoreList = LookupListName | 'department'
+export type LookupStoreList = LookupListName | 'department' | 'division'
 export interface LookupValue {
   id: Id
   list: LookupStoreList
@@ -181,6 +183,8 @@ export interface LookupValue {
   scheduleMode?: 'always' | 'booked' | 'off'
   /** Departments only: its people show on the schedule's Project teams tab (PMs, PCs) */
   projectTeams?: boolean
+  /** Divisions only: D365 business unit codes (HOW, SLE, MaE) whose projects belong to it */
+  units?: string[]
 }
 
 // ---------- Issues (Phase 1) ----------
