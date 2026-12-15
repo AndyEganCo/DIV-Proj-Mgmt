@@ -105,7 +105,7 @@ describe('my calendars', () => {
     const travel = mine.calendars[1]
     expect(travel.events.length).toBe(mine.counts.travel)
     expect(travel.events.every((e) => e.category === 'travel')).toBe(true)
-    expect(travel.subscribeUrl).toMatch(/^https:\/\/divprojmgmt\.com\/cal\/\w+\/cal-split-2\.ics$/)
+    expect(travel.subscribeUrl).toMatch(/^https:\/\/divprojecthub\.com\/cal\/\w+\/cal-split-2\.ics$/)
     expect(travel.webcalUrl.startsWith('webcal://')).toBe(true)
     expect(mine.counts.projects + mine.counts.travel).toBe(read().assignments.filter((a) => a.userId === JORDAN).length)
   })

@@ -16,8 +16,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { portalInviteEmail } from './emails/portal.ts'
 
-const ALLOWED_ORIGINS = new Set(['https://beta.divprojmgmt.com', 'http://localhost:5173'])
-const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojmgmt.com>'
+const ALLOWED_ORIGINS = new Set([
+  'https://beta.divprojecthub.com',
+  // Old address, kept until it redirects to the new domain (Dec 15 move)
+  'https://beta.divprojmgmt.com',
+  'http://localhost:5173',
+])
+const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojecthub.com>'
 // About a hundred years: no sign in once someone has no portal access left
 const NO_SIGN_IN = '876000h'
 const AUDIENCES = new Set(['client', 'contractor'])

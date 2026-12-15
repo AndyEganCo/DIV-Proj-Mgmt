@@ -37,7 +37,7 @@ describe('task email jobs', () => {
   it('renders each kind with the task link and a settings link', () => {
     const subjects = (['created', 'assigned', 'mentioned', 'status', 'closed'] as const).map((kind) => {
       const e = renderEmailJob(job({ kind, from: 'Not Started', comment: 'Can you check the panel?' }))!
-      expect(e.html).toContain('https://beta.divprojmgmt.com/projects/p-1/tasks/i-9')
+      expect(e.html).toContain('https://beta.divprojecthub.com/projects/p-1/tasks/i-9')
       expect(e.html).toContain(EMAIL_SETTINGS_URL)
       expect(e.text).toContain(EMAIL_SETTINGS_URL)
       expect(e.to).toBe('jordan.pike@onediversified.com')

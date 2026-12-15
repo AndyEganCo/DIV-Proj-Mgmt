@@ -2,7 +2,7 @@ const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
 // Renders the email header logo (Circle D plus the white lowercase "diversified" wordmark) at 2x
-// into public/email, served from beta.divprojmgmt.com/email/. Email clients cannot load web fonts,
+// into public/email, served from beta.divprojecthub.com/email/. Email clients cannot load web fonts,
 // so the wordmark ships as an image. Run from the repo root: node scripts/build-email-logo.cjs
 const root = path.resolve(__dirname, '..')
 const b64 = (p) => fs.readFileSync(path.join(root, p)).toString('base64')

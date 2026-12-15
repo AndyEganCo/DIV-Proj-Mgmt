@@ -6,7 +6,7 @@ import { normalizeTracking } from './purchasing'
 import { cloudConfigured, reloadFromCloud } from '../cloud/sync'
 
 /** The address staff forward vendor emails to. The project number goes in the subject. */
-export const PROJECTS_INBOX = 'projects@divprojmgmt.com'
+export const PROJECTS_INBOX = 'projects@divprojecthub.com'
 
 export type ProjectEmail = ProjectEmailRow
 

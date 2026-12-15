@@ -1,13 +1,13 @@
 # Emails
 
-Branded emails for Diversified Project Hub on the beta (beta.divprojmgmt.com). Sent through Resend.
+Branded emails for Diversified Project Hub on the beta (beta.divprojecthub.com). Sent through Resend.
 
 ## Files
 
 - `src/emails/layout.ts`: the shared look (navy top bar with the Circle D logo, white card, gradient pill button, footer) and blocks (heading, paragraph, button, code box, details, quote). Tables and inline styles so Outlook, Gmail and phones render it; dark mode rules for clients that support them. No imports, so it also runs in a Supabase Edge Function later.
 - `src/emails/auth.ts`: the Supabase Auth templates. `npm run emails:build` writes them to `supabase/templates/`. A test fails if the files drift from the code.
 - `src/emails/notifications.ts`: issue assigned, mentioned, status changed, closed. Each returns `{ subject, html, text }` for Resend.
-- `public/email/diversified-logo-white@2x.png`: the header logo, served from beta.divprojmgmt.com. Rebuild with `node scripts/build-email-logo.cjs`.
+- `public/email/diversified-logo-white@2x.png`: the header logo, served from beta.divprojecthub.com. Rebuild with `node scripts/build-email-logo.cjs`.
 - Previews: `node scripts/build-emails.ts --preview /tmp/email-preview` writes every email with sample data.
 
 ## Why links go to /auth/confirm
@@ -20,7 +20,7 @@ Authentication > Emails > SMTP Settings (custom SMTP on):
 
 | Field | Value |
 | --- | --- |
-| Sender email | `hub@mail.divprojmgmt.com` (a verified Resend domain) |
+| Sender email | `hub@mail.divprojecthub.com` (a verified Resend domain) |
 | Sender name | `Diversified Project Hub` |
 | Host | `smtp.resend.com` |
 | Port | `465` |
@@ -29,7 +29,7 @@ Authentication > Emails > SMTP Settings (custom SMTP on):
 
 Authentication > Rate Limits: emails per hour 100.
 
-Authentication > URL Configuration: Site URL `https://beta.divprojmgmt.com`, redirect URL `https://beta.divprojmgmt.com/**`.
+Authentication > URL Configuration: Site URL `https://beta.divprojecthub.com`, redirect URL `https://beta.divprojecthub.com/**`.
 
 Authentication > Emails > Templates. Paste each body from `supabase/templates/`:
 
@@ -61,8 +61,8 @@ triggers queue one email per person in `private.email_jobs`
   Vault (`email_worker_token`). The function passes it to `email_jobs_claim`, which checks it. A cron
   job (`issue-email-sweep`, every 5 minutes) retries failures (up to 4 tries) and clears sent rows after
   30 days. Jobs not sent within a day are dropped.
-- Secrets (Supabase > Edge Functions > Secrets): `RESEND_API_KEY` (sending access, mail.divprojmgmt.com
-  only). Optional `EMAIL_FROM`, default `Diversified Project Hub <hub@mail.divprojmgmt.com>`. Without the
+- Secrets (Supabase > Edge Functions > Secrets): `RESEND_API_KEY` (sending access, mail.divprojecthub.com
+  only). Optional `EMAIL_FROM`, default `Diversified Project Hub <hub@mail.divprojecthub.com>`. Without the
   key, emails stay queued.
 - The function deploys its own copy of `src/emails/{layout,notifications,jobs}.ts` in its `emails/`
   folder. `npm run emails:build` refreshes it; a test fails if the copies drift.

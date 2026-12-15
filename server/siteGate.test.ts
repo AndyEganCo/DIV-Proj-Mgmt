@@ -20,9 +20,11 @@ describe('site gate', () => {
   })
 
   it('lets the beta host through without a cookie, and only that exact host', async () => {
+    expect(await handleGate(new Request('https://beta.divprojecthub.com/tracker'), PW)).toBeNull()
+    expect(await handleGate(new Request('https://beta.divprojecthub.com/'), undefined)).toBeNull()
+    // Old beta address stays open until it redirects to the new domain
     expect(await handleGate(new Request('https://beta.divprojmgmt.com/tracker'), PW)).toBeNull()
-    expect(await handleGate(new Request('https://beta.divprojmgmt.com/'), undefined)).toBeNull()
-    for (const host of ['divprojmgmt.com', 'div-proj-mgmt.vercel.app', 'beta.divprojmgmt.com.evil.test', 'xbeta.divprojmgmt.com']) {
+    for (const host of ['divprojmgmt.com', 'divprojecthub.com', 'beta.divprojmgmt.com.evil.test', 'div-proj-mgmt.vercel.app', 'beta.divprojecthub.com.evil.test', 'xbeta.divprojecthub.com']) {
       expect((await handleGate(new Request(`https://${host}/tracker`), PW))?.status).toBe(401)
     }
   })

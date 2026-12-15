@@ -16,14 +16,14 @@ describe('email layout', () => {
 
   it('only links to https', () => {
     expect(() => safeHref('javascript:alert(1)')).toThrow()
-    expect(() => safeHref('http://beta.divprojmgmt.com')).toThrow()
-    expect(safeHref('https://beta.divprojmgmt.com/a?b=1&c=2')).toBe('https://beta.divprojmgmt.com/a?b=1&amp;c=2')
+    expect(() => safeHref('http://beta.divprojecthub.com')).toThrow()
+    expect(safeHref('https://beta.divprojecthub.com/a?b=1&c=2')).toBe('https://beta.divprojecthub.com/a?b=1&amp;c=2')
   })
 
   it('gives Outlook a VML button with the same link', () => {
-    const b = button('Open task', 'https://beta.divprojmgmt.com/x')
+    const b = button('Open task', 'https://beta.divprojecthub.com/x')
     expect(b).toContain('<v:roundrect')
-    expect(b.match(/href="https:\/\/beta\.divprojmgmt\.com\/x"/g)).toHaveLength(2)
+    expect(b.match(/href="https:\/\/beta\.divprojecthub\.com\/x"/g)).toHaveLength(2)
   })
 })
 
@@ -71,7 +71,7 @@ describe('task notification emails', () => {
     expect(e.html).not.toContain('href="javascript')
     expect(e.html).toContain('line two')
     expect(e.html).toContain(issueUrl(hostile))
-    expect(issueUrl(hostile)).toBe('https://beta.divprojmgmt.com/projects/p%201%2F2/tasks/i-0042')
+    expect(issueUrl(hostile)).toBe('https://beta.divprojecthub.com/projects/p%201%2F2/tasks/i-0042')
     for (const u of urls(e.html)) expect(u.startsWith(APP_ORIGIN)).toBe(true)
   })
 

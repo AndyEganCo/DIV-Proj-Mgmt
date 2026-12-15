@@ -1,7 +1,7 @@
 import { cloudConfigured, supabase } from './sync'
 
 /**
- * Vendor emails forwarded to projects@divprojmgmt.com (public.project_emails). Only the Edge
+ * Vendor emails forwarded to projects@divprojecthub.com (public.project_emails). Only the Edge
  * Function inbound-email writes them; row level security decides who reads them. Not part of the
  * store sync: the Shipping tab and the admin inbox read them straight from here.
  */

@@ -9,7 +9,12 @@
 // the function verifies the token itself with the Auth server before doing anything.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const ALLOWED_ORIGINS = new Set(['https://beta.divprojmgmt.com', 'http://localhost:5173'])
+const ALLOWED_ORIGINS = new Set([
+  'https://beta.divprojecthub.com',
+  // Old address, kept until it redirects to the new domain (Dec 15 move)
+  'https://beta.divprojmgmt.com',
+  'http://localhost:5173',
+])
 const STAFF_DOMAIN = '@onediversified.com'
 // About a hundred years: "no sign in" until an admin turns it on
 const NO_SIGN_IN = '876000h'

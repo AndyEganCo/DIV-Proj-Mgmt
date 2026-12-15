@@ -45,7 +45,7 @@ describe('forwarded emails on the Shipping tab', () => {
     renderWithProviders(<ProjectEmails projectId={PROJECT} projectNumber="HOWATLAN-0021142" pos={pos} canEdit />)
 
     expect(await screen.findByText('FW: Your Shure order PO 0077001 has shipped HOWATLAN-0021142')).toBeInTheDocument()
-    expect(screen.getByText('projects@divprojmgmt.com')).toBeInTheDocument()
+    expect(screen.getByText('projects@divprojecthub.com')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add to PO-0077001' }))
     const dialog = await screen.findByRole('dialog', { name: 'Add tracking' })
     expect(within(dialog).getByLabelText('Tracking number')).toHaveValue('1Z999AA10123456784')
