@@ -350,3 +350,20 @@ export function readableBarColor(color: string): string {
   const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
   return lum < 0.06 ? `color-mix(in oklab, ${color} 62%, white)` : color
 }
+
+/**
+ * The scroll bar under the timeline: where its thumb sits and how wide it is, as
+ * fractions of the track, for a board `total` px wide showing `viewWidth` px.
+ */
+export function scrollThumb(scrollLeft: number, viewWidth: number, total: number): { left: number; width: number } {
+  if (total <= 0 || viewWidth <= 0 || viewWidth >= total) return { left: 0, width: 1 }
+  const width = viewWidth / total
+  const left = Math.min(1 - width, Math.max(0, scrollLeft / total))
+  return { left, width }
+}
+
+/** The board scroll that puts the thumb's left edge at `x` px along a track `trackWidth` px wide. */
+export function scrollAtTrackX(x: number, trackWidth: number, viewWidth: number, total: number) {
+  if (trackWidth <= 0 || total <= 0) return 0
+  return Math.round(Math.min(Math.max(0, total - viewWidth), Math.max(0, (x / trackWidth) * total)))
+}
