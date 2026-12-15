@@ -22,10 +22,30 @@ describe('site gate', () => {
   it('lets the beta host through without a cookie, and only that exact host', async () => {
     expect(await handleGate(new Request('https://beta.divprojecthub.com/tracker'), PW)).toBeNull()
     expect(await handleGate(new Request('https://beta.divprojecthub.com/'), undefined)).toBeNull()
-    // Old beta address stays open until it redirects to the new domain
-    expect(await handleGate(new Request('https://beta.divprojmgmt.com/tracker'), PW)).toBeNull()
     for (const host of ['divprojmgmt.com', 'divprojecthub.com', 'beta.divprojmgmt.com.evil.test', 'div-proj-mgmt.vercel.app', 'beta.divprojecthub.com.evil.test', 'xbeta.divprojecthub.com']) {
       expect((await handleGate(new Request(`https://${host}/tracker`), PW))?.status).toBe(401)
+    }
+  })
+
+  it('sends old beta addresses to the same path on the new one', async () => {
+    for (const host of ['beta.divprojmgmt.com', 'www.beta.divprojmgmt.com', 'WWW.beta.divprojecthub.com']) {
+      const res = await handleGate(new Request(`https://${host}/projects/HOWATLAN-0020648/tasks/i-7?tab=updates`), PW)
+      expect(res?.status).toBe(308)
+      expect(res?.headers.get('Location')).toBe('https://beta.divprojecthub.com/projects/HOWATLAN-0020648/tasks/i-7?tab=updates')
+    }
+  })
+
+  it('hands browsers on an old beta address a service worker that removes itself', async () => {
+    const res = await handleGate(new Request('https://beta.divprojmgmt.com/sw.js'), PW)
+    expect(res?.status).toBe(200)
+    expect(res?.headers.get('Content-Type')).toContain('javascript')
+    expect(await res!.text()).toContain('unregister()')
+  })
+
+  it('does not treat lookalike hosts as moved', async () => {
+    for (const host of ['beta.divprojmgmt.com.evil.test', 'xbeta.divprojmgmt.com', 'constructor', '__proto__']) {
+      const res = await handleGate(new Request(`https://${host}/x`), PW).catch(() => null)
+      expect(res?.status ?? 401).not.toBe(308)
     }
   })
 

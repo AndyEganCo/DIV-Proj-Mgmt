@@ -13,13 +13,30 @@ const PUBLIC_PATHS = new Set(['/favicon.ico', '/favicon.png', '/brand/diversifie
 
 // Hosts that skip the gate. The beta runs open until real sign in ships (Andy, Dec 14), and
 // sign in will then be its lock. Exact host match only, so the demo and preview URLs stay gated.
-// beta.divprojmgmt.com stays open until it redirects to the new domain (Dec 15 move).
-export const OPEN_HOSTS = new Set(['beta.divprojecthub.com', 'beta.divprojmgmt.com'])
+export const OPEN_HOSTS = new Set(['beta.divprojecthub.com'])
+
+// Old beta addresses (Dec 15 move to divprojecthub.com). Vercel serves them from the beta branch
+// so this code runs there: a domain redirect in Vercel would also redirect /sw.js, the browser
+// refuses a redirected service worker update, and people who opened the old address keep its
+// cached app forever. Here /sw.js gets the kill switch (clears the cache, unregisters, reloads)
+// and every other path goes to the same path on the new address.
+export const MOVED_HOSTS: Record<string, string> = {
+  'beta.divprojmgmt.com': 'beta.divprojecthub.com',
+  'www.beta.divprojmgmt.com': 'beta.divprojecthub.com',
+  'www.beta.divprojecthub.com': 'beta.divprojecthub.com',
+}
 
 /** What the middleware should do with a request. `null` means let it through. */
 export async function handleGate(request: Request, password: string | undefined): Promise<Response | null> {
   const url = new URL(request.url)
   const path = url.pathname
+  const host = url.hostname.toLowerCase()
+
+  const movedTo = Object.hasOwn(MOVED_HOSTS, host) ? MOVED_HOSTS[host] : undefined
+  if (movedTo) {
+    if (path === '/sw.js') return killSwitchResponse()
+    return new Response(null, { status: 308, headers: { Location: `https://${movedTo}${path}${url.search}`, 'Cache-Control': 'no-store' } })
+  }
 
   if (OPEN_HOSTS.has(url.hostname.toLowerCase())) return null
   if (PUBLIC_PATHS.has(path) || path.startsWith('/_vercel/')) return null
@@ -50,15 +67,17 @@ export async function handleGate(request: Request, password: string | undefined)
 
   // Browsers that installed the app before the gate keep serving the cached shell from the
   // service worker. Their next update check fetches /sw.js, so hand them one that removes itself.
-  if (path === '/sw.js') {
-    return new Response(KILL_SWITCH_SW, {
-      status: 200,
-      headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' },
-    })
-  }
+  if (path === '/sw.js') return killSwitchResponse()
 
   const next = path === GATE_LOGIN_PATH ? '/' : safeNext(path + url.search)
   return htmlResponse(gatePage({ next }), 401)
+}
+
+function killSwitchResponse(): Response {
+  return new Response(KILL_SWITCH_SW, {
+    status: 200,
+    headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' },
+  })
 }
 
 export async function gateToken(password: string): Promise<string> {
