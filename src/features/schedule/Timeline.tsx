@@ -26,6 +26,7 @@ import {
   headerMode,
   LANE_GAP,
   nearestScale,
+  viewWidthOf,
   packLanesInView,
   viewDays,
   type DayRange,
@@ -193,10 +194,43 @@ function trackBackground(start: ISODate, dayPx: number): CSSProperties {
   const offset = (((dayOffset('2026-01-05', start) % 7) + 7) % 7) * dayPx
   const dayLines = dayPx >= 22 ? `, linear-gradient(to right, color-mix(in oklab, var(--border) 30%, transparent) 1px, transparent 1px)` : ''
   return {
-    backgroundImage: `linear-gradient(to right, color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px), linear-gradient(to right, transparent ${5 * dayPx}px, color-mix(in oklab, var(--muted) 70%, transparent) ${5 * dayPx}px)${dayLines}`,
+    backgroundImage: `linear-gradient(to right, color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px), linear-gradient(to right, transparent ${5 * dayPx}px, var(--schedule-weekend) ${5 * dayPx}px)${dayLines}`,
     backgroundSize: `${week}px 100%, ${week}px 100%${dayPx >= 22 ? `, ${dayPx}px 100%` : ''}`,
     backgroundPosition: `-${offset}px 0`,
   }
+}
+
+/** Only the Saturday and Sunday bands, for team header rows so the weekend columns run unbroken */
+function weekendBackground(start: ISODate, dayPx: number): CSSProperties {
+  if (dayPx < 6) return {}
+  const offset = (((dayOffset('2026-01-05', start) % 7) + 7) % 7) * dayPx
+  return {
+    backgroundImage: `linear-gradient(to right, transparent ${5 * dayPx}px, var(--schedule-weekend) ${5 * dayPx}px)`,
+    backgroundSize: `${dayPx * 7}px 100%`,
+    backgroundPosition: `-${offset}px 0`,
+  }
+}
+
+/**
+ * Scroll a timeline to a spot over about 300ms. Done by hand because the header
+ * and body keep each other in step on every scroll event, which cancels the
+ * browser's own smooth scrolling part way.
+ */
+function glide(el: HTMLElement, to: number) {
+  const from = el.scrollLeft
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (from === to || reduce || typeof requestAnimationFrame !== 'function') {
+    el.scrollLeft = to
+    return
+  }
+  let t0 = -1
+  const step = (now: number) => {
+    if (t0 < 0) t0 = now
+    const t = Math.min(1, Math.max(0, (now - t0) / 300))
+    el.scrollLeft = from + (to - from) * (1 - (1 - t) ** 3)
+    if (t < 1) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
 }
 
 function dragRange(item: TimelineItem, mode: DragMode, days: number) {
@@ -990,7 +1024,7 @@ function Header({
                   className={cn(
                     cell,
                     'justify-center px-0 tabular-nums text-muted-foreground',
-                    weekend && 'bg-muted/70',
+                    weekend && 'bg-schedule-weekend',
                     d === today && 'font-bold text-div-blue-deep dark:text-div-blue',
                     on && 'bg-div-blue font-bold text-white hover:bg-div-blue dark:text-white',
                   )}
@@ -1241,7 +1275,7 @@ export function Timeline({
     left: spanPx(start, days, s.start, s.start, dayPx).left,
   }))
   const [zooming, setZooming] = useState(false)
-  const scale = nearestScale(dayPx)
+  const scale = nearestScale(dayPx, viewWidthOf(scrollerRef.current))
   const zoomLabel = `${scale.label} view`
 
   // Keep one date still on screen while zooming: the picked day, week or sprint,
@@ -1370,6 +1404,19 @@ export function Timeline({
     target.addEventListener('pointercancel', up)
   }
 
+  // Clicking a day, week or sprint in the header also scrolls it to the middle of the view, at the same zoom
+  const pickAndCenter = onPick
+    ? (range: PickedRange) => {
+        onPick(range)
+        const el = scrollerRef.current
+        if (!el) return
+        const viewW = viewWidthOf(el)
+        const mid = ((dayOffset(start, range.start) + dayOffset(start, range.end) + 1) / 2) * dayPx
+        const left = Math.max(0, Math.round(mid - viewW / 2))
+        glide(el, left)
+      }
+    : undefined
+
   const headRef = useRef<HTMLDivElement>(null)
   const syncing = useRef(false)
   const syncScroll = (from: HTMLDivElement, to: HTMLDivElement | null) => {
@@ -1445,7 +1492,7 @@ export function Timeline({
             onZoomKey={onZoomKey}
             zoomLabel={zoomLabel}
             dragging={zooming}
-            onPick={onPick}
+            onPick={pickAndCenter}
             picked={picked}
           />
         </div>
@@ -1473,7 +1520,12 @@ export function Timeline({
                 >
                   <div className="relative flex border-t-2 border-b border-t-foreground/35 border-b-foreground/15 bg-muted">
                     {onRowZoom && <RowResizeHandle onPointerDown={(e) => startRowZoom(e, 1)} />}
-                    <div className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 left-(--name-w)"
+                      style={{ ...weekendBackground(geo.start, dayPx), width: geo.days * dayPx }}
+                    />
+                    <div className="sticky left-0 z-10 flex w-max max-w-[100vw] items-center bg-muted pr-2">
                       {arrange?.onReorderGroups && g.movable && movableGroups.length > 1 && (
                         <div className="flex items-center pl-2 sm:pl-3">{gripFor('group', '', g.id, movableGroups, g.title)}</div>
                       )}

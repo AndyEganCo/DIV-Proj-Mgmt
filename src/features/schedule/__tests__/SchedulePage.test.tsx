@@ -253,14 +253,16 @@ describe('team schedule', () => {
     expect(screen.getAllByRole('button', { name: /Booked during PTO/ }).length).toBeGreaterThan(0)
   })
 
-  it('switches bar colors to work type', async () => {
+  it('colors bars by work type by default, and keeps a user\'s own choice', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
     await screen.findByRole('region', { name: TIMELINE })
     await user.click(screen.getByRole('button', { name: 'Filters' }))
-    await user.click(await screen.findByRole('button', { name: 'By work type' }))
-    expect(screen.getByRole('button', { name: 'By work type' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: 'By work type' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(screen.getByLabelText('Legend')).getByText('CD DI')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'One color' }))
+    expect(screen.getByRole('button', { name: 'One color' })).toHaveAttribute('aria-pressed', 'true')
+    expect(localStorage.getItem('schedule.barColor') ?? '').toContain('plain')
   })
 })
 
@@ -289,14 +291,12 @@ describe('zoom', () => {
     fireEvent.pointerUp(line, { clientX: 640, pointerId: 9 })
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuenow', String(DAY_PX / 2 + 10))
 
-    await user.click(screen.getByRole('button', { name: 'Filters' }))
-    await user.click(await screen.findByRole('button', { name: 'Month' }))
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The zoom presets sit in the main toolbar
+    await user.click(within(screen.getByRole('group', { name: 'Zoom' })).getByRole('button', { name: 'Month' }))
     expect(screen.getByRole('slider', { name: /Zoom the timeline/ })).toHaveAttribute('aria-valuetext', 'Month view')
     screen.getByRole('slider', { name: /Zoom the timeline/ }).focus()
     await user.keyboard('{ArrowRight}')
-    expect(Number(screen.getByRole('slider', { name: /Zoom the timeline/ }).getAttribute('aria-valuenow'))).toBe(5)
+    expect(Number(screen.getByRole('slider', { name: /Zoom the timeline/ }).getAttribute('aria-valuenow'))).toBe(3)
   })
 })
 
@@ -332,12 +332,28 @@ describe('zoom anchor', () => {
     // Pick the day after tomorrow: it stays put instead
     const picked = shiftISO(today, 2)
     await user.click(screen.getByRole('button', { name: `Capacity on ${formatDate(picked, 'EEEE, MMM d')}` }))
+    // Let the glide to center the picked day finish
+    await new Promise((r) => setTimeout(r, 450))
     fireEvent.scroll(body)
     const px = () => parseFloat(slider().getAttribute('aria-valuenow')!)
     const before = dayLeft(picked) + px() / 2 - body.scrollLeft
     slider().focus()
     await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(dayLeft(picked) + px() / 2 - body.scrollLeft).toBeCloseTo(before, 0)
+  })
+
+  it('centers a day picked in the header at the same zoom', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    const body = fakeScroller()
+    const day = shiftISO(todayISO(), 9)
+    const cell = () => screen.getByRole('button', { name: `Capacity on ${formatDate(day, 'EEEE, MMM d')}` }) as HTMLElement
+    const width = parseFloat(cell().style.width)
+    await user.click(cell())
+    // The 600px wide view has the day in its middle
+    await waitFor(() => expect(dayLeft(day) + width / 2 - body.scrollLeft).toBeCloseTo(300, 0))
+    expect(parseFloat(cell().style.width)).toBe(width)
   })
 
   it('zooms in far past the old cap and spells out the day', async () => {

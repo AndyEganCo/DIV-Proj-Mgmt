@@ -20,7 +20,8 @@ import type { TimelineOff } from './Timeline'
 
 const OFF_BG: CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 18%, transparent) 0 4px, transparent 4px 9px)',
-  backgroundColor: 'color-mix(in oklab, var(--card) 70%, transparent)',
+  // Light enough that dark weekend columns still show through the hatch
+  backgroundColor: 'color-mix(in oklab, var(--card) 35%, transparent)',
 }
 
 // No travel: the person is around, just not on site. Lighter, upright

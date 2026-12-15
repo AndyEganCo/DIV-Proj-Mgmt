@@ -12,24 +12,47 @@ export const REGION_ORDER: Region[] = ['Faith & Performance', 'Media & Entertain
 
 // ---------- Zoom ----------
 
-export const MIN_DAY_PX = 2
+export const MIN_DAY_PX = 1
 /** Zoom in as far as anyone wants: at the top a single day is wider than most screens */
 export const MAX_DAY_PX = 2400
 
-/** Named zoom levels. Dragging the divider moves smoothly between them. */
+/**
+ * Named zoom levels, by how many days fill the visible timeline: Day shows about
+ * 4 weeks, Week about 10, Sprint about 6 months and Month about a year. Each is
+ * worked out from the width on screen, so a laptop and a wide monitor show the
+ * same span (a phone a bit less). dayPx is the width on a typical laptop, used when there is no width yet.
+ * Dragging the divider or a sprint line moves smoothly between them.
+ */
 export const ZOOM_SCALES = [
-  { key: 'day', label: 'Day', dayPx: 64 },
-  { key: 'week', label: 'Week', dayPx: 30 },
-  { key: 'sprint', label: 'Sprint', dayPx: 12 },
-  { key: 'month', label: 'Month', dayPx: 4 },
+  { key: 'day', label: 'Day', days: 28, dayPx: 30 },
+  { key: 'week', label: 'Week', days: 70, dayPx: 12 },
+  { key: 'sprint', label: 'Sprint', days: 190, dayPx: 4.5 },
+  { key: 'month', label: 'Month', days: 365, dayPx: 2.4 },
 ] as const
 export type ZoomKey = (typeof ZOOM_SCALES)[number]['key']
 
 export const clampDayPx = (px: number) => Math.min(MAX_DAY_PX, Math.max(MIN_DAY_PX, Math.round(px * 10) / 10))
 
+const PRESET_MIN_WIDTH = 600
+
+/** The day width for a named zoom level, given the timeline width on screen (names column left out) */
+export function scaleDayPx(key: ZoomKey, viewWidth?: number) {
+  const s = ZOOM_SCALES.find((z) => z.key === key)!
+  // A phone counts as 600px wide, so the months still have room for their names
+  return viewWidth && viewWidth > 0 ? clampDayPx(Math.max(viewWidth, PRESET_MIN_WIDTH) / s.days) : s.dayPx
+}
+
+/** Width of the timeline on screen, without the names column. 0 before layout (and in tests). */
+export function viewWidthOf(el: HTMLElement | null) {
+  if (!el) return 0
+  const nameW = el.querySelector<HTMLElement>('[data-name-col]')?.offsetWidth ?? 0
+  return Math.max(0, el.clientWidth - nameW)
+}
+
 /** The named scale closest to a day width, compared on a log scale so each step feels even. */
-export function nearestScale(dayPx: number) {
-  return ZOOM_SCALES.reduce((best, s) => (Math.abs(Math.log(s.dayPx / dayPx)) < Math.abs(Math.log(best.dayPx / dayPx)) ? s : best))
+export function nearestScale(dayPx: number, viewWidth?: number) {
+  const gap = (s: (typeof ZOOM_SCALES)[number]) => Math.abs(Math.log(scaleDayPx(s.key, viewWidth) / dayPx))
+  return ZOOM_SCALES.reduce((best, s) => (gap(s) < gap(best) ? s : best))
 }
 
 /**

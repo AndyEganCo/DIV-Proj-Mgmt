@@ -34,7 +34,7 @@ import { BoardMenu } from './BoardMenu'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
-import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
+import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, scaleDayPx, viewWidthOf, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleHeader } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
@@ -84,7 +84,7 @@ export function SchedulePage() {
   const canReorder = isAdmin(me)
   const reorderTeams = useReorderTeams()
   const setMemberOrder = useSetTeamMemberOrder()
-  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.barColor', 'plain')
+  const [colorBy, setColorBy] = useStoredState<ColorBy>('schedule.barColor', 'workType')
   const [dayPx, setDayPx] = useStoredState('schedule.dayPx', DAY_PX)
   // Bar height in px: the Filters presets set it, and so does dragging the line under a name or team
   const [lanePx, setLanePx] = useStoredState<number>('schedule.lanePx', 32)
@@ -551,7 +551,7 @@ export function SchedulePage() {
           )
       : WORK_TYPES.filter((w) => visibleTasks.some((a) => a.workType === w)).map((w) => ({ key: w, label: w, title: WORK_TYPE_GROUP[w], color: WORK_TYPE_COLOR[w] }))
 
-  const scale = nearestScale(dayPx)
+  const scale = nearestScale(dayPx, viewWidthOf(scrollerRef.current))
   const filtersOn = !!(search || teamId || projectId || workType || conflictsOnly || onlyPerson)
   const activeFilters = [teamId, projectId, workType, conflictsOnly].filter(Boolean).length
   const clearFilters = () => {
@@ -597,21 +597,21 @@ export function SchedulePage() {
       >
       {/* One compact toolbar: sprint, search, filters, view. Everything else lives in the Filters sheet. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex h-9 items-center justify-between rounded-lg border bg-card max-sm:flex-1">
+        <div className="flex h-9 items-center justify-between rounded-lg border bg-card max-sm:min-w-0 max-sm:flex-1 max-sm:basis-0">
           <Button size="icon" variant="ghost" className="size-8" aria-label="Previous sprint" disabled={fi <= 0} onClick={() => goSprint(fi - 1)}>
             <ChevronLeft />
           </Button>
-          <div className="min-w-0 px-1 text-center leading-tight" aria-live="polite">
+          <div className="min-w-0 px-1 text-center leading-tight whitespace-nowrap" aria-live="polite">
             <span className="font-display text-sm font-bold">{focus ? `Sprint ${focus.number}` : 'No sprint'}</span>
             {fi === currentIdx && <span className="ml-1.5 text-xs font-semibold text-div-blue-deep dark:text-div-blue">Now</span>}
-            <span className="ml-1.5 text-xs text-muted-foreground tabular-nums max-sm:hidden">{focus && `${formatDate(focus.start, 'MMM d')} to ${formatDate(focus.end, 'MMM d')}`}</span>
+            <span className="ml-1.5 text-xs text-muted-foreground tabular-nums max-2xl:hidden">{focus && `${formatDate(focus.start, 'MMM d')} to ${formatDate(focus.end, 'MMM d')}`}</span>
           </div>
           <Button size="icon" variant="ghost" className="size-8" aria-label="Next sprint" disabled={fi >= sprints.length - 1} onClick={() => goSprint(fi + 1)}>
             <ChevronRight />
           </Button>
         </div>
-        <Button variant="outline" size="sm" className="h-9" onClick={goToday}>
-          <CalendarClock /> Today
+        <Button variant="outline" size="sm" className="h-9" onClick={goToday} aria-label="Today">
+          <CalendarClock /> <span className="max-sm:sr-only">Today</span>
         </Button>
         {view === 'timeline' && (
           <Button
@@ -625,20 +625,31 @@ export function SchedulePage() {
             <ArrowUpDown /> <span className="max-sm:sr-only">Arrange</span>
           </Button>
         )}
-        {/* On a phone the view switch sits after search, so the toolbar is two rows */}
-        <div className="max-sm:order-last">
-          <Segmented
-            label="View"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'timeline', label: (<><GanttChart className="size-3.5" /> <span className="max-sm:sr-only">Timeline</span></>) },
-              { value: 'grid', label: (<><Table2 className="size-3.5" /> <span className="max-sm:sr-only">Grid</span></>) },
-            ]}
-          />
-        </div>
-        <div className="flex items-center gap-2 max-sm:min-w-56 max-sm:flex-1 sm:ml-auto">
-          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+        <Segmented
+          label="View"
+          value={view}
+          onChange={setView}
+          itemClassName="max-sm:px-2"
+          options={[
+            { value: 'timeline', label: (<><GanttChart className="size-3.5" /> <span className="max-sm:sr-only">Timeline</span></>) },
+            { value: 'grid', label: (<><Table2 className="size-3.5" /> <span className="max-sm:sr-only">Grid</span></>) },
+          ]}
+        />
+        {/* On a phone the toolbar is two rows: sprint and views, then zoom, search and Filters */}
+        <div aria-hidden className="h-0 basis-full sm:hidden" />
+        {view === 'timeline' && (
+          <div>
+            <Segmented
+              label="Zoom"
+              value={scale.key}
+              onChange={(k) => setDayPx(scaleDayPx(k, viewWidthOf(scrollerRef.current)))}
+              options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
+              itemClassName="max-sm:px-1.5"
+            />
+          </div>
+        )}
+        <div className="flex items-center gap-2 max-sm:min-w-0 max-sm:flex-1 sm:ml-auto">
+          <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none 2xl:w-52">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="h-9 pl-9" />
           </div>
@@ -833,12 +844,6 @@ export function SchedulePage() {
             {view === 'timeline' && (
               <section className="grid gap-2.5" aria-label="Timeline view">
                 <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Timeline</h3>
-                <Segmented
-                  label="Zoom"
-                  value={scale.key}
-                  onChange={(k) => setDayPx(ZOOM_SCALES.find((s) => s.key === k)!.dayPx)}
-                  options={ZOOM_SCALES.map((s) => ({ value: s.key, label: s.label }))}
-                />
                 <Segmented
                   label="Row height"
                   value={ROW_SIZES.find((r) => r.lanePx === lanePx)?.key ?? ''}
