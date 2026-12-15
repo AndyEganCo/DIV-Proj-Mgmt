@@ -689,6 +689,10 @@ export interface PurchaseOrder {
   neededBy: ISODate
   /** Built from the D365 Items Required. Hub only POs (none in production) leave it unset. */
   fromIr?: boolean
+  /** D365 PO status. Hand entered POs on the beta keep it here until D365 is connected. Unset reads as Open order. */
+  status?: ItemPoLineStatus
+  notes?: string
+  createdById?: Id
 }
 
 export interface PoLine {
@@ -718,6 +722,8 @@ export interface Shipment {
   sourceEmailId: Id | null
   /** Check ins in the field, oldest first. Missing on shipments nobody has received yet. */
   receipts?: ShipmentReceipt[]
+  note?: string
+  createdById?: Id
 }
 
 export type ReceivingProblemKind = 'shortage' | 'damage'

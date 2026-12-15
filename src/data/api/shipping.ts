@@ -57,6 +57,10 @@ export function carrierTrackingUrl(carrier: string, trackingNumber: string): str
       return `https://www.ups.com/track?tracknum=${t}`
     case 'FedEx':
       return `https://www.fedex.com/fedextrack/?trknbr=${t}`
+    case 'USPS':
+      return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${t}`
+    case 'DHL':
+      return `https://www.dhl.com/us-en/home/tracking/tracking-express.html?submit=1&tracking-id=${t}`
     case 'Estes Freight':
       return `https://www.estes-express.com/myestes/shipment-tracking/?type=PRO&query=${t}`
     case 'R+L Carriers':
