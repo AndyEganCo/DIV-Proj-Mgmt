@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { holidayLabelFit, holidayPattern, holidayTheme, labelSlot, shortHolidayName } from '../holidayTheme'
+import { holidayLabelFit, holidayPattern, holidayTheme, labelSlot, shortHolidayName, shortLabel } from '../holidayTheme'
 import { OffBlocks } from '../OffBlocks'
 import type { TimelineOff } from '../Timeline'
 
@@ -138,20 +138,20 @@ describe('time off blocks', () => {
     // Drawing order: No travel first (bottom), then PTO, then the holiday on top
     const order = [...document.querySelectorAll('[data-testid$="block"]')].map((e) => e.getAttribute('data-testid'))
     expect(order).toEqual(['no-travel-block', 'off-block', 'holiday-block'])
-    // No travel's name does not fit before the PTO, so it goes in the free days after Christmas; PTO's sits before Christmas
+    // No travel's name does not fit before the PTO, so it goes in the free days after Christmas; PTO's one free day before Christmas shows its short name
     const [ntLabel, ptoLabel] = screen.getAllByTestId('off-label')
     expect(ntLabel).toHaveTextContent('No Travel for the rest of the year')
     expect(parseFloat(ntLabel.style.left)).toBeGreaterThanOrEqual(200)
-    expect(ptoLabel).toHaveTextContent('PTO - Christmas')
+    expect(ptoLabel).toHaveTextContent(/^PTO$/)
     expect(ptoLabel.style.left).toBe('120px')
   })
 
-  it('lets a short block spill its name into empty space to the right', () => {
+  it('keeps a short block name inside its block, shortened, with the full name on hover', () => {
     render(
       <div style={{ position: 'relative' }}>
         <OffBlocks
           off={[
-            { id: 'pto', type: 'PTO', label: 'Adrian - PTO', start: '2026-12-21', end: '2026-12-21' },
+            { id: 'pto', type: 'PTO', label: 'Adrian - PTO for the holidays', start: '2026-12-21', end: '2026-12-24' },
             { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-25', end: '2026-12-25' },
           ]}
           start="2026-12-21"
@@ -163,15 +163,24 @@ describe('time off blocks', () => {
         />
       </div>,
     )
-    const [pto, holiday] = screen.getAllByTestId('off-label')
-    expect(pto).toHaveTextContent('Adrian - PTO')
-    expect(parseFloat(pto.style.width)).toBeGreaterThan(14)
-    // Stops before Christmas on day 5
+    // PTO is 56px wide: its label stays inside it, cut to the part before the dash
+    const [pto] = screen.getAllByTestId('off-label')
+    expect(pto).toHaveTextContent(/^Adrian$/)
     expect(parseFloat(pto.style.left) + parseFloat(pto.style.width)).toBeLessThanOrEqual(56)
-    // Christmas is icon only in its block, its name sits after it, up to the bar on day 11
-    expect(holiday).toHaveTextContent('Christmas')
-    expect(holiday.style.left).toBe('70px')
-    expect(parseFloat(holiday.style.left) + parseFloat(holiday.style.width)).toBeLessThanOrEqual(140)
+    expect(screen.getByTestId('off-block')).toHaveAttribute('title', expect.stringContaining('Adrian - PTO for the holidays'))
+    // Christmas is one 14px day: icon only, no name drawn outside it
+    expect(screen.getAllByTestId('off-label')).toHaveLength(1)
+    expect(screen.getByTestId('holiday-block')).toHaveAttribute('title', expect.stringContaining('Christmas Day'))
+  })
+
+  it('shortens a name to fit, or drops it when too little would show', () => {
+    const name = 'Macon-Bibb Arena - AV (Chris) (Due Dec 30)'
+    expect(shortLabel(name, 400, 12)).toBe(name)
+    expect(shortLabel(name, 160, 12)).toBe('Macon-Bibb Arena - AV')
+    expect(shortLabel(name, 120, 12)).toBe('Macon-Bibb Arena')
+    expect(shortLabel(name, 50, 12)).toBe('Macon\u2026')
+    expect(shortLabel(name, 20, 12)).toBe('')
+    expect(shortLabel('PTO / Comp Time - CR, COTC, TC', 70, 12)).toBe('PTO')
   })
 
 })
