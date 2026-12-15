@@ -150,6 +150,30 @@ export async function listChecklists(projectId: Id): Promise<ChecklistSummary[]>
   return db.checklists.filter((c) => c.projectId === projectId).map((c) => summarize(db, c))
 }
 
+/** Every task on a project's checklists, for the All tasks view. */
+export interface ProjectChecklistTasks {
+  checklists: ChecklistSummary[]
+  users: Record<Id, User>
+  canEdit: boolean
+}
+
+export async function listProjectChecklistTasks(projectId: Id): Promise<ProjectChecklistTasks> {
+  await latency()
+  const db = read()
+  const me = requireCurrentUser()
+  const order = (c: Checklist) => CHECKLIST_CATEGORIES.indexOf(c.category)
+  const checklists = db.checklists
+    .filter((c) => c.projectId === projectId)
+    .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
+    .map((c) => summarize(db, c))
+  const ids = new Set(checklists.flatMap((s) => s.checklist.items.map((i) => i.assignee?.userId ?? '')))
+  return {
+    checklists,
+    users: Object.fromEntries(db.users.filter((u) => ids.has(u.id)).map((u) => [u.id, u])),
+    canEdit: canEditProjectIn(db, me, projectId),
+  }
+}
+
 export interface ChecklistLinkedIssue {
   id: Id
   number: string
@@ -528,7 +552,10 @@ export async function addChecklistLine(checklistId: Id, text: string, sectionId:
   })
 }
 
-/** Remove a task that was added on site. Template tasks stay; mark them N/A instead. */
+/**
+ * Delete a task from the list, template or added on site. A task already on the punch list
+ * stays, so the issue keeps its link back. The server checks the same rule.
+ */
 export async function removeChecklistLine(checklistId: Id, itemId: Id): Promise<void> {
   await latency()
   const me = requireCurrentUser()
@@ -536,13 +563,60 @@ export async function removeChecklistLine(checklistId: Id, itemId: Id): Promise<
     const c = db.checklists.find((x) => x.id === checklistId)
     const item = c?.items.find((i) => i.id === itemId)
     if (!c || !item) throw new Error('Task not found')
-    if (!item.custom) throw new Error('Template tasks cannot be removed. Mark it N/A instead.')
-    if (item.issueId) throw new Error('This task has an issue logged. Close the issue instead.')
+    if (item.issueId) throw new Error('This task is on the punch list. Close the issue instead.')
     c.items = c.items.filter((i) => i.id !== itemId)
     // Tells the server this removal is on purpose, not a copy that never had the task
     c.removedItemIds = [...(c.removedItemIds ?? []), itemId]
     c.updatedAt = new Date().toISOString()
     audit(db, c, me.id, 'line removed', item.sectionTitle, item.text, null)
+  })
+}
+
+/** Where a task goes: a group on the checklist, and its place in that group (0 is the top). */
+export interface ChecklistLineMove {
+  sectionId: Id
+  index: number
+}
+
+/**
+ * Put a task in a new place: up or down its group, or into another group on the same
+ * checklist. Groups come from the checklist itself, plus Other.
+ */
+export function moveLineIn(items: ChecklistItem[], itemId: Id, to: ChecklistLineMove): ChecklistItem[] {
+  const item = items.find((i) => i.id === itemId)
+  if (!item) throw new Error('Task not found')
+  const title = to.sectionId === OTHER_SECTION.id ? OTHER_SECTION.title : items.find((i) => i.sectionId === to.sectionId)?.sectionTitle
+  if (!title) throw new Error('That group is not on this checklist')
+  const moved: ChecklistItem = { ...item, sectionId: to.sectionId, sectionTitle: title }
+  const rest = items.filter((i) => i.id !== itemId)
+  const inGroup = rest.filter((i) => i.sectionId === to.sectionId)
+  const index = Math.max(0, Math.min(inGroup.length, Math.round(to.index)))
+  let at: number
+  if (index < inGroup.length) at = rest.indexOf(inGroup[index])
+  else if (inGroup.length) at = rest.indexOf(inGroup[inGroup.length - 1]) + 1
+  else if (to.sectionId === OTHER_SECTION.id) at = rest.length
+  else at = rest.length
+  // Other always stays at the end of the list
+  if (to.sectionId !== OTHER_SECTION.id && !inGroup.length) {
+    const firstOther = rest.findIndex((i) => i.sectionId === OTHER_SECTION.id)
+    if (firstOther >= 0) at = firstOther
+  }
+  return [...rest.slice(0, at), moved, ...rest.slice(at)]
+}
+
+export async function moveChecklistLine(checklistId: Id, itemId: Id, to: ChecklistLineMove): Promise<ChecklistItem> {
+  await latency()
+  const me = requireCurrentUser()
+  return write((db) => {
+    const c = db.checklists.find((x) => x.id === checklistId)
+    if (!c) throw new Error('Checklist not found')
+    const before = c.items.find((i) => i.id === itemId)
+    if (!before) throw new Error('Task not found')
+    c.items = moveLineIn(c.items, itemId, to)
+    const after = c.items.find((i) => i.id === itemId)!
+    c.updatedAt = new Date().toISOString()
+    if (before.sectionId !== after.sectionId) audit(db, c, me.id, 'line moved', `group:${after.text}`, before.sectionTitle, after.sectionTitle)
+    return after
   })
 }
 

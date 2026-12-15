@@ -277,6 +277,45 @@ export const CHECKLIST_TEMPLATES: ChecklistTemplate[] = [
       ],
     ],
   }),
+  template({
+    id: 'tpl-punch',
+    name: 'Installer punch list',
+    category: 'Installer punch list',
+    system: '',
+    activityArea: 'Cable & Termination',
+    dpcFolder: '1300-TRACKING',
+    description: 'The install team walks the site before commissioning and fixes what it finds. Add anything else found on the walk.',
+    sections: [
+      [
+        'Racks and cable',
+        [
+          'Every rack screw and blank panel in place',
+          'Cables dressed, tied and supported, no strain on connectors',
+          ['Every cable labeled at both ends', 'Labels match the cable numbers on the drawings'],
+          'Rack doors, side panels and fans installed',
+          'Rack power and grounding checked',
+        ],
+      ],
+      [
+        'Devices and rooms',
+        [
+          'Every device mounted, level and secure',
+          'Device and plate labels installed',
+          'Ceiling tiles, wall plates and covers back in place',
+          'Displays and projectors free of film and fingerprints',
+        ],
+      ],
+      [
+        'Site',
+        [
+          'Packaging, scrap and tools removed',
+          'Spare parts and attic stock boxed and labeled for the client',
+          'Photos of racks and devices taken for the As Builts',
+          ['Redlines handed to the DE', 'Mark every change from the drawings'],
+        ],
+      ],
+    ],
+  }),
 ]
 
 /** Section for tasks added on site, like the workbook's Other block. */

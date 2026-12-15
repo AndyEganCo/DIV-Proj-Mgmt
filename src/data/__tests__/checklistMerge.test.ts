@@ -67,4 +67,30 @@ describe('rebaseChecklist', () => {
     const mine = [{ role: 'lead' as const, userId: 'u-2', at: 'x' }]
     expect(rebaseChecklist(list([task('a', { result: 'pass' })], { signoffs: mine }), server, sent).signoffs).toEqual(mine)
   })
+
+  it('takes the order from the server when nothing was moved here', () => {
+    const sent = list([task('a'), task('b'), task('c')])
+    const server = list([task('c'), task('a'), task('b')], { orderRev: 2 })
+    const local = list([task('a', { result: 'pass' }), task('b'), task('c')])
+    const out = rebaseChecklist(local, server, sent)
+    expect(out.items.map((i) => i.id)).toEqual(['c', 'a', 'b'])
+    expect(out.items[1]).toMatchObject({ result: 'pass' })
+    expect(out.orderRev).toBe(2)
+  })
+
+  it('keeps a move made here while the save was in flight, on the server orderRev', () => {
+    const sent = list([task('a'), task('b'), task('c')])
+    const server = list([task('a'), task('b'), task('c')], { orderRev: 1 })
+    const local = list([task('c'), task('a'), task('b')])
+    const out = rebaseChecklist(local, server, sent)
+    expect(out.items.map((i) => i.id)).toEqual(['c', 'a', 'b'])
+    expect(out.orderRev).toBe(1)
+  })
+
+  it('keeps a task added here after the save went out', () => {
+    const sent = list([task('a')])
+    const server = list([task('a', { rev: 1 })])
+    const local = list([task('a'), task('n', { custom: true })])
+    expect(rebaseChecklist(local, server, sent).items.map((i) => i.id)).toEqual(['a', 'n'])
+  })
 })

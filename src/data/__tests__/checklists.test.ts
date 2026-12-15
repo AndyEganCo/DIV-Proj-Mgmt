@@ -1,4 +1,7 @@
 import {
+  listProjectChecklistTasks,
+  moveChecklistLine,
+  moveLineIn,
   addChecklistLine,
   applyChecklistTemplate,
   canDeleteChecklist,
@@ -149,7 +152,7 @@ describe('issueTitleForLine', () => {
 
 describe('templates and seed', () => {
   it('follows the Div workbook: one template per discipline plus prep and computer set up', () => {
-    expect(CHECKLIST_TEMPLATES.map((t) => t.name)).toEqual(['Pre-commissioning', 'Network and KVM', 'Video', 'Audio and intercom', 'Lighting', 'Control', 'Computer set up'])
+    expect(CHECKLIST_TEMPLATES.map((t) => t.name)).toEqual(['Pre-commissioning', 'Network and KVM', 'Video', 'Audio and intercom', 'Lighting', 'Control', 'Computer set up', 'Installer punch list'])
     const video = CHECKLIST_TEMPLATES.find((t) => t.id === 'tpl-video')!
     expect(video.dpcFolder).toBe('3200-VIDEO')
     expect(video.sections.map((s) => s.title)).toContain('Router')
@@ -266,7 +269,7 @@ describe('checklist api', () => {
     expect(issue.description).toContain('Assigned on the checklist to Lumen Camera Services.')
   })
 
-  it('adds tasks on site in a section or Other, and only those can be removed', async () => {
+  it('adds tasks on site in a section or Other, and deletes any task not on the punch list', async () => {
     const c = await fresh()
     const routerSection = c.items[9].sectionId
     const added = await addChecklistLine(c.id, 'Label router frame rear', routerSection)
@@ -275,10 +278,48 @@ describe('checklist api', () => {
     const lastRouter = items.map((i) => i.sectionId).lastIndexOf(routerSection)
     expect(items[lastRouter].id).toBe(added.id)
     expect(items.at(-1)).toMatchObject({ id: other.id, sectionTitle: 'Other', custom: true })
-    await expect(removeChecklistLine(c.id, c.items[0].id)).rejects.toThrow('Mark it N/A')
+    const [first, second] = c.items.map((i) => i.id)
     await removeChecklistLine(c.id, other.id)
-    expect(read().checklists.find((x) => x.id === c.id)!.items.some((i) => i.id === other.id)).toBe(false)
+    await removeChecklistLine(c.id, first)
+    const after = read().checklists.find((x) => x.id === c.id)!
+    expect(after.items.some((i) => i.id === other.id || i.id === first)).toBe(false)
+    expect(after.removedItemIds).toEqual([other.id, first])
+    await updateChecklistLine(c.id, second, { result: 'fail' })
+    await logIssueFromChecklistLine(c.id, second)
+    await expect(removeChecklistLine(c.id, second)).rejects.toThrow('on the punch list')
     await expect(addChecklistLine(c.id, '   ')).rejects.toThrow('Type the task')
+  })
+
+  it('moves a task up, down and into another group, with Other kept last', async () => {
+    const c = await fresh()
+    const [a, b] = c.items.map((i) => ({ ...i }))
+    const router = { ...c.items[9] }
+    const ids = () => read().checklists.find((x) => x.id === c.id)!.items.map((i) => i.id)
+    await moveChecklistLine(c.id, b.id, { sectionId: a.sectionId, index: 0 })
+    expect(ids().slice(0, 2)).toEqual([b.id, a.id])
+    const moved = await moveChecklistLine(c.id, b.id, { sectionId: router.sectionId, index: Number.MAX_SAFE_INTEGER })
+    expect(moved).toMatchObject({ sectionId: router.sectionId, sectionTitle: router.sectionTitle })
+    const items = read().checklists.find((x) => x.id === c.id)!.items
+    expect(items.map((i) => i.sectionId).lastIndexOf(router.sectionId)).toBe(items.findIndex((i) => i.id === b.id))
+    await moveChecklistLine(c.id, a.id, { sectionId: 'other', index: 0 })
+    expect(ids().at(-1)).toBe(a.id)
+    // A group that is not on the checklist is refused
+    await expect(moveChecklistLine(c.id, a.id, { sectionId: 'nope', index: 0 })).rejects.toThrow('not on this checklist')
+    expect(read().activity.some((x) => x.entityId === c.id && x.action === 'line moved')).toBe(true)
+  })
+
+  it('moves into an empty Other while keeping Other after every group', () => {
+    const t = (id: string, sectionId: string): ChecklistItem => ({ id, sectionId, sectionTitle: sectionId, text: id, result: null, note: '', photo: null, issueId: null, assignee: null, updatedAt: null, updatedById: null })
+    const items = [t('a', 's1'), t('b', 's2'), t('o', 'other')]
+    expect(moveLineIn(items, 'a', { sectionId: 's2', index: 1 }).map((i) => i.id)).toEqual(['b', 'a', 'o'])
+    expect(moveLineIn(items, 'o', { sectionId: 's1', index: 0 }).map((i) => i.id)).toEqual(['o', 'a', 'b'])
+  })
+
+  it('lists every task on a project across its checklists', async () => {
+    await fresh()
+    const all = await listProjectChecklistTasks(PROJECT)
+    expect(all.checklists.length).toBe(read().checklists.filter((c) => c.projectId === PROJECT).length)
+    expect(all.canEdit).toBe(true)
   })
 
   it('signs off in order and clears sign offs when a result changes or a task is added', async () => {
