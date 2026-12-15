@@ -380,7 +380,14 @@ export interface RoleTimeline {
     own?: boolean
   }[]
   bookings: RoleBooking[]
-  projects: (ProjectRef & Pick<Project, 'stage' | 'startDate' | 'installDate' | 'substantialCompletion'>)[]
+  projects: (ProjectRef &
+    Pick<Project, 'stage' | 'startDate' | 'installDate' | 'substantialCompletion'> & {
+      /** For the project card that opens from a bar */
+      client: string | null
+      d365Status: string | null
+      d365Stage: string | null
+      team: { userId: Id; user: Pick<User, 'name' | 'avatarColor' | 'photoPath'>; name: string; title: string | null; role: ProjectRole; eor: boolean }[]
+    })[]
   timeOff: (TimeOff & { userId: Id })[]
 }
 
@@ -458,7 +465,24 @@ export async function getRoleTimeline(): Promise<RoleTimeline> {
   return {
     roles,
     bookings,
-    projects: db.projects.filter((p) => !isInternalProject(p.id)).map((p) => ({ ...projectRef(db, p.id)!, stage: p.stage, startDate: p.startDate, installDate: p.installDate, substantialCompletion: p.substantialCompletion })),
+    projects: db.projects
+      .filter((p) => !isInternalProject(p.id))
+      .map((p) => ({
+        ...projectRef(db, p.id)!,
+        stage: p.stage,
+        startDate: p.startDate,
+        installDate: p.installDate,
+        substantialCompletion: p.substantialCompletion,
+        client: p.d365?.customerName ?? db.organizations.find((o) => o.id === p.clientOrgId)?.name ?? null,
+        d365Status: p.d365?.status ?? null,
+        d365Stage: p.d365?.stage ?? null,
+        team: db.projectMembers
+          .filter((m) => m.projectId === p.id && m.role !== 'viewer' && m.role !== 'client')
+          .flatMap((m) => {
+            const u = db.users.find((x) => x.id === m.userId && !x.deactivated)
+            return u ? [{ userId: u.id, user: { name: u.name, avatarColor: u.avatarColor, photoPath: u.photoPath }, name: u.name, title: u.title ?? null, role: m.role, eor: !!m.eor }] : []
+          }),
+      })),
     timeOff,
   }
 }

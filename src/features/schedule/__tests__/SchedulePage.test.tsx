@@ -681,6 +681,19 @@ describe('grid view', () => {
 })
 
 describe('project teams', () => {
+  it('opens a project card from a bar, with the team and a way into the project', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule/teams')
+    await screen.findByRole('region', { name: 'Project teams timeline' })
+    await user.click(screen.getByRole('button', { name: /^Marcus Bell, project manager on HOWATLAN-0021142/ }))
+    const card = await screen.findByRole('dialog')
+    const p = read().projects.find((x) => x.code === 'HOWATLAN-0021142')!
+    expect(within(card).getByText(p.name)).toBeInTheDocument()
+    expect(within(within(card).getByRole('region', { name: 'Project team' })).getByText('Marcus Bell')).toBeInTheDocument()
+    await user.click(within(card).getByRole('link', { name: /Open project/ }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Project teams timeline' })).not.toBeInTheDocument())
+  })
+
   it('shows just me', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule/teams')

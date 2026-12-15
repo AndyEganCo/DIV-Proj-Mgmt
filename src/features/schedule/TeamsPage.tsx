@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { addDays, differenceInCalendarWeeks, parseISO, startOfWeek } from 'date-fns'
 import { AlertTriangle, CalendarClock, ChevronDown, GanttChart, Search, Table2, UserRound } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
@@ -17,12 +17,11 @@ import { cn } from '@/lib/utils'
 import { useRoleTimeline, useScheduleBoard } from './hooks'
 import { DAY_PX, dayOffset, leftAlignedScroll, viewWidthOf } from './layout'
 import { glide } from './glide'
-import { featureOn } from '@/app/features'
 import { EditCell, Segmented } from './parts'
+import { ProjectTeamCard } from './ProjectTeamCard'
 import { ScheduleHeader } from './ScheduleTabs'
 import { Timeline, type TimelineGroup } from './Timeline'
 import { useStoredState } from './useStoredState'
-import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Teams by role: which projects each PM, DE, programmer, onsite lead and
@@ -65,7 +64,6 @@ function weeksBetween(start: ISODate, end: ISODate) {
 export function TeamsPage() {
   const { data, isLoading } = useRoleTimeline()
   const { data: board } = useScheduleBoard()
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const today = todayISO()
   const view = params.get('view') === 'grid' ? 'grid' : 'timeline'
@@ -97,6 +95,8 @@ export function TeamsPage() {
     [setCollapsedList],
   )
   const scrollerRef = useRef<HTMLDivElement>(null)
+  // The bar that was clicked: its project opens in a card
+  const [openId, setOpenId] = useState<string | null>(null)
   const { mutate: saveDates } = useMutation({
     mutationFn: (v: { b: RoleBooking; start: ISODate; end: ISODate }) => updateMemberDates(v.b.projectId, v.b.userId, v.b.role, { start: v.start, end: v.end }),
     onSuccess: () => toast.success('Dates saved'),
@@ -224,8 +224,17 @@ export function TeamsPage() {
     ]
   }, [data, today, totals])
 
+  const openBooking = openId ? (data?.bookings.find((b) => b.id === openId) ?? null) : null
+  const openPerson = openBooking ? data?.roles.flatMap((r) => r.people).find((u) => u.id === openBooking.userId) : undefined
+
   return (
     <div className="space-y-4">
+      <ProjectTeamCard
+        project={openBooking ? (projects.get(openBooking.projectId) ?? null) : null}
+        booking={openBooking}
+        personName={openPerson?.name ?? 'Dates'}
+        onClose={() => setOpenId(null)}
+      />
       <ScheduleHeader>
       {/* Same toolbar as the Schedule tab: Today and the view on the left, search and filters on the right */}
       <div className="flex flex-wrap items-center gap-2">
@@ -314,7 +323,7 @@ export function TeamsPage() {
           groups={groups}
           collapsed={collapsed}
           onToggleGroup={toggleGroup}
-          onSelect={(id) => featureOn('projects') && navigate(`/projects/${projectRefOf(id.split(':')[0])}`)}
+          onSelect={setOpenId}
           scrollerRef={scrollerRef}
           rowSize={lanePx}
           onRowZoom={setLanePx}
@@ -371,17 +380,14 @@ export function TeamsPage() {
                               </span>
                             </td>
                             <td className="px-2">
-                              {featureOn('projects') ? (
-                                <Link to={`/projects/${projectRefOf(p.id)}`} className="inline-flex items-center gap-1.5 font-semibold text-div-blue-deep hover:underline dark:text-div-blue">
-                                  <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
-                                  {p.code} <span className="font-normal text-foreground">{p.name}</span>
-                                </Link>
-                              ) : (
-                                <span className="inline-flex items-center gap-1.5 font-semibold">
-                                  <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
-                                  {p.code} <span className="font-normal text-foreground">{p.name}</span>
-                                </span>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => setOpenId(b.id)}
+                                className="inline-flex items-center gap-1.5 text-left font-semibold text-div-blue-deep hover:underline dark:text-div-blue"
+                              >
+                                <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
+                                {p.code} <span className="font-normal text-foreground">{p.name}</span>
+                              </button>
                             </td>
                             <td className="px-2 text-xs capitalize text-muted-foreground">{p.stage}</td>
                             <td className="px-1">
