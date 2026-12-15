@@ -23,6 +23,7 @@ describe('profiles', () => {
     const before = read().users.find((x) => x.id === 'u-marcus-bell')!.title
     await expect(updateProfile('u-marcus-bell', { title: 'Vice President' })).rejects.toThrow('Ask an admin')
     await expect(updateProfile('u-marcus-bell', { region: 'Corporate' })).rejects.toThrow('Ask an admin')
+    await expect(updateProfile('u-marcus-bell', { location: 'US-TN-virtual' })).rejects.toThrow('Ask an admin')
     await expect(updateProfile('u-jordan-pike', { phone: '1' })).rejects.toThrow('only change your own')
     await expect(setProfilePhoto('u-jordan-pike', photo())).rejects.toThrow('only change your own')
     expect(read().users.find((x) => x.id === 'u-marcus-bell')!.title).toBe(before)
@@ -35,6 +36,8 @@ describe('profiles', () => {
     const u = await updateProfile('u-marcus-bell', { title: 'Senior Project Manager', region: 'Corporate' })
     expect(u).toMatchObject({ title: 'Senior Project Manager', region: 'Corporate' })
     expect(await getProfile('u-marcus-bell')).toMatchObject({ canEdit: true, canEditAdminFields: true })
+    expect(await updateProfile('u-marcus-bell', { location: '  US-GA-Atlanta ' })).toMatchObject({ location: 'US-GA-Atlanta' })
+    expect((await updateProfile('u-marcus-bell', { location: '' })).location).toBeUndefined()
   })
 
   it('adds and removes a photo', async () => {

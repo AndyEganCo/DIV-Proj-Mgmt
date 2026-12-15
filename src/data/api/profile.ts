@@ -44,13 +44,14 @@ export interface ProfilePatch {
   holidaySet?: User['holidaySet']
   title?: string
   region?: Region
+  location?: string
 }
 
 function requireCanEdit(id: Id, patch: ProfilePatch = {}) {
   const me = requireCurrentUser()
   const admin = isAdmin(me)
   if (me.id !== id && !admin) throw new Error('You can only change your own profile')
-  if (!admin && (patch.title !== undefined || patch.region !== undefined)) throw new Error('Ask an admin to change your title')
+  if (!admin && (patch.title !== undefined || patch.region !== undefined || patch.location !== undefined)) throw new Error('Ask an admin to change your title')
 }
 
 export async function updateProfile(id: Id, patch: ProfilePatch): Promise<User> {
@@ -73,6 +74,11 @@ export async function updateProfile(id: Id, patch: ProfilePatch): Promise<User> 
     if (patch.holidaySet) u.holidaySet = patch.holidaySet
     if (patch.title !== undefined) u.title = patch.title.trim().slice(0, 120)
     if (patch.region) u.region = patch.region
+    if (patch.location !== undefined) {
+      const location = patch.location.trim().slice(0, 80)
+      if (location) u.location = location
+      else delete u.location
+    }
     return { ...u }
   })
 }
