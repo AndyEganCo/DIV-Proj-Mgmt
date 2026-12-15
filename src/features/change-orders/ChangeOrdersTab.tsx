@@ -1,6 +1,6 @@
 import { FileText, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { ChangeOrderStatusBadge, formatPct, formatUsd } from './badges'
 import { useChangeOrderLog } from './hooks'
 import { NewChangeOrderDialog } from './NewChangeOrderDialog'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -51,7 +52,7 @@ function nextStep(r: ChangeOrderRow): string {
 
 /** /projects/:projectId/change-orders. The CO log with contract totals. */
 export function ChangeOrdersTab() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data: log, isLoading } = useChangeOrderLog(projectId)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('open')
   // ?new=1&issue=<id> or ?new=1&rfi=<id> opens the form, started from an issue or RFI

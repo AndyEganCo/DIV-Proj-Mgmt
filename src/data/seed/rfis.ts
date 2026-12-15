@@ -1,6 +1,7 @@
 import { shiftISO } from '@/lib/dates'
 import { notify } from '../api/notify'
 import type { DemoDatabase, Id, PartyRef, Project, Rfi, RfiImpact, Submittal, SubmittalAction, SubmittalType, WorkflowMessage } from '../types'
+import { projectRefOf } from '@/lib/projectRef'
 
 /*
   RFI and submittal demo data. Fixed values only (no random stream), so the
@@ -305,7 +306,7 @@ export function seedRfisAndSubmittals(db: DemoDatabase, today: string) {
           actorId: assignedTo.id,
           title: `${project.code} RFI-${String(seq).padStart(2, '0')} answered`,
           body: `${db.contacts.find((c) => c.id === assignedTo.id)?.name ?? 'The reviewer'} answered "${tpl.subject}". Review and close, or ask a follow up.`,
-          link: `/projects/${project.id}/rfis/${id}`,
+          link: `/projects/${projectRefOf(project.id)}/rfis/${id}`,
           projectId: project.id,
           at: answeredAt!,
         })
@@ -387,7 +388,7 @@ export function seedRfisAndSubmittals(db: DemoDatabase, today: string) {
               actorId: reviewer.id,
               title: `${project.code} ${submittalNumberSeed(seq)} Rev 0: Revise and resubmit`,
               body: `${db.contacts.find((c) => c.id === reviewer.id)?.name ?? 'The architect'} returned "${tpl.title}". Revise and resubmit.`,
-              link: `/projects/${project.id}/submittals/${id}`,
+              link: `/projects/${projectRefOf(project.id)}/submittals/${id}`,
               projectId: project.id,
               at: s.returnedAt!,
             })

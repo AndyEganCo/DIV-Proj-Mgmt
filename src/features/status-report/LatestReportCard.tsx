@@ -3,11 +3,12 @@ import { formatDate } from '@/lib/dates'
 import { SectionCard } from '@/features/projects/ProjectOverviewPage'
 import { useProjectStatus } from './hooks'
 import { HealthBadge } from './parts'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** The beta project overview's status card: the last report that went out, and any open draft */
 export function LatestReportCard({ projectId }: { projectId: string }) {
   const { data } = useProjectStatus(projectId)
-  const base = `/projects/${projectId}/status`
+  const base = `/projects/${projectRefOf(projectId)}/status`
   const latest = data?.latest
   return (
     <SectionCard

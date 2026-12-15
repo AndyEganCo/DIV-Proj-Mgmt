@@ -1,6 +1,6 @@
 import { AlertTriangle, ExternalLink, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ import { D365SyncButton, EquipmentStateBadge, FromD365, money } from './componen
 import { ItemSheet } from './ItemSheet'
 import { ToldVsSoldCard } from './ToldVsSoldCard'
 import { useItemsRequired } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 type Filter = 'all' | (typeof EQUIPMENT_STATES)[number] | 'late' | 'other'
 
@@ -35,7 +36,7 @@ function matchesFilter(l: ItemRequirementRow, f: Filter) {
  * of gear is here, ready to order or not, with its PO, tracking and late flag.
  */
 export function EquipmentTab() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data, isLoading } = useItemsRequired(projectId)
   const [params, setParams] = useSearchParams()
   const filter = (params.get('state') as Filter) || 'all'

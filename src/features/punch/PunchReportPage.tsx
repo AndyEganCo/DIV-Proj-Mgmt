@@ -1,6 +1,6 @@
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { DivMark } from '@/components/DivMark'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,6 +10,8 @@ import type { PunchItem, PunchReport } from '@/data/api'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { usePunchReport, usePunchTeam } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * /projects/:projectId/punch/report: the punch list as a document, grouped by
@@ -18,7 +20,7 @@ import { usePunchReport, usePunchTeam } from './hooks'
  * Paper stays white in dark mode because it is a document.
  */
 export function PunchReportPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const [clientCopy, setClientCopy] = useState(false)
   const [includeClosed, setIncludeClosed] = useState(false)
   const { data: report, isLoading } = usePunchReport(projectId, { clientCopy, includeClosed })
@@ -30,7 +32,7 @@ export function PunchReportPage() {
       <div className="sticky top-0 z-10 border-b bg-background print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Button variant="ghost" size="sm" asChild>
-            <Link to={`/projects/${projectId}/punch`}>
+            <Link to={`/projects/${projectRefOf(projectId)}/punch`}>
               <ArrowLeft /> Punch list
             </Link>
           </Button>

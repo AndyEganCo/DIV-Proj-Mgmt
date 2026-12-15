@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarCheck, FileText, Mail, MapPin, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { DocumentPreviewSheet, DocumentThumbnail } from '@/components/document-preview'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,6 +20,8 @@ import { PeopleTab } from './hub/PeopleTab'
 import { ScheduleTab, SiteTab } from './hub/ScheduleTab'
 import { ServiceTab } from './hub/ServiceTab'
 import { TrainingTab } from './hub/TrainingTab'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 export function PortalNotFound({ what, backTo }: { what: string; backTo: string }) {
   return (
@@ -110,7 +112,7 @@ function SignOffList({ items }: { items: PortalItem[] }) {
                 <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{i.approval?.requestNote}</p>
               </div>
               <Button asChild size="sm" variant={items.indexOf(i) === 0 ? 'default' : 'outline'} className="shrink-0">
-                <Link to={`/portal/projects/${i.projectId}/items/${i.id}`}>Review</Link>
+                <Link to={`/portal/projects/${projectRefOf(i.projectId)}/items/${i.id}`}>Review</Link>
               </Button>
             </li>
           ))}
@@ -251,7 +253,7 @@ function ItemsTab({ projectId, items, loading, client }: { projectId: string; it
 
 /** /portal/projects/:projectId, the client's project hub. Sections live in ?tab= so links can point at them. */
 export function PortalProjectPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const [params, setParams] = useSearchParams()
   const project = usePortalProject(projectId)
   const items = usePortalItems(projectId)

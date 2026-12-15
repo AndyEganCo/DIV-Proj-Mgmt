@@ -3,6 +3,7 @@ import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, HandoffItem, Id, IssuePriority, ServiceHandoff, ServiceTicket, ServiceTicketStatus, User, Warranty } from '../types'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Warranty, service and hypercare. At closeout the project team hands the
@@ -177,7 +178,7 @@ export async function setServiceLead(projectId: Id, userId: Id): Promise<void> {
       actorId: me.id,
       title: `${p?.code} is coming to service`,
       body: `${me.name} named you service lead for ${p?.name}. Review the handoff checklist and accept it when it is complete.`,
-      link: `/projects/${projectId}/service`,
+      link: `/projects/${projectRefOf(projectId)}/service`,
       projectId,
     })
   })
@@ -200,7 +201,7 @@ export async function acceptServiceHandoff(projectId: Id): Promise<void> {
       actorId: me.id,
       title: `Service accepted ${p?.code}`,
       body: `${me.name} accepted the service handoff for ${p?.name}. Hypercare runs to ${h.hypercareEnd ?? 'the date in D365'}.`,
-      link: `/projects/${projectId}/service`,
+      link: `/projects/${projectRefOf(projectId)}/service`,
       projectId,
       at,
     })
@@ -245,7 +246,7 @@ export async function createServiceTicket(projectId: Id, input: TicketInput): Pr
       actorId: me.id,
       title: `${t.number} on ${p?.code}: ${t.title}`,
       body: `${t.system}, ${t.priority}. ${t.inWarranty ? 'In warranty.' : 'Not covered, billable.'}${inHypercare ? ' Project is in hypercare.' : ''}`,
-      link: `/projects/${projectId}/service`,
+      link: `/projects/${projectRefOf(projectId)}/service`,
       projectId,
     })
     return t

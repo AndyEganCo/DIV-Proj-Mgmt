@@ -1,6 +1,5 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -12,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useProject } from '@/features/projects/hooks'
 import { useProjectLessons, useProjectTemplates, useSaveTemplate } from './hooks'
 import { AddLessonDialog, ApplyTemplateDialog, LessonCard } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 function SaveTemplateDialog({
   projectId,
@@ -77,7 +77,7 @@ function SaveTemplateDialog({
 
 /** /projects/:projectId/lessons */
 export function ProjectLessonsTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const { data: project } = useProject(projectId)
   const { data, isLoading } = useProjectLessons(projectId)
   const { data: templates = [] } = useProjectTemplates()

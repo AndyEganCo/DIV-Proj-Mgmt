@@ -10,6 +10,7 @@ import type { ViewScope } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { useMyViewScope, useProjects } from './hooks'
 import { STAGE_LABEL, STAGES } from './stage'
+import { projectRefOf } from '@/lib/projectRef'
 
 export function ProjectsPage() {
   const { data: all, isLoading } = useProjects()
@@ -47,7 +48,7 @@ export function ProjectsPage() {
         {projects?.map((p) => {
           const stageIdx = STAGES.indexOf(p.stage)
           return (
-            <Link key={p.id} to={`/projects/${p.id}`} className="group">
+            <Link key={p.id} to={`/projects/${projectRefOf(p.id)}`} className="group">
               <Card className="h-full gap-4 overflow-hidden rounded-xl py-0 transition group-hover:border-div-blue">
                 <div className="h-1.5" style={{ backgroundColor: p.color }} />
                 <CardContent className="flex flex-1 flex-col gap-3 px-6 pb-6">

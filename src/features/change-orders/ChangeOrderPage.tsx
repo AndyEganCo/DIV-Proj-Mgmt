@@ -34,6 +34,8 @@ import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChangeOrderStatusBadge, formatPct, formatUsd, formatUsdCents } from './badges'
 import { useChangeOrder, useCoAction } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const when = (iso: string | null | undefined) => (iso ? formatDate(iso.slice(0, 10), 'MMM d, yyyy') : '')
 
@@ -140,7 +142,7 @@ function ScopeCard({ co }: { co: ChangeOrderDetail }) {
           <dt className="text-xs text-muted-foreground">Requested from</dt>
           <dd>
             {co.sourceIssue ? (
-              <Link to={`/projects/${co.projectId}/issues/${co.sourceIssue.id}`} className="text-link hover:underline" title={co.sourceIssue.title}>
+              <Link to={`/projects/${projectRefOf(co.projectId)}/issues/${co.sourceIssue.id}`} className="text-link hover:underline" title={co.sourceIssue.title}>
                 {co.sourceIssue.number}
               </Link>
             ) : co.sourceRfi ? (
@@ -301,7 +303,7 @@ function LinesCard({ co }: { co: ChangeOrderDetail }) {
                       {l.kind === 'labor' ? l.description : [l.manufacturer, l.partNumber].filter(Boolean).join(' ') || (l.kind === 'other' ? 'Material or other' : '')}
                       {l.irLineId && (
                         <Link
-                          to={`/projects/${co.projectId}/equipment`}
+                          to={`/projects/${projectRefOf(co.projectId)}/equipment`}
                           className="ml-2 inline-flex items-center gap-0.5 text-link hover:underline"
                           title="On the D365 Items Required list"
                         >
@@ -461,7 +463,7 @@ function ClientCard({ co }: { co: ChangeOrderDetail }) {
         </p>
       )}
       {co.documentId && (
-        <Link to={`/projects/${co.projectId}/documents/${co.documentId}`} className="text-xs text-link hover:underline">
+        <Link to={`/projects/${projectRefOf(co.projectId)}/documents/${co.documentId}`} className="text-xs text-link hover:underline">
           CO document in SharePoint
         </Link>
       )}
@@ -580,10 +582,11 @@ function Actions({ co }: { co: ChangeOrderDetail }) {
 
 /** /projects/:projectId/change-orders/:changeOrderId */
 export function ChangeOrderPage() {
-  const { projectId, changeOrderId } = useParams()
+  const { changeOrderId } = useParams()
+  const projectId = useProjectId()
   const { data: co, isLoading } = useChangeOrder(changeOrderId)
   const back = (
-    <Link to={`/projects/${projectId}/change-orders`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
+    <Link to={`/projects/${projectRefOf(projectId)}/change-orders`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
       <ArrowLeft className="size-4" /> Change orders
     </Link>
   )

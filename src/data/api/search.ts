@@ -1,6 +1,7 @@
 import { latency, read } from '../store'
 import type { DemoDatabase, Id, IssueStatus } from '../types'
 import { isClosed, issueNumber } from './issues'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Global search (Cmd K). One call finds projects, issues, documents, POs,
@@ -139,7 +140,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
       ref,
       title: i.title,
       subtitle: projectById.get(i.projectId)?.name ?? '',
-      link: `/projects/${i.projectId}/issues/${i.id}`,
+      link: `/projects/${projectRefOf(i.projectId)}/issues/${i.id}`,
       score,
       status: i.status,
     })
@@ -149,7 +150,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
     const client = orgById.get(p.clientOrgId)?.name ?? ''
     const score = scoreMatch(q, [p.code, p.number], [p.name, client, p.siteAddress, p.region])
     if (score)
-      results.push({ kind: 'project', id: p.id, ref: p.code, title: p.name, subtitle: client, link: `/projects/${p.id}`, score })
+      results.push({ kind: 'project', id: p.id, ref: p.code, title: p.name, subtitle: client, link: `/projects/${projectRefOf(p.id)}`, score })
   }
 
   for (const d of db.documents) {
@@ -163,7 +164,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
         ref: d.number,
         title: d.title,
         subtitle: [code, d.type, rev ? `Rev ${rev.label}` : null].filter(Boolean).join(' · '),
-        link: `/projects/${d.projectId}/documents/${d.id}`,
+        link: `/projects/${projectRefOf(d.projectId)}/documents/${d.id}`,
         score,
       })
   }
@@ -178,7 +179,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
         ref: po.number,
         title: po.vendor,
         subtitle: `${code} · ${projectById.get(po.projectId)?.name ?? ''}`,
-        link: `/projects/${po.projectId}/shipping`,
+        link: `/projects/${projectRefOf(po.projectId)}/shipping`,
         score,
       })
   }
@@ -197,7 +198,7 @@ export function searchDatabase(db: DemoDatabase, input: string, limitPerGroup = 
         ref: s.trackingNumber,
         title: `${s.carrier} · ${s.status}`,
         subtitle: `${po.number} · ${po.vendor} · ${codeOf(po.projectId)}`,
-        link: `/projects/${po.projectId}/shipping`,
+        link: `/projects/${projectRefOf(po.projectId)}/shipping`,
         score,
       })
   }

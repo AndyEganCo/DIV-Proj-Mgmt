@@ -135,3 +135,21 @@ export function renderDigest(job: DigestJob): (RenderedEmail & { to: string }) |
 
   return { subject: subject.replace(/[\r\n]+/g, ' ').slice(0, 250), html, text, to: job.to }
 }
+
+/** The project id in an app path such as /projects/p-1/issues/i-9, if any. */
+export function projectIdInPath(path: string): string | null {
+  return /^\/(?:portal\/)?projects\/([^/?#]+)/.exec(path ?? '')?.[1] ?? null
+}
+
+/** Swaps project ids in the digest links for D365 numbers (see withProjectNumber in jobs.ts). */
+export function withProjectNumbers(digest: DigestJob, numbers: Record<string, string>): DigestJob {
+  if (!digest?.items) return digest
+  return {
+    ...digest,
+    items: digest.items.map((item) => {
+      const id = projectIdInPath(item.link)
+      const n = id ? numbers[id] : undefined
+      return n ? { ...item, link: item.link.replace(`/projects/${id}`, `/projects/${n}`) } : item
+    }),
+  }
+}

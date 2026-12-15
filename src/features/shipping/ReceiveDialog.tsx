@@ -10,6 +10,7 @@ import type { Issue } from '@/data/types'
 import { PhotoInput } from '@/features/issue-photos/PhotoInput'
 import { cn } from '@/lib/utils'
 import { useLogReceivingIssue, useReceiveShipment, useReceivingSheet } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 type Counts = Record<string, { qty: number; damaged: number }>
 
@@ -239,7 +240,7 @@ function ProblemRow({
         </div>
       </div>
       {issue ? (
-        <Link to={`/projects/${projectId}/issues/${issue.id}`} className="text-sm font-medium text-link hover:underline">
+        <Link to={`/projects/${projectRefOf(projectId)}/issues/${issue.id}`} className="text-sm font-medium text-link hover:underline">
           {issueNumber(issue.seq)} logged
         </Link>
       ) : (

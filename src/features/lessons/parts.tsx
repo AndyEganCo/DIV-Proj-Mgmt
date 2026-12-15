@@ -16,6 +16,7 @@ import { useProjects } from '@/features/projects/hooks'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useApplyProjectTemplate, useCreateLesson, useToggleHelpful } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 export function LessonCard({ l, showProject = true }: { l: LessonRow; showProject?: boolean }) {
   const toggle = useToggleHelpful()
@@ -44,7 +45,7 @@ export function LessonCard({ l, showProject = true }: { l: LessonRow; showProjec
           {showProject && l.project && (
             <>
               {' · '}
-              <Link to={`/projects/${l.project.id}/lessons`} className="hover:underline">
+              <Link to={`/projects/${projectRefOf(l.project.id)}/lessons`} className="hover:underline">
                 {l.project.code} {l.project.name}
               </Link>
             </>

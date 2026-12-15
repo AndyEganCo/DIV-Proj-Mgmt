@@ -3,6 +3,7 @@ import { latency, newId, read, write } from '../store'
 import type { DemoDatabase, Id, Risk, RiskCategory, RiskStatus, User } from '../types'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Risk register. Score is likelihood times impact on the usual 5 by 5 grid.
@@ -109,7 +110,7 @@ function notifyOwner(db: DemoDatabase, risk: Risk, actorId: Id, verb: string) {
     actorId,
     title: `${project?.code ?? ''} ${riskCode(risk.seq)} ${verb}: ${risk.title}`,
     body: `Score ${riskScore(risk)} (${riskLevel(riskScore(risk)).toLowerCase()}). Mitigation: ${risk.mitigation || 'not set yet'}`,
-    link: `/projects/${risk.projectId}/risks?risk=${risk.id}`,
+    link: `/projects/${projectRefOf(risk.projectId)}/risks?risk=${risk.id}`,
     projectId: risk.projectId,
   })
 }

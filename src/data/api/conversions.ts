@@ -16,6 +16,7 @@ import type {
 import { HANDOFF_ROLES } from '../types'
 import { notify } from './notify'
 import { getCurrentUser, requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Sales handoff. When sales wins a deal, D365 converts the opportunity to a
@@ -442,7 +443,7 @@ export async function startEngineering(projectId: Id): Promise<void> {
       at,
       title: `${project.code} is out of handoff and into engineering`,
       body: `${me.name} closed the handoff checklist for ${project.name}. Kickoff is done, the team is set, the BOM is in and told vs sold is checked.`,
-      link: `/projects/${projectId}`,
+      link: `/projects/${projectRefOf(projectId)}`,
     })
   })
 }

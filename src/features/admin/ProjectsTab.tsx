@@ -13,6 +13,7 @@ import { addProjectMember, PROJECT_ROLES, removeProjectMember, setProjectMemberR
 import type { ProjectRole, User } from '@/data/types'
 import { useAdminAction, useAllProjects, useTeam, useUsers } from './hooks'
 import { SyncNote } from './SyncNote'
+import { projectRefOf } from '@/lib/projectRef'
 
 const roleOrder = (r: ProjectRole) => PROJECT_ROLES.findIndex((x) => x.role === r)
 
@@ -171,7 +172,7 @@ function TeamCard({ project }: { project: ProjectSummary }) {
         {outsideByInvite() && (
           <p className="text-xs text-muted-foreground">
             Clients and contractors are not added here. Invite them from the project's{' '}
-            <Link to={`/projects/${project.id}/client`} className="font-medium text-div-blue-deep underline-offset-2 hover:underline dark:text-div-blue">
+            <Link to={`/projects/${projectRefOf(project.id)}/client`} className="font-medium text-div-blue-deep underline-offset-2 hover:underline dark:text-div-blue">
               Client portal tab
             </Link>
             , so they see only what you share.

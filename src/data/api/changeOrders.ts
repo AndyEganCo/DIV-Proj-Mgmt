@@ -20,6 +20,7 @@ import { notify } from './notify'
 import { clientProjectIds, isClientUser } from './portal'
 import { rfiLink, rfiNumber } from './rfis'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Change orders: request, scope and pricing, internal approval, client
@@ -121,8 +122,8 @@ export function currentApprovals(co: Pick<ChangeOrder, 'approvals' | 'round'>) {
   return co.approvals.filter((a) => a.round === co.round)
 }
 
-export const changeOrderLink = (co: Pick<ChangeOrder, 'id' | 'projectId'>) => `/projects/${co.projectId}/change-orders/${co.id}`
-export const portalChangeOrderLink = (co: Pick<ChangeOrder, 'id' | 'projectId'>) => `/portal/projects/${co.projectId}/change-orders/${co.id}`
+export const changeOrderLink = (co: Pick<ChangeOrder, 'id' | 'projectId'>) => `/projects/${projectRefOf(co.projectId)}/change-orders/${co.id}`
+export const portalChangeOrderLink = (co: Pick<ChangeOrder, 'id' | 'projectId'>) => `/portal/projects/${projectRefOf(co.projectId)}/change-orders/${co.id}`
 
 /** Next CO number on a project: CO-001, CO-002 ... */
 export function nextChangeOrderNumber(db: DemoDatabase, projectId: Id): string {

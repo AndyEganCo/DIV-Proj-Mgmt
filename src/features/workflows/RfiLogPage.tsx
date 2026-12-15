@@ -1,6 +1,6 @@
 import { Download, Paperclip, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ import { useExportRfiLog, useRfis } from './hooks'
 import { NewRfiDialog } from './NewRfiDialog'
 import { BallInCourt, DueText, RfiStatusBadge, Segmented, StatTiles } from './parts'
 import { downloadLog } from './xlsx'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 type View = 'open' | 'draft' | 'closed' | 'all'
 type Court = 'any' | 'div' | 'outside'
@@ -22,7 +23,7 @@ const inView = (r: RfiRow, view: View) =>
 
 /** /projects/:projectId/rfis: the project RFI log. */
 export function RfiLogPage() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const [params, setParams] = useSearchParams()
   const { data: rows, isLoading } = useRfis(projectId)

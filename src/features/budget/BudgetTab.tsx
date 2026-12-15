@@ -1,10 +1,11 @@
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { type LaborBudgetRow, type ProjectBudgetView } from '@/data/api'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useProjectBudget } from './hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 const usd = (n: number, digits = 0) =>
   n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: digits, minimumFractionDigits: digits })
@@ -48,7 +49,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 /** Sold vs actual vs forecast for labor, equipment and change orders, and the margin it leaves. */
 export function BudgetTab() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data, isLoading } = useProjectBudget(projectId)
   if (isLoading) return <Skeleton className="h-96 rounded-xl" />
   if (!data) return <p className="text-sm text-muted-foreground">No budget for this project yet. It arrives with the sales handoff from D365.</p>

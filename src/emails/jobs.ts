@@ -92,3 +92,15 @@ export function renderEmailJob(job: EmailJob): (RenderedEmail & { to: string }) 
   // Subjects are one line: a title with a line break must not add mail headers
   return { ...email, subject: email.subject.replace(/[\r\n]+/g, ' ').slice(0, 250), to: job.to }
 }
+
+/**
+ * Project addresses use the D365 number (/projects/HOWATLAN-0017325). The queue carries the
+ * internal project id, so the function looks the numbers up and swaps them in here. A project
+ * missing from the map keeps its id, which the app still opens (it redirects to the number).
+ */
+export type ProjectNumbers = Record<string, string>
+
+export function withProjectNumber(job: EmailJob, numbers: ProjectNumbers): EmailJob {
+  const n = job?.issue?.projectId ? numbers[job.issue.projectId] : undefined
+  return n ? { ...job, issue: { ...job.issue, projectId: n } } : job
+}

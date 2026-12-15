@@ -5,6 +5,7 @@ import type { Assignment, DemoDatabase, Id, ISODate, Region, Sprint, TimeOff, Us
 import { computeWeekLoad, projectRef, timeOffFor, weekStartOf, weeksBetween, type DateRange } from './scheduling'
 import { requireCurrentUser } from './session'
 import { loadBookings } from './scheduleMath'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Capacity: the heat map (person by sprint), find who is free, and the Monday
@@ -255,7 +256,7 @@ export function buildSprintSummaries(db: DemoDatabase, monday: ISODate, at = `${
       link: '/schedule',
       event: 'schedule.summary',
       createdAt: at,
-      digestItems: mine.map((a) => ({ title: a.title, link: a.projectId ? `/projects/${a.projectId}` : `/schedule?assignment=${a.id}` })),
+      digestItems: mine.map((a) => ({ title: a.title, link: a.projectId ? `/projects/${projectRefOf(a.projectId)}` : `/schedule?assignment=${a.id}` })),
     })
     sent += 1
   }

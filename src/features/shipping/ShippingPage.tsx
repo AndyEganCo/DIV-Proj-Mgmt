@@ -41,6 +41,7 @@ import {
 } from "./hooks";
 import { ForwardEmailDialog } from "./ForwardEmailDialog";
 import { ReceiveButton } from "./ReceiveDialog";
+import { projectRefOf } from '@/lib/projectRef'
 
 export function ShippingPage() {
   const { data: open, isLoading } = useShipments({ open: true });
@@ -182,7 +183,7 @@ function ShipmentRow({
     <div className="grid gap-2 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_6.5rem] md:items-center md:gap-4">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <Link
-          to={`/projects/${s.po.projectId}/shipping`}
+          to={`/projects/${projectRefOf(s.po.projectId)}/shipping`}
           className="group min-w-0"
         >
           <div className="truncate text-sm font-medium group-hover:text-link">

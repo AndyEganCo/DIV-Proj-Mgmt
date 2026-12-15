@@ -12,6 +12,7 @@ import { daysPast, formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { STAGE_LABEL, STAGES } from '@/features/projects/stage'
 import { usePortalAction } from './hooks'
+import { projectRefOf } from '@/lib/projectRef'
 
 const pill = 'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap'
 
@@ -88,7 +89,7 @@ export function ItemRow({ item }: { item: PortalItem }) {
   return (
     <li>
       <Link
-        to={`/portal/projects/${item.projectId}/items/${item.id}`}
+        to={`/portal/projects/${projectRefOf(item.projectId)}/items/${item.id}`}
         className="group flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-muted/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4"
       >
         <div className="min-w-0 flex-1">

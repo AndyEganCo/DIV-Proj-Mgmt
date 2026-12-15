@@ -98,7 +98,7 @@ describe('beta feature switches', () => {
 
   it('sends a switched off project tab to the project page', async () => {
     const router = await renderBeta('/projects/p-p-1042/submittals')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/p-p-1042'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/HOWATLAN-0021142'))
     expect(await screen.findByRole('navigation', { name: 'Project sections' })).toBeInTheDocument()
     expect(await screen.findByText('Project details')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument()

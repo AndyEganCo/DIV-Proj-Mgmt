@@ -1,6 +1,6 @@
 import { CalendarRange } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,7 @@ import { Gantt } from './Gantt'
 import { useCreateScheduleFromTemplate, useProjectSchedule, useRebaselineSchedule } from './hooks'
 import { TaskSheet } from './TaskSheet'
 import { slipLabel, ZOOMS, type Zoom } from './timeline'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 const HEALTH_TONE: Record<HealthStatus, string> = {
   'On track': 'bg-div-capri/15 text-[#00776f] dark:text-div-capri',
@@ -26,7 +27,7 @@ const HEALTH_TONE: Record<HealthStatus, string> = {
 }
 
 export function ProjectSchedulePage() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data: view, isLoading } = useProjectSchedule(projectId)
   const [params, setParams] = useSearchParams()
   const zoom = (ZOOMS.some((z) => z.value === params.get('zoom')) ? params.get('zoom') : 'month') as Zoom

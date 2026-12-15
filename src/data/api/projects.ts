@@ -4,6 +4,7 @@ import { getCurrentUser, getCurrentUserId, isAdmin, requireAdmin } from './sessi
 import { bookingRightsFor, isScheduleManager } from './bookingRights'
 import { todayISO } from '@/lib/dates'
 import { isInternalProject, withInternalProjects } from '../internalProjects'
+import { projectRef, rememberProjectRefs, type ProjectRefEntry } from '@/lib/projectRef'
 
 export interface ProjectSummary extends Project {
   client: Organization
@@ -58,12 +59,27 @@ export async function listProjects(opts: { mine?: boolean; internal?: boolean; e
   const onTeam = opts.mine && me ? real.filter((p) => db.projectMembers.some((m) => m.projectId === p.id && m.userId === me)) : real
   const projects = opts.editable ? onTeam.filter((p) => canEditProjectIn(db, user, p.id)) : onTeam
   const internal = opts.internal ? withInternalProjects(db.projects.filter((p) => isInternalProject(p.id)), (p) => p, todayISO()) : []
+  rememberProjectRefs(db.projects)
   return [...internal, ...projects].map(summarize)
 }
 
+/** Every project's id and the address segment it goes by (its D365 number, or its id). */
+export type { ProjectRefEntry } from '@/lib/projectRef'
+
+/** Id to address lookup for project links. Fills the link lookup in lib/projectRef too. */
+export async function listProjectRefs(): Promise<ProjectRefEntry[]> {
+  await latency()
+  const projects = read().projects
+  rememberProjectRefs(projects)
+  return projects.map((p) => ({ id: p.id, ref: projectRef(p) }))
+}
+
+
 export async function getProject(id: Id): Promise<ProjectSummary | null> {
   await latency()
-  const p = read().projects.find((x) => x.id === id)
+  const db = read()
+  rememberProjectRefs(db.projects)
+  const p = db.projects.find((x) => x.id === id)
   return p ? summarize(p) : null
 }
 

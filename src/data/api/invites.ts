@@ -4,6 +4,7 @@ import type { DemoDatabase, Id, PortalAudience, PortalInvite, PortalInviteStatus
 import { notify } from './notify'
 import { externalProjectIds, isExternalUser, portalAudience, projectFor, requireClient, requireInternal } from './portal'
 import { getCurrentUser, signInAs } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Portal access for people outside Diversified.
@@ -181,7 +182,7 @@ export async function requestColleagueAccess(projectId: Id, input: { name: strin
       actorId: me.id,
       title: `${me.name} asked to add ${invite.name} to the portal`,
       body: `${invite.email}${invite.message ? `. "${invite.message}"` : ''}`,
-      link: `/projects/${projectId}/client`,
+      link: `/projects/${projectRefOf(projectId)}/client`,
       projectId,
     })
   })
@@ -441,7 +442,7 @@ export async function acceptInvite(token: string, input: { code: string; name: s
         actorId: user.id,
         title: `${user.name} joined ${project?.name ?? 'the project'} in the portal`,
         body: `${invite.company}, ${invite.audience === 'client' ? 'client' : 'contractor'} access`,
-        link: `/projects/${projectId}/client`,
+        link: `/projects/${projectRefOf(projectId)}/client`,
         projectId,
         at,
       })

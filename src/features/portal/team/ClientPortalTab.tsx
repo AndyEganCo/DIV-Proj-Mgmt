@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ExternalLink, ShieldCheck, UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { PersonChip } from '../components'
 import { MessageThread } from '../hub/MessagesTab'
 import { Section, shortDate, Tag } from '../hub/parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unknown>, success: string) {
   return useMutation({
@@ -136,7 +137,7 @@ function InviteDialog({ projectId, open, onOpenChange }: { projectId: string; op
 
 /** /projects/:id/client: who outside Div can see this project, invites, and the client conversation. */
 export function ClientPortalTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const access = useQuery({ queryKey: ['portalAccess', projectId], queryFn: () => getProjectAccess(projectId) })
   const messages = useQuery({ queryKey: ['portalMessagesTeam', projectId], queryFn: () => listClientMessagesForTeam(projectId) })
   const [inviting, setInviting] = useState(false)

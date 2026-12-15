@@ -24,6 +24,7 @@ import {
   type RfiDraft,
 } from '@/data/api'
 import { cn } from '@/lib/utils'
+import { projectRefOf } from '@/lib/projectRef'
 
 type View = 'summary' | 'bom' | 'co' | 'rfi' | null
 
@@ -132,7 +133,7 @@ function CoView({ projectId }: { projectId: string }) {
         </Button>
         {data.lines.length > 0 && (
           <Button asChild variant="ghost" size="sm" className="ml-2">
-            <Link to={`/projects/${projectId}/change-orders`}>Open change orders</Link>
+            <Link to={`/projects/${projectRefOf(projectId)}/change-orders`}>Open change orders</Link>
           </Button>
         )}
       </div>

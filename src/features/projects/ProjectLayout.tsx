@@ -1,6 +1,6 @@
 import { ChevronDown, ExternalLink } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { Link, NavLink, Outlet, useLocation, useMatch, useParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -10,13 +10,15 @@ import { cn } from '@/lib/utils'
 import { StartPunchWalkButton } from '@/features/punch/StartPunchWalkButton'
 import { useMyProjectFocus, useProject } from './hooks'
 import { activeTabFor, splitProjectTabs } from './tabs'
+import { projectRef } from '@/lib/projectRef'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
 
 /** Stages where crews walk the site for punch */
 const PUNCH_STAGES = ['install', 'commissioning', 'closeout']
 
 
 export function ProjectLayout() {
-  const { projectId } = useParams()
+  const projectId = useProjectId()
   const { data: project, isLoading } = useProject(projectId)
   // Header buttons live on the overview only, so each tab keeps one main action of its own.
   const onOverview = useMatch('/projects/:projectId')
@@ -46,7 +48,7 @@ export function ProjectLayout() {
             ) : undefined
           }
         />
-        <ProjectTabs focus={focus} active={activeTabFor(pathname, project.id)} />
+        <ProjectTabs focus={focus} active={activeTabFor(pathname, projectRef(project))} />
       </div>
       <Outlet context={{ project }} />
     </div>

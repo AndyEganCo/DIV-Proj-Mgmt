@@ -16,6 +16,7 @@ import type {
 import { isClosed, issueNumber } from './issues'
 import { notify } from './notify'
 import { getCurrentUser, requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Client portal. Everything a client account can see goes through this module,
@@ -124,8 +125,8 @@ function issueRef(db: DemoDatabase, issue: Issue) {
   return `${db.projects.find((p) => p.id === issue.projectId)?.code ?? ''} ${issueNumber(issue.seq)}`
 }
 
-const internalLink = (issue: Issue) => `/projects/${issue.projectId}/issues/${issue.id}`
-export const portalItemLink = (issue: Pick<Issue, 'id' | 'projectId'>) => `/portal/projects/${issue.projectId}/items/${issue.id}`
+const internalLink = (issue: Issue) => `/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`
+export const portalItemLink = (issue: Pick<Issue, 'id' | 'projectId'>) => `/portal/projects/${projectRefOf(issue.projectId)}/items/${issue.id}`
 
 const clientMembers = (db: DemoDatabase, projectId: Id) =>
   db.projectMembers.filter((m) => m.projectId === projectId && m.role === 'client').map((m) => m.userId)

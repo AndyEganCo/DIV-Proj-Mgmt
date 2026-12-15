@@ -3,13 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { read } from '@/data/store'
 import { renderApp } from '@/test/render'
+import { projectRefOf } from '@/lib/projectRef'
 
 const GRACE = 'p-p-1042'
 
 describe('RFI log and detail', () => {
   it('shows the log with stats, ball in court and filters', async () => {
     const user = userEvent.setup()
-    await renderApp(`/projects/${GRACE}/rfis`)
+    await renderApp(`/projects/${projectRefOf(GRACE)}/rfis`)
     const table = await screen.findByRole('table', { name: 'RFI log' })
     expect(screen.getByRole('link', { name: 'RFIs' })).toBeInTheDocument()
     expect(screen.getByText('Ball in our court')).toBeInTheDocument()
@@ -43,7 +44,7 @@ describe('RFI log and detail', () => {
 
   it('creates and sends a new RFI', async () => {
     const user = userEvent.setup()
-    await renderApp(`/projects/${GRACE}/rfis`)
+    await renderApp(`/projects/${projectRefOf(GRACE)}/rfis`)
     await user.click(await screen.findByRole('button', { name: /New RFI/ }))
     await user.type(screen.getByLabelText('Subject'), 'Floor box finish')
     await user.type(screen.getByLabelText('Question'), 'Brushed steel or black covers in the sanctuary?')
@@ -81,6 +82,6 @@ describe('status report', () => {
     expect(await screen.findByText('Client action items and RFIs')).toBeInTheDocument()
     const rfi = read().rfis.find((r) => r.projectId === GRACE && r.clientVisible && r.status === 'Open')!
     expect(await screen.findByText(rfi.subject)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'RFI log' })).toHaveAttribute('href', `/projects/${GRACE}/rfis`)
+    expect(screen.getByRole('link', { name: 'RFI log' })).toHaveAttribute('href', `/projects/${projectRefOf(GRACE)}/rfis`)
   })
 })

@@ -18,6 +18,7 @@ import type {
 import { notify } from './notify'
 import { weekStartOf } from './scheduling'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 /**
  * Daily site logs. The install lead writes one per project per day from a
@@ -472,7 +473,7 @@ export async function signSiteLog(logId: Id, patch: SiteLogPatch = {}): Promise<
       actorId: me.id,
       title: `${project.code} daily log for ${log.date}${lost > 0 ? `, ${lost} hours lost` : ''}`,
       body: parts.join(' '),
-      link: `/projects/${project.id}/logs/${log.id}`,
+      link: `/projects/${projectRefOf(project.id)}/logs/${log.id}`,
       projectId: project.id,
       at,
     })

@@ -26,6 +26,7 @@ import { useCreateIssueWithPhotos, useFormProjects, useLocations, useLookup, use
 import { VoiceCapture } from './VoiceCapture'
 import { emptyIssueForm, issueFormSchema, toNewIssue, type IssueFormValues } from './schema'
 import { useTrackerBase } from '@/features/tracker/base'
+import { projectRefOf } from '@/lib/projectRef'
 
 const selectClass = 'h-10 w-full py-1.5 text-base md:h-9 md:text-sm'
 
@@ -154,7 +155,7 @@ function LoadedForm({
     try {
       const { issue, failed } = await create.mutateAsync({ issue: toNewIssue(values), photos })
       const project = allProjects.find((p) => p.id === issue.projectId)
-      const link = `${trackerBase}/projects/${issue.projectId}/issues/${issue.id}`
+      const link = `${trackerBase}/projects/${projectRefOf(issue.projectId)}/issues/${issue.id}`
       onDone()
       toast.success(`${project?.code ?? ''} ${issueNumber(issue.seq)} logged`.trim(), {
         description: issue.title,

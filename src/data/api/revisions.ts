@@ -3,6 +3,7 @@ import type { BomLine, DemoDatabase, DocumentRevision, DocumentType, Id, Project
 import { diffBomLines, type BomDiff } from './documents'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { projectRefOf } from '@/lib/projectRef'
 
 // ---------- Labels ----------
 
@@ -335,7 +336,7 @@ export async function issueRevision(input: NewRevisionInput): Promise<IssuedRevi
       actorId: me.id,
       title: `${doc.number} ${label} issued`,
       body: `${me.name} issued ${doc.title} ${label} for ${input.purpose}. ${changeSummary}.${replaces}${issueNote}`,
-      link: `/projects/${doc.projectId}/documents/${doc.id}`,
+      link: `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}`,
       projectId: doc.projectId,
       at: nowIso,
     })
@@ -367,7 +368,7 @@ export async function getSupersededRevisionHint(revisionId: Id): Promise<Superse
     foundOnLabel: rev.label,
     documentNumber: doc.number,
     currentLabel: current.label,
-    currentLink: `/projects/${doc.projectId}/documents/${doc.id}`,
+    currentLink: `/projects/${projectRefOf(doc.projectId)}/documents/${doc.id}`,
   }
 }
 

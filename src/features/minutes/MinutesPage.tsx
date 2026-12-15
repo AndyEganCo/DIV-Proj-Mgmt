@@ -21,6 +21,7 @@ import { useConvertAction, useDeleteMinutes, useMinutes, usePublishMinutes, useS
 import { MeetingViewSwitch } from './MeetingViewSwitch'
 import { useCanEditProject } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
+import { projectRefOf } from '@/lib/projectRef'
 
 /** /projects/:projectId/meeting/minutes/:minutesId */
 export function MinutesPage() {
@@ -103,7 +104,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
       <MeetingViewSwitch />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" size="sm" asChild>
-          <Link to={`/projects/${minutes.projectId}/meeting/minutes`}>
+          <Link to={`/projects/${projectRefOf(minutes.projectId)}/meeting/minutes`}>
             <ArrowLeft /> All minutes
           </Link>
         </Button>
@@ -245,7 +246,7 @@ function MinutesEditor({ minutes }: { minutes: MinutesView }) {
                       />
                       {issue ? (
                         <Link
-                          to={`/projects/${minutes.projectId}/issues/${issue.id}`}
+                          to={`/projects/${projectRefOf(minutes.projectId)}/issues/${issue.id}`}
                           className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-div-blue-deep hover:underline dark:text-div-blue"
                         >
                           {issue.number} <StatusBadge status={issue.status} />

@@ -1,6 +1,6 @@
 import { ShieldCheck, UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -26,6 +26,8 @@ import {
   useResendPortalInvite,
   useSendOutsideMessage,
 } from '../outside/hooks'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 const STATUS_TAG = {
   invited: { tone: 'info', label: 'Invited' },
@@ -39,7 +41,7 @@ const STATUS_TAG = {
  * portal-access Edge Function; the project team and leads may do it, everyone else on staff reads.
  */
 export function BetaClientPortalTab() {
-  const { projectId = '' } = useParams()
+  const projectId = useProjectId() ?? ''
   const access = usePortalAccess(projectId)
   const canManage = useCanManagePortal(projectId).data === true
   const [inviting, setInviting] = useState(false)
@@ -168,7 +170,7 @@ function SharedItems({ projectId }: { projectId: string }) {
           {shared.map((i) => (
             <li key={i.id}>
               <Link
-                to={`/projects/${encodeURIComponent(projectId)}/issues/${encodeURIComponent(i.id)}`}
+                to={`/projects/${encodeURIComponent(projectRefOf(projectId))}/issues/${encodeURIComponent(i.id)}`}
                 className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/60"
               >
                 <span className="font-mono text-xs text-muted-foreground">T-{String(i.seq).padStart(4, '0')}</span>

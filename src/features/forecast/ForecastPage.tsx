@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { canViewPortfolio, getPortfolioForecast, type SlipLevel } from '@/data/api'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { projectRefOf } from '@/lib/projectRef'
 
 const LEVEL_TONE: Record<SlipLevel, string> = {
   'Likely to slip': 'bg-div-red/15 text-div-red dark:bg-div-red dark:text-white',
@@ -90,7 +91,7 @@ export function ForecastPage() {
                 {data.projects.map((p) => (
                   <li key={p.id} className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link to={`/projects/${p.id}`} className="text-sm font-semibold hover:underline">
+                      <Link to={`/projects/${projectRefOf(p.id)}`} className="text-sm font-semibold hover:underline">
                         <span className="font-mono text-xs font-normal text-muted-foreground">{p.code}</span> {p.name}
                       </Link>
                       <span className={cn('ml-auto rounded-md px-2 py-0.5 text-xs font-medium', LEVEL_TONE[p.level])}>{p.level}</span>

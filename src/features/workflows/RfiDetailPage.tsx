@@ -22,6 +22,8 @@ import { LinkedDocumentPreview } from '@/features/documents/LinkedDocumentPrevie
 import { AddContactInline } from './AddContactInline'
 import { useCloseRfi, useFollowUpRfi, useRespondToRfi, useRfi, useRfiForm, useSendRfi, useUpdateRfi, useVoidRfi, useWorkflowFormOptions } from './hooks'
 import { AttachmentPicker, BallInCourt, DueText, Field, HistoryList, MessageThread, parseRefKey, PartySelect, refKey, RfiStatusBadge } from './parts'
+import { useProjectId } from '@/features/projects/ProjectRefRoute'
+import { projectRefOf } from '@/lib/projectRef'
 
 type Mode = 'answer' | 'response' | 'followUp' | 'close' | 'void'
 
@@ -224,7 +226,8 @@ function Details({ detail, canEdit }: { detail: RfiDetail; canEdit: boolean }) {
 
 /** /projects/:projectId/rfis/:rfiId */
 export function RfiDetailPage() {
-  const { projectId, rfiId } = useParams()
+  const { rfiId } = useParams()
+  const projectId = useProjectId()
   const ctx = useOutletContext<{ project?: ProjectSummary } | undefined>()
   const { data: detail, isLoading } = useRfi(rfiId)
   const [mode, setMode] = useState<Mode | null>(null)
@@ -243,7 +246,7 @@ export function RfiDetailPage() {
       <div className="rounded-xl border border-dashed px-6 py-12 text-center">
         <p className="font-display font-bold">RFI not found</p>
         <Button variant="outline" className="mt-3" asChild>
-          <Link to={`/projects/${projectId}/rfis`}>Back to the RFI log</Link>
+          <Link to={`/projects/${projectRefOf(projectId)}/rfis`}>Back to the RFI log</Link>
         </Button>
       </div>
     )
@@ -253,7 +256,7 @@ export function RfiDetailPage() {
 
   return (
     <div className="grid gap-5">
-      <Link to={`/projects/${projectId}/rfis`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
+      <Link to={`/projects/${projectRefOf(projectId)}/rfis`} className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft className="size-4" /> RFI log
       </Link>
 
