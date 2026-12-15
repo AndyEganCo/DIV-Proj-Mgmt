@@ -6,6 +6,8 @@ import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SIGNOFF_LABEL, SIGNOFF_ROLES, summarizeProjectChecklists, type ChecklistSummary } from '@/data/api'
 import { cn } from '@/lib/utils'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { ApplyTemplateDialog } from './ApplyTemplateDialog'
 import { useChecklists } from './hooks'
 import { CATEGORY_ICON, ChecklistStatusBadge, ProgressBar, progressNote } from './parts'
@@ -90,6 +92,7 @@ export function ChecklistsTab() {
   const { projectId = '' } = useParams()
   const { data, isLoading } = useChecklists(projectId)
   const [applyTo, setApplyTo] = useState<string | null>(null)
+  const { data: canEdit = false } = useCanEditProject(projectId)
 
   if (isLoading || !data)
     return (
@@ -114,10 +117,13 @@ export function ChecklistsTab() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">One checklist per discipline, like the DPC commissioning workbook. Problems go to the punch list.</p>
-        <Button onClick={() => setApplyTo('')}>
-          <Plus /> Start a checklist
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setApplyTo('')}>
+            <Plus /> Start a checklist
+          </Button>
+        )}
       </div>
+      {!canEdit && <ViewOnlyNote />}
 
       {data.length === 0 ? (
         <Card className="items-center gap-3 rounded-3xl px-6 py-12 text-center">
@@ -162,9 +168,11 @@ export function ChecklistsTab() {
                     <ChecklistRow key={s.checklist.id} s={s} />
                   ))}
                 </ul>
+                {canEdit && (
                 <Button variant="ghost" size="sm" className="self-start" onClick={() => setApplyTo(room.locationId ?? '')}>
                   <Plus /> {room.locationId ? `Add a checklist for ${room.room}` : 'Add a discipline'}
                 </Button>
+                )}
               </Card>
             ))}
           </div>
