@@ -1,3 +1,4 @@
+import { PageSuspense } from '@/components/PageOutline'
 import { LogOut, RotateCcw } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -63,7 +64,7 @@ export function PortalLayout() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-8">
-        <Outlet />
+        <PageSuspense><Outlet /></PageSuspense>
       </main>
       <footer className="mx-auto w-full max-w-5xl px-4 pb-8 text-xs text-muted-foreground md:px-6">
         You see the items, messages and documents your Diversified team shares with you. Questions go to your project manager.

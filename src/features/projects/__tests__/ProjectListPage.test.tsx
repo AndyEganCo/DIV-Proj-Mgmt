@@ -7,6 +7,10 @@ import { read, resetDemo } from '@/data/store'
 import { makeXlsx } from '@/test/makeXlsx'
 import type { ProjectSummary } from '@/data/api'
 import { filterProjects, ProjectListPage, sortProjects } from '../ProjectListPage'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 async function renderList(userId: string) {
   resetDemo()

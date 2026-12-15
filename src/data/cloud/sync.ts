@@ -2,7 +2,7 @@ import { passwordProblem } from '@/lib/password'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { isBeta } from '@/lib/edition'
 import { emptyDatabase } from '../seed'
-import { hydrate, onWrite, read, switchToCloudStore } from '../store'
+import { hydrate, markStoreLoaded, markStoreLoading, onWrite, read, switchToCloudStore } from '../store'
 import type { DemoDatabase, User } from '../types'
 import { sprintsAround } from '../api/scheduleMath'
 import { todayISO } from '@/lib/dates'
@@ -45,8 +45,13 @@ interface CloudState {
    * reads through database functions; the staff app and its store never load.
    */
   outside: boolean
+  /**
+   * Everything has loaded. The app shows as soon as the person is known (status ready); pages
+   * then wait for this (see storeReady) and show their loading placeholders meanwhile.
+   */
+  loaded: boolean
 }
-let state: CloudState = { status: 'starting', userId: null, email: null, error: null, outside: false }
+let state: CloudState = { status: 'starting', userId: null, email: null, error: null, outside: false, loaded: false }
 const listeners = new Set<() => void>()
 const set = (next: Partial<CloudState>) => {
   state = { ...state, ...next }
@@ -91,25 +96,50 @@ export function profileToUser(row: { id: string; email: string; app_role: string
   }
 }
 
-/** Everything this person may see, as one database. Row level security does the filtering. */
-export async function loadFromCloud(): Promise<DemoDatabase> {
-  const db = emptyDatabase()
-  db.organizations = []
-  db.lookups = []
-  const profiles = await fetchAll('profiles', 'id, email, app_role, data')
-  db.users = profiles.map((p) => profileToUser(p as never))
-  db.sprints = sprintsAround(todayISO())
-  // Div's standard commissioning templates ship with the app; checklists made from them are stored
-  if (featureOn('checklists')) db.checklistTemplates = CHECKLIST_TEMPLATES.map((t) => structuredClone(t))
-  await Promise.all([
-    fetchAll('project_directory', 'id, number, name, client_name').then((rows) => {
+const PROFILE_COLUMNS = 'id, email, app_role, data'
+
+/** Everyone the app shows, from their profile rows. Row level security decides who that is. */
+async function loadPeople(): Promise<User[]> {
+  const profiles = await fetchAll('profiles', PROFILE_COLUMNS)
+  return profiles.map((p) => profileToUser(p as never))
+}
+
+/**
+ * Every other table this person may see, fetched in parallel. Resolves to a function that fills
+ * them into a database, so the caller decides when the screen changes.
+ */
+async function loadTables(): Promise<(db: DemoDatabase) => void> {
+  const parts = await Promise.all([
+    fetchAll('project_directory', 'id, number, name, client_name').then((rows) => (db: DemoDatabase) => {
       db.projectDirectory = rows.map((r) => ({ id: String(r.id), number: String(r.number), name: String(r.name), clientName: (r.client_name as string | null) ?? null }))
     }),
     ...CLOUD_TABLES.filter((t) => !t.updateOnly && cloudTableOn(t)).map(async (t) => {
       const rows = await fetchAll(t.table, NORMALIZED_TABLES.has(t.table) ? 'id, data, created_at, updated_at' : 'id, data')
-      ;(db[t.key] as unknown[]) = rows.map((r) => normalizeRow(t.table, r.data, r))
+      return (db: DemoDatabase) => {
+        ;(db[t.key] as unknown[]) = rows.map((r) => normalizeRow(t.table, r.data, r))
+      }
     }),
   ])
+  return (db) => parts.forEach((fill) => fill(db))
+}
+
+/** A database with only what ships with the app, ready for the loaded rows. */
+function cloudDatabase(users: User[]): DemoDatabase {
+  const db = emptyDatabase()
+  db.organizations = []
+  db.lookups = []
+  db.users = users
+  db.sprints = sprintsAround(todayISO())
+  // Div's standard commissioning templates ship with the app; checklists made from them are stored
+  if (featureOn('checklists')) db.checklistTemplates = CHECKLIST_TEMPLATES.map((t) => structuredClone(t))
+  return db
+}
+
+/** Everything this person may see, as one database. Row level security does the filtering. */
+export async function loadFromCloud(): Promise<DemoDatabase> {
+  const [users, fill] = await Promise.all([loadPeople(), loadTables()])
+  const db = cloudDatabase(users)
+  fill(db)
   return db
 }
 
@@ -262,28 +292,52 @@ async function enter(session: Session | null) {
   if (!session) {
     snapshot = new Map()
     hydrate(emptyDatabase())
+    markStoreLoaded()
     if (isSettingPassword()) markSettingPassword(false)
-    set({ status: 'signed-out', userId: null, email: null, outside: false })
+    set({ status: 'signed-out', userId: null, email: null, outside: false, loaded: false })
     return
   }
-  if (state.userId === session.user.id && state.status === 'ready') return
-  set({ status: 'loading', userId: session.user.id, email: session.user.email ?? null })
+  const userId = session.user.id
+  // Supabase reports the same session more than once on start (initial session, signed in):
+  // load once per person
+  if (state.userId === userId && (state.status === 'ready' || state.status === 'loading')) return
+  set({ status: 'loading', userId, email: session.user.email ?? null, loaded: false })
+  markStoreLoading()
+  const current = () => state.userId === userId
   try {
+    // Everything starts at once: who this is, the people, and every table. Row level security
+    // decides what each returns, so asking before the staff check is known gives away nothing.
+    const me = callCloudRpc<{ staff: boolean }>('portal_me').catch(() => ({ staff: true }))
+    const people = loadPeople()
+    const tables = loadTables()
+    // Not awaited on every path: keep a failure here from going unhandled
+    people.catch(() => undefined)
+    tables.catch(() => undefined)
     // People outside Diversified read no table (RLS refuses them): they get the portal only.
     // (If the check itself fails, load as usual: row level security still decides what loads.)
-    const me = await callCloudRpc<{ staff: boolean }>('portal_me').catch(() => ({ staff: true }))
-    if (!me.staff) {
+    if (!(await me).staff) {
+      if (!current()) return
       snapshot = new Map()
       hydrate(emptyDatabase())
-      set({ status: 'ready', outside: true })
+      markStoreLoaded()
+      set({ status: 'ready', outside: true, loaded: true })
       return
     }
-    set({ outside: false })
-    const db = await loadFromCloud()
+    // The app shows as soon as the people are in: pages wait for the rest behind placeholders
+    const db = cloudDatabase(await people)
+    if (!current()) return
+    hydrate(db)
+    set({ status: 'ready', outside: false })
+    const fill = await tables
+    if (!current()) return
+    fill(db)
     snapshot = snapshotOf(db)
     hydrate(db)
-    set({ status: 'ready' })
+    markStoreLoaded()
+    set({ loaded: true })
   } catch (e) {
+    if (!current()) return
+    markStoreLoaded()
     set({ status: 'error', error: e instanceof Error ? e.message : 'Could not load your projects' })
   }
 }
@@ -293,7 +347,7 @@ async function enter(session: Session | null) {
  * minutes, but never over changes of this person's that are still being saved.
  */
 export async function refreshFromCloud(): Promise<void> {
-  if (state.status !== 'ready' || state.outside || flushing || diff(read(), snapshot).length) return
+  if (state.status !== 'ready' || !state.loaded || state.outside || flushing || diff(read(), snapshot).length) return
   try {
     const db = await loadFromCloud()
     if (flushing || diff(read(), snapshot).length) return
@@ -311,7 +365,7 @@ export function startCloud() {
   started = true
   switchToCloudStore()
   onWrite(() => {
-    if (state.status === 'ready' && !state.outside) void flush()
+    if (state.status === 'ready' && state.loaded && !state.outside) void flush()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void refreshFromCloud()

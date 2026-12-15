@@ -1,94 +1,123 @@
+import { lazy, useState, type ComponentType } from 'react'
 import { createBrowserRouter, Navigate, useLocation, useParams, type RouteObject } from 'react-router'
-import { EquipmentTab } from '@/features/equipment/EquipmentTab'
-import { ProfilePage } from '@/features/profile/ProfilePage'
-import { FeatureRequestPage } from '@/features/feature-requests/FeatureRequestPage'
-import { FeatureRequestsPage } from '@/features/feature-requests/FeatureRequestsPage'
-import { AboutPage } from '@/features/about/AboutPage'
-import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
-import { SignInPage } from '@/features/auth/SignInPage'
-import { ChecklistPage } from '@/features/checklists/ChecklistPage'
-import { ChecklistsTab } from '@/features/checklists/ChecklistsTab'
-import { SiteLogPage } from '@/features/site-logs/SiteLogPage'
-import { SiteLogsTab } from '@/features/site-logs/SiteLogsTab'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { DocumentPage } from '@/features/documents/DocumentPage'
-import { DocumentsTab } from '@/features/documents/DocumentsTab'
-import { DrawingsTab } from '@/features/drawings/DrawingsTab'
-import { DocEditorPage } from '@/features/docgen/DocEditorPage'
-import { DocPrintPage } from '@/features/docgen/DocPrintPage'
-import { GeneratePage } from '@/features/docgen/GeneratePage'
-import { HomePage } from '@/features/home/HomePage'
-import { AllIssuesPage } from '@/features/issues/AllIssuesPage'
-import { ProjectIssuesPage } from '@/features/issues/ProjectIssuesPage'
-import { MeetingPage } from '@/features/meeting/MeetingPage'
-import { NewProjectsPage } from '@/features/new-projects/NewProjectsPage'
-import { NotificationsPage } from '@/features/notifications/NotificationsPage'
-import { OutboxPage } from '@/features/outbox/OutboxPage'
-import { IssueDetailPage } from '@/features/issues/detail/IssueDetailPage'
 import { ProjectLayout } from '@/features/projects/ProjectLayout'
 import { ProjectRefRoute } from '@/features/projects/ProjectRefRoute'
-import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage'
-import { ProjectsPage } from '@/features/projects/ProjectsPage'
-import { ProjectListPage } from '@/features/projects/ProjectListPage'
-import { ProjectInfoPage } from '@/features/projects/ProjectInfoPage'
-import { ProjectSchedulePage } from '@/features/project-schedule/ProjectSchedulePage'
-import { StatusReportPrintPage } from '@/features/status-report/StatusReportPrintPage'
-import { StatusReportsTab } from '@/features/status-report/StatusReportsTab'
-import { RisksTab } from '@/features/risks/RisksTab'
-import { MinutesListPage } from '@/features/minutes/MinutesListPage'
-import { MinutesPage } from '@/features/minutes/MinutesPage'
-import { LabelsTab } from '@/features/labels/LabelsTab'
-import { ScanPage } from '@/features/labels/ScanPage'
-import { ExpensesPage } from '@/features/expenses/ExpensesPage'
-import { ForecastPage } from '@/features/forecast/ForecastPage'
-import { ServiceTab } from '@/features/service/ServiceTab'
-import { CloseoutTab } from '@/features/closeout/CloseoutTab'
-import { LessonsPage } from '@/features/lessons/LessonsPage'
-import { ProjectLessonsTab } from '@/features/lessons/ProjectLessonsTab'
-import { PlansTab } from '@/features/plans/PlansTab'
-import { PunchListPage } from '@/features/punch/PunchListPage'
-import { PunchReportPage } from '@/features/punch/PunchReportPage'
-import { PunchWalkPage } from '@/features/punch/PunchWalkPage'
-import { CapacityPage } from '@/features/schedule/capacity/CapacityPage'
-import { RequestsPage } from '@/features/schedule/requests/RequestsPage'
-import { PortalHomePage } from '@/features/portal/PortalHomePage'
-import { PortalItemPage } from '@/features/portal/PortalItemPage'
 import { PortalLayout } from '@/features/portal/PortalLayout'
-import { PortalProjectPage } from '@/features/portal/PortalProjectPage'
 import { RequirePortal } from '@/features/portal/RequirePortal'
-import { InvitePage } from '@/features/portal/InvitePage'
-import { ClientPortalTab } from '@/features/portal/team/ClientPortalTab'
-import { BetaClientPortalTab } from '@/features/portal/team/BetaClientPortalTab'
-import { SchedulePage } from '@/features/schedule/SchedulePage'
-import { TeamsPage } from '@/features/schedule/TeamsPage'
-import { SetupPage } from '@/features/schedule/setup/SetupPage'
-import { ProjectShippingPage } from '@/features/shipping/ProjectShippingPage'
-import { PurchaseOrdersTab } from '@/features/purchase-orders/PurchaseOrdersTab'
-import { ShipmentsTab } from '@/features/purchase-orders/ShipmentsTab'
-import { ShippingPage } from '@/features/shipping/ShippingPage'
-import { CalendarSyncPage } from '@/features/calendar-sync/CalendarSyncPage'
-import { EmailSettingsPage } from '@/features/email-settings/EmailSettingsPage'
-import { RfiDetailPage } from '@/features/workflows/RfiDetailPage'
-import { RfiLogPage } from '@/features/workflows/RfiLogPage'
-import { SubmittalDetailPage } from '@/features/workflows/SubmittalDetailPage'
-import { SubmittalLogPage } from '@/features/workflows/SubmittalLogPage'
-import { BudgetTab } from '@/features/budget/BudgetTab'
-import { ApprovalsPage } from '@/features/timesheets/ApprovalsPage'
-import { TimesheetPage } from '@/features/timesheets/TimesheetPage'
-import { UtilizationPage } from '@/features/timesheets/UtilizationPage'
-import { ChangeOrderPage } from '@/features/change-orders/ChangeOrderPage'
-import { ChangeOrdersTab } from '@/features/change-orders/ChangeOrdersTab'
-import { PortalChangeOrderPage } from '@/features/change-orders/PortalChangeOrderPage'
 import { TrackerLayout } from '@/features/tracker/TrackerLayout'
-import { StartPage } from '@/features/tracker/StartPage'
-import { TrackerHomePage, TrackerProjectOutlet } from '@/features/tracker/TrackerPages'
 import { AppLayout } from './AppLayout'
 import { RouteError } from './RouteError'
 import { edition as currentEdition, type Edition } from '@/lib/edition'
 import { issuesPathToTasks } from '@/lib/taskPaths'
 import { featureOnIn, homePathIn, type FeatureKey } from './features'
 import { RequireAuth } from './RequireAuth'
+
+/**
+ * Each screen is its own download, fetched the first time it opens, so the app shell and the
+ * first page load without the code for every other screen. Layouts show a page outline while a
+ * screen's code arrives (PageSuspense in AppLayout, ProjectLayout and the other layouts).
+ */
+const screenLoaders: (() => Promise<unknown>)[] = []
+/** Loads every screen's code. Tests call it before rendering routes, so a render never waits on it. */
+export const screensLoaded = () => Promise.all(screenLoaders.map((start) => start()))
+
+function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
+  let loaded: ComponentType | null = null
+  const start = () =>
+    load().then((m) => {
+      loaded = m[name] as ComponentType
+      return { default: loaded }
+    })
+  const Lazy = lazy(start)
+  screenLoaders.push(start)
+  // A screen whose code is already here renders at once, with no placeholder in between
+  return function Page() {
+    const [Screen] = useState<ComponentType>(() => loaded ?? Lazy)
+    return <Screen />
+  }
+}
+
+const EquipmentTab = page(() => import('@/features/equipment/EquipmentTab'), 'EquipmentTab')
+const ProfilePage = page(() => import('@/features/profile/ProfilePage'), 'ProfilePage')
+const FeatureRequestPage = page(() => import('@/features/feature-requests/FeatureRequestPage'), 'FeatureRequestPage')
+const FeatureRequestsPage = page(() => import('@/features/feature-requests/FeatureRequestsPage'), 'FeatureRequestsPage')
+const AboutPage = page(() => import('@/features/about/AboutPage'), 'AboutPage')
+const AdminPage = page(() => import('@/features/admin/AdminPage'), 'AdminPage')
+const SignInPage = page(() => import('@/features/auth/SignInPage'), 'SignInPage')
+const ChecklistPage = page(() => import('@/features/checklists/ChecklistPage'), 'ChecklistPage')
+const ChecklistsTab = page(() => import('@/features/checklists/ChecklistsTab'), 'ChecklistsTab')
+const SiteLogPage = page(() => import('@/features/site-logs/SiteLogPage'), 'SiteLogPage')
+const SiteLogsTab = page(() => import('@/features/site-logs/SiteLogsTab'), 'SiteLogsTab')
+const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
+const DocumentPage = page(() => import('@/features/documents/DocumentPage'), 'DocumentPage')
+const DocumentsTab = page(() => import('@/features/documents/DocumentsTab'), 'DocumentsTab')
+const DrawingsTab = page(() => import('@/features/drawings/DrawingsTab'), 'DrawingsTab')
+const DocEditorPage = page(() => import('@/features/docgen/DocEditorPage'), 'DocEditorPage')
+const DocPrintPage = page(() => import('@/features/docgen/DocPrintPage'), 'DocPrintPage')
+const GeneratePage = page(() => import('@/features/docgen/GeneratePage'), 'GeneratePage')
+const HomePage = page(() => import('@/features/home/HomePage'), 'HomePage')
+const AllIssuesPage = page(() => import('@/features/issues/AllIssuesPage'), 'AllIssuesPage')
+const ProjectIssuesPage = page(() => import('@/features/issues/ProjectIssuesPage'), 'ProjectIssuesPage')
+const MeetingPage = page(() => import('@/features/meeting/MeetingPage'), 'MeetingPage')
+const NewProjectsPage = page(() => import('@/features/new-projects/NewProjectsPage'), 'NewProjectsPage')
+const NotificationsPage = page(() => import('@/features/notifications/NotificationsPage'), 'NotificationsPage')
+const OutboxPage = page(() => import('@/features/outbox/OutboxPage'), 'OutboxPage')
+const IssueDetailPage = page(() => import('@/features/issues/detail/IssueDetailPage'), 'IssueDetailPage')
+const ProjectOverviewPage = page(() => import('@/features/projects/ProjectOverviewPage'), 'ProjectOverviewPage')
+const ProjectsPage = page(() => import('@/features/projects/ProjectsPage'), 'ProjectsPage')
+const ProjectListPage = page(() => import('@/features/projects/ProjectListPage'), 'ProjectListPage')
+const ProjectInfoPage = page(() => import('@/features/projects/ProjectInfoPage'), 'ProjectInfoPage')
+const ProjectSchedulePage = page(() => import('@/features/project-schedule/ProjectSchedulePage'), 'ProjectSchedulePage')
+const StatusReportPrintPage = page(() => import('@/features/status-report/StatusReportPrintPage'), 'StatusReportPrintPage')
+const StatusReportsTab = page(() => import('@/features/status-report/StatusReportsTab'), 'StatusReportsTab')
+const RisksTab = page(() => import('@/features/risks/RisksTab'), 'RisksTab')
+const MinutesListPage = page(() => import('@/features/minutes/MinutesListPage'), 'MinutesListPage')
+const MinutesPage = page(() => import('@/features/minutes/MinutesPage'), 'MinutesPage')
+const LabelsTab = page(() => import('@/features/labels/LabelsTab'), 'LabelsTab')
+const ScanPage = page(() => import('@/features/labels/ScanPage'), 'ScanPage')
+const ExpensesPage = page(() => import('@/features/expenses/ExpensesPage'), 'ExpensesPage')
+const ForecastPage = page(() => import('@/features/forecast/ForecastPage'), 'ForecastPage')
+const ServiceTab = page(() => import('@/features/service/ServiceTab'), 'ServiceTab')
+const CloseoutTab = page(() => import('@/features/closeout/CloseoutTab'), 'CloseoutTab')
+const LessonsPage = page(() => import('@/features/lessons/LessonsPage'), 'LessonsPage')
+const ProjectLessonsTab = page(() => import('@/features/lessons/ProjectLessonsTab'), 'ProjectLessonsTab')
+const PlansTab = page(() => import('@/features/plans/PlansTab'), 'PlansTab')
+const PunchListPage = page(() => import('@/features/punch/PunchListPage'), 'PunchListPage')
+const PunchReportPage = page(() => import('@/features/punch/PunchReportPage'), 'PunchReportPage')
+const PunchWalkPage = page(() => import('@/features/punch/PunchWalkPage'), 'PunchWalkPage')
+const CapacityPage = page(() => import('@/features/schedule/capacity/CapacityPage'), 'CapacityPage')
+const RequestsPage = page(() => import('@/features/schedule/requests/RequestsPage'), 'RequestsPage')
+const PortalHomePage = page(() => import('@/features/portal/PortalHomePage'), 'PortalHomePage')
+const PortalItemPage = page(() => import('@/features/portal/PortalItemPage'), 'PortalItemPage')
+const PortalProjectPage = page(() => import('@/features/portal/PortalProjectPage'), 'PortalProjectPage')
+const InvitePage = page(() => import('@/features/portal/InvitePage'), 'InvitePage')
+const ClientPortalTab = page(() => import('@/features/portal/team/ClientPortalTab'), 'ClientPortalTab')
+const BetaClientPortalTab = page(() => import('@/features/portal/team/BetaClientPortalTab'), 'BetaClientPortalTab')
+const SchedulePage = page(() => import('@/features/schedule/SchedulePage'), 'SchedulePage')
+const TeamsPage = page(() => import('@/features/schedule/TeamsPage'), 'TeamsPage')
+const SetupPage = page(() => import('@/features/schedule/setup/SetupPage'), 'SetupPage')
+const ProjectShippingPage = page(() => import('@/features/shipping/ProjectShippingPage'), 'ProjectShippingPage')
+const PurchaseOrdersTab = page(() => import('@/features/purchase-orders/PurchaseOrdersTab'), 'PurchaseOrdersTab')
+const ShipmentsTab = page(() => import('@/features/purchase-orders/ShipmentsTab'), 'ShipmentsTab')
+const ShippingPage = page(() => import('@/features/shipping/ShippingPage'), 'ShippingPage')
+const CalendarSyncPage = page(() => import('@/features/calendar-sync/CalendarSyncPage'), 'CalendarSyncPage')
+const EmailSettingsPage = page(() => import('@/features/email-settings/EmailSettingsPage'), 'EmailSettingsPage')
+const RfiDetailPage = page(() => import('@/features/workflows/RfiDetailPage'), 'RfiDetailPage')
+const RfiLogPage = page(() => import('@/features/workflows/RfiLogPage'), 'RfiLogPage')
+const SubmittalDetailPage = page(() => import('@/features/workflows/SubmittalDetailPage'), 'SubmittalDetailPage')
+const SubmittalLogPage = page(() => import('@/features/workflows/SubmittalLogPage'), 'SubmittalLogPage')
+const BudgetTab = page(() => import('@/features/budget/BudgetTab'), 'BudgetTab')
+const ApprovalsPage = page(() => import('@/features/timesheets/ApprovalsPage'), 'ApprovalsPage')
+const TimesheetPage = page(() => import('@/features/timesheets/TimesheetPage'), 'TimesheetPage')
+const UtilizationPage = page(() => import('@/features/timesheets/UtilizationPage'), 'UtilizationPage')
+const ChangeOrderPage = page(() => import('@/features/change-orders/ChangeOrderPage'), 'ChangeOrderPage')
+const ChangeOrdersTab = page(() => import('@/features/change-orders/ChangeOrdersTab'), 'ChangeOrdersTab')
+const PortalChangeOrderPage = page(() => import('@/features/change-orders/PortalChangeOrderPage'), 'PortalChangeOrderPage')
+const StartPage = page(() => import('@/features/tracker/StartPage'), 'StartPage')
+const TrackerHomePage = page(() => import('@/features/tracker/TrackerPages'), 'TrackerHomePage')
+const TrackerProjectOutlet = page(() => import('@/features/tracker/TrackerPages'), 'TrackerProjectOutlet')
+
 
 /** Sends a switched off or unknown project tab to the project's first tab. */
 function ToProject() {

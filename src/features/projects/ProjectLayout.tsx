@@ -1,3 +1,4 @@
+import { PageSuspense } from '@/components/PageOutline'
 import { ChevronDown, ExternalLink } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
@@ -50,7 +51,7 @@ export function ProjectLayout() {
         />
         <ProjectTabs focus={focus} active={activeTabFor(pathname, projectRef(project))} />
       </div>
-      <Outlet context={{ project }} />
+      <PageSuspense><Outlet context={{ project }} /></PageSuspense>
     </div>
   )
 }

@@ -9,6 +9,10 @@ import { buildBetaSeed, buildSeed, DB_VERSION } from '@/data/seed'
 import { resetDemo, upgradeBeta } from '@/data/store'
 import { PROJECT_TABS, splitProjectTabs } from '@/features/projects/tabs'
 import { setEditionForTests } from '@/lib/edition'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 const betaOn = (key: keyof typeof FEATURES) => featureOnIn('beta', key)
 

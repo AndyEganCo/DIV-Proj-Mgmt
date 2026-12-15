@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { RouteError } from '../RouteError'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 function Boom(): never {
   throw new TypeError("Cannot read properties of undefined (reading 'slice')")

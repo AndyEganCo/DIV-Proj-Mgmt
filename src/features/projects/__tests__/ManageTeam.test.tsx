@@ -6,6 +6,10 @@ import { buildRoutes } from '@/app/router'
 import { addProjectMember, canManageTeam, issueRights, removeProjectMember, setProjectEor, setProjectMemberRole, signInAs } from '@/data/api'
 import { read, resetDemo, write } from '@/data/store'
 import { setEditionForTests } from '@/lib/edition'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 const P = 'p-p-1042'
 const member = (userId: string) => read().projectMembers.find((m) => m.projectId === P && m.userId === userId)

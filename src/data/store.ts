@@ -51,6 +51,7 @@ const writeHooks = new Set<() => void>()
 /** Switch to cloud mode: start from an empty database until hydrate() fills it. */
 export function switchToCloudStore() {
   mode = 'cloud'
+  markStoreLoading()
   db = emptyDatabase()
   try {
     localStorage.removeItem(STORAGE_KEY)
@@ -136,7 +137,30 @@ export function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}${idCounter.toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
-/** Simulated network latency so loading states get exercised. 0 in tests. */
+/**
+ * Cloud mode: the store fills in the background while pages already show. Until it has loaded,
+ * every api call waits here, so screens show their loading placeholders instead of empty lists.
+ */
+let ready: Promise<void> = Promise.resolve()
+let resolveReady: (() => void) | null = null
+export function markStoreLoading() {
+  if (resolveReady) return
+  ready = new Promise((resolve) => {
+    resolveReady = resolve
+  })
+}
+export function markStoreLoaded() {
+  resolveReady?.()
+  resolveReady = null
+}
+/** Resolves once the cloud store has loaded (at once in the demo and in tests). */
+export const storeReady = () => ready
+
+/**
+ * Simulated network latency so loading states get exercised in the demo. 0 in tests. In cloud
+ * mode there is no fake delay: calls only wait for the store's first load.
+ */
 export async function latency(ms = import.meta.env.MODE === 'test' ? 0 : 120) {
+  if (mode === 'cloud') return ready
   if (ms > 0) await new Promise((r) => setTimeout(r, ms))
 }

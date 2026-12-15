@@ -1,3 +1,4 @@
+import { PageSuspense } from '@/components/PageOutline'
 import { Check, Plus, RotateCcw } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -108,7 +109,7 @@ export function TrackerLayout() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 pt-6 pb-10 md:px-8 md:py-8 print:p-0">
-        <Outlet />
+        <PageSuspense><Outlet /></PageSuspense>
       </main>
       <footer data-print="hide" className="border-t px-4 py-4 text-center text-xs text-muted-foreground">
         Demo build with sample projects.

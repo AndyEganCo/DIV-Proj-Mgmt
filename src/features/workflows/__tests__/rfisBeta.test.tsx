@@ -6,6 +6,10 @@ import { buildRoutes } from '@/app/router'
 import { addOutsideContact, getRfiForm, signInAs } from '@/data/api'
 import { read, resetDemo, write } from '@/data/store'
 import { setEditionForTests } from '@/lib/edition'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 const GRACE = 'p-p-1042'
 

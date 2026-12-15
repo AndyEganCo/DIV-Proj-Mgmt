@@ -1,3 +1,4 @@
+import { PageSuspense } from '@/components/PageOutline'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarPlus, CircleUser, Download, KeyRound, Lightbulb, ListChecks, LogOut, Mail, RotateCcw } from 'lucide-react'
 import { PasswordDialog } from '@/features/auth/PasswordDialog'
@@ -208,7 +209,7 @@ export function AppLayout() {
   const main = (
     <main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8 print:p-0">
       <DarkModeSuggestion />
-      <Outlet />
+      <PageSuspense><Outlet /></PageSuspense>
     </main>
   )
   const newIssueDialog = <NewIssueDialog open={newIssueOpen} onOpenChange={setNewIssueOpen} projectId={projectInPath} />
@@ -220,7 +221,7 @@ export function AppLayout() {
         <TopBar actions={actions} />
         <main className={cn('mx-auto w-full min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0', !wide && 'max-w-screen-2xl')}>
           <DarkModeSuggestion />
-          <Outlet />
+          <PageSuspense><Outlet /></PageSuspense>
         </main>
         {newIssueDialog}
       </div>

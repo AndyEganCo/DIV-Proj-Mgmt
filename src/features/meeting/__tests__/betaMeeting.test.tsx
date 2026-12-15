@@ -10,6 +10,10 @@ import { normalizeRow } from '@/data/cloud/normalize'
 import { read, resetDemo } from '@/data/store'
 import type { MeetingMinutes } from '@/data/types'
 import { setEditionForTests } from '@/lib/edition'
+import { screensLoaded } from '@/app/router'
+
+// Screens load as separate downloads: have them all before any test renders a route
+await screensLoaded()
 
 const PROJECT = 'p-p-1042'
 
