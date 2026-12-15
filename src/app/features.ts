@@ -44,6 +44,10 @@ export const FEATURES = {
   featureRequests: { label: 'Feature requests board', beta: true },
   calendarSync: { label: 'Calendar feeds', beta: false, microsoft: true },
   portal: { label: 'Client portal', beta: false },
+  // Clients and contractors by invite only: they read nothing from the tables, only the portal
+  // database functions (supabase/migrations/*_outside_portal.sql). Staff invite from a project's
+  // Client portal tab; while the beta is in testing, only approved test addresses can be invited.
+  outsidePortal: { label: 'Client and contractor portal (invite only)', beta: true },
   tour: { label: 'Guided demo tour', beta: false },
   d365Sync: { label: 'D365 team and project sync', beta: false, microsoft: true },
   demoTools: { label: 'Demo sign in and reset', beta: false },

@@ -30,7 +30,7 @@ export const PROJECT_TABS: ProjectTab[] = [
   { to: 'budget', feature: 'budget', label: 'Budget' },
   { to: 'status', feature: 'statusReports', label: 'Status report' },
   { to: 'risks', feature: 'risks', label: 'Risks' },
-  { to: 'client', feature: 'portal', label: 'Client portal' },
+  { to: 'client', feature: ['portal', 'outsidePortal'], label: 'Client portal' },
   { to: 'labels', feature: 'labels', label: 'QR labels' },
   { to: 'closeout', feature: 'closeout', label: 'Closeout' },
   { to: 'service', feature: 'service', label: 'Warranty and service' },
@@ -61,8 +61,8 @@ export function splitProjectTabs(
   if (activeTo !== null && !keys.includes(activeTo) && tabs.some((t) => t.to === activeTo)) keys.push(activeTo)
   const primary = keys.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
   const more = tabs.filter((t) => !keys.includes(t.to))
-  // A More menu holding one tab only hides it (the beta, with few tabs on): show it inline
-  if (more.length === 1) return { primary: [...primary, ...more], more: [] }
+  // A More menu holding one or two tabs only hides them (the beta, with few tabs on): show them inline
+  if (more.length <= 2) return { primary: [...primary, ...more], more: [] }
   return { primary, more }
 }
 

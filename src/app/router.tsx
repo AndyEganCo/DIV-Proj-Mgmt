@@ -58,6 +58,7 @@ import { PortalProjectPage } from '@/features/portal/PortalProjectPage'
 import { RequirePortal } from '@/features/portal/RequirePortal'
 import { InvitePage } from '@/features/portal/InvitePage'
 import { ClientPortalTab } from '@/features/portal/team/ClientPortalTab'
+import { BetaClientPortalTab } from '@/features/portal/team/BetaClientPortalTab'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { TeamsPage } from '@/features/schedule/TeamsPage'
 import { SetupPage } from '@/features/schedule/setup/SetupPage'
@@ -136,7 +137,8 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['labels', { path: 'labels', element: <LabelsTab /> }],
     ['closeout', { path: 'closeout', element: <CloseoutTab /> }],
     ['service', { path: 'service', element: <ServiceTab /> }],
-    ['portal', { path: 'client', element: <ClientPortalTab /> }],
+    // The demo's portal tab on demo data, or on the beta the real access list and conversation
+    on('portal') ? ['portal', { path: 'client', element: <ClientPortalTab /> }] : ['outsidePortal', { path: 'client', element: <BetaClientPortalTab /> }],
     ['lessons', { path: 'lessons', element: <ProjectLessonsTab /> }],
     ['plans', { path: 'plans', element: <PlansTab /> }],
     // Old tab, kept so saved links land on the team schedule

@@ -38,6 +38,7 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   move_declined: 'request.declined',
   checklist_problem: 'checklist.failed',
   checklist_signed: 'checklist.signedOff',
+  portal_message: 'portal.message',
   status_report: 'statusReport.published',
   feature_status: 'feature.status',
   feature_comment: 'feature.commented',

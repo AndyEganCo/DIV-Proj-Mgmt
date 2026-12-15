@@ -134,7 +134,8 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000007a1');
 insert into public.status_reports (id, project_id, data) values ('sr-3', 'p-sr', '{"weekOf":"2026-12-21","status":"draft"}');
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000007b2');
-select pg_temp.expect((select count(*) from public.status_reports where id = 'sr-1') = 1, 'client on the team sees a published report');
+-- Since outside_portal, people outside Diversified read no table: a client sees reports only through the portal
+select pg_temp.expect((select count(*) from public.status_reports where id = 'sr-1') = 0, 'client on the team reads no reports table');
 select pg_temp.expect((select count(*) from public.status_reports where id = 'sr-3') = 0, 'client on the team does not see a draft');
 select pg_temp.expect_fail($$insert into public.status_reports (id, project_id, data) values ('sr-x', 'p-sr2', '{"weekOf":"2026-12-14","status":"draft"}')$$, 'client starts a report on another project');
 update public.status_reports set data = data || '{"weekOf":"2026-12-28"}' where id = 'sr-3';

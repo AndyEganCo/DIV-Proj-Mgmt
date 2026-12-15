@@ -105,10 +105,11 @@ select pg_temp.expect((select count(*) from public.projects) = 0, 'look alike em
 select pg_temp.expect((select count(*) from public.issues) = 0, 'look alike email sees no issues');
 reset role;
 
--- ---------- a client on one team sees only that project
+-- ---------- a client put on a project team still reads no tables (outside_portal): the portal
+-- functions are the only way in for people outside Diversified
 select pg_temp.as_user('00000000-0000-0000-0000-0000000005b2');
-select pg_temp.expect((select count(*) from public.projects) = 1, 'client on a team sees only that project');
-select pg_temp.expect((select count(*) from public.issues where project_id <> 'p-sv') = 0, 'client sees no other project issues');
+select pg_temp.expect((select count(*) from public.projects) = 0, 'client on a team reads no projects table');
+select pg_temp.expect((select count(*) from public.issues) = 0, 'client on a team reads no issues table');
 reset role;
 
 -- ---------- deactivated staff: nothing
