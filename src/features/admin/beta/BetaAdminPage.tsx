@@ -14,6 +14,7 @@ import type { Team, User } from '@/data/types'
 import { cn } from '@/lib/utils'
 import { AuditTab } from './AuditTab'
 import { DeletedIssuesTab } from './DeletedIssuesTab'
+import { EmailInboxTab } from './EmailInboxTab'
 import { HolidaysTab } from './HolidaysTab'
 import { DepartmentsCard, PeopleCard, PersonDialog, TeamDialog, TeamsCard } from './peopleAndTeams'
 import { ProjectsImportTab } from './ProjectsImportTab'
@@ -28,6 +29,7 @@ export const ADMIN_TABS = [
   { key: 'holidays', label: 'Holidays' },
   { key: 'views', label: 'Schedule views' },
   { key: 'settings', label: 'Settings' },
+  { key: 'email-inbox', label: 'Email inbox' },
   { key: 'deleted-issues', label: 'Deleted issues' },
   { key: 'audit', label: 'Audit log' },
 ] as const
@@ -81,6 +83,7 @@ export function BetaAdminPage() {
       {tab === 'holidays' && <HolidaysTab />}
       {tab === 'views' && <ViewsTab />}
       {tab === 'settings' && <SettingsTab />}
+      {tab === 'email-inbox' && <EmailInboxTab />}
       {tab === 'deleted-issues' && <DeletedIssuesTab />}
       {tab === 'audit' && <AuditTab />}
     </div>

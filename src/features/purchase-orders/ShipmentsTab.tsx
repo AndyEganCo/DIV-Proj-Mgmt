@@ -10,7 +10,10 @@ import { cn } from '@/lib/utils'
 import { useCanEditProject } from '@/features/issue-form/hooks'
 import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { LateBadge, ShipmentStatusBadge, StatTile } from '@/features/shipping/components'
+import { featureOn } from '@/app/features'
+import { useProject } from '@/features/projects/hooks'
 import { TrackingLink } from './components'
+import { ProjectEmails } from './ProjectEmails'
 import { usePurchaseOrders } from './hooks'
 import { TrackingDialog } from './TrackingDialog'
 
@@ -31,6 +34,7 @@ export function ShipmentsTab() {
   const { projectId = '' } = useParams()
   const { data: pos, isLoading } = usePurchaseOrders(projectId)
   const { data: canEdit = false } = useCanEditProject(projectId)
+  const { data: project } = useProject(projectId)
   const [view, setView] = useState<View>('open')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
@@ -136,6 +140,8 @@ export function ShipmentsTab() {
           )}
         </>
       )}
+
+      {featureOn('emailIntake') && <ProjectEmails projectId={projectId} projectNumber={project?.code ?? 'the project number'} pos={pos} canEdit={canEdit} />}
 
       {adding && <TrackingDialog pos={pos.filter((p) => p.status !== 'Canceled')} open={adding} onOpenChange={setAdding} />}
       {editing && <TrackingDialog po={editing.po} shipment={editing.shipment} open onOpenChange={(o) => !o && setEditing(null)} />}
