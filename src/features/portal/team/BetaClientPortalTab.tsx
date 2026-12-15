@@ -288,7 +288,7 @@ function InviteDialog({ projectId, open, onOpenChange }: { projectId: string; op
               {problem}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">While the beta is in testing, only approved test addresses can be invited.</p>
+          <p className="text-xs text-muted-foreground">We email them an invite. They sign in with this address and see only what you share on this project.</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
               Cancel

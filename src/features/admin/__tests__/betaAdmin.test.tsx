@@ -50,6 +50,18 @@ describe('beta admin area', () => {
     await waitFor(() => expect(read().users.find((u) => u.id === 'u-jordan-pike')?.appRole).toBe('admin'))
   })
 
+  it('adds only Diversified people and staff roles to a project team; clients come in by invite', async () => {
+    const user = userEvent.setup()
+    await renderBetaAdmin('/admin?tab=project-teams')
+    const link = await screen.findByRole('link', { name: 'Client portal tab' })
+    expect(link.getAttribute('href')).toMatch(/^\/projects\/.+\/client$/)
+    await user.click(screen.getByLabelText('Role'))
+    const roles = [...screen.getByRole('listbox').querySelectorAll<HTMLElement>('[data-option-value]')].map((o) => o.dataset.optionValue)
+    expect(roles).toContain('pm')
+    expect(roles).not.toContain('client')
+    expect(roles).not.toContain('contractor')
+  })
+
   it('keeps departments apart from schedule teams', async () => {
     const user = userEvent.setup()
     await renderBetaAdmin('/admin?tab=departments')
