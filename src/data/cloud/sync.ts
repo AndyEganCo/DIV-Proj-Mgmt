@@ -7,7 +7,9 @@ import type { DemoDatabase, User } from '../types'
 import { sprintsAround } from '../api/scheduleMath'
 import { todayISO } from '@/lib/dates'
 import { NORMALIZED_TABLES, normalizeRow } from './normalize'
-import { CLOUD_TABLES, diff, snapshotOf, type CloudRow, type Snapshot } from './tables'
+import { CLOUD_TABLES, cloudTableOn, diff, snapshotOf, type CloudRow, type Snapshot } from './tables'
+import { featureOn } from '@/app/features'
+import { CHECKLIST_TEMPLATES } from '../seed/checklists'
 
 /**
  * Supabase for the beta. Only the URL and the publishable (anon) key reach the browser:
@@ -92,11 +94,13 @@ export async function loadFromCloud(): Promise<DemoDatabase> {
   const profiles = await fetchAll('profiles', 'id, email, app_role, data')
   db.users = profiles.map((p) => profileToUser(p as never))
   db.sprints = sprintsAround(todayISO())
+  // Div's standard commissioning templates ship with the app; checklists made from them are stored
+  if (featureOn('checklists')) db.checklistTemplates = CHECKLIST_TEMPLATES.map((t) => structuredClone(t))
   await Promise.all([
     fetchAll('project_directory', 'id, number, name, client_name').then((rows) => {
       db.projectDirectory = rows.map((r) => ({ id: String(r.id), number: String(r.number), name: String(r.name), clientName: (r.client_name as string | null) ?? null }))
     }),
-    ...CLOUD_TABLES.filter((t) => !t.updateOnly).map(async (t) => {
+    ...CLOUD_TABLES.filter((t) => !t.updateOnly && cloudTableOn(t)).map(async (t) => {
       const rows = await fetchAll(t.table, NORMALIZED_TABLES.has(t.table) ? 'id, data, created_at, updated_at' : 'id, data')
       ;(db[t.key] as unknown[]) = rows.map((r) => normalizeRow(t.table, r.data, r))
     }),
@@ -158,7 +162,7 @@ async function flush(): Promise<void> {
           const { error } = await supabase().from(c.table.table).delete().in('id', c.deletes)
           if (error) throw error
         }
-        mergeServerRows(returned)
+        mergeServerRows(returned, sent)
       } catch (e) {
         snapshot = prev
         await recover(e)
@@ -173,21 +177,39 @@ async function flush(): Promise<void> {
   }
 }
 
-/** The server stamps authors, ids and projects: keep its version of each saved row. */
-function mergeServerRows(returned: Map<string, CloudRow[]>) {
+/**
+ * The server stamps authors, ids and projects: keep its version of each saved row. A record that
+ * changed again while the save was in flight keeps those newer changes (see CloudTable.rebase) and
+ * stays marked as changed, so the next round sends them.
+ */
+function mergeServerRows(returned: Map<string, CloudRow[]>, sent: Snapshot) {
   if (!returned.size) return
   const db = read()
+  const pending = new Map<string, Map<string, string>>()
   for (const t of CLOUD_TABLES) {
     const rows = returned.get(t.key)
     if (!rows?.length) continue
     const list = db[t.key] as unknown[]
     const byId = new Map(rows.map((r) => [r.id, r.data]))
+    const sentRows = sent.get(t.key)
     for (let i = 0; i < list.length; i++) {
-      const server = byId.get(t.id(list[i]))
-      if (server) Object.assign(list[i] as object, server)
+      const id = t.id(list[i])
+      const server = byId.get(id)
+      if (!server) continue
+      const sentJson = sentRows?.get(id)
+      if (t.rebase && sentJson !== undefined && JSON.stringify(list[i]) !== sentJson) {
+        const serverView = { ...(list[i] as object), ...server }
+        list[i] = t.rebase(list[i], serverView, JSON.parse(sentJson))
+        const marks = pending.get(t.key) ?? new Map<string, string>()
+        marks.set(id, JSON.stringify(serverView))
+        pending.set(t.key, marks)
+        continue
+      }
+      Object.assign(list[i] as object, server)
     }
   }
   snapshot = snapshotOf(db)
+  for (const [key, marks] of pending) for (const [id, json] of marks) snapshot.get(key)?.set(id, json)
   hydrate(db)
 }
 

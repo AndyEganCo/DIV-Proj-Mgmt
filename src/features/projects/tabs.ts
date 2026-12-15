@@ -61,6 +61,8 @@ export function splitProjectTabs(
   if (activeTo !== null && !keys.includes(activeTo) && tabs.some((t) => t.to === activeTo)) keys.push(activeTo)
   const primary = keys.map((k) => tabs.find((t) => t.to === k)!).filter(Boolean)
   const more = tabs.filter((t) => !keys.includes(t.to))
+  // A More menu holding one tab only hides it (the beta, with few tabs on): show it inline
+  if (more.length === 1) return { primary: [...primary, ...more], more: [] }
   return { primary, more }
 }
 

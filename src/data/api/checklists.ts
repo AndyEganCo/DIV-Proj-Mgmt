@@ -23,6 +23,8 @@ import { createIssue, issueNumber } from './issues'
 import { PUNCH_TAG } from './punch'
 import { notify } from './notify'
 import { requireCurrentUser } from './session'
+import { canEditProjectIn } from './projects'
+import { edition } from '@/lib/edition'
 
 // ---------- Pure rules (tested directly) ----------
 
@@ -162,6 +164,20 @@ export interface ChecklistDetail extends ChecklistSummary {
   users: Record<Id, User>
   /** Sign off rule for the signed in person, per role */
   signoffRules: Record<ChecklistSignoffRole, { ok: true } | { ok: false; reason: string }>
+  /** False for people who can see the project but not change it (view only) */
+  canEdit: boolean
+  /** Whether the signed in person may delete this checklist */
+  canDelete: boolean
+}
+
+/**
+ * Who may delete a checklist: an admin, or whoever started it while no task has a result yet.
+ * Mirrors the checklists_delete policy in supabase/migrations/*_checklists.sql.
+ */
+export function canDeleteChecklist(user: Pick<User, 'id' | 'appRole'> | null, c: Pick<Checklist, 'createdById' | 'items'>, canEdit: boolean): boolean {
+  if (!user || !canEdit) return false
+  if (user.appRole === 'admin') return true
+  return c.createdById === user.id && c.items.every((i) => !i.result)
 }
 
 export async function getChecklist(id: Id): Promise<ChecklistDetail | null> {
@@ -186,6 +202,8 @@ export async function getChecklist(id: Id): Promise<ChecklistDetail | null> {
     issues,
     users,
     signoffRules: Object.fromEntries(SIGNOFF_ROLES.map((r) => [r, canSignOff(me, r, c, members, project)])) as ChecklistDetail['signoffRules'],
+    canEdit: canEditProjectIn(db, me, c.projectId),
+    canDelete: canDeleteChecklist(me, c, canEditProjectIn(db, me, c.projectId)),
   }
 }
 
@@ -520,6 +538,8 @@ export async function removeChecklistLine(checklistId: Id, itemId: Id): Promise<
     if (!item.custom) throw new Error('Template tasks cannot be removed. Mark it N/A instead.')
     if (item.issueId) throw new Error('This task has an issue logged. Close the issue instead.')
     c.items = c.items.filter((i) => i.id !== itemId)
+    // Tells the server this removal is on purpose, not a copy that never had the task
+    c.removedItemIds = [...(c.removedItemIds ?? []), itemId]
     c.updatedAt = new Date().toISOString()
     audit(db, c, me.id, 'line removed', item.sectionTitle, item.text, null)
   })
@@ -548,7 +568,8 @@ export async function listChecklistAssignees(projectId: Id): Promise<AssigneeOpt
   const client = db.organizations.find((o) => o.id === project.clientOrgId)
   const outside = [
     ...(client ? [{ userId: null, name: `Client (${client.name})`, detail: 'Client' }] : []),
-    ...COMMISSIONING_PARTNERS.map((name) => ({ userId: null, name, detail: 'Partner' })),
+    // The demo's fictional partners. Real partners per project are a follow up.
+    ...(edition() === 'demo' ? COMMISSIONING_PARTNERS.map((name) => ({ userId: null, name, detail: 'Partner' })) : []),
   ]
   return [...team, ...outside]
 }
@@ -579,5 +600,19 @@ export async function signOffChecklist(checklistId: Id, role: ChecklistSignoffRo
       })
     }
     return c
+  })
+}
+
+/** Delete a checklist started by mistake. Its history stays. */
+export async function deleteChecklist(checklistId: Id): Promise<void> {
+  await latency()
+  const me = requireCurrentUser()
+  write((db) => {
+    const c = db.checklists.find((x) => x.id === checklistId)
+    if (!c) throw new Error('Checklist not found')
+    if (!canDeleteChecklist(me, c, canEditProjectIn(db, me, c.projectId)))
+      throw new Error('Only whoever started this checklist can delete it, and only before any task has a result. An admin can delete any checklist.')
+    db.checklists = db.checklists.filter((x) => x.id !== checklistId)
+    audit(db, c, me.id, 'deleted', 'checklist', c.name, null)
   })
 }
