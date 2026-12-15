@@ -40,6 +40,8 @@ import {
   spanPx,
   zoomFromDrag,
   zoomAnchorDay,
+  zoomLeftDay,
+  leftAlignedScroll,
   sprintSpan,
   dayLabelFormat,
   MIN_DAY_PX,
@@ -1270,6 +1272,9 @@ export function Timeline({
   const anchor = useRef<{ day: number; x: number } | null>(null)
   const pxRef = useRef(dayPx)
   const anchorRef = useRef(zoomAnchor)
+  // Set by pinch, wheel, keys and drags, which zoom around a point. Any other
+  // change (the Day, Week, Sprint and Month presets) lines the view up on the left.
+  const gesture = useRef(false)
   useLayoutEffect(() => {
     anchorRef.current = zoomAnchor
   }, [zoomAnchor])
@@ -1278,6 +1283,7 @@ export function Timeline({
       const el = scrollerRef.current
       const px = clampDayPx(next)
       if (px === pxRef.current) return
+      gesture.current = true
       if (el && x !== undefined) anchor.current = { day: (el.scrollLeft + x) / pxRef.current, x }
       onZoom(px)
     },
@@ -1289,7 +1295,16 @@ export function Timeline({
     const el = scrollerRef.current
     let a = anchor.current
     anchor.current = null
+    const fromGesture = gesture.current
+    gesture.current = false
     if (!el || prev === dayPx) return
+    if (!a && !fromGesture) {
+      const viewWidth = viewWidthOf(el)
+      const day = zoomLeftDay({ boardStart: start, dayPx: prev, scrollLeft: lastScroll.current, viewWidth, selection: anchorRef.current, today })
+      el.scrollLeft = leftAlignedScroll(day, dayPx, viewWidth)
+      lastScroll.current = el.scrollLeft
+      return
+    }
     if (!a) {
       const nameW = (el.querySelector('[data-name-col]') as HTMLElement | null)?.offsetWidth ?? 0
       const scrollLeft = lastScroll.current
@@ -1390,16 +1405,14 @@ export function Timeline({
     target.addEventListener('pointercancel', up)
   }
 
-  // Clicking a day, week or sprint in the header also scrolls it to the middle of the view, at the same zoom
-  const pickAndCenter = onPick
+  // Clicking a day, week or sprint in the header also glides its start to the left edge,
+  // with a day or two of lead-in, at the same zoom
+  const pickAndAlign = onPick
     ? (range: PickedRange) => {
         onPick(range)
         const el = scrollerRef.current
         if (!el) return
-        const viewW = viewWidthOf(el)
-        const mid = ((dayOffset(start, range.start) + dayOffset(start, range.end) + 1) / 2) * dayPx
-        const left = Math.max(0, Math.round(mid - viewW / 2))
-        glide(el, left)
+        glide(el, leftAlignedScroll(dayOffset(start, range.start), dayPx, viewWidthOf(el)))
       }
     : undefined
 
@@ -1478,7 +1491,7 @@ export function Timeline({
             onZoomKey={onZoomKey}
             zoomLabel={zoomLabel}
             dragging={zooming}
-            onPick={pickAndCenter}
+            onPick={pickAndAlign}
             picked={picked}
           />
         </div>

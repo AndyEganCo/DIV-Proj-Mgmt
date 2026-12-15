@@ -332,7 +332,7 @@ describe('zoom anchor', () => {
     // Pick the day after tomorrow: it stays put instead
     const picked = shiftISO(today, 2)
     await user.click(screen.getByRole('button', { name: `Capacity on ${formatDate(picked, 'EEEE, MMM d')}` }))
-    // Let the glide to center the picked day finish
+    // Let the glide to the picked day finish
     await new Promise((r) => setTimeout(r, 450))
     fireEvent.scroll(body)
     const px = () => parseFloat(slider().getAttribute('aria-valuenow')!)
@@ -342,7 +342,7 @@ describe('zoom anchor', () => {
     expect(dayLeft(picked) + px() / 2 - body.scrollLeft).toBeCloseTo(before, 0)
   })
 
-  it('centers a day picked in the header at the same zoom', async () => {
+  it('lines a day picked in the header up on the left, two days in, at the same zoom', async () => {
     const user = userEvent.setup()
     await renderApp('/schedule')
     await screen.findByRole('region', { name: TIMELINE })
@@ -351,9 +351,25 @@ describe('zoom anchor', () => {
     const cell = () => screen.getByRole('button', { name: `Capacity on ${formatDate(day, 'EEEE, MMM d')}` }) as HTMLElement
     const width = parseFloat(cell().style.width)
     await user.click(cell())
-    // The 600px wide view has the day in its middle
-    await waitFor(() => expect(dayLeft(day) + width / 2 - body.scrollLeft).toBeCloseTo(300, 0))
+    // The 600px wide view starts two days before the picked day
+    await waitFor(() => expect(dayLeft(day) - body.scrollLeft).toBeCloseTo(2 * width, 0))
     expect(parseFloat(cell().style.width)).toBe(width)
+  })
+
+  it('lines today up on the left when a zoom preset is chosen', async () => {
+    const user = userEvent.setup()
+    await renderApp('/schedule')
+    await screen.findByRole('region', { name: TIMELINE })
+    const body = fakeScroller()
+    const today = todayISO()
+    // Today somewhere in the middle of the view
+    const todayIdx = dayLeft(today) / DAY_PX
+    body.scrollLeft = dayLeft(today) - 300
+    fireEvent.scroll(body)
+    await user.click(within(screen.getByRole('group', { name: 'Zoom' })).getByRole('button', { name: 'Month' }))
+    const px = Math.round((600 / 56) * 10) / 10
+    // Month shows weeks in the header, so work from today's place on the board
+    await waitFor(() => expect(Math.abs((todayIdx - 2) * px - body.scrollLeft)).toBeLessThan(1))
   })
 
   // Heavy render, 2 to 4s on CI runners: allow more than the 5s default

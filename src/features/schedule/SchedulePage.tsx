@@ -34,7 +34,7 @@ import { BoardMenu } from './BoardMenu'
 import { PersonSheet } from './PersonSheet'
 import { useBoardEdits, useMyBookingRights, useMyViewScope, useReorderTeams, useScheduleBoard, useSetTeamMemberOrder } from './hooks'
 import { TimeOffDialog, type TimeOffDraft } from './TimeOffDialog'
-import { dayOffset, DAY_PX, nearestScale, ROW_SIZES, scaleDayPx, viewWidthOf, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
+import { dayOffset, DAY_PX, leadDays, leftAlignedScroll, nearestScale, ROW_SIZES, scaleDayPx, viewWidthOf, WORK_TYPE_COLOR, ZOOM_SCALES } from './layout'
 import { Segmented, UtilPill } from './parts'
 import { ScheduleHeader } from './ScheduleTabs'
 import { ScheduleTable, type TableGroup } from './ScheduleTable'
@@ -353,8 +353,7 @@ export function SchedulePage() {
     (date: ISODate, behavior: ScrollBehavior = 'smooth') => {
       const el = scrollerRef.current
       if (!el || !board) return
-      const lead = Math.min(dayPx * 3, el.clientWidth * 0.1)
-      el.scrollTo?.({ left: Math.max(0, dayOffset(board.start, date) * dayPx - lead), behavior })
+      el.scrollTo?.({ left: leftAlignedScroll(dayOffset(board.start, date), dayPx, viewWidthOf(el)), behavior })
     },
     [board, dayPx],
   )
@@ -396,8 +395,8 @@ export function SchedulePage() {
     const onScroll = () => {
       clearTimeout(timer)
       timer = setTimeout(() => {
-        const lead = Math.min(dayPx * 3, el.clientWidth * 0.1)
-        const day = Math.floor((el.scrollLeft + lead) / dayPx + 0.5)
+        const lead = leadDays(dayPx, viewWidthOf(el))
+        const day = Math.floor(el.scrollLeft / dayPx + lead + 0.5)
         const date = isoDate(addDays(parseISO(board.start), day))
         let idx = sprints.findIndex((s, i) => s.start <= date && date < (sprints[i + 1]?.start ?? '9999'))
         if (idx < 0) idx = date < sprints[0].start ? 0 : sprints.length - 1
