@@ -157,6 +157,7 @@ export interface RevisionDraftContext {
 
 const ROLE_LABEL: Record<ProjectRole, string> = {
   pm: 'Project manager',
+  pc: 'Project coordinator',
   de: 'Design engineer',
   lead: 'Install lead',
   installer: 'Installer',

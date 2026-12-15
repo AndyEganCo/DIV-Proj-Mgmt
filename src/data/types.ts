@@ -65,12 +65,17 @@ export interface Contact {
 }
 
 /** client: the owner's people. contractor: an invited outside firm (low voltage sub, electrician, GC). Both use the portal. */
-export type ProjectRole = 'pm' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client' | 'contractor'
+/** pc: project coordinator. */
+export type ProjectRole = 'pm' | 'pc' | 'de' | 'lead' | 'installer' | 'programmer' | 'viewer' | 'client' | 'contractor'
 
 export interface ProjectMember {
   projectId: Id
   userId: Id
   role: ProjectRole
+  /** Engineer of record: the one DE who owns the design. At most one per project. */
+  eor?: boolean
+  /** How they joined: by hand (unset), a D365 import, or older auto adds (schedule, issue) that no longer happen */
+  source?: string
   /** Expected first and last day on the job. Unset means the role's default span from the project dates. */
   start?: ISODate
   end?: ISODate
@@ -138,6 +143,8 @@ export interface ProjectD365Info {
   salesEngineer: string | null
   coordinator: string | null
   programManager: string | null
+  /** D365 Design engineer, read as the engineer of record. Only when the export has that column. */
+  designEngineer?: string | null
   actualStart: ISODate | null
   actualEnd: ISODate | null
   /** When an admin last imported this project from an export */

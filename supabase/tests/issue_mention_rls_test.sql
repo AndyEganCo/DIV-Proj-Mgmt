@@ -27,20 +27,23 @@ insert into auth.users (id, email) values
 update public.profiles set data = data || '{"title":"Install Lead"}' where id = '00000000-0000-0000-0000-0000000000c1';
 update public.profiles set data = data || '{"deactivated":true}' where id = '00000000-0000-0000-0000-0000000000c5';
 
--- Member b mentions staff off the team in an update; they join and can open the issue
+-- Member b mentions staff off the team in an update; they can open the issue but do not join (Andy, Dec 15)
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 insert into public.issue_comments (id, data) values ('cm-m1', '{"issueId":"i-as1","body":"@Mentioned Person can you look","mentionIds":["00000000-0000-0000-0000-0000000000c1","not-a-uuid"]}');
 reset role;
-select pg_temp.expect(pg_temp.on_team('p-a', '00000000-0000-0000-0000-0000000000c1'), 'a mentioned staff member joins the project team');
-select pg_temp.expect((select data ->> 'role' from public.project_members where project_id = 'p-a' and user_id = '00000000-0000-0000-0000-0000000000c1') = 'installer', 'role follows their title');
+select pg_temp.expect(not pg_temp.on_team('p-a', '00000000-0000-0000-0000-0000000000c1'), 'a mentioned staff member does not join the project team');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select pg_temp.expect((select count(*) from public.issues where id = 'i-as1') = 1, 'the mentioned person opens the issue');
 select pg_temp.expect((select count(*) from public.issue_comments where id = 'cm-m1') = 1, 'and reads the update');
 
--- A mention in a reply works the same way, and the new member can reply
-insert into public.issue_comments (id, data) values ('cm-m2', '{"issueId":"i-as1","parentId":"cm-m1","body":"Looping in @Replied","mentionIds":["00000000-0000-0000-0000-0000000000c2"]}');
+-- Off the team and not working the issue, they cannot post on it
+do $$ begin
+  insert into public.issue_comments (id, data) values ('cm-m2', '{"issueId":"i-as1","parentId":"cm-m1","body":"Looping in @Replied","mentionIds":["00000000-0000-0000-0000-0000000000c2"]}');
+  raise exception 'FAILED: mentioned person off the team posts';
+exception when insufficient_privilege then null;
+end $$;
 reset role;
-select pg_temp.expect(pg_temp.on_team('p-a', '00000000-0000-0000-0000-0000000000c2'), 'a mention in a reply brings them in too');
+select pg_temp.expect(not pg_temp.on_team('p-a', '00000000-0000-0000-0000-0000000000c2'), 'nobody joins from a reply');
 
 -- Clients and deactivated people are never brought in by a mention
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

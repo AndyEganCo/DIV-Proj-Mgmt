@@ -1,5 +1,5 @@
 import { latency, newId, read, write } from '../store'
-import type { DemoDatabase, Id, Location, Organization, Project, User } from '../types'
+import type { DemoDatabase, Id, Issue, Location, Organization, Project, User } from '../types'
 import { getCurrentUser, getCurrentUserId, isAdmin, requireAdmin } from './session'
 import { bookingRightsFor, isScheduleManager } from './bookingRights'
 import { todayISO } from '@/lib/dates'
@@ -34,6 +34,28 @@ export function canEditProjectIn(db: Pick<DemoDatabase, 'projectMembers' | 'team
   if (db.projectMembers.some((m) => m.projectId === projectId && m.userId === user.id)) return true
   // Leads: directors, VPs and schedule team leads at Diversified (never a client with a big title)
   return user.orgId === 'org-div' && isScheduleManager(bookingRightsFor(db, user))
+}
+
+/**
+ * Someone working an issue without being on the team (Andy, Dec 15): its assignee, or a person
+ * responsible on it, may change that issue and post updates on it, nothing else on the project.
+ * Diversified staff only. Mirrors private.works_on_issue in *_project_team_rules.sql.
+ */
+export function worksOnIssueIn(db: Pick<DemoDatabase, 'issuePeople'>, user: User | null, issue: Pick<Issue, 'id' | 'assigneeId'>): boolean {
+  if (!user || user.orgId !== 'org-div' || user.deactivated) return false
+  if (issue.assigneeId === user.id) return true
+  return db.issuePeople.some((p) => p.issueId === issue.id && p.personKind === 'user' && p.personId === user.id && p.role === 'responsible')
+}
+
+/** What the signed in person may change on one issue: everything (project) or the issue itself only */
+export async function issueRights(issueId: Id): Promise<{ project: boolean; issue: boolean }> {
+  await latency()
+  const db = read()
+  const user = getCurrentUser()
+  const issue = db.issues.find((i) => i.id === issueId)
+  if (!issue) return { project: false, issue: false }
+  const project = canEditProjectIn(db, user, issue.projectId)
+  return { project, issue: project || worksOnIssueIn(db, user, issue) }
 }
 
 /** True when the signed in person can change this project's issues */

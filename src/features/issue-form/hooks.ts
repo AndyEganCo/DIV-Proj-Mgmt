@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   addAttachment,
   canEditProject,
+  issueRights,
   createIssue,
   listAttachments,
   listLocations,
@@ -28,6 +29,10 @@ export const useFormProjects = () =>
 /** Can the signed in person change this project's issues? Staff off the team only see them. */
 export const useCanEditProject = (projectId: Id | undefined) =>
   useQuery({ queryKey: ['can-edit-project', projectId], queryFn: () => canEditProject(projectId!), enabled: !!projectId })
+
+/** What the signed in person may change on one issue. An assignee off the team works that issue only. */
+export const useIssueRights = (issueId: Id | undefined) =>
+  useQuery({ queryKey: ['issue-rights', issueId], queryFn: () => issueRights(issueId!), enabled: !!issueId })
 
 export const useProjectMembers = (projectId: Id) =>
   useQuery({ queryKey: ['project-members', projectId], queryFn: () => listProjectMembers(projectId), enabled: !!projectId })

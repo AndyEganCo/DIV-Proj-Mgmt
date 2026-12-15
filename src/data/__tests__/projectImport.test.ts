@@ -54,14 +54,14 @@ describe('D365 project import', () => {
     expect(lines[4].reason).toMatch(/customer/)
   })
 
-  it('adds new projects, updates known ones and leaves issues and teams alone', async () => {
+  it('adds new projects, updates known ones and leaves issues and teams alone when D365 names nobody in the hub', async () => {
     const before = read()
     const known = before.projects[0]
     const members = before.projectMembers.filter((m) => m.projectId === known.id).length
     const issues = before.issues.filter((i) => i.projectId === known.id).length
     const file = makeXlsx([HEADER, row('HOWATLAN-0030004', 'Harbor Arena', 'Harbor Sports'), row(known.number, 'Renamed in D365', 'Renamed Client')])
     const preview = await previewProjectImport('Projects_123.xlsx', toBuffer(file))
-    expect(await importProjects(preview)).toEqual({ added: 1, updated: 1 })
+    expect(await importProjects(preview)).toEqual({ added: 1, updated: 1, teamChanges: 0 })
     const db = read()
     const added = db.projects.find((p) => p.number === 'HOWATLAN-0030004')!
     expect(added).toMatchObject({ name: 'Harbor Arena', d365: { status: 'Integration', programManager: 'Riley Sutter' } })
@@ -83,7 +83,59 @@ describe('D365 project import', () => {
     const db = read()
     const p = db.projects.find((x) => x.number === 'HOWATLAN-0030006')!
     expect(p.pmId).toBe(pmUser.id)
-    expect(db.projectMembers).toContainEqual({ projectId: p.id, userId: pmUser.id, role: 'pm' })
+    expect(db.projectMembers).toContainEqual({ projectId: p.id, userId: pmUser.id, role: 'pm', source: 'd365' })
+  })
+
+  it('adds the PM, PC and EOR from D365 names, matching full and short names', async () => {
+    // D365 writes full legal names; the hub has what people go by
+    const header = [...HEADER, 'Design engineer']
+    const r = (id: string, extra: Record<string, string>) => [...row(id, 'Team test ' + id, 'Team Co', extra), extra['Design engineer'] ?? null]
+    const file = makeXlsx([
+      header,
+      r('HOWATLAN-0030010', { 'Program manager': 'Marcus James Bell', 'Project coordinator': 'Erin Castillo', 'Design engineer': 'Samuel Rivera' }),
+      r('HOWATLAN-0030011', { 'Program manager': 'Sandesh N', 'Project coordinator': 'Nobody Here', 'Design engineer': '' }),
+    ])
+    const preview = await previewProjectImport('p.xlsx', toBuffer(file))
+    expect(preview.lines[0].team?.map((t) => [t.slot, t.userId])).toEqual([
+      ['pm', 'u-marcus-bell'],
+      ['pc', 'u-erin-castillo'],
+      ['eor', 'u-sam-rivera'],
+    ])
+    expect(preview.lines[1].team).toBeUndefined()
+    expect(preview.lines[1].unmatched?.map((u) => u.name)).toEqual(['Sandesh N', 'Nobody Here'])
+    expect(await importProjects(preview)).toMatchObject({ added: 2, teamChanges: 3 })
+    const db = read()
+    const p = db.projects.find((x) => x.number === 'HOWATLAN-0030010')!
+    const team = db.projectMembers.filter((m) => m.projectId === p.id)
+    expect(team).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ userId: 'u-marcus-bell', role: 'pm' }),
+        expect.objectContaining({ userId: 'u-erin-castillo', role: 'pc' }),
+        expect.objectContaining({ userId: 'u-sam-rivera', role: 'de', eor: true }),
+      ]),
+    )
+    expect(p).toMatchObject({ pmId: 'u-marcus-bell', coordinatorId: 'u-erin-castillo', d365: { designEngineer: 'Samuel Rivera' } })
+    expect(db.projectMembers.filter((m) => m.projectId === db.projects.find((x) => x.number === 'HOWATLAN-0030011')!.id)).toHaveLength(0)
+  })
+
+  it('re-running an export adds the D365 people to known projects without removing anyone or adding a second EOR', async () => {
+    const known = read().projects[0]
+    const before = read().projectMembers.filter((m) => m.projectId === known.id)
+    const client = read().organizations.find((o) => o.id === known.clientOrgId)!
+    const header = [...HEADER, 'Design engineer']
+    // First run: the hub already has the right name and client, so only the team changes
+    await importProjects(await previewProjectImport('p.xlsx', toBuffer(makeXlsx([HEADER, row(known.number, known.name, client.name)]))))
+    const file = (de: string) => makeXlsx([header, [...row(known.number, known.name, client.name, { 'Program manager': 'Tom Okafor', 'Project coordinator': 'Priya Raman' }), de]])
+    const preview = await previewProjectImport('p.xlsx', toBuffer(file('Hannah Cho')))
+    expect(preview.lines[0].team?.map((t) => t.userId)).toEqual(expect.arrayContaining(['u-tom-okafor', 'u-priya-raman', 'u-hannah-cho']))
+    await importProjects(preview)
+    const after = read().projectMembers.filter((m) => m.projectId === known.id)
+    for (const m of before) expect(after.some((a) => a.userId === m.userId)).toBe(true)
+    expect(after.filter((m) => m.eor)).toHaveLength(1)
+    // A later export naming another design engineer does not add a second EOR
+    const next = await previewProjectImport('p.xlsx', toBuffer(file('Ben Archer')))
+    expect(next.lines[0].team ?? []).toEqual([])
+    expect(next.lines[0].action).toBe('update')
   })
 
   it('checks the file type and size', async () => {

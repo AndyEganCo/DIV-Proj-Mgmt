@@ -1,6 +1,7 @@
 import { latency, newId, read, write } from '../store'
 import type { Contact, DemoDatabase, Id, Project, ProjectMember, ProjectRole, Region, User } from '../types'
-import { requireAdmin } from './session'
+import { canEditProjectIn } from './projects'
+import { getCurrentUser, isAdmin, requireAdmin } from './session'
 
 export async function listUsers(): Promise<User[]> {
   await latency()
@@ -35,6 +36,7 @@ export const REGIONS: Region[] = ['Faith & Performance', 'Media & Entertainment'
 
 export const PROJECT_ROLES: { role: ProjectRole; label: string }[] = [
   { role: 'pm', label: 'PM' },
+  { role: 'pc', label: 'PC' },
   { role: 'de', label: 'DE' },
   { role: 'lead', label: 'Lead' },
   { role: 'installer', label: 'Installer' },
@@ -134,40 +136,99 @@ function syncProjectPm(db: DemoDatabase, projectId: Id, changedUserId: Id) {
   if (!pms.some((m) => m.userId === changedUserId)) project.pmId = pms[0]?.userId ?? ''
 }
 
+/** Roles only an admin may give: outside people come in through the portal invite on the beta. */
+const OUTSIDE_ROLES: ProjectRole[] = ['client', 'contractor']
+
+/**
+ * Active Diversified staff: a Div email (the demo uses onediversified.example), or a roster
+ * person with no email yet. On the beta every profile has orgId org-div, so the email decides.
+ */
+export const isDivStaff = (u: Pick<User, 'deactivated' | 'orgId' | 'appRole' | 'email'>) =>
+  !u.deactivated && u.orgId === 'org-div' && (u.appRole === 'admin' || !u.email || /@onediversified\.(com|example)$/i.test(u.email))
+
+/**
+ * Who manages a project's team (Andy, Dec 15): admins, and anyone who can edit the project
+ * (its team and leads), from the project page. Non admins add Diversified staff only, with staff
+ * roles. Mirrors private.can_manage_team in supabase/migrations/*_project_team_rules.sql.
+ */
+export function canManageTeamIn(db: Pick<DemoDatabase, 'projectMembers' | 'teams' | 'projects' | 'users'>, user: User | null, projectId: Id): boolean {
+  if (!user) return false
+  if (isAdmin(user)) return true
+  return isDivStaff(user) && canEditProjectIn(db, user, projectId)
+}
+
+/** True when the signed in person can change this project's team */
+export async function canManageTeam(projectId: Id): Promise<boolean> {
+  await latency()
+  return canManageTeamIn(read(), getCurrentUser(), projectId)
+}
+
+function requireTeamManager(db: DemoDatabase, projectId: Id): User {
+  const me = getCurrentUser()
+  if (!me || !canManageTeamIn(db, me, projectId)) throw new Error('Only the project team and leads change this team')
+  return me
+}
+
+function checkRole(me: User, role: ProjectRole) {
+  if (!isAdmin(me) && OUTSIDE_ROLES.includes(role)) throw new Error('Invite clients and contractors from the Client portal tab')
+}
+
 export async function addProjectMember(projectId: Id, userId: Id, role: ProjectRole): Promise<ProjectMember> {
   await latency()
-  requireAdmin()
   return write((db) => {
+    const me = requireTeamManager(db, projectId)
+    checkRole(me, role)
     const project = db.projects.find((p) => p.id === projectId)
     if (!project) throw new Error('Project not found')
-    if (!db.users.some((u) => u.id === userId)) throw new Error('Person not found')
+    const person = db.users.find((u) => u.id === userId)
+    if (!person) throw new Error('Person not found')
+    if (!isAdmin(me) && !isDivStaff(person)) throw new Error('Only Diversified staff can be added here')
     if (db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) throw new Error('Already on this team')
     const member: ProjectMember = { projectId, userId, role }
     db.projectMembers.push(member)
-    if (role === 'pm' && !project.pmId) project.pmId = userId
+    // The project row is admin only on the beta: the PM shown follows the team role there
+    if (isAdmin(me) && role === 'pm' && !project.pmId) project.pmId = userId
     return member
   })
 }
 
 export async function setProjectMemberRole(projectId: Id, userId: Id, role: ProjectRole): Promise<void> {
   await latency()
-  requireAdmin()
   write((db) => {
+    const me = requireTeamManager(db, projectId)
+    checkRole(me, role)
     const member = db.projectMembers.find((m) => m.projectId === projectId && m.userId === userId)
     if (!member) throw new Error('Not on this team')
     member.role = role
+    // Only a DE can be the engineer of record
+    if (role !== 'de') delete member.eor
+    if (!isAdmin(me)) return
     const project = db.projects.find((p) => p.id === projectId)
     if (project && role === 'pm') project.pmId = userId
     syncProjectPm(db, projectId, userId)
   })
 }
 
+/** Marks one DE as the engineer of record, or nobody (userId null). One EOR per project. */
+export async function setProjectEor(projectId: Id, userId: Id | null): Promise<void> {
+  await latency()
+  write((db) => {
+    requireTeamManager(db, projectId)
+    const team = db.projectMembers.filter((m) => m.projectId === projectId)
+    const next = userId ? team.find((m) => m.userId === userId) : undefined
+    if (userId && !next) throw new Error('Not on this team')
+    if (next && next.role !== 'de') throw new Error('Only a DE can be the engineer of record')
+    for (const m of team) if (m.eor && m !== next) delete m.eor
+    if (next) next.eor = true
+  })
+}
+
 export async function removeProjectMember(projectId: Id, userId: Id): Promise<void> {
   await latency()
-  requireAdmin()
   write((db) => {
+    const me = requireTeamManager(db, projectId)
     db.projectMembers = db.projectMembers.filter((m) => !(m.projectId === projectId && m.userId === userId))
-    syncProjectPm(db, projectId, userId)
+    if (isAdmin(me)) syncProjectPm(db, projectId, userId)
   })
 }
 

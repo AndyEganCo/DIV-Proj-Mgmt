@@ -90,7 +90,6 @@ describe('admin lists', () => {
     await signInAs('u-marcus-bell')
     const [first] = await listLookupValues('reason')
     await expect(renameLookupValue(first.id, 'Nope')).rejects.toThrow('Only admins')
-    await expect(addProjectMember(PROJECT, 'u-sam-rivera', 'de')).rejects.toThrow('Only admins')
   })
 })
 

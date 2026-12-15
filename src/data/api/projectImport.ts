@@ -1,6 +1,8 @@
 import { readXlsx, serialToISO, type CellValue, type Sheet } from '@/lib/xlsx'
 import { latency, newId, read, write } from '../store'
-import type { DemoDatabase, ISODate, Project, ProjectD365Info } from '../types'
+import type { DemoDatabase, ISODate, Project, ProjectD365Info, ProjectMember, ProjectRole } from '../types'
+import { matchPersonByName } from './nameMatch'
+import { isDivStaff } from './people'
 import { PROJECT_ID_PATTERN } from './projects'
 import { requireAdmin } from './session'
 
@@ -8,8 +10,11 @@ import { requireAdmin } from './session'
  * Admins add and update projects from a D365 Projects list export (Projects > All projects >
  * Export to Excel). Rows are matched on the D365 Project ID: new IDs are added, known ones get
  * their name, client and D365 fields refreshed. Issues, teams and everything else the hub owns
- * are never touched, except that the D365 program manager joins the team as PM when they have
- * a hub account. Reading and planning are pure so they can be tested on their own.
+ * are never touched, except that the people D365 names join the team: the program manager as
+ * PM, the project coordinator as PC and the design engineer (when the export has that column)
+ * as the engineer of record. Names are matched to staff profiles; a name that fits nobody, or
+ * more than one person, is reported and nobody is added for it. Nobody is ever removed.
+ * Reading and planning are pure so they can be tested on their own.
  */
 
 export const D365_PROJECT_COLUMNS = [
@@ -26,9 +31,17 @@ export const D365_PROJECT_COLUMNS = [
   { key: 'actualEnd', header: 'Actual end date' },
   { key: 'coordinator', header: 'Project coordinator' },
   { key: 'programManager', header: 'Program manager' },
+  // Not in the default All projects grid: add the column in D365 before exporting
+  { key: 'designEngineer', header: 'Design engineer' },
 ] as const
 
 type Field = (typeof D365_PROJECT_COLUMNS)[number]['key']
+
+/** Other headers some D365 grids use for the same column */
+const HEADER_ALIASES: [string, Field][] = [
+  ['Engineer of record', 'designEngineer'],
+  ['EOR', 'designEngineer'],
+]
 
 /** Limits that keep one upload sane: a D365 export is a few hundred rows at most. */
 export const PROJECT_IMPORT_MAX_BYTES = 5 * 1024 * 1024
@@ -36,7 +49,7 @@ export const PROJECT_IMPORT_MAX_ROWS = 2000
 const MAX_TEXT = 120
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-const HEADER_KEYS = new Map<string, Field>(D365_PROJECT_COLUMNS.map((c) => [norm(c.header), c.key]))
+const HEADER_KEYS = new Map<string, Field>([...D365_PROJECT_COLUMNS.map((c): [string, Field] => [norm(c.header), c.key]), ...HEADER_ALIASES.map(([h, k]): [string, Field] => [norm(h), k])])
 
 /** One cleaned row of the export. */
 export interface D365ProjectRow {
@@ -60,8 +73,30 @@ export interface ProjectImportLine {
   reason?: string
   /** Fields that change on an update, by label */
   changes?: string[]
-  /** The parsed row, for add and update */
+  /** The parsed row, for add and update, and for a project whose team gets someone */
   data?: D365ProjectRow
+  /** People who join the team (or get their D365 role) */
+  team?: TeamChange[]
+  /** Names from D365 nobody could be matched to */
+  unmatched?: UnmatchedName[]
+}
+
+export type TeamSlot = 'pm' | 'pc' | 'eor'
+
+export const TEAM_SLOT_LABEL: Record<TeamSlot, string> = { pm: 'PM', pc: 'PC', eor: 'EOR' }
+
+export interface TeamChange {
+  slot: TeamSlot
+  userId: string
+  name: string
+  /** add: joins the team. role: already on it, gets this role or the EOR mark */
+  kind: 'add' | 'role'
+}
+
+export interface UnmatchedName {
+  slot: TeamSlot
+  name: string
+  reason: string
 }
 
 export interface ProjectImportPreview {
@@ -128,6 +163,7 @@ export function readD365ProjectsExport(sheets: Sheet[], date1904 = false): { she
           salesEngineer: orNull(t('salesEngineer')),
           coordinator: orNull(t('coordinator')),
           programManager: orNull(t('programManager')),
+          ...(header.columns.designEngineer !== undefined ? { designEngineer: orNull(t('designEngineer')) } : {}),
           actualStart: date(at(cells, 'actualStart'), date1904),
           actualEnd: date(at(cells, 'actualEnd'), date1904),
         },
@@ -147,12 +183,79 @@ const INFO_LABELS: Record<keyof Omit<ProjectD365Info, 'importedAt' | 'customerNa
   salesEngineer: 'Sales engineer',
   coordinator: 'Coordinator',
   programManager: 'Program manager',
+  designEngineer: 'Design engineer',
   actualStart: 'Actual start',
   actualEnd: 'Actual end',
 }
 
+
+const SLOT_ROLE: Record<TeamSlot, ProjectRole> = { pm: 'pm', pc: 'pc', eor: 'de' }
+
+/**
+ * Who the D365 names put on a project's team. Someone already on the team keeps their place; a
+ * Viewer gets the D365 role, and a DE named as design engineer gets the EOR mark when the
+ * project has no EOR yet. One EOR per project: a second one is never added.
+ */
+export function planTeamChanges(
+  db: Pick<DemoDatabase, 'users' | 'projectMembers'>,
+  projectId: string | null,
+  info: Pick<ProjectD365Info, 'programManager' | 'coordinator' | 'designEngineer'>,
+): { team: TeamChange[]; unmatched: UnmatchedName[] } {
+  const staff = db.users.filter(isDivStaff)
+  const members = projectId ? db.projectMembers.filter((m) => m.projectId === projectId) : []
+  const team: TeamChange[] = []
+  const unmatched: UnmatchedName[] = []
+  const slots: [TeamSlot, string | null | undefined][] = [
+    ['pm', info.programManager],
+    ['pc', info.coordinator],
+    ['eor', info.designEngineer],
+  ]
+  for (const [slot, name] of slots) {
+    if (!name) continue
+    const found = matchPersonByName(name, staff)
+    if (found.kind === 'none') {
+      unmatched.push({ slot, name, reason: 'No one in the hub by that name' })
+      continue
+    }
+    if (found.kind === 'ambiguous') {
+      unmatched.push({ slot, name, reason: `Could be ${found.users.map((u) => u.name).join(' or ')}` })
+      continue
+    }
+    const user = found.user
+    if (team.some((c) => c.userId === user.id)) continue
+    const member = members.find((m) => m.userId === user.id)
+    if (slot === 'eor') {
+      const eor = members.find((m) => m.eor)
+      if (eor) continue
+      if (!member) team.push({ slot, userId: user.id, name: user.name, kind: 'add' })
+      else if (member.role === 'de' || member.role === 'viewer') team.push({ slot, userId: user.id, name: user.name, kind: 'role' })
+      continue
+    }
+    if (!member) team.push({ slot, userId: user.id, name: user.name, kind: 'add' })
+    else if (member.role === 'viewer') team.push({ slot, userId: user.id, name: user.name, kind: 'role' })
+  }
+  return { team, unmatched }
+}
+
+/** Puts the planned people on the team. Call inside write(). */
+export function applyTeamChanges(db: DemoDatabase, project: Project, team: TeamChange[]) {
+  for (const c of team) {
+    const role = SLOT_ROLE[c.slot]
+    let member = db.projectMembers.find((m) => m.projectId === project.id && m.userId === c.userId)
+    if (!member) {
+      member = { projectId: project.id, userId: c.userId, role, source: 'd365' } satisfies ProjectMember
+      db.projectMembers.push(member)
+    } else if (member.role === 'viewer') {
+      member.role = role
+    }
+    if (c.slot === 'eor' && !db.projectMembers.some((m) => m.projectId === project.id && m.eor)) member.eor = true
+    if (c.slot === 'pm' && !project.pmId) project.pmId = c.userId
+    if (c.slot === 'pc' && !project.coordinatorId) project.coordinatorId = c.userId
+  }
+}
+
 /** What importing these rows would do to the hub's projects. */
-export function planProjectImport(db: Pick<DemoDatabase, 'projects' | 'organizations'>, rows: D365ProjectRow[]): ProjectImportLine[] {
+export function planProjectImport(db: Pick<DemoDatabase, 'projects' | 'organizations' | 'users' | 'projectMembers'>, rows: D365ProjectRow[]): ProjectImportLine[] {
   const seen = new Set<string>()
   return rows.map((r): ProjectImportLine => {
     const base = { row: r.row, number: r.number, name: r.name, customerName: r.customerName }
@@ -163,15 +266,20 @@ export function planProjectImport(db: Pick<DemoDatabase, 'projects' | 'organizat
     if (!r.name) return { ...base, action: 'skip', reason: 'No project name' }
     if (!r.customerName) return { ...base, action: 'skip', reason: 'No customer name' }
     const existing = db.projects.find((p) => p.number.toUpperCase() === r.number)
-    if (!existing) return { ...base, action: 'add', data: r }
+    const { team, unmatched } = planTeamChanges(db, existing?.id ?? null, r.info)
+    const people = { ...(team.length ? { team } : {}), ...(unmatched.length ? { unmatched } : {}) }
+    if (!existing) return { ...base, action: 'add', data: r, ...people }
     const changes: string[] = []
     if (existing.name !== r.name) changes.push('Name')
     const client = db.organizations.find((o) => o.id === existing.clientOrgId)
     if ((client?.name ?? '').toLowerCase() !== r.customerName.toLowerCase()) changes.push('Client')
     for (const key of Object.keys(INFO_LABELS) as (keyof typeof INFO_LABELS)[]) {
-      if ((existing.d365?.[key] ?? null) !== r.info[key]) changes.push(INFO_LABELS[key])
+      // An export without the Design engineer column leaves the one we have alone
+      if (key === 'designEngineer' && !('designEngineer' in r.info)) continue
+      if ((existing.d365?.[key] ?? null) !== (r.info[key] ?? null)) changes.push(INFO_LABELS[key])
     }
-    return changes.length ? { ...base, action: 'update', changes, data: r } : { ...base, action: 'same' }
+    if (changes.length) return { ...base, action: 'update', changes, data: r, ...people }
+    return team.length ? { ...base, action: 'same', data: r, ...people } : { ...base, action: 'same', ...people }
   })
 }
 
@@ -190,6 +298,8 @@ export async function previewProjectImport(fileName: string, data: ArrayBuffer):
 export interface ProjectImportResult {
   added: number
   updated: number
+  /** People put on teams (added, or given their D365 role) */
+  teamChanges: number
 }
 
 /**
@@ -207,6 +317,7 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
     const today = at.slice(0, 10)
     let added = 0
     let updated = 0
+    let teamChanges = 0
     const clientFor = (name: string) => {
       let client = db.organizations.find((o) => o.kind === 'client' && o.name.toLowerCase() === name.toLowerCase())
       if (!client) {
@@ -215,18 +326,23 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
       }
       return client.id
     }
-    /** D365 names the program manager: when that person has a hub account, they join the team as PM. */
-    const addProgramManager = (project: Project) => {
-      const name = project.d365?.programManager?.toLowerCase().replace(/\s+/g, ' ')
-      const user = name ? db.users.find((u) => u.name.toLowerCase().replace(/\s+/g, ' ') === name) : undefined
-      if (!user) return
-      if (!db.projectMembers.some((m) => m.projectId === project.id && m.userId === user.id)) db.projectMembers.push({ projectId: project.id, userId: user.id, role: 'pm' })
-      if (!project.pmId) project.pmId = user.id
-    }
     for (const line of lines) {
       const r = line.data
-      if (!r || (line.action !== 'add' && line.action !== 'update')) continue
-      const d365: ProjectD365Info = { ...r.info, importedAt: at }
+      if (!r) continue
+      const team = line.team ?? []
+      if (line.action === 'same') {
+        const p = db.projects.find((x) => x.number.toUpperCase() === r.number)
+        if (p && team.length) {
+          applyTeamChanges(db, p, team)
+          teamChanges += team.length
+        }
+        continue
+      }
+      if (line.action !== 'add' && line.action !== 'update') continue
+      const prior = db.projects.find((x) => x.number.toUpperCase() === r.number)?.d365
+      // Keep the design engineer we have when this export has no such column
+      const keep = !('designEngineer' in r.info) && prior?.designEngineer ? { designEngineer: prior.designEngineer } : {}
+      const d365: ProjectD365Info = { ...r.info, ...keep, importedAt: at }
       if (line.action === 'add') {
         const start = r.info.actualStart ?? today
         const project: Project = {
@@ -247,7 +363,8 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
           d365,
         }
         db.projects.push(project)
-        addProgramManager(project)
+        applyTeamChanges(db, project, team)
+        teamChanges += team.length
         added++
       } else {
         const p = db.projects.find((x) => x.number.toUpperCase() === r.number)
@@ -255,10 +372,11 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
         p.name = r.name
         p.clientOrgId = clientFor(r.customerName)
         p.d365 = d365
-        addProgramManager(p)
+        applyTeamChanges(db, p, team)
+        teamChanges += team.length
         updated++
       }
     }
-    return { added, updated }
+    return { added, updated, teamChanges }
   })
 }
