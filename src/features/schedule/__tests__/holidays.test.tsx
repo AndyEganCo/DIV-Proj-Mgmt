@@ -154,6 +154,24 @@ describe('time off blocks', () => {
     expect(screen.getByTestId('holiday-block')).toHaveAttribute('title', expect.stringContaining('Christmas Day'))
   })
 
+  it('keeps a name in view when its block starts off screen to the left', () => {
+    const list: TimelineOff[] = [
+      { id: 'pto', type: 'PTO', label: 'Adrian - PTO', start: '2026-12-21', end: '2026-12-31' },
+      { id: 'h', type: 'Holiday', label: 'Christmas Day', start: '2026-12-21', end: '2026-12-23' },
+    ]
+    render(
+      <div style={{ position: 'relative' }}>
+        <OffBlocks off={list} start="2026-12-21" days={21} dayPx={40} textPx={12} laneOf={laneOf(list)} viewLeft={200} />
+      </div>,
+    )
+    // PTO is 440px wide and the screen starts 200px into it: the name moves to the visible part
+    const label = screen.getByTestId('off-label')
+    expect(label).toHaveTextContent('Adrian - PTO')
+    expect(label.style.marginLeft).toBe('200px')
+    // Christmas is 120px wide: it moves only as far as leaves 40px to show it
+    expect(screen.getByTestId('holiday-block').style.paddingLeft).toBe('84px')
+  })
+
   it('shortens a name to fit, or drops it when too little would show', () => {
     const name = 'Macon-Bibb Arena - AV (Chris) (Due Dec 30)'
     expect(shortLabel(name, 400, 12)).toBe(name)

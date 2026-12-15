@@ -585,6 +585,7 @@ const Row = memo(function Row({
           dayPx={dayPx}
           textPx={textPx}
           laneOf={(t) => ({ top: ROW_PAD + (lanes.get(offLaneId(t)) ?? 0) * (LANE_PX + LANE_GAP), height: LANE_PX })}
+          viewLeft={geo.viewLeft}
         />
         {showPaint && (
           <>

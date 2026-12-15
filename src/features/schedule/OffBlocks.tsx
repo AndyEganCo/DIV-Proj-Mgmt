@@ -46,6 +46,7 @@ export function OffBlocks({
   dayPx,
   textPx,
   laneOf,
+  viewLeft = 0,
 }: {
   off: TimelineOff[]
   start: ISODate
@@ -54,6 +55,8 @@ export function OffBlocks({
   textPx: number
   /** Where each block sits: its own lane in the row, from the same packing as the bars */
   laneOf: (t: TimelineOff) => Lane
+  /** Left edge of what is on screen, so a name stays in view when its block starts off to the left, like booking names */
+  viewLeft?: number
 }) {
   const fontSize = Math.max(10, textPx - 2)
   const blocks = off.map((t) => ({ t, lane: laneOf(t), ...spanPx(start, days, t.start, t.end, dayPx) })).filter((b) => b.width > 0)
@@ -65,13 +68,16 @@ export function OffBlocks({
         const lines = Math.max(1, Math.floor((lane.height - 4) / (fontSize * 1.25)))
         const clamp: CSSProperties = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, fontSize, lineHeight: 1.25 }
         const box = { left, width, top: lane.top, height: lane.height }
+        // Started off screen to the left: move the name to the visible part, never past the block
+        const shift = Math.max(0, Math.min(viewLeft - left, width - 40))
+        const shown = width - shift
         if (t.type === 'Holiday') {
           const theme = holidayTheme(t.label)
           const Icon = theme.icon
           const title = `${t.label}, ${rangeText(t.start, t.end)}`
           const pattern = holidayPattern(theme)
           const tint = `color-mix(in oklab, ${theme.accent} ${theme.festive ? 13 : 9}%, var(--card))`
-          const fit = holidayLabelFit(t.label, width - 7, fontSize, lines)
+          const fit = holidayLabelFit(t.label, shown - 7, fontSize, lines)
           const iconOnly = fit.iconOnly
           return (
             <Popover key={t.id}>
@@ -88,6 +94,7 @@ export function OffBlocks({
                   )}
                   style={{
                     ...box,
+                    ...(shift > 0 ? { paddingLeft: shift + 4 } : {}),
                     background: pattern ? `${pattern}, ${tint}` : tint,
                     borderColor: `color-mix(in oklab, ${theme.accent} 40%, transparent)`,
                     borderLeft: `2px solid ${theme.accent}`,
@@ -111,7 +118,7 @@ export function OffBlocks({
         const title = `${t.label}, ${rangeText(t.start, t.end)}${noTravel ? '. Can still be booked for remote work' : ''}`
         const Tag = t.onOpen ? 'button' : 'div'
         // One short line unless the block is wide and tall enough to wrap well
-        const avail = width - 8
+        const avail = shown - 8
         const showIcon = noTravel && avail >= 36
         const oneLine = lines === 1 || avail < 60
         const text = oneLine ? shortLabel(t.label, avail - (showIcon ? fontSize + 4 : 0), fontSize) : t.label
@@ -132,7 +139,7 @@ export function OffBlocks({
               <span
                 data-testid="off-label"
                 className={cn('min-w-0 overflow-hidden font-medium text-muted-foreground', oneLine && 'truncate whitespace-nowrap')}
-                style={oneLine ? { fontSize, lineHeight: 1.25 } : clamp}
+                style={{ ...(oneLine ? { fontSize, lineHeight: 1.25 } : clamp), ...(shift > 0 ? { marginLeft: shift } : {}) }}
               >
                 {showIcon && <PlaneOff aria-hidden className="mr-1 inline-block align-[-2px]" style={{ width: fontSize, height: fontSize }} />}
                 {text}
