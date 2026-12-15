@@ -32,7 +32,9 @@ import { projectRefOf } from '@/lib/projectRef'
 const FIELD_ROLES: ProjectRole[] = ['lead', 'installer']
 
 type Phase = 'Done' | 'Active' | 'Upcoming'
-const phaseOf = (b: Pick<RoleBooking, 'start' | 'end'>, today: ISODate): Phase => (b.end < today ? 'Done' : b.start <= today ? 'Active' : 'Upcoming')
+/** D365 decides done when it has a say; otherwise the dates do */
+const phaseOf = (b: Pick<RoleBooking, 'start' | 'end' | 'finished'>, today: ISODate): Phase =>
+  b.finished || b.end < today ? 'Done' : b.start <= today ? 'Active' : 'Upcoming'
 const PHASE_STYLE: Record<Phase, string> = {
   Done: 'bg-muted text-muted-foreground',
   Active: 'bg-div-blue/15 text-div-blue-deep dark:text-div-blue',
@@ -116,7 +118,7 @@ export function TeamsPage() {
         ...r,
         people: r.people.filter((u) => {
           if (q && !u.name.toLowerCase().includes(q)) return false
-          const mine = data.bookings.filter((b) => b.userId === u.id && b.group === r.key && (!projectId || b.projectId === projectId) && (!hideDone || b.end >= today))
+          const mine = data.bookings.filter((b) => b.userId === u.id && b.group === r.key && (!projectId || b.projectId === projectId) && (!hideDone || phaseOf(b, today) !== 'Done'))
           return mine.length > 0
         }),
       }))
@@ -125,7 +127,7 @@ export function TeamsPage() {
 
   const bookingsFor = useCallback(
     (userId: string, group: string) =>
-      (data?.bookings ?? []).filter((b) => b.userId === userId && b.group === group && (!projectId || b.projectId === projectId) && (!hideDone || b.end >= today)),
+      (data?.bookings ?? []).filter((b) => b.userId === userId && b.group === group && (!projectId || b.projectId === projectId) && (!hideDone || phaseOf(b, today) !== 'Done')),
     [data, projectId, hideDone, today],
   )
 
@@ -152,11 +154,13 @@ export function TeamsPage() {
                 id: b.id,
                 start: b.start,
                 end: b.end,
-                label: `${p.code} ${projectShortName(p)}`,
+                label: `${p.code} ${projectShortName(p)}${b.undated ? ', no dates yet' : ''}`,
                 color: p.color,
                 flag: flags.get(b.id) ?? null,
-                faded: b.end < today,
-                ariaLabel: `${u.name}, ${r.role ? r.label.toLowerCase() : r.label} on ${p.code} ${p.name}, ${formatDate(b.start, 'MMM d')} to ${formatDate(b.end, 'MMM d, yyyy')}`,
+                faded: phaseOf(b, today) === 'Done' || b.undated,
+                ariaLabel: b.undated
+                  ? `${u.name}, ${r.role ? r.label.toLowerCase() : r.label} on ${p.code} ${p.name}, no dates yet`
+                  : `${u.name}, ${r.role ? r.label.toLowerCase() : r.label} on ${p.code} ${p.name}, ${formatDate(b.start, 'MMM d')} to ${formatDate(b.end, 'MMM d, yyyy')}`,
               }
             }),
             off: (data?.timeOff ?? []).filter((t) => t.userId === u.id && t.type !== 'Holiday'),
@@ -182,6 +186,25 @@ export function TeamsPage() {
     const count = (r: ProjectRole) => new Set(active.filter((b) => b.role === r).map((b) => b.userId)).size
     return { pm: count('pm'), lead: count('lead'), installer: count('installer'), overlaps: new Set([...flags.keys()].map((k) => k.split(':')[1])).size }
   }, [data, today, flags])
+
+  // Grouped by department (the beta): one count per group, plus projects still waiting on dates
+  const summary = useMemo<{ label: string; value: number; tone?: string }[]>(() => {
+    const bookings = data?.bookings ?? []
+    if (data && data.roles.some((r) => !r.role)) {
+      const active = bookings.filter((b) => phaseOf(b, today) === 'Active')
+      const undated = new Set(bookings.filter((b) => b.undated && !b.finished).map((b) => b.projectId)).size
+      return [
+        ...data.roles.map((r) => ({ label: `${r.plural.toLowerCase()} on active jobs`, value: new Set(active.filter((b) => b.group === r.key).map((b) => b.userId)).size })),
+        ...(undated ? [{ label: undated === 1 ? 'open project with no dates yet' : 'open projects with no dates yet', value: undated, tone: 'text-[#a35a00] dark:text-div-orange' }] : []),
+      ]
+    }
+    return [
+      { label: 'PMs on active jobs', value: totals.pm },
+      { label: 'onsite leads on a job', value: totals.lead },
+      { label: 'installers on a job', value: totals.installer },
+      { label: 'field people on two jobs', value: totals.overlaps, tone: totals.overlaps ? 'text-div-red' : undefined },
+    ]
+  }, [data, today, totals])
 
   return (
     <div className="space-y-4">
@@ -235,12 +258,7 @@ export function TeamsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Project teams summary">
-        {[
-          { label: 'PMs on active jobs', value: totals.pm },
-          { label: 'onsite leads on a job', value: totals.lead },
-          { label: 'installers on a job', value: totals.installer },
-          { label: 'field people on two jobs', value: totals.overlaps, tone: totals.overlaps ? 'text-div-red' : undefined },
-        ].map((s) => (
+        {summary.map((s) => (
           <span key={s.label}>
             <span className={cn('font-semibold text-foreground tabular-nums', s.tone)}>{s.value}</span> {s.label}
           </span>
@@ -357,6 +375,7 @@ export function TeamsPage() {
                             <td className="px-2">
                               <span className={cn('inline-flex rounded-md px-1.5 py-0.5 text-xs font-medium', PHASE_STYLE[phase])}>{phase}</span>
                               {b.custom && <span className="ml-1.5 text-[11px] text-muted-foreground" title="Dates set by hand">set</span>}
+                              {b.undated && <span className="ml-1.5 text-[11px] text-muted-foreground" title="No dates in D365 or on the team schedule yet">no dates</span>}
                             </td>
                           </tr>
                         )
