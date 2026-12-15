@@ -8,9 +8,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Textarea } from '@/components/ui/textarea'
+import { featureOn } from '@/app/features'
 import { rfiNumber } from '@/data/api'
 import type { RfiImpact, WorkflowMessage } from '@/data/types'
 import { useCreateRfi, useWorkflowFormOptions } from './hooks'
+import { AddContactInline } from './AddContactInline'
 import { AttachmentPicker, DistributionPicker, parseRefKey, PartySelect } from './parts'
 
 const IMPACTS: RfiImpact[] = ['None', 'TBD', 'Yes']
@@ -92,7 +94,11 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>New RFI</DialogTitle>
-          <DialogDescription>Ask one clear question. Sending emails the person who must answer and everyone copied.</DialogDescription>
+          <DialogDescription>
+            {featureOn('outbox')
+              ? 'Ask one clear question. Sending emails the person who must answer and everyone copied.'
+              : 'Ask one clear question. Sending puts the ball in their court and tells the people copied at Diversified.'}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -117,6 +123,7 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
             <div className="grid gap-1.5">
               <Label htmlFor="rfi-to">To (must answer)</Label>
               <PartySelect id="rfi-to" value={to} onChange={setTo} parties={options?.parties ?? []} />
+              <AddContactInline projectId={projectId} onAdded={(c) => setTo(`contact:${c.id}`)} />
             </div>
             <div className="grid gap-1.5">
               <Label>Copy</Label>
@@ -130,6 +137,7 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
               <Label htmlFor="rfi-drawing">Sheet or detail</Label>
               <Input id="rfi-drawing" value={drawing} onChange={(e) => setDrawing(e.target.value)} placeholder="AV-501 detail 3" />
             </div>
+            {!!options?.drawings.length && (
             <div className="grid gap-1.5">
               <Label htmlFor="rfi-rev">Drawing revision</Label>
               <SearchSelect id="rfi-rev" className={selectClass} value={revisionId} onChange={(e) => setRevisionId(e.target.value)}>
@@ -141,6 +149,7 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
                 ))}
               </SearchSelect>
             </div>
+            )}
             <div className="grid gap-1.5">
               <Label htmlFor="rfi-issue">From issue</Label>
               <SearchSelect id="rfi-issue" className={selectClass} value={issueId} onChange={(e) => setIssueId(e.target.value)}>
@@ -180,11 +189,13 @@ export function NewRfiDialog({ projectId, open, onOpenChange, sharePointBase = '
               </div>
             </div>
           </div>
-          <AttachmentPicker value={files} onChange={setFiles} sharePointBase={`${sharePointBase}/RFIs`} />
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={clientVisible} onCheckedChange={(v) => setClientVisible(v === true)} />
-            Show on the client status report
-          </label>
+          {featureOn('rfiFiles') && <AttachmentPicker value={files} onChange={setFiles} sharePointBase={`${sharePointBase}/RFIs`} />}
+          {(featureOn('statusReports') || featureOn('portal')) && (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={clientVisible} onCheckedChange={(v) => setClientVisible(v === true)} />
+              Show on the client status report
+            </label>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={create.isPending} onClick={() => submit(false)}>
               Save draft

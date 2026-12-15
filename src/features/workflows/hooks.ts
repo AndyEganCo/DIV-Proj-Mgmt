@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
+  addOutsideContact,
   addSubmittalNote,
   closeRfi,
   createRfi,
@@ -9,6 +10,7 @@ import {
   exportSubmittalLog,
   followUpRfi,
   getRfi,
+  getRfiForm,
   getSubmittal,
   getWorkflowFormOptions,
   listRfis,
@@ -49,3 +51,5 @@ export const useAddSubmittalNote = () => useAction(addSubmittalNote)
 export const useUpdateSubmittal = () => useAction(updateSubmittal)
 export const useExportRfiLog = () => useAction(exportRfiLog)
 export const useExportSubmittalLog = () => useAction(exportSubmittalLog)
+export const useAddOutsideContact = () => useAction(addOutsideContact)
+export const useRfiForm = () => useAction(getRfiForm)

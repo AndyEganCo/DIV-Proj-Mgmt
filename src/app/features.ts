@@ -65,7 +65,10 @@ export const FEATURES = {
   meeting: { label: 'Meeting agenda and minutes', beta: true },
   // The weekly agenda email to the team. Off on the beta: no emails beyond the allowlist yet
   meetingDigest: { label: 'Meeting agenda email to the team', beta: false },
-  rfis: { label: 'RFIs', beta: false },
+  // public.rfis and public.workflow_messages: the server numbers each RFI; attachments stay off on the beta
+  rfis: { label: 'RFIs', beta: true },
+  // Files on RFI questions and answers: off on the beta until they have their own private Storage bucket
+  rfiFiles: { label: 'Files on RFIs', beta: false },
   submittals: { label: 'Submittals', beta: false },
   documents: { label: 'Documents', beta: false, microsoft: true },
   generate: { label: 'Generate documents', beta: false },

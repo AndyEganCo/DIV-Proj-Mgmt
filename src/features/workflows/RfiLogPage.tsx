@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCurrentUserId, isRfiOpen, rfiStats, type ProjectSummary, type RfiRow } from '@/data/api'
 import { formatDate } from '@/lib/dates'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { useExportRfiLog, useRfis } from './hooks'
 import { NewRfiDialog } from './NewRfiDialog'
 import { BallInCourt, DueText, RfiStatusBadge, Segmented, StatTiles } from './parts'
@@ -25,6 +27,7 @@ export function RfiLogPage() {
   const [params, setParams] = useSearchParams()
   const { data: rows, isLoading } = useRfis(projectId)
   const exportLog = useExportRfiLog()
+  const { data: canEdit = true } = useCanEditProject(projectId)
   const [creating, setCreating] = useState(false)
   const view = (params.get('view') as View) || 'open'
   const court = (params.get('court') as Court) || 'any'
@@ -83,11 +86,15 @@ export function RfiLogPage() {
           >
             <Download /> Export log
           </Button>
-          <Button onClick={() => setCreating(true)}>
-            <Plus /> New RFI
-          </Button>
+          {canEdit && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus /> New RFI
+            </Button>
+          )}
         </div>
       </div>
+
+      {!canEdit && <ViewOnlyNote />}
 
       <StatTiles
         stats={[
@@ -130,7 +137,7 @@ export function RfiLogPage() {
       {visible.length === 0 ? (
         <div className="rounded-xl border border-dashed px-6 py-12 text-center">
           <p className="font-display font-bold">{rows.length ? 'No RFIs match' : 'No RFIs yet'}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{rows.length ? 'Try All, or clear the search.' : 'Log the first question for the design team with New RFI.'}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{rows.length ? 'Try All, or clear the search.' : canEdit ? 'Log the first question for the design team with New RFI.' : 'The project team logs questions for the design team here.'}</p>
         </div>
       ) : (
         <>
@@ -200,7 +207,7 @@ export function RfiLogPage() {
         </>
       )}
 
-      <NewRfiDialog projectId={projectId} open={creating} onOpenChange={setCreating} sharePointBase={ctx?.project?.sharePointUrl} />
+      {canEdit && <NewRfiDialog projectId={projectId} open={creating} onOpenChange={setCreating} sharePointBase={ctx?.project?.sharePointUrl} />}
     </div>
   )
 }

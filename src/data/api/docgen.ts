@@ -454,6 +454,20 @@ export function rfiToForm(db: DemoDatabase, rfiId: Id, today = todayISO()): RfiF
   }
 }
 
+/**
+ * An RFI laid out in Div's RFI form, with the file name Div uses ("Diversified RFI-05 ..."),
+ * for the Download RFI form button on the RFI page. Reads only the register.
+ */
+export async function getRfiForm(rfiId: Id): Promise<{ form: RfiForm; fileName: string }> {
+  await latency()
+  const db = read()
+  const rfi = db.rfis.find((r) => r.id === rfiId)
+  const project = rfi && db.projects.find((p) => p.id === rfi.projectId)
+  if (!rfi || !project) throw new Error('RFI not found')
+  const form = rfiToForm(db, rfiId)
+  return { form, fileName: `${docFileTarget(project, form, form.date).base}.docx` }
+}
+
 const SENDING_FOR_TYPE: Record<Submittal['type'], TransmittalForm['sending']> = {
   'Product data': 'Product Data',
   'Shop drawings': 'Shop Drawings',
