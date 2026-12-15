@@ -1,4 +1,4 @@
-import { FileText, Plus, Printer, Send, ListPlus, Trash2 } from 'lucide-react'
+import { CalendarPlus, FileText, Plus, Printer, Send, ListPlus, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -9,8 +9,12 @@ import { Label } from '@/components/ui/label'
 import { SearchSelect, SearchSelectOption } from '@/components/SearchSelect'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { publishProblems, type StatusReportListItem, type StatusReportView } from '@/data/api'
-import { HEALTH_STATUSES, type HealthStatus, type StatusHealth, type StatusNarrative } from '@/data/types'
+import { CLIENT_PHASES, publishProblems, standardKeyDates, type StatusReportListItem, type StatusReportView } from '@/data/api'
+import { HEALTH_STATUSES, type HealthStatus, type ReportMilestone, type StatusHealth, type StatusNarrative } from '@/data/types'
+import { featureOn } from '@/app/features'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
+import { todayISO } from '@/lib/dates'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useCreateStatusDraft, useDeleteStatusDraft, useProjectStatus, usePublishStatusReport, useStatusReport, useStatusReports, useStatusSuggestions, useUpdateStatusDraft } from './hooks'
@@ -29,8 +33,11 @@ export function StatusReportsTab() {
   const { data: reports, isLoading } = useStatusReports(projectId)
   const { data: status } = useProjectStatus(projectId)
   const create = useCreateStatusDraft()
+  const { data: canEdit = false, isLoading: rightsLoading } = useCanEditProject(projectId)
   const selectedId = reportId ?? status?.draft?.id ?? status?.latest?.id
   const draft = status?.draft
+  // The beta has no mock email outbox: publishing saves the report and tells the team in the app
+  const sends = featureOn('outbox')
 
   const startDraft = async () => {
     try {
@@ -46,11 +53,15 @@ export function StatusReportsTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold">Status reports</h2>
-          <p className="text-sm text-muted-foreground">Weekly client report built from this project's schedule, action items and financials.</p>
+          <p className="text-sm text-muted-foreground">
+            {featureOn('budget')
+              ? "Weekly client report built from this project's schedule, action items and financials."
+              : 'Weekly client report. The team and client action items fill in from the project. Print it or save a PDF to send.'}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ClientUpdateButton projectId={projectId} />
-          {draft ? (
+          {sends && <ClientUpdateButton projectId={projectId} />}
+          {rightsLoading || (!canEdit && !draft) ? null : draft ? (
           <Button variant="outline" asChild>
             <Link to={`/projects/${projectId}/status/${draft.id}`}>
               <FileText /> Open draft
@@ -64,25 +75,33 @@ export function StatusReportsTab() {
         </div>
       </div>
 
+      {!rightsLoading && !canEdit && <ViewOnlyNote />}
+
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <History projectId={projectId} reports={reports} loading={isLoading} selectedId={selectedId} />
-        <div className="min-w-0">{selectedId ? <ReportPane key={selectedId} reportId={selectedId} /> : !isLoading && <EmptyState onStart={startDraft} />}</div>
+        <div className="min-w-0">
+          {selectedId ? <ReportPane key={selectedId} reportId={selectedId} sends={sends} /> : !isLoading && <EmptyState onStart={canEdit ? startDraft : undefined} />}
+        </div>
       </div>
     </div>
   )
 }
 
-function EmptyState({ onStart }: { onStart: () => void }) {
+function EmptyState({ onStart }: { onStart?: () => void }) {
   return (
     <Card className="items-center gap-3 p-8 text-center">
       <FileText className="size-6 text-muted-foreground" aria-hidden />
       <div>
         <div className="font-semibold">No status reports yet</div>
-        <p className="text-sm text-muted-foreground">Start one and the schedule, action items and financials fill in from the project.</p>
+        <p className="text-sm text-muted-foreground">
+          {onStart ? 'Start one and the team and client action items fill in from the project.' : 'The project team has not published one yet.'}
+        </p>
       </div>
-      <Button variant="outline" onClick={onStart}>
-        <Plus /> New report
-      </Button>
+      {onStart && (
+        <Button variant="outline" onClick={onStart}>
+          <Plus /> New report
+        </Button>
+      )}
     </Card>
   )
 }
@@ -127,11 +146,23 @@ function History({ projectId, reports, loading, selectedId }: { projectId: strin
   )
 }
 
-function ReportPane({ reportId }: { reportId: string }) {
+function ReportPane({ reportId, sends }: { reportId: string; sends: boolean }) {
   const { data, isLoading } = useStatusReport(reportId)
   if (isLoading) return <Skeleton className="h-[70vh] rounded-xl" />
   if (!data) return <p className="text-sm text-muted-foreground">Report not found.</p>
-  return data.report.status === 'draft' ? <DraftEditor view={data} /> : <PublishedReport view={data} />
+  if (data.report.status !== 'draft') return <PublishedReport view={data} />
+  return data.canEdit ? <DraftEditor view={data} sends={sends} /> : <DraftPreview view={data} />
+}
+
+/** A draft for someone who can only look: the report as it stands */
+function DraftPreview({ view }: { view: StatusReportView }) {
+  const r = view.report
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Draft started by {view.createdByName}. It is not published yet.</p>
+      <StatusReportDocument weekOf={r.weekOf} health={r.health} estCompletion={r.estCompletion} narrative={r.narrative} snapshot={view.snapshot} footerNote="Draft" />
+    </div>
+  )
 }
 
 function PrintButton({ view }: { view: StatusReportView }) {
@@ -179,7 +210,7 @@ const LISTS: { key: ListKey; label: string; hint: string }[] = [
 const toText = (items: string[]) => items.join('\n')
 const toList = (text: string) => text.split('\n')
 
-function DraftEditor({ view }: { view: StatusReportView }) {
+function DraftEditor({ view, sends }: { view: StatusReportView; sends: boolean }) {
   const r = view.report
   const navigate = useNavigate()
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
@@ -187,6 +218,10 @@ function DraftEditor({ view }: { view: StatusReportView }) {
   const [health, setHealth] = useState<StatusHealth>(r.health)
   const [estCompletion, setEstCompletion] = useState(r.estCompletion)
   const [summary, setSummary] = useState(r.narrative.summary)
+  const [phase, setPhase] = useState(view.snapshot.phaseIndex)
+  // Key dates live on the report when the project has no project schedule (the beta)
+  const ownSchedule = !view.projectSchedule
+  const [schedule, setSchedule] = useState<ReportMilestone[]>(r.schedule ?? [])
   const [lists, setLists] = useState<Record<ListKey, string>>({
     completed: toText(r.narrative.completed),
     lookingAhead: toText(r.narrative.lookingAhead),
@@ -206,7 +241,12 @@ function DraftEditor({ view }: { view: StatusReportView }) {
     needFromClient: toList(lists.needFromClient),
   }
   const save = (patch: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ id: r.id, patch })
-  const saveAll = () => update.mutateAsync({ id: r.id, patch: { weekOf, health, estCompletion, narrative } })
+  const saveAll = () =>
+    update.mutateAsync({ id: r.id, patch: { weekOf, health, estCompletion, narrative, phaseIndex: phase, ...(ownSchedule ? { schedule } : {}) } })
+  const saveSchedule = (next: ReportMilestone[]) => {
+    setSchedule(next)
+    save({ schedule: next })
+  }
 
   const setHealthField = (field: keyof StatusHealth, value: HealthStatus) => {
     const next = { ...health, [field]: value }
@@ -226,7 +266,7 @@ function DraftEditor({ view }: { view: StatusReportView }) {
     save({ narrative: { [key]: merged } })
   }
 
-  const problems = publishProblems({ narrative })
+  const problems = publishProblems({ narrative, schedule: ownSchedule ? schedule : undefined })
   const doPublish = async () => {
     if (problems.length) {
       toast.error(problems[0])
@@ -235,7 +275,8 @@ function DraftEditor({ view }: { view: StatusReportView }) {
     try {
       await saveAll()
       await publish.mutateAsync(r.id)
-      toast.success('Status report sent', { description: 'Emailed to the project team and the owner rep. It is saved in history.' })
+      if (sends) toast.success('Status report sent', { description: 'Emailed to the project team and the owner rep. It is saved in history.' })
+      else toast.success('Status report published', { description: 'The project team gets a notice. Print it or save a PDF to send to the client.' })
     } catch (e) {
       toast.error((e as Error).message)
     }
@@ -271,7 +312,7 @@ function DraftEditor({ view }: { view: StatusReportView }) {
           </Button>
           <PrintButton view={view} />
           <Button onClick={doPublish} disabled={publish.isPending}>
-            <Send /> Publish and send
+            <Send /> {sends ? 'Publish and send' : 'Publish'}
           </Button>
         </div>
       </div>
@@ -297,6 +338,24 @@ function DraftEditor({ view }: { view: StatusReportView }) {
             ))}
             <Field label="Est. completion" htmlFor="sr-est">
               <Input id="sr-est" type="date" value={estCompletion} onChange={(e) => setEstCompletion(e.target.value)} onBlur={() => estCompletion && save({ estCompletion })} />
+            </Field>
+            <Field label="Project phase" htmlFor="sr-phase">
+              <SearchSelect
+                id="sr-phase"
+                className="w-full"
+                value={String(phase)}
+                onChange={(e) => {
+                  const next = Number(e.target.value)
+                  setPhase(next)
+                  save({ phaseIndex: next })
+                }}
+              >
+                {CLIENT_PHASES.map((p, i) => (
+                  <SearchSelectOption key={p.name} value={String(i)}>
+                    {`${i + 1}. ${p.name}`}
+                  </SearchSelectOption>
+                ))}
+              </SearchSelect>
             </Field>
           </div>
 
@@ -326,9 +385,12 @@ function DraftEditor({ view }: { view: StatusReportView }) {
             </Field>
           ))}
 
+          {ownSchedule && <KeyDates rows={schedule} estCompletion={estCompletion} onChange={saveSchedule} />}
+
           <p className="border-t pt-4 text-xs text-muted-foreground">
-            The team, project journey, schedule, action items, financial log and contacts fill in from the project when you publish. Switch to Preview to
-            see the whole report.
+            {ownSchedule
+              ? 'The team, client action items and contacts fill in from the project when you publish. Mark an issue Client visible to list it under action items. Switch to Preview to see the whole report.'
+              : 'The team, project journey, schedule, action items, financial log and contacts fill in from the project when you publish. Switch to Preview to see the whole report.'}
           </p>
         </Card>
       )}
@@ -349,3 +411,103 @@ function Field({ label, htmlFor, hint, action, children }: { label: string; html
   )
 }
 
+/** Key dates the PM keeps on the report. Each new report starts from the last one's. */
+function KeyDates({ rows, estCompletion, onChange }: { rows: ReportMilestone[]; estCompletion: string; onChange: (rows: ReportMilestone[]) => void }) {
+  const [draft, setDraft] = useState(rows)
+  const set = (i: number, patch: Partial<ReportMilestone>) => setDraft((d) => d.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const commit = (next = draft) => onChange(next)
+  const today = todayISO()
+
+  return (
+    <section className="min-w-0 space-y-2" aria-label="Key dates">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <div className="text-sm font-medium">Key dates</div>
+          <p className="text-xs text-muted-foreground">The schedule on the report. Next week's report starts from these.</p>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {!draft.length && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const next = standardKeyDates(today, estCompletion)
+                setDraft(next)
+                commit(next)
+              }}
+            >
+              <CalendarPlus /> Add standard milestones
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const next = [...draft, { name: '', start: today, target: today, percentComplete: 0 }]
+              setDraft(next)
+            }}
+          >
+            <Plus /> Add date
+          </Button>
+        </div>
+      </div>
+      {draft.length === 0 ? (
+        <p className="rounded-lg border border-dashed px-3 py-3 text-sm text-muted-foreground">
+          No key dates yet. The report leaves out the schedule until you add some.
+        </p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {draft.map((r, i) => (
+            <li key={i} className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_5rem_auto] sm:items-center">
+              <Input
+                aria-label={`Milestone ${i + 1} name`}
+                className="col-span-2 sm:col-span-1"
+                placeholder="Milestone"
+                value={r.name}
+                onChange={(e) => set(i, { name: e.target.value })}
+                onBlur={() => commit()}
+              />
+              <Input
+                aria-label={`Milestone ${i + 1} start`}
+                type="date"
+                value={r.start}
+                onChange={(e) => set(i, { start: e.target.value })}
+                onBlur={() => commit()}
+              />
+              <Input
+                aria-label={`Milestone ${i + 1} target`}
+                type="date"
+                value={r.target}
+                onChange={(e) => set(i, { target: e.target.value })}
+                onBlur={() => commit()}
+              />
+              <Input
+                aria-label={`Milestone ${i + 1} percent done`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={100}
+                value={r.percentComplete}
+                onChange={(e) => set(i, { percentComplete: Number(e.target.value) })}
+                onBlur={() => commit()}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="justify-self-end"
+                aria-label={`Remove milestone ${i + 1}`}
+                onClick={() => {
+                  const next = draft.filter((_, j) => j !== i)
+                  setDraft(next)
+                  commit(next)
+                }}
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
