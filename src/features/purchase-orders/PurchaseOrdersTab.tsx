@@ -1,4 +1,4 @@
-import { Pencil, Plus, Search, Trash2, Truck } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2, Truck, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useProjectId } from '@/features/projects/ProjectRefRoute'
@@ -17,6 +17,7 @@ import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
 import { LateBadge, ReceivedMeter, ShipmentStatusBadge, StatTile } from '@/features/shipping/components'
 import { PoShippingBadge, PoStatusBadge, TrackingLink } from './components'
 import { useDeletePurchaseOrder, usePurchaseOrders, useSetReceivedQty } from './hooks'
+import { IrImportDialog } from './IrImportDialog'
 import { PoFormDialog } from './PoFormDialog'
 import { TrackingDialog } from './TrackingDialog'
 
@@ -28,6 +29,7 @@ export function PurchaseOrdersTab() {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [adding, setAdding] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const openId = params.get('po')
   const open = pos?.find((p) => p.id === openId)
   const show = (id: string | null) =>
@@ -62,16 +64,21 @@ export function PurchaseOrdersTab() {
           <p className="mt-1 text-sm text-muted-foreground">POs for this project and what is on them. Add tracking numbers as vendors ship.</p>
         </div>
         {canEdit && (
-          <Button onClick={() => setAdding(true)}>
-            <Plus /> New PO
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setUploading(true)}>
+              <Upload /> Upload IR
+            </Button>
+            <Button onClick={() => setAdding(true)}>
+              <Plus /> New PO
+            </Button>
+          </div>
         )}
       </div>
       {!canEdit && <ViewOnlyNote />}
 
       {pos.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          {canEdit ? 'No POs yet. Add each PO from D365 with its items, then add tracking as it ships.' : 'No POs yet.'}
+          {canEdit ? 'No POs yet. Upload the Items Required export from D365, or add each PO by hand.' : 'No POs yet.'}
         </Card>
       ) : (
         <>
@@ -146,6 +153,7 @@ export function PurchaseOrdersTab() {
         </>
       )}
 
+      {uploading && <IrImportDialog projectId={projectId} open={uploading} onOpenChange={setUploading} />}
       {adding && <PoFormDialog projectId={projectId} open={adding} onOpenChange={setAdding} onSaved={(id) => show(id)} />}
       {open && <PoDetailDialog key={open.id} po={open} canEdit={canEdit} onClose={() => show(null)} />}
     </div>

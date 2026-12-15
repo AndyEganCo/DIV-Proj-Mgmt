@@ -1,6 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   addTracking,
+  applyIrImport,
+  previewIrImport,
+  type IrRow,
   deletePurchaseOrder,
   deleteShipment,
   listProjectShipmentsWithoutPo,
@@ -30,3 +33,7 @@ export const useShipmentsWithoutPo = (projectId: string) =>
 export const useDeleteShipment = () => useMutation({ mutationFn: (id: string) => deleteShipment(id) })
 
 export const useSetReceivedQty = () => useMutation({ mutationFn: ({ lineId, qty }: { lineId: string; qty: number }) => setReceivedQty(lineId, qty) })
+
+export const usePreviewIrImport = () => useMutation({ mutationFn: ({ projectId, file }: { projectId: string; file: File }) => previewIrImport(projectId, file) })
+
+export const useApplyIrImport = () => useMutation({ mutationFn: ({ projectId, rows }: { projectId: string; rows: IrRow[] }) => applyIrImport(projectId, rows) })
