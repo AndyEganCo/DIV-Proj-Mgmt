@@ -315,6 +315,8 @@ export type NotificationEvent =
   | 'portal.invited'
   | 'portal.inviteAccepted'
   | 'portal.inviteRequested'
+  | 'feature.status'
+  | 'feature.commented'
   | 'portal.message'
   | 'portal.serviceRequested'
   | 'project.converted'
@@ -1696,6 +1698,10 @@ export interface DemoDatabase {
   /** Deleted issues, with what hung off them, until restored or deleted for good (demo store; the beta keeps them in Supabase) */
   deletedIssues: DeletedIssue[]
   notifications: Notification[]
+  /** Feature requests board (demo store; the beta keeps them in Supabase, outside the store sync) */
+  featureRequests: FeatureRequest[]
+  featureVotes: FeatureVote[]
+  featureComments: FeatureComment[]
   outbox: OutboxMessage[]
   notificationPrefs: NotificationPref[]
   sprints: Sprint[]
@@ -2249,4 +2255,40 @@ export interface PortalResource {
   /** When it was shared. null means it comes at training. */
   sharedAt: ISODate | null
   description: string
+}
+
+// ---------------------------------------------------------------- feature requests
+export type FeatureRequestStatus = 'open' | 'planned' | 'in_progress' | 'done' | 'declined'
+
+/** An idea for Project Hub that staff vote up or down. Score is ups minus downs. */
+export interface FeatureRequest {
+  id: Id
+  authorId: Id | null
+  title: string
+  body: string
+  status: FeatureRequestStatus
+  statusNote: string | null
+  statusBy: Id | null
+  statusAt: string | null
+  ups: number
+  downs: number
+  score: number
+  commentCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** One person's vote on a request: 1 up, -1 down. One per person per request. */
+export interface FeatureVote {
+  requestId: Id
+  userId: Id
+  value: 1 | -1
+}
+
+export interface FeatureComment {
+  id: Id
+  requestId: Id
+  authorId: Id | null
+  body: string
+  createdAt: string
 }
