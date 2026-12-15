@@ -17,7 +17,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { projectIdInPath, renderDigest, withProjectNumbers, type DigestJob } from './emails/digest.ts'
 import { renderEmailJob, withProjectNumber, type EmailJob, type ProjectNumbers } from './emails/jobs.ts'
 
-const FROM = Deno.env.get('EMAIL_FROM') ?? 'Diversified Project Hub <hub@mail.divprojecthub.com>'
+const FROM = Deno.env.get('EMAIL_FROM') ?? 'Project Hub <hub@mail.divprojecthub.com>'
 const RESEND_URL = 'https://api.resend.com/emails'
 // Resend allows a few requests a second; stay under it
 const GAP_MS = 600
