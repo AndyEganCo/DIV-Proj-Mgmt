@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarPlus, CircleUser, Download, KeyRound, ListChecks, LogOut, Mail, Moon, RotateCcw, Sun } from 'lucide-react'
+import { CalendarPlus, CircleUser, Download, KeyRound, Lightbulb, ListChecks, LogOut, Mail, Moon, RotateCcw, Sun } from 'lucide-react'
 import { PasswordDialog } from '@/features/auth/PasswordDialog'
 import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
@@ -94,6 +94,7 @@ export function AppLayout() {
   const projectMatch = useMatch('/projects/:projectId/*')
   // The team schedule tabs use the whole window width, so they all line up
   const wide = !!useMatch('/schedule/*')
+  const featureRequestsOpen = !!useMatch('/feature-requests/*')
   const setNewIssueOpen = (next: boolean) =>
     setParams(
       (prev) => {
@@ -119,6 +120,14 @@ export function AppLayout() {
       >
         {resolved === 'dark' ? <Sun /> : <Moon />}
       </Button>
+      {featureOn('featureRequests') && (
+        // Phones have no room beside the bell: there it sits in the account menu
+        <Button variant="ghost" size="icon" asChild className={cn('max-sm:hidden', featureRequestsOpen && 'bg-white/10 text-white')}>
+          <NavLink to="/feature-requests" aria-label="Feature requests" title="Feature requests">
+            <Lightbulb />
+          </NavLink>
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="flex items-center gap-2 rounded-full p-1 hover:bg-muted sm:pr-3" aria-label="Account">
@@ -135,6 +144,11 @@ export function AppLayout() {
           {featureOn('profile') && (
             <DropdownMenuItem onClick={() => navigate('/profile')}>
               <CircleUser /> My profile
+            </DropdownMenuItem>
+          )}
+          {featureOn('featureRequests') && (
+            <DropdownMenuItem className="sm:hidden" onClick={() => navigate('/feature-requests')}>
+              <Lightbulb /> Feature requests
             </DropdownMenuItem>
           )}
           {featureOn('demoTools') && (

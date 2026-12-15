@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router'
 import { EquipmentTab } from '@/features/equipment/EquipmentTab'
 import { ProfilePage } from '@/features/profile/ProfilePage'
+import { FeatureRequestPage } from '@/features/feature-requests/FeatureRequestPage'
+import { FeatureRequestsPage } from '@/features/feature-requests/FeatureRequestsPage'
 import { AboutPage } from '@/features/about/AboutPage'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
@@ -166,6 +168,8 @@ export function buildRoutes(edition: Edition = currentEdition()): RouteObject[] 
     ['notifications', { path: 'notifications', element: <NotificationsPage /> }],
     ['profile', { path: 'profile', element: <ProfilePage /> }],
     ['profile', { path: 'profile/:userId', element: <ProfilePage /> }],
+    ['featureRequests', { path: 'feature-requests', element: <FeatureRequestsPage /> }],
+    ['featureRequests', { path: 'feature-requests/:requestId', element: <FeatureRequestPage /> }],
     ['calendarSync', { path: 'settings/calendars', element: <CalendarSyncPage /> }],
     ['emailSettings', { path: 'settings/email', element: <EmailSettingsPage /> }],
     ['outbox', { path: 'outbox', element: <OutboxPage /> }],
