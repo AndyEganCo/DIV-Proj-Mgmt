@@ -155,6 +155,8 @@ describe('drafts and publishing', () => {
   })
 
   it('refuses to publish an empty report and can delete a draft', async () => {
+    // Marcus is not on Metro: an admin runs this one
+    await signInAs('u-andy-egan')
     const draft = await createStatusReportDraft(METRO)
     await updateStatusReportDraft(draft.id, { narrative: { summary: '', completed: [], lookingAhead: [] } })
     await expect(publishStatusReport(draft.id)).rejects.toThrow(/summary/)

@@ -66,7 +66,8 @@ export const FEATURES = {
   equipment: { label: 'Equipment (D365 IR)', beta: false, microsoft: true },
   changeOrders: { label: 'Change orders', beta: false },
   budget: { label: 'Budget', beta: false, microsoft: true },
-  statusReports: { label: 'Status report', beta: false },
+  // Weekly report on real data (public.status_reports). Financials stay off until D365 is reached.
+  statusReports: { label: 'Status report', beta: true },
   risks: { label: 'Risks', beta: false },
   labels: { label: 'QR labels', beta: false },
   closeout: { label: 'Closeout', beta: false },

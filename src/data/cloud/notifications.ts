@@ -37,6 +37,7 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   move_approved: 'request.approved',
   move_declined: 'request.declined',
   portal_message: 'portal.message',
+  status_report: 'statusReport.published',
   feature_status: 'feature.status',
   feature_comment: 'feature.commented',
 }

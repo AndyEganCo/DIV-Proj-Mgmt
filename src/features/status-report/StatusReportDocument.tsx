@@ -38,6 +38,8 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
   const { project, team, financials } = snapshot
   const phase = CLIENT_PHASES[snapshot.phaseIndex]
   const contacts = CONTACT_ROLES.map((r) => team.find((t) => t.role === r)).filter((t) => !!t)
+  // The beta has no contract or billing data until D365 is reached: leave the section out
+  const showFinancials = financials.originalContract > 0 || financials.lines.length > 0
 
   return (
     <article
@@ -80,6 +82,7 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
       <div className="mt-6 grid gap-6 sm:grid-cols-[13rem_1fr] print:grid-cols-[13rem_1fr]">
         <section aria-label="Project team">
           <SectionTitle>Project team</SectionTitle>
+          {team.length === 0 && <Empty>No team set yet.</Empty>}
           <dl className="space-y-2">
             {team.map((t) => (
               <div key={t.role}>
@@ -151,23 +154,25 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
       )}
 
       {/* Schedule */}
-      <section className="mt-7" aria-label="Project schedule">
-        <SectionTitle>Project schedule</SectionTitle>
-        <Table head={['Milestone', 'Start', 'Target', '% done', 'Status']} align={['l', 'l', 'l', 'r', 'l']}>
-          {snapshot.milestones.map((m) => (
-            <tr key={m.name} className="break-inside-avoid border-b border-neutral-200 last:border-0">
-              <td className="py-1.5 pr-2 font-medium text-neutral-900">{m.name}</td>
-              <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">{formatDate(m.start, 'MMM d, yyyy')}</td>
-              <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
-                {formatDate(m.target, 'MMM d, yyyy')}
-                {!!m.slipDays && m.percentComplete < 100 && <span className="ml-1 text-xs font-semibold text-[#a35a00]">+{m.slipDays}d</span>}
-              </td>
-              <td className="py-1.5 pr-2 text-right tabular-nums">{m.percentComplete}%</td>
-              <td className={cn('py-1.5 font-semibold whitespace-nowrap', MILESTONE_TEXT[m.state])}>{m.state}</td>
-            </tr>
-          ))}
-        </Table>
-      </section>
+      {snapshot.milestones.length > 0 && (
+        <section className="mt-7" aria-label="Project schedule">
+          <SectionTitle>Project schedule</SectionTitle>
+          <Table head={['Milestone', 'Start', 'Target', '% done', 'Status']} align={['l', 'l', 'l', 'r', 'l']}>
+            {snapshot.milestones.map((m, i) => (
+              <tr key={`${i}-${m.name}`} className="break-inside-avoid border-b border-neutral-200 last:border-0">
+                <td className="py-1.5 pr-2 font-medium text-neutral-900">{m.name}</td>
+                <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">{formatDate(m.start, 'MMM d, yyyy')}</td>
+                <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
+                  {formatDate(m.target, 'MMM d, yyyy')}
+                  {!!m.slipDays && m.percentComplete < 100 && <span className="ml-1 text-xs font-semibold text-[#a35a00]">+{m.slipDays}d</span>}
+                </td>
+                <td className="py-1.5 pr-2 text-right tabular-nums">{m.percentComplete}%</td>
+                <td className={cn('py-1.5 font-semibold whitespace-nowrap', MILESTONE_TEXT[m.state])}>{m.state}</td>
+              </tr>
+            ))}
+          </Table>
+        </section>
+      )}
 
       {/* Action items */}
       <section className="mt-7" aria-label="Action items and RFI log">
@@ -192,51 +197,55 @@ export function StatusReportDocument({ weekOf, health, estCompletion, narrative,
       </section>
 
       {/* Financials */}
-      <section className="mt-7" aria-label="Project financial log">
-        <SectionTitle>Project financial log</SectionTitle>
-        <dl className="grid grid-cols-1 border border-neutral-300 sm:grid-cols-3 print:grid-cols-3">
-          <Figure label="Original contract value" value={money(financials.originalContract)} />
-          <Figure label="Contract executed" value={financials.executedDate ? formatDate(financials.executedDate) : 'Not yet'} />
-          <Figure label="Project number" value={project.number} />
-        </dl>
-        <div className="mt-3">
-          <Table head={['Line item', 'Value', 'Contract', 'Invoiced', 'Payment']} align={['l', 'r', 'l', 'r', 'l']}>
-            {financials.lines.map((l) => (
-              <tr key={l.label} className="break-inside-avoid border-b border-neutral-200 last:border-0">
-                <td className="py-1.5 pr-2 text-neutral-900">{l.label}</td>
-                <td className="py-1.5 pr-2 text-right tabular-nums">{money(l.value)}</td>
-                <td className={cn('py-1.5 pr-2', l.contractStatus === 'Not issued' && 'text-neutral-500')}>{l.contractStatus}</td>
-                <td className="py-1.5 pr-2 text-right tabular-nums">{money(l.invoiced)}</td>
-                <td className={cn('py-1.5 font-semibold whitespace-nowrap', PAYMENT_TEXT[l.payment])}>{l.payment}</td>
-              </tr>
-            ))}
-          </Table>
-        </div>
-        <dl className="mt-3 grid grid-cols-2 border border-neutral-300 sm:grid-cols-4 print:grid-cols-4">
-          <Figure label="Total contract value" value={money(financials.totals.contract)} />
-          <Figure label="Total invoiced" value={money(financials.totals.invoiced)} />
-          <Figure label="Total paid" value={money(financials.totals.paid)} />
-          <Figure label="Remaining to invoice" value={money(financials.totals.remaining)} />
-        </dl>
-      </section>
+      {showFinancials && (
+        <section className="mt-7" aria-label="Project financial log">
+          <SectionTitle>Project financial log</SectionTitle>
+          <dl className="grid grid-cols-1 border border-neutral-300 sm:grid-cols-3 print:grid-cols-3">
+            <Figure label="Original contract value" value={money(financials.originalContract)} />
+            <Figure label="Contract executed" value={financials.executedDate ? formatDate(financials.executedDate) : 'Not yet'} />
+            <Figure label="Project number" value={project.number} />
+          </dl>
+          <div className="mt-3">
+            <Table head={['Line item', 'Value', 'Contract', 'Invoiced', 'Payment']} align={['l', 'r', 'l', 'r', 'l']}>
+              {financials.lines.map((l) => (
+                <tr key={l.label} className="break-inside-avoid border-b border-neutral-200 last:border-0">
+                  <td className="py-1.5 pr-2 text-neutral-900">{l.label}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums">{money(l.value)}</td>
+                  <td className={cn('py-1.5 pr-2', l.contractStatus === 'Not issued' && 'text-neutral-500')}>{l.contractStatus}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums">{money(l.invoiced)}</td>
+                  <td className={cn('py-1.5 font-semibold whitespace-nowrap', PAYMENT_TEXT[l.payment])}>{l.payment}</td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 border border-neutral-300 sm:grid-cols-4 print:grid-cols-4">
+            <Figure label="Total contract value" value={money(financials.totals.contract)} />
+            <Figure label="Total invoiced" value={money(financials.totals.invoiced)} />
+            <Figure label="Total paid" value={money(financials.totals.paid)} />
+            <Figure label="Remaining to invoice" value={money(financials.totals.remaining)} />
+          </dl>
+        </section>
+      )}
 
       {/* Contacts */}
-      <section className="mt-7 break-inside-avoid" aria-label="Key contacts">
-        <SectionTitle>Key contacts</SectionTitle>
-        <div className="grid gap-4 sm:grid-cols-3 print:grid-cols-3">
-          {contacts.map((c) => (
-            <div key={c.role}>
-              <div className="text-[11px] text-neutral-500">{KEY_ROLE_LABEL[c.role]}</div>
-              <div className="font-semibold text-neutral-900">{c.name}</div>
-              <div className="text-xs text-neutral-600">{c.title}</div>
-              <a href={`mailto:${c.email}`} className="block text-xs break-all text-div-blue-deep">
-                {c.email}
-              </a>
-              {c.phone && <div className="text-xs tabular-nums">{c.phone}</div>}
-            </div>
-          ))}
-        </div>
-      </section>
+      {contacts.length > 0 && (
+        <section className="mt-7 break-inside-avoid" aria-label="Key contacts">
+          <SectionTitle>Key contacts</SectionTitle>
+          <div className="grid gap-4 sm:grid-cols-3 print:grid-cols-3">
+            {contacts.map((c) => (
+              <div key={c.role}>
+                <div className="text-[11px] text-neutral-500">{KEY_ROLE_LABEL[c.role]}</div>
+                <div className="font-semibold text-neutral-900">{c.name}</div>
+                <div className="text-xs text-neutral-600">{c.title}</div>
+                <a href={`mailto:${c.email}`} className="block text-xs break-all text-div-blue-deep">
+                  {c.email}
+                </a>
+                {c.phone && <div className="text-xs tabular-nums">{c.phone}</div>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <footer className="mt-8 flex flex-wrap justify-between gap-2 border-t border-neutral-300 pt-3 text-[11px] text-neutral-500">
         <span>
