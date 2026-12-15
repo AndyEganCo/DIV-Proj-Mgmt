@@ -133,6 +133,7 @@ export interface SchedulePersonPatch {
   departmentId?: Id | null
   holidaySet?: User['holidaySet']
   region?: Region
+  location?: string
 }
 
 export async function updateSchedulePerson(id: Id, patch: SchedulePersonPatch): Promise<User> {
@@ -157,6 +158,11 @@ export async function updateSchedulePerson(id: Id, patch: SchedulePersonPatch): 
     }
     if (patch.holidaySet) u.holidaySet = patch.holidaySet
     if (patch.region) u.region = patch.region
+    if (patch.location !== undefined) {
+      const location = patch.location.trim().slice(0, 80)
+      if (location) u.location = location
+      else delete u.location
+    }
     return { ...u }
   })
 }

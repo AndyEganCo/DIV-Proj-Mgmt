@@ -84,20 +84,20 @@ describe('sprint header cells', () => {
 
 describe('zoom presets', () => {
   it('fit a span of days to the width on screen', () => {
-    // A 1120px wide timeline: Day shows 4 weeks, Week 10 weeks, Month a year
-    expect(scaleDayPx('day', 1120)).toBe(40)
-    expect(scaleDayPx('week', 1120)).toBe(16)
-    expect(scaleDayPx('month', 1120)).toBeCloseTo(3.1, 1)
-    // A phone zooms out too, but counts as 600px so labels still fit
-    expect(scaleDayPx('day', 280)).toBe(21.4)
-    expect(scaleDayPx('month', 280)).toBeCloseTo(1.6, 1)
-    // No width yet: the laptop default
-    expect(scaleDayPx('day')).toBe(DAY_PX)
+    // A 1120px wide timeline: Day shows a week, Week 18 days, Sprint 4 weeks, Month 8 weeks
+    expect(scaleDayPx('day', 1120)).toBe(160)
+    expect(scaleDayPx('week', 1120)).toBeCloseTo(62.2, 1)
+    expect(scaleDayPx('sprint', 1120)).toBe(40)
+    expect(scaleDayPx('month', 1120)).toBe(20)
+    // A phone shows the same span in narrower days
+    expect(scaleDayPx('day', 280)).toBe(40)
+    // No width yet: the laptop default, where Sprint is the usual 30px day
+    expect(scaleDayPx('sprint')).toBe(DAY_PX)
   })
 
   it('names the closest preset for the width on screen', () => {
-    expect(nearestScale(21, 280).key).toBe('day')
-    expect(nearestScale(10).key).toBe('week')
-    expect(nearestScale(scaleDayPx('sprint', 900), 900).key).toBe('sprint')
+    expect(nearestScale(40, 280).key).toBe('day')
+    expect(nearestScale(DAY_PX).key).toBe('sprint')
+    expect(nearestScale(scaleDayPx('week', 900), 900).key).toBe('week')
   })
 })

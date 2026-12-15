@@ -38,6 +38,8 @@ export interface User {
   departmentId?: Id | null
   /** Work phone, shown on status reports and contact cards */
   phone?: string
+  /** Where they work from, as Teams shows it (US-TN-virtual, US-GA-Atlanta). Admin set. */
+  location?: string
   /** Beta: added for the schedule by an admin and cannot sign in until an admin turns it on */
   signInOff?: boolean
   /** Left the company. Kept for history; hidden from pickers, teams and the schedule. */

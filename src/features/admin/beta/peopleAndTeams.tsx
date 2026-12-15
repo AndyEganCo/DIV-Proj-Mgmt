@@ -252,7 +252,9 @@ export function PeopleCard({
                           </Badge>
                         )}
                       </div>
-                      <div className="truncate text-xs text-muted-foreground">{u.title || u.email || 'No email yet'}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {[u.title || u.email || 'No email yet', u.location].filter(Boolean).join(' · ')}
+                      </div>
                     </div>
                   </div>
                 </TableCell>
@@ -392,6 +394,7 @@ export function PersonDialog({
     holidaySet: person?.holidaySet ?? 'US',
     region: person?.region ?? 'Faith & Performance',
   })
+  const [location, setLocation] = useState(person?.location ?? '')
   const add = useAdminAction(addSchedulePerson, (u) => `Added ${u.name}. Sign in stays off until you turn it on.`)
   const save = useAdminAction(updateSchedulePerson, (u) => `Saved ${u.name}`)
   const saveEmail = useAdminAction(setPersonEmail, (u) => `Saved ${u.name}'s email. Sign in stays off until you turn it on.`)
@@ -419,6 +422,7 @@ export function PersonDialog({
                 departmentId: form.departmentId ?? null,
                 holidaySet: form.holidaySet,
                 region: form.region,
+                location,
               }
               const email = form.email.trim()
               save.mutate([person.id, details], { onSuccess: () => (needsEmail && email ? saveEmail.mutate([person.id, email], { onSuccess: onClose }) : onClose()) })
@@ -436,6 +440,12 @@ export function PersonDialog({
               <Input id="person-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Design Engineer" />
             </div>
           </div>
+          {person && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="person-location">Location</Label>
+              <Input id="person-location" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} placeholder="US-TN-virtual" />
+            </div>
+          )}
           {(!person || needsEmail) && (
             <div className="grid gap-1.5">
               <Label htmlFor="person-email">Email</Label>
