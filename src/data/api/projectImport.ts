@@ -31,7 +31,8 @@ export const D365_PROJECT_COLUMNS = [
   { key: 'actualEnd', header: 'Actual end date' },
   { key: 'coordinator', header: 'Project coordinator' },
   { key: 'programManager', header: 'Program manager' },
-  // Not in the default All projects grid: add the column in D365 before exporting
+  // Not in the default All projects grid: add these columns in D365 before exporting
+  { key: 'projectManager', header: 'Project manager' },
   { key: 'designEngineer', header: 'Design engineer' },
 ] as const
 
@@ -163,6 +164,7 @@ export function readD365ProjectsExport(sheets: Sheet[], date1904 = false): { she
           salesEngineer: orNull(t('salesEngineer')),
           coordinator: orNull(t('coordinator')),
           programManager: orNull(t('programManager')),
+          ...(header.columns.projectManager !== undefined ? { projectManager: orNull(t('projectManager')) } : {}),
           ...(header.columns.designEngineer !== undefined ? { designEngineer: orNull(t('designEngineer')) } : {}),
           actualStart: date(at(cells, 'actualStart'), date1904),
           actualEnd: date(at(cells, 'actualEnd'), date1904),
@@ -183,6 +185,7 @@ const INFO_LABELS: Record<keyof Omit<ProjectD365Info, 'importedAt' | 'customerNa
   salesEngineer: 'Sales engineer',
   coordinator: 'Coordinator',
   programManager: 'Program manager',
+  projectManager: 'Project manager',
   designEngineer: 'Design engineer',
   actualStart: 'Actual start',
   actualEnd: 'Actual end',
@@ -199,14 +202,15 @@ const SLOT_ROLE: Record<TeamSlot, ProjectRole> = { pm: 'pm', pc: 'pc', eor: 'de'
 export function planTeamChanges(
   db: Pick<DemoDatabase, 'users' | 'projectMembers'>,
   projectId: string | null,
-  info: Pick<ProjectD365Info, 'programManager' | 'coordinator' | 'designEngineer'>,
+  info: Pick<ProjectD365Info, 'projectManager' | 'coordinator' | 'designEngineer'>,
 ): { team: TeamChange[]; unmatched: UnmatchedName[] } {
   const staff = db.users.filter(isDivStaff)
   const members = projectId ? db.projectMembers.filter((m) => m.projectId === projectId) : []
   const team: TeamChange[] = []
   const unmatched: UnmatchedName[] = []
   const slots: [TeamSlot, string | null | undefined][] = [
-    ['pm', info.programManager],
+    // The PM is the D365 Project manager. The Program manager is kept as a detail only.
+    ['pm', info.projectManager],
     ['pc', info.coordinator],
     ['eor', info.designEngineer],
   ]
@@ -274,8 +278,8 @@ export function planProjectImport(db: Pick<DemoDatabase, 'projects' | 'organizat
     const client = db.organizations.find((o) => o.id === existing.clientOrgId)
     if ((client?.name ?? '').toLowerCase() !== r.customerName.toLowerCase()) changes.push('Client')
     for (const key of Object.keys(INFO_LABELS) as (keyof typeof INFO_LABELS)[]) {
-      // An export without the Design engineer column leaves the one we have alone
-      if (key === 'designEngineer' && !('designEngineer' in r.info)) continue
+      // An export without the Project manager or Design engineer column leaves the one we have alone
+      if ((key === 'designEngineer' || key === 'projectManager') && !(key in r.info)) continue
       if ((existing.d365?.[key] ?? null) !== (r.info[key] ?? null)) changes.push(INFO_LABELS[key])
     }
     if (changes.length) return { ...base, action: 'update', changes, data: r, ...people }
@@ -340,8 +344,11 @@ export async function importProjects(preview: ProjectImportPreview): Promise<Pro
       }
       if (line.action !== 'add' && line.action !== 'update') continue
       const prior = db.projects.find((x) => x.number.toUpperCase() === r.number)?.d365
-      // Keep the design engineer we have when this export has no such column
-      const keep = !('designEngineer' in r.info) && prior?.designEngineer ? { designEngineer: prior.designEngineer } : {}
+      // Keep the project manager and design engineer we have when this export has no such column
+      const keep = {
+        ...(!('projectManager' in r.info) && prior?.projectManager ? { projectManager: prior.projectManager } : {}),
+        ...(!('designEngineer' in r.info) && prior?.designEngineer ? { designEngineer: prior.designEngineer } : {}),
+      }
       const d365: ProjectD365Info = { ...r.info, ...keep, importedAt: at }
       if (line.action === 'add') {
         const start = r.info.actualStart ?? today

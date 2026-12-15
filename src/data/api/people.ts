@@ -111,11 +111,11 @@ const sameName = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase()
 
 /**
- * The role a person most likely has on a project: PM when D365 names them the program manager,
+ * The role a person most likely has on a project: PM when D365 names them the project manager,
  * otherwise read from their title. Admins can still pick another role.
  */
 export function suggestProjectRole(user: Pick<User, 'name' | 'title'>, project?: Pick<Project, 'd365'> | null): ProjectRole {
-  if (sameName(project?.d365?.programManager, user.name)) return 'pm'
+  if (sameName(project?.d365?.projectManager, user.name)) return 'pm'
   const t = (user.title ?? '').toLowerCase()
   if (/project manager|program manager|\bpm\b/.test(t)) return 'pm'
   if (/programmer/.test(t)) return 'programmer'
