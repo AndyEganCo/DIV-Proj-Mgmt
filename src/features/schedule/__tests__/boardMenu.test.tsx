@@ -29,7 +29,8 @@ function longTask() {
   return { a, mid: pushRange({ start: a.start, end: a.start }, 2).start }
 }
 
-describe('schedule right click menu', () => {
+// Full schedule renders: a cold CI shard can take over 5s on the first one, as other schedule tests allow
+describe('schedule right click menu', { timeout: 15_000 }, () => {
   it('splits a task at the day clicked, and undo joins it again', async () => {
     const { user, row } = await openFor('Jordan Pike')
     const { a, mid } = longTask()
