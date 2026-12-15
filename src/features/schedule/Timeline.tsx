@@ -46,8 +46,8 @@ import {
   MAX_DAY_PX,
   type RowSize,
 } from './layout'
-import { textWidth } from './holidayTheme'
-import { OffBlocks, roomRight } from './OffBlocks'
+import { shortLabel } from './holidayTheme'
+import { OffBlocks } from './OffBlocks'
 
 /**
  * The shared timeline: groups of people, one row each, bars for their work,
@@ -338,7 +338,7 @@ const Row = memo(function Row({
   const { lanePx: LANE_PX, textPx } = geo
   const ease = geo.animate && 'transition-[height] duration-200 ease-out motion-reduce:transition-none'
   const height = rowHeight(count, LANE_PX)
-  // Where each bar sits, for labels that spill right into empty space
+  // Where each bar sits, so time off labels stay clear of work
   const barSpans = useMemo(
     () => row.items.map((i) => ({ id: i.id, lane: lanes.get(i.id) ?? 0, ...spanPx(geo.start, geo.days, i.start, i.end, dayPx) })).filter((b) => b.width > 0),
     [row.items, lanes, geo.start, geo.days, dayPx],
@@ -637,14 +637,10 @@ const Row = memo(function Row({
           if (!width) return null
           const top = ROW_PAD + (lanes.get(item.id) ?? 0) * (LANE_PX + LANE_GAP)
           const roomy = width >= 36
-          // Too narrow for its name: show it in the empty space right of the bar, when there is some
-          const lane = lanes.get(item.id) ?? 0
-          const wants = textWidth(item.label, textPx) + (roomy ? 16 : 0)
-          const room =
-            !isDragging && !isLeaving && wants > width
-              ? roomRight(left + width, barSpans.filter((b) => b.lane === lane && b.id !== item.id), geo.days * dayPx)
-              : 0
-          const spill = room >= 40 ? Math.min(textWidth(item.label, textPx) + 8, room - 4) : 0
+          // Too narrow for its name: a short form that fits inside the bar, or nothing. The tooltip has the full name.
+          const icons = roomy ? ((item.flag ? 1 : 0) + (item.onSite ? 1 : 0)) * 16 : 0
+          const chip = roomy && item.allocation != null && item.allocation < 100 && width >= 90 ? 40 : 0
+          const label = shortLabel(item.label, width - (roomy ? 18 : 6) - icons - chip, textPx)
           // Keep the label in view when the bar starts off screen to the left
           const labelShift = Math.max(0, Math.min(geo.viewLeft - left, width - 120))
           return (
@@ -747,25 +743,15 @@ const Row = memo(function Row({
                 )}
                 {roomy && item.flag && <AlertTriangle className="size-3 shrink-0" aria-hidden />}
                 {roomy && item.onSite && <MapPin className="size-3 shrink-0" aria-hidden />}
-                {roomy && !spill && (
+                {label && (
                   <span className="relative truncate" style={labelShift > 0 ? { paddingLeft: labelShift } : undefined}>
-                    {item.label}
+                    {label}
                   </span>
                 )}
                 {roomy && item.allocation != null && item.allocation < 100 && width >= 90 && (
                   <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 text-[10px]">{item.allocation}%</span>
                 )}
               </button>
-              {spill > 0 && (
-                <span
-                  aria-hidden
-                  data-testid="bar-spill-label"
-                  className="pointer-events-none absolute z-[1] flex items-center font-medium whitespace-nowrap text-foreground/80"
-                  style={{ left: left + width + 4, top, height: LANE_PX, width: spill, fontSize: textPx }}
-                >
-                  <span className="truncate">{item.label}</span>
-                </span>
-              )}
             </Fragment>
           )
         })}

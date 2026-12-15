@@ -24,6 +24,9 @@ import { DigestSheet } from './DigestSheet'
 import { useExportTracker, useMeetingAgenda, useSetOnAgenda, useUpdateNextStep } from './hooks'
 import { PrintAgenda } from './PrintAgenda'
 import { MeetingViewSwitch } from '@/features/minutes/MeetingViewSwitch'
+import { useCanEditProject } from '@/features/issue-form/hooks'
+import { ViewOnlyNote } from '@/features/issues/ViewOnlyNote'
+import { featureOn } from '@/app/features'
 
 /** /projects/:projectId/meeting: one click prep for the weekly project call. */
 export function MeetingPage() {
@@ -31,6 +34,9 @@ export function MeetingPage() {
   const { data: agenda, isLoading } = useMeetingAgenda(projectId)
   const exporter = useExportTracker(projectId)
   const [digestOpen, setDigestOpen] = useState(false)
+  // Staff off the team see the agenda; only the team and leads change next steps or flags
+  const { data: canEdit = true } = useCanEditProject(projectId)
+  const digest = featureOn('meetingDigest')
 
   if (isLoading) return <MeetingSkeleton />
   if (!agenda) return <p className="text-sm text-muted-foreground">Project not found.</p>
@@ -59,9 +65,11 @@ export function MeetingPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setDigestOpen(true)}>
-              <Mail /> Team digest
-            </Button>
+            {digest && (
+              <Button variant="outline" onClick={() => setDigestOpen(true)}>
+                <Mail /> Team digest
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={exporter.isPending}>
@@ -84,6 +92,8 @@ export function MeetingPage() {
           </div>
         </div>
 
+        {!canEdit && <ViewOnlyNote />}
+
         <Stats agenda={agenda} />
 
         {agenda.groups.length === 0 ? (
@@ -96,12 +106,12 @@ export function MeetingPage() {
             </EmptyHeader>
           </Empty>
         ) : (
-          agenda.groups.map((g) => <GroupCard key={g.area} group={g} />)
+          agenda.groups.map((g) => <GroupCard key={g.area} group={g} canEdit={canEdit} />)
         )}
       </div>
 
       <PrintAgenda agenda={agenda} />
-      <DigestSheet projectId={projectId} open={digestOpen} onOpenChange={setDigestOpen} />
+      {digest && <DigestSheet projectId={projectId} open={digestOpen} onOpenChange={setDigestOpen} />}
     </>
   )
 }
@@ -122,7 +132,7 @@ function Stats({ agenda }: { agenda: MeetingAgenda }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       {tiles.map((t) => (
-        <Card key={t.label} className="gap-1 rounded-3xl px-4 py-4 sm:px-6 sm:py-5">
+        <Card key={t.label} className="gap-1 px-4 py-4 sm:px-6 sm:py-5">
           <div className="text-xs font-semibold text-muted-foreground sm:text-sm">{t.label}</div>
           <div
             className={cn(
@@ -140,9 +150,9 @@ function Stats({ agenda }: { agenda: MeetingAgenda }) {
   )
 }
 
-function GroupCard({ group }: { group: MeetingGroup }) {
+function GroupCard({ group, canEdit }: { group: MeetingGroup; canEdit: boolean }) {
   return (
-    <Card className="gap-0 overflow-hidden rounded-3xl py-0">
+    <Card className="gap-0 overflow-hidden py-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3 sm:px-6">
         <h3 className="font-display text-base font-semibold">{group.area}</h3>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -154,7 +164,7 @@ function GroupCard({ group }: { group: MeetingGroup }) {
       </div>
       <ul className="divide-y">
         {group.items.map((item) => (
-          <ItemRow key={item.id} item={item} />
+          <ItemRow key={item.id} item={item} canEdit={canEdit} />
         ))}
       </ul>
     </Card>
@@ -168,7 +178,7 @@ function dueLabel(item: MeetingItem) {
   return `Due ${formatDate(item.dueDate, 'MMM d')}`
 }
 
-function ItemRow({ item }: { item: MeetingItem }) {
+function ItemRow({ item, canEdit }: { item: MeetingItem; canEdit: boolean }) {
   const late = (item.pastDueDays ?? 0) > 0
   const soon = !late && item.dueDate !== null && daysPast(item.dueDate) >= -7
   const setOnAgenda = useSetOnAgenda()
@@ -197,8 +207,9 @@ function ItemRow({ item }: { item: MeetingItem }) {
               <DropdownMenuItem asChild>
                 <Link to={item.link}>Open issue</Link>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
+              {canEdit && <DropdownMenuSeparator />}
+              {canEdit && (
+                <DropdownMenuItem
                 onClick={async () => {
                   await setOnAgenda.mutateAsync({ id: item.id, onAgenda: !item.onAgenda })
                   toast.success(item.onAgenda ? `${item.number} taken off the agenda` : `${item.number} added to the agenda`, {
@@ -207,7 +218,8 @@ function ItemRow({ item }: { item: MeetingItem }) {
                 }}
               >
                 {item.onAgenda ? 'Take off the agenda' : 'Add to the agenda'}
-              </DropdownMenuItem>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -232,7 +244,14 @@ function ItemRow({ item }: { item: MeetingItem }) {
           )}
         </div>
       </div>
-      <NextStepEditor item={item} />
+      {canEdit ? (
+        <NextStepEditor item={item} />
+      ) : (
+        <div className="min-w-0">
+          <div className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Next step</div>
+          <p className={cn('text-sm whitespace-pre-wrap', !item.nextStep && 'text-muted-foreground italic')}>{item.nextStep || 'No next step yet'}</p>
+        </div>
+      )}
     </li>
   )
 }
@@ -338,10 +357,10 @@ function MeetingSkeleton() {
       <Skeleton className="h-12 w-2/3 rounded-xl" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-28 rounded-3xl" />
+          <Skeleton key={i} className="h-28" />
         ))}
       </div>
-      <Skeleton className="h-64 rounded-3xl" />
+      <Skeleton className="h-64" />
     </div>
   )
 }

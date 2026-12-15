@@ -88,6 +88,8 @@ export const CLOUD_TABLES: CloudTable[] = [
     feature: 'checklists',
     rebase: (local, server, sent) => rebaseChecklist(local as Checklist, server as Checklist, sent as Checklist),
   },
+  // Weekly meeting minutes. History about them takes its project from the row on the server.
+  { key: 'minutes', table: 'meeting_minutes', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'meeting' },
   // RFIs. The server gives out the number (seq) and the author; thread entries take their project,
   // time and logger from the server and are never changed. Both go before activity.
   { key: 'rfis', table: 'rfis', id: (r) => str(r, 'id'), projectId: (r) => str(r, 'projectId'), feature: 'rfis' },

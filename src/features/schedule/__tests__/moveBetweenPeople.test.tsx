@@ -26,7 +26,8 @@ describe('moving a booking to another person', () => {
 
   const jordanTask = () => ({ ...read().assignments.find((a) => a.userId === 'u-jordan-pike' && a.end < todayISO())! })
 
-  it('drags a bar onto another person with a preview, then undoes it', async () => {
+  // Heavy render, 3 to 4s on CI runners: allow more than the 5s default
+  it('drags a bar onto another person with a preview, then undoes it', { timeout: 15_000 }, async () => {
     await renderApp('/schedule', 'u-dana-whitfield')
     await screen.findByRole('region', { name: TIMELINE })
     const task = jordanTask()
@@ -48,8 +49,7 @@ describe('moving a booking to another person', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(read().assignments.find((a) => a.id === task.id)).toMatchObject({ userId: 'u-jordan-pike', start: task.start, end: task.end }))
-    // Renders the whole team schedule twice (drop, then undo): over the 5 second default on a busy CI runner
-  }, 20_000)
+  })
 
   it('moving up and down over its own row only changes dates', async () => {
     await renderApp('/schedule', 'u-dana-whitfield')

@@ -41,6 +41,7 @@ export const KIND_EVENT: Record<string, NotificationEvent> = {
   status_report: 'statusReport.published',
   feature_status: 'feature.status',
   feature_comment: 'feature.commented',
+  minutes: 'minutes.published',
   rfi_sent: 'rfi.sent',
   rfi_answered: 'rfi.answered',
   rfi_closed: 'rfi.closed',

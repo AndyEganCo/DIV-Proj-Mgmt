@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { ISODate } from '@/data/types'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { HOLIDAY_SET_LABEL, holidayLabelFit, holidayPattern, holidayTheme, labelSlot, shortHolidayName, textWidth } from './holidayTheme'
+import { HOLIDAY_SET_LABEL, holidayLabelFit, holidayPattern, holidayTheme, labelSlot, shortLabel, textWidth } from './holidayTheme'
 import { spanPx } from './layout'
 import type { TimelineOff } from './Timeline'
 
@@ -13,9 +13,9 @@ import type { TimelineOff } from './Timeline'
  * order: holidays on top (solid tinted blocks), then PTO and comp time
  * (hatched), then No travel (light stripes). Nothing splits into lanes, so
  * the row stays as tall as its work. Each label sits in the part of its block
- * nothing above covers; when that is too short (one day, tight zoom) the
- * label carries on into empty space to the right. The full text is always in
- * the tooltip. Clicking a holiday shows its details.
+ * nothing above covers. Labels never leave their block: when the block is too
+ * short (one day, tight zoom) it shows a short name or just its icon, and the
+ * full text is in the tooltip. Clicking a holiday shows its details.
  */
 
 const OFF_BG: CSSProperties = {
@@ -38,13 +38,6 @@ type Span = { left: number; width: number }
 
 function rangeText(start: ISODate, end: ISODate) {
   return `${formatDate(start, 'MMM d')}${end !== start ? ` to ${formatDate(end, 'MMM d')}` : ''}`
-}
-
-/** Room for a label that starts at `from` and runs right: up to the next thing in the way, or the end of the board. */
-export function roomRight(from: number, obstacles: Span[], trackEnd: number): number {
-  let to = trackEnd
-  for (const o of obstacles) if (o.left >= from - 0.5 && o.left < to) to = o.left
-  return Math.max(0, to - from)
 }
 
 /** A row's time off in drawing order, bottom first: No travel, then PTO and comp, then holidays. */
@@ -70,32 +63,30 @@ export function OffBlocks({
   dayPx: number
   textPx: number
   height: number
-  /** Work bars in the row, so a label spilling right stops before the next one */
+  /** Work bars in the row, so a label never sits under one */
   obstacles?: Span[]
 }) {
   const fontSize = Math.max(10, textPx - 2)
   // Lines of text a block can hold: the block is inset 4px top and bottom
   const lines = Math.max(1, Math.floor((height - 10) / (fontSize * 1.25)))
   const clamp: CSSProperties = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, fontSize, lineHeight: 1.25 }
-  const trackEnd = days * dayPx
   const stack = stackOff(off, start, days, dayPx)
   const others = stack.filter((b) => b.t.type !== 'Holiday')
   const holidays = stack.filter((b) => b.t.type === 'Holiday')
-  const besides = (i: number) => [...stack.filter((_, j) => j !== i), ...obstacles]
 
-  // Each label: the free part of its block, spilling right when that is short
+  // Each label: the free part of its block, shortened to fit it
   const labels = others.map((b) => {
     const i = stack.indexOf(b)
     const icon = b.t.type === 'NoTravel'
     const want = textWidth(b.t.label, fontSize) + 8 + (icon ? fontSize + 4 : 0)
     // Not under anything drawn above it, and not under a work bar: the first gap the name fits, else the widest
     const slot = labelSlot(b, [...stack.slice(i + 1), ...obstacles], Math.min(want, b.width))
-    const atEnd = slot.width > 0 && Math.abs(slot.left + slot.width - b.width) < 0.5
-    const extra = want > slot.width && atEnd ? roomRight(b.left + b.width, besides(i), trackEnd) : 0
-    const width = Math.min(want, slot.width + extra)
-    // Wrap onto more lines only when no work shares these days; otherwise one line, so it never runs into a bar below
-    const alone = !obstacles.some((o) => o.left < b.left + b.width && b.left < o.left + o.width)
-    return { b, left: b.left + slot.left, width, oneLine: width > slot.width + 0.5 || !alone, icon }
+    const width = Math.min(want, slot.width)
+    // Wrap onto more lines only when no work shares these days and the block is wide enough to wrap well; otherwise one short line
+    const oneLine = width < 60 || obstacles.some((o) => o.left < b.left + b.width && b.left < o.left + o.width)
+    const showIcon = icon && width >= 44
+    const text = oneLine ? shortLabel(b.t.label, width - 8 - (showIcon ? fontSize + 4 : 0), fontSize) : b.t.label
+    return { b, left: b.left + slot.left, width, oneLine, icon: showIcon, text }
   })
 
   return (
@@ -119,8 +110,8 @@ export function OffBlocks({
           />
         )
       })}
-      {labels.map(({ b, left, width, oneLine, icon }) =>
-        width < 24 ? null : (
+      {labels.map(({ b, left, width, oneLine, icon, text }) =>
+        width < 24 || !text ? null : (
           <span
             key={`label-${b.t.id}`}
             aria-hidden
@@ -128,8 +119,8 @@ export function OffBlocks({
             className={cn('pointer-events-none absolute top-1.5 overflow-hidden px-1 font-medium text-muted-foreground', oneLine && 'truncate whitespace-nowrap')}
             style={{ ...(oneLine ? { fontSize, lineHeight: 1.25 } : clamp), left, width }}
           >
-            {icon && width >= 44 && <PlaneOff className="mr-1 inline-block align-[-2px]" style={{ width: fontSize, height: fontSize }} />}
-            {b.t.label}
+            {icon && <PlaneOff className="mr-1 inline-block align-[-2px]" style={{ width: fontSize, height: fontSize }} />}
+            {text}
           </span>
         ),
       )}
@@ -141,10 +132,6 @@ export function OffBlocks({
         const tint = `color-mix(in oklab, ${theme.accent} ${theme.festive ? 13 : 9}%, var(--card))`
         const fit = holidayLabelFit(t.label, width - 7, fontSize, lines)
         const iconOnly = fit.iconOnly
-        // Too narrow for its name: show it in the empty space to the right, when there is some
-        const name = shortHolidayName(t.label)
-        const room = iconOnly ? roomRight(left + width, besides(stack.findIndex((b) => b.t.id === t.id)), trackEnd) : 0
-        const spillW = Math.min(textWidth(name, fontSize) + 8, room)
         return (
           <Fragment key={t.id}>
             <Popover>
@@ -179,16 +166,6 @@ export function OffBlocks({
                 <HolidayDetails off={t} />
               </PopoverContent>
             </Popover>
-            {spillW >= 24 && (
-              <span
-                aria-hidden
-                data-testid="off-label"
-                className="pointer-events-none absolute top-1.5 z-[1] truncate px-1 font-medium whitespace-nowrap text-foreground/80"
-                style={{ left: left + width, width: spillW, fontSize, lineHeight: 1.25 }}
-              >
-                {name}
-              </span>
-            )}
           </Fragment>
         )
       })}

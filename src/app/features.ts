@@ -57,7 +57,10 @@ export const FEATURES = {
   projectSchedule: { label: 'Project schedule', beta: false },
   drawings: { label: 'Drawings', beta: false },
   plans: { label: 'Floor plans', beta: false },
-  meeting: { label: 'Meeting and minutes', beta: false },
+  // Agenda from open issues (no table of its own), minutes in public.meeting_minutes
+  meeting: { label: 'Meeting agenda and minutes', beta: true },
+  // The weekly agenda email to the team. Off on the beta: no emails beyond the allowlist yet
+  meetingDigest: { label: 'Meeting agenda email to the team', beta: false },
   // public.rfis and public.workflow_messages: the server numbers each RFI; attachments stay off on the beta
   rfis: { label: 'RFIs', beta: true },
   // Files on RFI questions and answers: off on the beta until they have their own private Storage bucket

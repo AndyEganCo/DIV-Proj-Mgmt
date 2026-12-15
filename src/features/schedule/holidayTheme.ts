@@ -89,6 +89,27 @@ export function labelSlot(
 /** Rough width of a label in Inter at this size, close enough to choose what fits. */
 export const textWidth = (text: string, fontSize: number) => text.length * fontSize * 0.53
 
+/**
+ * A name that fits in `avail` px, for blocks too narrow for the whole thing.
+ * Tries, in order: the full name; without parentheses ("(Chris) (Due Dec 30)");
+ * the part before the first " - " or ","; then that cut short with an ellipsis.
+ * Nothing when fewer than 3 letters would show: the tooltip has the full name.
+ */
+export function shortLabel(label: string, avail: number, fontSize: number): string {
+  // A little wider than textWidth, so CSS never has to cut the short form again
+  const charPx = fontSize * 0.6
+  const fits = (t: string) => t.length * charPx <= avail
+  const full = label.trim()
+  if (fits(full)) return full
+  const noParens = full.replace(/\s*\([^)]*\)/g, '').trim() || full
+  if (fits(noParens)) return noParens
+  const head = noParens.split(/\s+-\s+|\s+\/\s+|,\s*/)[0].trim() || noParens
+  if (fits(head)) return head
+  const chars = Math.floor(avail / charPx) - 1
+  if (chars < 3) return ''
+  return `${head.slice(0, chars).replace(/[\s,/-]+$/, "")}\u2026`
+}
+
 /** "New Year's Day" to "New Year", "Christmas Day" to "Christmas" */
 export function shortHolidayName(label: string): string {
   const short = label.replace(/('s)?\s+day$/i, '').trim()
